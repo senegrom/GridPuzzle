@@ -45,14 +45,16 @@ process.on("exit", () => console.log("limits", JSON.stringify(limits)));
 // says for it, its page throws an uncaught error, crashes or loses its
 // browser (`event`), and its steps pass or throw (`throws`); then its finally
 // puts on the engine's report the reads it cut short or saw fail, as
-// live_noise's does, when PLAN names any.
-const SUITE = (harness) => `const { engines, main } = require(${JSON.stringify(harness)});
+// live_noise's does, when PLAN names any. `revived` times its page's console
+// says that a test camera's player was started again.
+const SUITE = (harness) => `const { engines, main, PLAYER_REVIVED } = require(${JSON.stringify(harness)});
 const plans = JSON.parse(process.env.PLAN);
 main(module, () => engines("stand-in.json", async (page, report, name) => {
   const plan = plans[name] ?? {};
   report.checks = ["the steps"];
   try {
     if (plan.event) await page.evaluate(plan.event);
+    for (const text of ["another line", ...Array(plan.revived ?? 0).fill(PLAYER_REVIVED)]) page.emit("console", { text: () => text });
     if (plan.throws) throw new Error(plan.throws);
   } finally {
     if (plan.readsCutShort) report.readsCutShort = plan.readsCutShort;
@@ -151,6 +153,15 @@ const endedWith = (stderr) => [...stderr.matchAll(/^(?:Error|AssertionError).*$/
 const CUT = 'closed: no answer within 19.9 s', FAILED = 'stop: page.evaluate: Error: stand-in: the stop threw';
 const PASSED = { status: 'passed', cleanupErrors: [], checks: ['the steps'] };
 const UNCLOSED = 'browser: browser cleanup timed out';
+
+test('an engine whose test camera started its player again five times passes, with the count in its report; a sixth time fails it', async (t) => {
+  const { code, stdout, stderr, reports } = await ran(t, { chromium: { revived: 5 }, webkit: { revived: 6 } });
+  assert.deepEqual(reports.map(({ status, playersRevived, failure }) => [status, playersRevived, head(failure)]), [['passed', 5, undefined],
+    ['failed', 6, 'AssertionError [ERR_ASSERTION]: webkit: the test camera had to start its player again 6 times']], `${stdout}${stderr}`);
+  assert.equal(code, 1);
+  const quiet = await ran(t, { chromium: {}, webkit: {} });
+  assert.deepEqual(quiet.reports.map((report) => 'playersRevived' in report), [false, false], 'and a report without any does not name them');
+});
 
 // Side by side: each has a tree and a process of its own, and in Node 22
 // --test-timeout limits a whole file.

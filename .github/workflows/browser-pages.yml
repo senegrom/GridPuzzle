@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       # Pushes were filtered by their trigger; a manual run runs everything.
-      relevant: 'false'
+      relevant: ${{ github.event_name != 'pull_request' || steps.diff.outputs.relevant == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: github.event_name == 'pull_request'
@@ -262,37 +262,6 @@ jobs:
           name: live-camera-report-${{ matrix.engine }}
           path: browser-artifacts
           retention-days: 7
-  probe:
-    runs-on: ubuntu-24.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
-      options: --ipc=host --init --user 1001
-      volumes:
-        - /usr/share/fonts/truetype/dejavu:/usr/share/fonts/truetype/dejavu:ro
-        - /usr/share/fonts/truetype/lato:/usr/share/fonts/truetype/lato:ro
-        - /etc/os-release:/run/host/os-release:ro
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
-    env:
-      BROWSER_ENGINES: webkit
-      SHARD: ${{ matrix.shard }}
-      MINUTES: "10"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: ./.github/actions/setup-scanner
-        with:
-          browsers: webkit
-      - name: Probe
-        run: node scripts/probe_camera_stall.cjs
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
-        with:
-          name: probe-${{ matrix.shard }}
-          path: browser-artifacts
-          retention-days: 3
   configure:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest

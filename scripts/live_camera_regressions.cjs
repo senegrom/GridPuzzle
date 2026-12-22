@@ -1,7 +1,7 @@
 /* Real canvas-backed MediaStream, production camera/OCR/solver and IndexedDB.
    No physical camera is required. Additional failure cases control OCR replies. */
 const assert = require("node:assert/strict");
-const { PLAYER_REVIVED, serve, engines, keepPlaying, main, sleep } = require("./harness.cjs");
+const { serve, engines, keepPlaying, main, sleep } = require("./harness.cjs");
 const { READ_LIMIT, readWithin } = require("./watch.cjs");
 
 async function fixture(page) {
@@ -174,9 +174,10 @@ function phaseTimer(report,name) {
 // What the camera's frames are doing, read off the camera's panel over one
 // second after a failure (the owner's choice of November 2026, after a wait
 // for a freeze ran out in WebKit on the hosted runner with the video playing
-// and the help line waiting for a new camera frame, for a reason nobody
-// found). Twice, a second apart: the scan's own report as its diagnostics
-// panel prepares it (scan-diagnostics.js), which has where the scan stands,
+// and the help line waiting for a new camera frame; in December these reads
+// showed why, and harness.cjs has the cure, installKeepPlaying()). Twice, a
+// second apart: the scan's own report as its diagnostics panel prepares it
+// (scan-diagnostics.js), which has where the scan stands,
 // its last events with their times and the frame scheduler's numbers as of its
 // last heartbeat (live-frame-scheduler.js); and the player's own state and
 // counts of frames, which the scheduler's fallback goes by, with its camera
@@ -1047,6 +1048,6 @@ async function run() {
     });
   } finally{server.close();}
 }
-module.exports = { fixture, idlePage, startLive, run, readAfterFailure, stepThenPutBack, layersAtEachScreen, narrowScreen, captureWithoutAutoSolve, readsOnlyInPlay,
+module.exports = { run, readAfterFailure, stepThenPutBack, layersAtEachScreen, narrowScreen, captureWithoutAutoSolve, readsOnlyInPlay,
   pageLyingSideways, openedAgain, watchOpening, closeOnceNamed, CAMERA_START_HELP, CAMERA_PREVIEW_NAME, AIMING_LINE };
 main(module,run);

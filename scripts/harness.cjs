@@ -196,7 +196,8 @@ function baselineSite(commit, files) {
    report is written and the next engine run all the same. `report` starts as
    { browser, version, errors, ended, cleanupErrors } (the first two lists as
    watch() records them, for the browser and every context and page the suite
-   opens on it); the suite adds what it measures. */
+   opens on it); the suite adds what it measures, and the suite's page how
+   often a test camera's player was started again (`playersRevived`, below). */
 async function engines(file, suite, { context = PHONE, timeout = 20000, screenshot = path.basename(file, ".json"), closeLimit } = {}) {
   const selected = selectedEngines();
   // Loaded here, not at the top, so the engine selection can be tested
@@ -217,7 +218,11 @@ async function engines(file, suite, { context = PHONE, timeout = 20000, screensh
     try {
       page = await (await browser.newContext(context)).newPage();
       page.setDefaultTimeout(timeout);
+      page.on("console", (message) => {
+        if (message.text() === PLAYER_REVIVED) report.playersRevived = (report.playersRevived ?? 0) + 1;
+      });
       await suite(page, report, name, browser);
+      assert.ok(!(report.playersRevived > REVIVALS), `${name}: the test camera had to start its player again ${report.playersRevived} times`);
       assert.deepEqual(report.errors, [], `${name}: uncaught page errors`);
       watched.check(name);
       report.status = "passed";
@@ -279,27 +284,26 @@ function main(module_, run) {
 }
 
 /* A test camera is a canvas captured as a stream, and WebKit's player on Linux
-   sometimes shows the first frame of such a stream and then no more, while its
-   clock and the stream run on. On the hosted runner that befell 1 in 100
-   openings of the app's camera on a page just loaded and 1 in 10 right after a
-   close; in all of 187 such stalls another player on the same stream ran, and
-   so did the page's own once the stream was attached to it again
-   (web/TESTING.md, "The test camera"). So a test camera calls
-   window.__keepPlaying(stream) after each frame it paints, and this attaches
-   the stream again where the page's player plays it, eight more frames were
-   painted and it still shows one at most. A player that has shown a second
-   frame has never stopped, and is left alone. Each time is told to the console
-   as PLAYER_REVIVED, for the suite to count: a fault of the app's that stops
-   its player at every opening must not pass for this. Runs in the page. */
-const PLAYER_REVIVED = "test camera: the player stood at its first frame; its stream was attached again";
+   now and then shows the first frame of such a stream and no more, while its
+   clock and the stream run on (web/TESTING.md, "The test camera's stall").
+   Attaching the stream to the player again starts it. So a test camera calls
+   window.__keepPlaying(stream) after each frame it paints: where the page's
+   player plays that stream, has shown one frame at most and eight more were
+   painted since, the stream is attached again. A player that has shown a
+   second frame has never stopped and is left alone. engines() counts each time
+   in the report's `playersRevived`, and fails an engine with more than
+   REVIVALS of them: chance gives a run one or two, and a fault of the app's
+   that stops its player at every opening must not pass for chance. Runs in the
+   page, after each load: keepPlaying(page). */
+const REVIVALS = 5, PLAYER_REVIVED = "test camera: the player stood at its first frame, so its stream was attached again";
 function installKeepPlaying(revived) {
   let stream = null, painted = 0;
   window.__keepPlaying = (current) => {
-    const video = document.getElementById("video"), again = current === stream;
+    const video = document.getElementById("video"),
+      stands = !!current && current === stream && video.srcObject === current && !video.paused && video.readyState >= 2 &&
+        video.getVideoPlaybackQuality().totalVideoFrames <= 1;
     stream = current;
-    const waits = stream && video.srcObject === stream && !video.paused && video.readyState >= 2 &&
-      video.getVideoPlaybackQuality().totalVideoFrames <= 1;
-    painted = again && waits ? painted + 1 : 0;
+    painted = stands ? painted + 1 : 0;
     if (painted < 8) return;
     painted = 0;
     video.srcObject = null; video.srcObject = stream; void video.play();
@@ -335,5 +339,5 @@ function installCamera(answer) {
 }
 const stubCamera = (page, answer) => page.evaluate(installCamera, answer);
 
-module.exports = { PHONE, PLAYER_REVIVED, SMALL_PHONE, serve, baselineSite, engines, exitIfUnclosed, installKeepPlaying, keepPlaying, main, running, sleep, stubCamera,
-  selectedEngines, temporaryDirectory, watch };
+module.exports = { PHONE, PLAYER_REVIVED, REVIVALS, SMALL_PHONE, serve, baselineSite, engines, exitIfUnclosed, installKeepPlaying, keepPlaying, main,
+  running, sleep, stubCamera, selectedEngines, temporaryDirectory, watch };
