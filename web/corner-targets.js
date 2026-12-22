@@ -2,8 +2,8 @@
 // across above the diagonal from the cell's top left to its bottom right
 // corner, the run down below it. The digits stand anywhere on their side, and
 // on a photograph the cell itself can be off by a tenth, so the printed
-// diagonal is found first and each side is searched up to it. One fixed window
-// for each sum cut the second digit off even on clean drawings.
+// diagonal is found first and each side is searched up to it, where one fixed
+// window for each sum used to be.
 
 // White print stands out from its cell by this much, or it is texture.
 const PRINT = 40;
@@ -45,9 +45,9 @@ function pieces(mask, w, h) {
 // `cell`: { x, y, w, h } on the straightened grid `g` (`width` x `height`,
 // grey). Returns up to two targets { kind, x, y, w, h, glyphCount, side }: the
 // box of a sum's ink, and the side of the diagonal it was found on, from which
-// targetPixels takes it. `needLine`: only where the diagonal is printed, for a
-// grid that may be no Kakuro.
-export function cornerTargets(g, width, height, cell, { needLine = false } = {}) {
+// targetPixels takes it. `unsure`: the grid may be no Kakuro, so a cell without
+// a light diagonal has sums only if the place of one is clear of print.
+export function cornerTargets(g, width, height, cell, { unsure = false } = {}) {
   const { w: cw, h: ch } = cell, margin = 0.06, unit = Math.min(cw, ch),
     x0 = Math.max(0, Math.round(cell.x - margin * cw)), y0 = Math.max(0, Math.round(cell.y - margin * ch)),
     w = Math.min(width, Math.round(cell.x + (1 + margin) * cw)) - x0, h = Math.min(height, Math.round(cell.y + (1 + margin) * ch)) - y0;
@@ -101,7 +101,18 @@ export function cornerTargets(g, width, height, cell, { needLine = false } = {})
       band = half + 1 / unit;
     }
   }
-  if (needLine && !line) return [];
+  if (unsure && !line) {
+    // None is printed, or a dark one: the two sums stand clear of its place,
+    // which a numeral in the cell's middle, as Str8ts prints them, crosses.
+    let print = 0, all = 0;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (!inside(v[y], 0.08) || !inside(u[x], 0.08) || Math.abs(u[x] - v[y]) > 0.03) continue;
+        all++;
+        if (g[(y0 + y) * width + x0 + x] > ground + PRINT) print++;
+      }
+    if (print > 0.01 * all) return [];
+  }
 
   const targets = [], mask = new Uint8Array(w * h);
   for (const [kind, sign] of [["across", 1], ["down", -1]]) {
@@ -132,7 +143,8 @@ export function cornerTargets(g, width, height, cell, { needLine = false } = {})
       if (sign > 0 && neighbour(lightRows, rows, step, w)) top = step + 1;
       if (sign < 0 && neighbour(lightRows, rows, h - 1 - step, w)) bottom = h - 1 - step;
     }
-    // This side's own contrast: white print is grey in a photograph.
+    // This side's own contrast: white print is grey in a photograph. A single
+    // small digit covers less than a hundredth of its side.
     levels.fill(0);
     count = 0;
     for (let y = top; y < bottom; y++) {
@@ -140,7 +152,9 @@ export function cornerTargets(g, width, height, cell, { needLine = false } = {})
       for (let x = Math.max(left, spans[y][0]); x < Math.min(right, spans[y][1]); x++)
         if (inside(u[x], 0.03)) { levels[g[(y0 + y) * width + x0 + x]]++; count++; }
     }
-    const paper = percentile(levels, count, 0.5), print = percentile(levels, count, 0.985);
+    const paper = percentile(levels, count, 0.5);
+    let print = percentile(levels, count, 0.985);
+    if (print - paper < PRINT) print = percentile(levels, count, 0.996);
     if (!count || print - paper < PRINT) continue;
     const cutoff = Math.min(135, (paper + print) / 2);
     mask.fill(0);
@@ -149,10 +163,11 @@ export function cornerTargets(g, width, height, cell, { needLine = false } = {})
         if (g[(y0 + y) * width + x0 + x] > cutoff) mask[y * w + x] = 1;
     const glyphs = pieces(mask, w, h).map((p) => ({ ...p, w: p.maxx - p.minx + 1, h: p.maxy - p.miny + 1 })).filter((p) =>
       p.h >= Math.max(4, 0.1 * ch) && p.h <= 0.55 * ch && p.w <= 0.5 * cw && p.area >= Math.max(4, 0.002 * cw * ch) &&
-      // What comes in over the edge of the search is a neighbour's.
-      p.minx > 0 && p.miny > 0 && p.maxx < w - 1 && p.maxy < h - 1 &&
-      // And what is long and thin is left over from a line.
-      !(p.w < 0.05 * cw && p.h > 0.4 * ch) && !(p.w > 0.3 * cw && p.area < 0.2 * p.w * p.h));
+      // What comes in over the edge of the search is a neighbour's, also the
+      // strip that its slanted edge leaves beside the columns taken off above.
+      p.minx > left && p.miny > top && p.maxx < right - 1 && p.maxy < bottom - 1 &&
+      // And what is long and thin is left over from a line, upright or slanted.
+      !(p.w < 0.05 * cw && p.h > 0.4 * ch) && !(p.w > 0.08 * cw && p.area < 0.2 * p.w * p.h));
     if (!glyphs.length) continue;
     // The number: the tallest piece, and those beside it on the same line.
     const tallest = glyphs.reduce((a, b) => (b.h > a.h ? b : a)), number = [tallest], rest = new Set(glyphs);

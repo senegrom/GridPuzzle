@@ -37,7 +37,7 @@ async function run(t,{type,n,targeted,kind,structural,mixed}){
    ...(kind==='across'?{side:{x:cell*100,y:0,w:100,h:100,sign:1,offset:0,band:.02,paper:25,print:240,left:cell*100,right:(cell+1)*100,top:0,bottom:100}}:{})});
  const regions=[region(0),region(1)];if(mixed)regions.unshift({...region(2),kind:'value'});
  const scanner=new Scanner();scanner.geometry=async()=>({image,meta:{},mask,g,black:Array(n*n).fill(false),entries:regions,unreadCells:[],cageAreas:[]});
- const boundary=Error('OCR boundary');scanner.ocr={recognize:async()=>{throw boundary;}};
+ const boundary=Error('OCR boundary');let asked;scanner.ocr={recognize:async(sheet)=>{asked=sheet;throw boundary;}};
  // The actual production caller must opt out for Killer, not merely expose an
  // unused helper option. Count the per-clue Uint8Array ink/core allocations.
  const NativeBytes=globalThis.Uint8Array, inkSizes=[];
@@ -46,6 +46,8 @@ async function run(t,{type,n,targeted,kind,structural,mixed}){
   t.after(()=>{globalThis.Uint8Array=NativeBytes;});
  }
  await assert.rejects(scanner.readOnce(new Canvas(),[],type,n,n,()=>{},{},targeted?[0]:null,()=>{}),e=>e===boundary);
+ // Digits and a Kakuro's sums are read twice more on their own; other marks are not.
+ assert.deepEqual(asked.singles.map(s=>[s.index,s.kind]),kind==='cage'||(structural&&!mixed)?[]:(structural?[0]:regions.map((_,i)=>i).filter(i=>!targeted||regions[i].cell===0)).flatMap(i=>[[i,'binary'],[i,'gray']]));
  if(kind==='cage') {
   if(type==='kenken') assert.ok(inkSizes.length>=4,'KenKen still analyzes its operator ink');
   else assert.equal(inkSizes.length,0,'Killer allocates no operator analysis arrays');

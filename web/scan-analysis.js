@@ -588,7 +588,12 @@ export function prepareScan(image, type, rows, cols) {
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
       if (black[i] && ["auto", "kakuro", "hidato", "str8ts"].includes(type)) {
-        if (type === "auto" || type === "str8ts")
+        // A black cell with sums has no numeral of its own.
+        const targets = type === "auto" || type === "kakuro"
+          ? cornerTargets(g, w, h, { x: c * cw, y: r * ch, w: cw, h: ch }, { unsure: type === "auto" }) : [];
+        for (const target of targets)
+          sums.push({ cell: i, other: null, invert: true, text: "", confidence: 0, ...target });
+        if ((type === "auto" && !targets.length) || type === "str8ts")
           region(
             "blackvalue",
             i,
@@ -598,9 +603,6 @@ export function prepareScan(image, type, rows, cols) {
             0.68 * ch,
             true,
           );
-        if (type === "auto" || type === "kakuro")
-          for (const target of cornerTargets(g, w, h, { x: c * cw, y: r * ch, w: cw, h: ch }, { needLine: type === "auto" }))
-            sums.push({ cell: i, other: null, invert: true, text: "", confidence: 0, ...target });
       } else
         region(
           "value",

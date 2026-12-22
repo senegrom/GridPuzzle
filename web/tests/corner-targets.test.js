@@ -58,15 +58,59 @@ test("a cell that is off by a tenth keeps its sums, and nothing of its neighbour
     assert.deepEqual(find(page, 100 + dx, 100 + dy), [["across", 161, 114, 30, 21, 2], ["down", 114, 164, 33, 21, 2]], `${dx}, ${dy}`);
   }
 });
-test("where the grid may be no Kakuro, only a printed diagonal makes a sum", () => {
-  const plain = { line: false, numbers: [["8", 42, 38]] }; // a Str8ts numeral in the middle
-  assert.deepEqual(find(grid(1, 1, 25).cell(0, 0, plain), 0, 0, { needLine: true }), []);
-  assert.deepEqual(find(grid(1, 1, 25).cell(0, 0, { numbers: [["8", 66, 12]] }), 0, 0, { needLine: true }), [["across", 66, 12, 15, 21, 1]]);
+test("the slanted edge of a neighbour's paper is not taken for the number beside it", () => {
+  // One pixel over a third of the cell's height or width: a turn of two degrees.
+  for (const [dx, dy] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) {
+    const page = grid(3, 3, 235).cell(100, 100, { print: 105, numbers: [["12", 58, 14], ["28", 14, 64]] });
+    page.rect(199, 130, 1, 35, 235); page.rect(100, 135, 1, 35, 235); page.rect(130, 100, 35, 1, 235); page.rect(135, 199, 35, 1, 235);
+    assert.deepEqual(find(page, 100 + dx, 100 + dy), [["across", 161, 114, 30, 21, 2], ["down", 114, 164, 33, 21, 2]], `${dx}, ${dy}`);
+  }
+});
+test("a one-digit sum in small print is found on either side", () => {
+  for (const [kind, x, y] of [["across", 68, 14], ["down", 20, 70]]) {
+    const page = grid(1, 1, 25).cell(0, 0, { line: false });
+    for (let k = 0; k < S; k++) { page.put(k, k, 240); page.put(k + 1, k, 240); }
+    DOTS[2].forEach((dots, r) => [...dots].forEach((dot, c) => { if (dot === "#") page.rect(x + 2 * c, y + 2 * r, 2, 2, 240); }));
+    assert.deepEqual(find(page), [[kind, x, y, 10, 14, 1]]);
+  }
+});
+test("a line up to a fifth of a cell off its place is found, and what is left of it is no number", () => {
+  for (const off of [-19, -10, 10, 19]) {
+    const page = grid(1, 1, 25).cell(0, 0, { line: false, numbers: [["8", 72, 8], ["8", 12, 72]] });
+    for (let k = -30; k < 130; k += 0.5) for (let t = -1; t <= 1; t++) page.put(k + off + t, k, 240);
+    assert.deepEqual(find(page, 0, 0, { unsure: true }), [["across", 72, 8, 15, 21, 1], ["down", 12, 72, 15, 21, 1]], `${off}`);
+    for (const { side } of cornerTargets(page.g, S, S, { x: 0, y: 0, w: S, h: S })) assert.ok(Math.abs(side.offset - off / S) < 0.02, `${off}: ${side.offset}`);
+  }
+  // Pieces of a broken or doubled line: long and thin, upright or slanted.
+  const page = grid(1, 1, 25).cell(0, 0, { numbers: [["8", 72, 30]] });
+  for (let k = 0; k < 22; k++) page.put(60 + k, 6 + k, 240);
+  page.rect(94, 20, 2, 45, 240);
+  assert.deepEqual(find(page), [["across", 72, 30, 15, 21, 1]]);
+});
+test("digits of one number stand beside each other on one line", () => {
+  // Old-style numerals: the second hangs lower. A speck above and a mark far off are no part of it.
+  const page = grid(1, 1, 25).cell(0, 0, { numbers: [["8", 52, 6], ["8", 70, 14]] });
+  assert.deepEqual(find(page), [["across", 52, 6, 33, 29, 2]]);
+  page.rect(40, 70, 6, 14, 240); page.rect(8, 70, 6, 14, 240);
+  assert.deepEqual(find(page)[1], ["down", 8, 70, 6, 14, 1]);
+  const two = grid(1, 1, 25).cell(0, 0, { numbers: [["8", 14, 74]] }); two.rect(18, 52, 6, 12, 240);
+  assert.deepEqual(find(two), [["down", 14, 74, 15, 21, 1]]);
+});
+test("where the grid may be no Kakuro, a numeral in the cell's middle is no sum", () => {
+  const plain = { line: false, numbers: [["8", 42, 38]] }; // as Str8ts prints them
+  assert.deepEqual(find(grid(1, 1, 25).cell(0, 0, plain), 0, 0, { unsure: true }), []);
+  assert.deepEqual(find(grid(1, 1, 25).cell(0, 0, { numbers: [["8", 66, 12]] }), 0, 0, { unsure: true }), [["across", 66, 12, 15, 21, 1]]);
+  // Kakuros without a light diagonal: none, or a dark one.
+  for (const dark of [false, true]) {
+    const page = grid(1, 1, 40).cell(0, 0, { ground: 40, line: false, numbers: [["12", 58, 14], ["28", 14, 64]] });
+    if (dark) for (let k = 0; k < S; k++) { page.put(k, k, 5); page.put(k + 1, k, 5); }
+    assert.deepEqual(find(page, 0, 0, { unsure: true }), [["across", 61, 14, 30, 21, 2], ["down", 14, 64, 33, 21, 2]]);
+  }
   // A numeral with a slanted stroke of its own, which does not run through the cell.
   const slanted = grid(1, 1, 25).cell(0, 0, { line: false });
   for (let k = 36; k < 64; k += 0.5) for (let across = -2; across <= 2; across++) slanted.put(k + across, k, 240);
   slanted.rect(58, 36, 8, 14, 240);
-  assert.deepEqual(find(slanted, 0, 0, { needLine: true }), []);
+  assert.deepEqual(find(slanted, 0, 0, { unsure: true }), []);
 });
 test("the OCR gets the number alone, dark on white, however close the line and the other sum are", () => {
   const page = grid(3, 3, 25).cell(S, S, { print: 120, numbers: [["8", 46, 20], ["8", 36, 56]] });
@@ -95,12 +139,13 @@ function image(page) {
 test("a scan of a Kakuro board has one region for each printed sum", () => {
   const page = grid(3, 3, 240).cell(0, 0, { line: false }).cell(100, 0, { numbers: [["12", 14, 64]] }).cell(200, 0, { numbers: [["8", 18, 64]] })
     .cell(0, 100, { numbers: [["11", 56, 14]] }).cell(0, 200, { numbers: [["2", 66, 14]] });
+  page.rect(245, 230, 10, 40, 20); // and a digit in the last, white cell
   for (const type of ["kakuro", "auto"]) {
     const { entries, black } = prepareScan(image(page), type, 3, 3), sums = entries.filter((e) => ["across", "down"].includes(e.kind));
     assert.deepEqual(black.flatMap((is, i) => (is ? [i] : [])), [0, 1, 2, 3, 6]);
     assert.deepEqual(sums.map((e) => [e.kind, e.cell, e.glyphCount]), [["down", 1, 2], ["down", 2, 1], ["across", 3, 2], ["across", 6, 1]], type);
     assert.ok(sums.every((e) => e.invert && e.text === "" && e.side));
-    assert.deepEqual(entries.slice(-sums.length), sums, "after the other regions, whose places in the atlas they do not change");
+    assert.deepEqual(entries.map((e) => e.kind), ["value", ...sums.map((e) => e.kind)], "after the other regions, whose places in the atlas they do not change");
   }
   assert.ok(!prepareScan(image(page), "hidato", 3, 3).entries.some((e) => ["across", "down"].includes(e.kind)));
   // A Str8ts page's numbered black cells have no sums, whichever family it is taken for.
@@ -108,6 +153,8 @@ test("a scan of a Kakuro board has one region for each printed sum", () => {
   for (const [x, y] of [[0, 0], [200, 100], [100, 200]]) numbered.cell(x, y, { line: false, numbers: [["8", 42, 38]] });
   const { entries } = prepareScan(image(numbered), "auto", 3, 3);
   assert.deepEqual(entries.filter((e) => e.invert).map((e) => [e.kind, e.cell]), [["blackvalue", 0], ["blackvalue", 5], ["blackvalue", 7]]);
+  // Nor has a black cell with sums a numeral, which would make a small Kakuro a Str8ts.
+  assert.ok(!prepareScan(image(page), "auto", 3, 3).entries.some((e) => e.kind === "blackvalue"));
 });
 test("a sum gets the two single readings that a digit gets, the grey one of its own crop", (t) => {
   const kept = [globalThis.document, globalThis.ImageData], drawn = [];

@@ -343,48 +343,58 @@ taken; that is for the owner to decide.
 
 A Kakuro's black cell prints up to two sums, the run across above a diagonal
 line and the run down below it. Until December 2026 each had one fixed window
-in the cell and one reading, the atlas's. That failed in three ways:
+in the cell and one reading, the atlas's, and 3,378 of 5,544 clues of the
+corpus read right (a clue is a black cell with all its sums). Three things
+failed:
 
-- The windows cut the second digit off some two-digit sums on 17 of 35 clean
-  drawings, 262 of 1,661 of them, and more on photographs, whose cells can be
-  off by a tenth.
-- White print had to be lighter than a fixed 135. On the photo renders, where
-  it is grey, 1,029 of 2,103 sums had no region, and five pages none at all, so
+- **One reading.** The atlas pass also knows signs and letters, and a digit in
+  a white cell is read twice more on its own. On eight clean drawings with 676
+  sums master read 526 right, the new regions alone 527, and with the two
+  single readings 671.
+- **A fixed level for white print**, over 135. On the photo variants, where it
+  is grey, 1,029 of 2,103 sums had no region, and five pages none at all, so
   that their Read failed ("No printed clues found").
-- No acceptance suite read a Kakuro, so nothing said so.
+- **Fixed windows.** On the photo variants a cell can be off by a tenth, and
+  its numbers stand partly outside them. On clean drawings 262 of 1,661
+  two-digit sums reached a window's edge.
+
+No acceptance suite read a Kakuro, so nothing said so.
 
 `corner-targets.js` finds the printed diagonal first, up to a fifth of a cell
-off the cell's own, and searches each side up to it for pieces of print by that
-side's own contrast. What comes in over the edge of the search is a
-neighbour's. The number is the tallest piece and those beside it on its line.
-The OCR gets it alone, black on white, and like a digit it gets two single
-readings besides the atlas's, and the three vote. With the type left to
-Automatic only a cell with a printed diagonal has sums, light over most of its
-length, so a Str8ts numeral with a slanted stroke is not taken for one. Sums
-stand last in the atlas: a stray one moves no other region, and an atlas reading
-depends on its neighbours.
+off the cell's own and light over most of its length, and searches each side up
+to it for pieces of print by that side's own contrast. What comes in over the
+edge of the search is a neighbour's. The number is the tallest piece and those
+beside it on its line. The OCR gets it alone, black on white, and like a digit
+it gets two single readings besides the atlas's, and the three vote. With the
+type left to Automatic a cell without a light diagonal has sums only if the
+diagonal's place is clear of print, so that a Str8ts numeral, which stands
+there, is not taken for one; and a black cell with sums is not asked for a
+numeral. Sums stand last in the atlas: a stray one moves no other region, and
+an atlas reading depends on its neighbours.
 
-Measured on janko-kakuro (Chromium, 2026-12-22; a clue is a black cell with all
-its sums right; the pages that failed count here):
+On the 103 pages of janko-kakuro that are found at their size, all 6,605 sums
+have a region, and five regions stand where none is printed. Read (Chromium,
+2026-12-22; the pages that failed count):
 
 | variant | clues right, before | now | perfect pages | failed to read |
 |---|---:|---:|---:|---:|
 | clean | 1,460 / 1,848 | 1,788 | 9 → 30 | 0 |
-| print | 1,420 / 1,848 | 1,771 | 9 → 28 | 0 |
-| photo | 498 / 1,848 | 1,365 | 1 → 1 | 5 → 0 |
+| print | 1,420 / 1,848 | 1,775 | 9 → 30 | 0 |
+| photo | 498 / 1,848 | 1,498 | 1 → 14 | 5 → 0 |
 
-The regions were counted on 47 of the pages: 3,025 of 3,025 sums have one, and
-there are 8 where no sum is printed. One page reads fewer clues,
-0506-photo with 45 of its 49, which it read all before. What is left on clean
-drawings is almost only 0506, on which another grid is found (5 x 11 for
-12 x 12), and 0152, found a column short. On the photo renders 263 clues are
-misread, often a blurred 9 as 0 or a 1 lost beside another digit. As before,
-every black cell stays highlighted for review, so nothing wrong is unflagged.
+The photo variant is simulated (`corpus/SOURCES.md`): there are no public
+photographs of Kakuros, so how well a real one reads is not known. On it 196
+clues are misread and 154 missed, on clean drawings 60 are left, 53 of them on
+two pages whose grid is found at another size: 0506 (5 x 11 for 12 x 12) and
+0152 (a column short). No page reads fewer clues than before. As before, every
+black cell stays highlighted for review, so nothing wrong is unflagged.
 
-The two extra readings cost time: 3.8 s for a page at the median against 2.3 s
-on the same busy computer. `web/tests/corner-targets.test.js` covers the finder
-and the crops, and `scripts/ocr_quality_regressions.cjs` reads a board of 22
-sums in two fonts, clean and as small and grey as on a photograph.
+The two single readings cost time: 114 OCR calls in place of one on a page with
+the median of 56 sums, 273 on the largest. Read in turn on four pages, master
+took 0.5 to 1.1 s and this 0.9 to 2.6 s. `web/tests/corner-targets.test.js`
+covers the finder and the crops, and `scripts/ocr_quality_regressions.cjs`
+reads a board of 22 sums in two fonts, clean and small and grey, where master
+read 9 and 10 of the 22.
 
 ## Unread Futoshiki signs
 
@@ -701,7 +711,7 @@ diagonal ("Kakuro sums"), and the table has that row.
 | futoshiki/janko-futoshiki | 120 | 1,988 / 1,989 | 0 | 119 | 120 | 0 |  |
 | futoshiki/newspaper-photo | 1 | 4 / 15 | 0 | 0 | 0 | 1 |  |
 | hidato/janko-hidato | 120 | 3,115 / 3,162 | 0 | 107 | 120 | 1 |  |
-| kakuro/janko-kakuro | 111 | 4,924 / 5,544 | 0 | 59 | 106 | 8 |  |
+| kakuro/janko-kakuro | 111 | 5,061 / 5,544 | 0 | 74 | 111 | 8 |  |
 | kenken/janko-kenken | 120 | 1,571 / 2,508 | 0 | 1 | 120 | 0 |  |
 | kenken/janko-kenken-thick | 120 | 1,968 / 2,508 | 0 | 7 | 120 | 0 |  |
 | kenken/janko-killersudoku | 120 | 1,572 / 2,139 | 0 | 21 | 120 | 0 |  |
@@ -721,10 +731,10 @@ diagonal ("Kakuro sums"), and the table has that row.
 | sudoku/wichtounet-originals | 46 | 1,289 / 1,328 | 0 | 35 | 45 | 1 |  |
 | sudoku/wichtounet-solved | 200 | 9,125 / 16,200 | 74 | 0 | 155 | 48 |  |
 | sudoku/wichtounet-solved-extra | 5 | 253 / 361 | 2 | 0 | 4 | 1 |  |
-| all | 3,978 | 121,328 / 149,901 | 214 | 1,643 | 3,582 | 455 |  |
+| all | 3,978 | 121,465 / 149,901 | 214 | 1,658 | 3,587 | 455 |  |
 
-Before the Kakuro row's change five photo renders of that set failed, reading
-no clues at all.
+Before the Kakuro row's change five pages of that set's photo variant failed,
+reading no clues at all.
 `scoreVersion: 6` re-scores the four cage rows and Futoshiki's, with readings
 before and after the change to cage heads' value regions (2026-10-19/20):
 "Digits on cage boards". Scored that way, master's four cage rows held 210, 148, 2 and 3
