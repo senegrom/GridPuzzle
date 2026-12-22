@@ -1213,7 +1213,7 @@ function shrunk({ width, height, data }, scale) {
 // mostly dark frame (a screen with a light-on-dark theme, whose light lines
 // are not ink), from the inverted frame; failing both, as a lattice of dots;
 // and in a still photograph, last, from smaller copies. Most photographs of paper
-// without a grid are blurred or faint: their lines are wide and hardly darker
+// that these help are blurred or faint: their lines are wide and hardly darker
 // than the 25 x 25 pixels that the ink mask compares each pixel with. On a
 // smaller copy those take in up to three times as much of the page across, and
 // each is the mean of several, with less noise. A page that bends gains too: its

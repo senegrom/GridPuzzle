@@ -1924,7 +1924,8 @@ detector alone over every corpus image with corner ground truth, at the live
 camera's and the photo flow's sizes (640 and 1600 pixels), both through the
 still photograph's path (`findGrid`'s default), and prints per set how many
 grids were found with the right size and corners within 3% of the diagonal,
-how many quads the line stage rejected, and the time per frame
+how many were proposed from a smaller copy and how many of those as well, how
+many quads the line stage rejected, and the time per frame
 (`--engine webkit` switches browser). `--live` adds the live camera's own detection:
 `findGrid(image, { thorough: false })` on the same 640-pixel drawing, the
 size and path `web/live-camera.js` detects a frame with, as a third
@@ -2148,7 +2149,7 @@ own on real browsers, interrupted during a read and with a second signal in its
 clean-up, and `corpus-command.test.js` and `tests/test_corpus_benchmark_cli.py`
 run the commands on a stand-in.
 
-The detection benchmark writes a `formatVersion` 1 object rather than a bare
+The detection benchmark writes a `formatVersion` 2 object rather than a bare
 array: per-image measurements sit in `results` (`at640` and `at1600`), with a
 per-set, per-scale `summary`. With `--live` each result also has `live`, the
 summary has one more row per set, which says `thorough: false`, and the
