@@ -278,6 +278,36 @@ function main(module_, run) {
     run().catch((error) => { console.error(error); process.exitCode = 1; }).finally(() => exitIfUnclosed(module_));
 }
 
+/* A test camera is a canvas captured as a stream, and WebKit's player on Linux
+   sometimes shows the first frame of such a stream and then no more, while its
+   clock and the stream run on. On the hosted runner that befell 1 in 100
+   openings of the app's camera on a page just loaded and 1 in 10 right after a
+   close; in all of 187 such stalls another player on the same stream ran, and
+   so did the page's own once the stream was attached to it again
+   (web/TESTING.md, "The test camera"). So a test camera calls
+   window.__keepPlaying(stream) after each frame it paints, and this attaches
+   the stream again where the page's player plays it, eight more frames were
+   painted and it still shows one at most. A player that has shown a second
+   frame has never stopped, and is left alone. Each time is told to the console
+   as PLAYER_REVIVED, for the suite to count: a fault of the app's that stops
+   its player at every opening must not pass for this. Runs in the page. */
+const PLAYER_REVIVED = "test camera: the player stood at its first frame; its stream was attached again";
+function installKeepPlaying(revived) {
+  let stream = null, painted = 0;
+  window.__keepPlaying = (current) => {
+    const video = document.getElementById("video"), again = current === stream;
+    stream = current;
+    const waits = stream && video.srcObject === stream && !video.paused && video.readyState >= 2 &&
+      video.getVideoPlaybackQuality().totalVideoFrames <= 1;
+    painted = again && waits ? painted + 1 : 0;
+    if (painted < 8) return;
+    painted = 0;
+    video.srcObject = null; video.srcObject = stream; void video.play();
+    console.info(revived);
+  };
+}
+const keepPlaying = (page) => page.evaluate(installKeepPlaying, PLAYER_REVIVED);
+
 /* The camera the page's getUserMedia hands out, so a suite can test the app's
    camera wiring without CI camera hardware. Runs in the page. It creates
    navigator.mediaDevices where the browser has none (WebKit on Windows).
@@ -305,4 +335,5 @@ function installCamera(answer) {
 }
 const stubCamera = (page, answer) => page.evaluate(installCamera, answer);
 
-module.exports = { PHONE, SMALL_PHONE, serve, baselineSite, engines, exitIfUnclosed, main, running, sleep, stubCamera, selectedEngines, temporaryDirectory, watch };
+module.exports = { PHONE, PLAYER_REVIVED, SMALL_PHONE, serve, baselineSite, engines, exitIfUnclosed, installKeepPlaying, keepPlaying, main, running, sleep, stubCamera,
+  selectedEngines, temporaryDirectory, watch };

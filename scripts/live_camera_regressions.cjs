@@ -1,10 +1,11 @@
 /* Real canvas-backed MediaStream, production camera/OCR/solver and IndexedDB.
    No physical camera is required. Additional failure cases control OCR replies. */
 const assert = require("node:assert/strict");
-const { serve, engines, main, sleep } = require("./harness.cjs");
+const { PLAYER_REVIVED, serve, engines, keepPlaying, main, sleep } = require("./harness.cjs");
 const { READ_LIMIT, readWithin } = require("./watch.cjs");
 
 async function fixture(page) {
+  await keepPlaying(page);
   await page.evaluate(() => {
     const paper = document.createElement("canvas"); paper.width = paper.height = 700;
     window.livePaper = paper;
@@ -36,6 +37,7 @@ async function fixture(page) {
     window.livePaintTimer = setInterval(() => {
       paint();
       window.liveTestStream?.getVideoTracks().forEach(track => track.requestFrame?.());
+      __keepPlaying(window.liveTestStream);
     }, 80);
     const devices = navigator.mediaDevices;
     window.liveGetUserMediaCalls = 0;
@@ -1045,6 +1047,6 @@ async function run() {
     });
   } finally{server.close();}
 }
-module.exports = { run, readAfterFailure, stepThenPutBack, layersAtEachScreen, narrowScreen, captureWithoutAutoSolve, readsOnlyInPlay,
+module.exports = { fixture, idlePage, startLive, run, readAfterFailure, stepThenPutBack, layersAtEachScreen, narrowScreen, captureWithoutAutoSolve, readsOnlyInPlay,
   pageLyingSideways, openedAgain, watchOpening, closeOnceNamed, CAMERA_START_HELP, CAMERA_PREVIEW_NAME, AIMING_LINE };
 main(module,run);
