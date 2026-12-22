@@ -928,7 +928,7 @@ module.exports = { webkit: { async launch() {
   const pipes = setInterval(() => {}, 1000);
   return { contexts: () => [], on() {}, isConnected: () => true, version: () => "1.0", close: async () => { clearInterval(pipes); },
     newContext: async () => {
-      const context = { newPage: async () => ({ context: () => context, setDefaultTimeout() {}, goto: async () => {},
+      const context = { newPage: async () => ({ context: () => context, on() {}, setDefaultTimeout() {}, goto: async () => {},
           screenshot: async ({ path }) => fs.writeFileSync(path, "") }),
         close: async () => {
           console.log("the suite closes its context");
