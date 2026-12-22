@@ -13,9 +13,9 @@ function mean(grayImage, w, h, x, y, rw, rh) {
     }
   return sum / Math.max(1, n);
 }
-// A cell's ground: the level that half of its pixels are at or under, whatever
-// is printed on it.
-function median(grayImage, w, h, x, y, rw, rh) {
+// The level that `share` of an area's pixels are at or under. Half: a cell's
+// ground, whatever is printed on it.
+function quantile(grayImage, w, h, x, y, rw, rh, share) {
   const levels = new Uint32Array(256);
   let n = 0,
     level = 0;
@@ -24,7 +24,7 @@ function median(grayImage, w, h, x, y, rw, rh) {
       levels[grayImage[yy * w + xx]]++;
       n++;
     }
-  for (let seen = levels[0]; seen * 2 < n; ) seen += levels[++level];
+  for (let seen = levels[0]; seen < share * n; ) seen += levels[++level];
   return level;
 }
 
@@ -33,8 +33,12 @@ function median(grayImage, w, h, x, y, rw, rh) {
 // them. Newspaper Sudoku shading is halftone grey and must not become a black
 // structural cell merely because the lower corner of the photograph is in
 // shadow: with the type left to Automatic, one black cell makes the page a
-// Hidato (model.js classify).
-export function detectBlackCells(g, w, h, rows, cols) {
+// Hidato (model.js classify). `strict` is for such a page: paper in a hard
+// shadow, whose edge runs across the grid, is as dark beside its neighbours as
+// a black cell, but the lines printed around it are darker still, and around a
+// black cell nothing is. Where the user has chosen a family with black cells
+// that is not asked, since it costs grey cells between black lines.
+export function detectBlackCells(g, w, h, rows, cols, strict = false) {
   const cw = w / cols,
     ch = h / rows,
     means = [],
@@ -47,7 +51,7 @@ export function detectBlackCells(g, w, h, rows, cols) {
   ];
   for (let i = 0; i < rows * cols; i++) {
     means.push(mean(g, w, h, ...interior(i)));
-    grounds.push(median(g, w, h, ...interior(i)));
+    grounds.push(quantile(g, w, h, ...interior(i), 0.5));
   }
   const sorted = [...means].sort((a, b) => a - b),
     brightReference = sorted[Math.floor((sorted.length - 1) * 0.8)] || 255,
@@ -57,8 +61,12 @@ export function detectBlackCells(g, w, h, rows, cols) {
   // A digit can pull shaded paper's mean below the cutoff even though most
   // pixels are above it, especially after low-contrast normalization.
   for (let i = 0; i < g.length; i++) dark[i] = g[i] < meanCutoff ? 1 : 0;
-  const dim = means.map((value, i) =>
-      value < meanCutoff && fraction(dark, w, h, ...interior(i)) > 0.65,
+  // Measured on 844 pages: the darkest twentieth or so of a cell with its lines
+  // lies 26 levels or more under shadowed paper, 18 at most under a drawn black
+  // cell and 12 under those of a photographed Str8ts.
+  const outlined = (i) => grounds[i] - quantile(g, w, h, (i % cols - 0.05) * cw, (Math.floor(i / cols) - 0.05) * ch, 1.1 * cw, 1.1 * ch, 0.04) >= 20,
+    dim = means.map((value, i) =>
+      value < meanCutoff && fraction(dark, w, h, ...interior(i)) > 0.65 && !(strict && outlined(i)),
     ),
     // The cells within `reach` rows and columns of a cell, itself included.
     around = (i, reach) => {
@@ -69,14 +77,15 @@ export function detectBlackCells(g, w, h, rows, cols) {
       return cells;
     },
     // Those two cutoffs follow the page, so paper in a deep shadow passes them
-    // too. It is not much darker than the paper beside it, as a black cell is:
-    // on 193 newspaper photographs it had 0.48 or more of the lightest ground
-    // within two rows and columns, but for one page (0.33), where 2,520 black
-    // cells of rendered pages and photographs of them had 0.14 at most. The
-    // limit leaves room for print that is grey.
+    // too. Where the shadow falls off softly it is not much darker than the
+    // paper beside it, as a black cell is: on 193 newspaper photographs it had
+    // 0.48 or more of the lightest ground within two rows and columns, but for
+    // one page (0.33), where 2,520 drawn black cells had 0.14 at most and the 22
+    // of a photographed Str8ts 0.28. The limit leaves room for grey print.
     black = dim.map((is, i) => is && grounds[i] < 0.45 * Math.max(...around(i, 2).map((j) => grounds[j])));
-  // Inside a block of black cells no lighter one is near: they are what the
-  // black cells beside them are, as long as they are as dark.
+  // Inside a block of black cells no lighter one is near: they are what a black
+  // cell beside them is, if they are about as dark (up to one and a half times
+  // and five levels).
   for (const next = black.flatMap((is, i) => (is ? [i] : [])); next.length; ) {
     const i = next.pop();
     for (const j of around(i, 1))
@@ -460,7 +469,7 @@ export function prepareScan(image, type, rows, cols) {
     g = contrast.gray,
     mask = thresholdGray(g, w, h),
     cellBounds = refineCellBounds(g, w, h, rows, cols),
-    black = detectBlackCells(g, w, h, rows, cols),
+    black = detectBlackCells(g, w, h, rows, cols, type === "auto"),
     anyBlack = black.some(Boolean),
     entries = [], unreadCells = [],
     // A dim photograph's paper sits well under the 150 that bright paper

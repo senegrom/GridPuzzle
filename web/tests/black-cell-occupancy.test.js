@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { detectBlackCells, normalizeScanContrast } from "../scan-analysis.js";
+import { detectBlackCells, normalizeScanContrast, prepareScan } from "../scan-analysis.js";
 
 function shadedBoard(fade = 1) {
   const width = 300, height = 300, gray = new Uint8Array(width * height).fill(200);
@@ -32,14 +32,17 @@ for (const fade of [1, 0.65, 0.35]) {
 }
 
 // A 9 x 9 page of 50 px cells between black lines, each cell's ground given.
-function page(levels, { numeral = null } = {}) {
+function drawn(levels, numeral = null) {
   const size = 450, gray = new Uint8Array(size * size).fill(20);
   levels.forEach((level, i) => {
     const x0 = (i % 9) * 50 + 2, y0 = Math.floor(i / 9) * 50 + 2;
     for (let y = y0; y < y0 + 46; y++) for (let x = x0; x < x0 + 46; x++) gray[y * size + x] = level;
     if (numeral?.[i] !== undefined) for (let y = y0 + 10; y < y0 + 36; y++) for (let x = x0 + 19; x < x0 + 27; x++) gray[y * size + x] = numeral[i];
   });
-  return detectBlackCells(gray, size, size, 9, 9).flatMap((is, i) => (is ? [i] : []));
+  return gray;
+}
+function page(levels, { numeral = null, strict = false } = {}) {
+  return detectBlackCells(drawn(levels, numeral), 450, 450, 9, 9, strict).flatMap((is, i) => (is ? [i] : []));
 }
 const paper = () => Array(81).fill(210);
 
@@ -63,11 +66,36 @@ test("black cells on such a page are found, in the shadow and out of it, and gre
   levels[37] = 88;
   assert.deepEqual(page(levels, { numeral: { 40: 200, 70: 150 } }), [4, 10, 37, 40, 70]);
 });
+test("where the family is not known, paper in a hard shadow is no black cell: its lines are darker still", () => {
+  // The phone's own shadow over two columns and the last row, its edge along the lines.
+  const levels = paper();
+  for (let i = 0; i < 81; i++) if (i % 9 > 6 || i > 71) levels[i] = 62;
+  assert.equal(page(levels).length, 25, "for a chosen family with black cells they stay in question");
+  assert.deepEqual(page(levels, { strict: true }), []);
+  assert.deepEqual(page(levels, { strict: true, numeral: { 80: 15, 8: 10, 44: 20 } }), []);
+  // Black cells, in that shadow and out of it, have no darker line around them.
+  for (const i of [10, 40]) levels[i] = 34;
+  levels[80] = levels[79] = 26;
+  assert.deepEqual(page(levels, { strict: true, numeral: { 40: 200, 80: 70 } }), [10, 40, 79, 80]);
+  // Automatic is the page whose family is not known; its clues in the shadow are read as any other's.
+  const numeral = { 80: 210, 8: 10, 44: 15 }, gray = drawn(levels, numeral), data = new Uint8ClampedArray(gray.length * 4);
+  gray.forEach((level, i) => data.set([level, level, level, 255], 4 * i));
+  const scan = (type) => prepareScan({ width: 450, height: 450, data }, type, 9, 9), black = (type) => scan(type).black.flatMap((is, i) => (is ? [i] : []));
+  assert.deepEqual(black("auto"), [10, 40, 79, 80]); assert.ok(black("hidato").length > 20);
+  assert.deepEqual([8, 44].map((cell) => scan("auto").entries.some((e) => e.kind === "value" && e.cell === cell)), [true, true]);
+  // The price: grey cells between black lines count for a chosen family alone.
+  const grey = paper(); grey[40] = 80;
+  assert.deepEqual(page(grey), [40]); assert.deepEqual(page(grey, { strict: true }), []);
+});
 test("a block of black cells is black to its innermost one", () => {
   const levels = paper(), block = [];
   for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) { levels[r * 9 + c] = 25 + 2 * c; block.push(r * 9 + c); }
   assert.deepEqual(page(levels), block);
-  // It vouches for cells as dark as it is, not for shadowed paper beside it.
+  // It vouches for cells up to one and a half times and five levels lighter.
+  const inner = (block, at) => { const board = paper(); for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) board[r * 9 + c] = block; board[20] = at; return page(board).includes(20); };
+  assert.equal(inner(40, 65), true); assert.equal(inner(40, 66), false);
+  assert.equal(inner(4, 11), true); assert.equal(inner(4, 12), false);
+  // And not for shadowed paper beside it.
   for (const i of [45, 46, 47]) levels[i] = 95;
   assert.deepEqual(page(levels), block);
 });

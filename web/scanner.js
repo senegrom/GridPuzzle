@@ -275,9 +275,7 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
   const labels = entries.filter(
     (e) => e.kind === "label" && /^\d{1,12}[+\-xX*\/÷×=]?$/.test(e.text),
   );
-  const signs = entries.filter(
-    (e) => ["hsign", "vsign"].includes(e.kind) && /^[<>^vV]$/.test(e.text),
-  );
+  const signMarks = entries.filter((e) => ["hsign", "vsign"].includes(e.kind));
   const triangles = entries.filter(
     (e) => ["across", "down"].includes(e.kind) && /^\d{1,2}$/.test(e.text),
   );
@@ -285,7 +283,9 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
     rows,
     cols,
     values,
-    signs: signs.length,
+    // By their shape: on 14 photographed Futoshiki pages the OCR read 7 of 111.
+    signs: signMarks.filter((e) => e.chevron).length,
+    signMarks: signMarks.length,
     labels: labels.length,
     operators: labels.filter((e) => /[+\-xX*\/÷×=]/.test(e.text)).length,
     black: black.filter(Boolean).length,

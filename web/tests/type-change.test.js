@@ -115,7 +115,11 @@ test("a board with black cells says why it cannot become a family without them, 
   p.cells[72] = p.cells[80] = "#"; p.cells[0] = 5;
   const before = structuredClone(p);
   assert.throws(() => changePuzzleType(p, "sudoku"), {
-    message: "Sudoku has no black cells, and this board has 2 (the first in row 9, column 1). For a photograph, tap Read puzzle again with Sudoku chosen; otherwise clear them first." });
+    message: "Sudoku has no black cells, and this board has 2 (the first in row 9, column 1). Adjust scan → Read puzzle reads a photograph again as Sudoku; otherwise clear them first." });
   assert.deepEqual(p, before);
+  // A grid the family cannot take is the first thing to say; a path or a loop can be any size.
+  const long = makePuzzle("hidato", 10, 8); long.cells[19] = "#";
+  assert.throws(() => changePuzzleType(long, "sudoku"), { message: "This type needs a square grid." });
+  assert.throws(() => changePuzzleType(long, "slitherlink"), /^Error: Slitherlink has no black cells, and this board has 1 \(the first in row 3, column 4\)\./);
   for (const type of ["kakuro", "str8ts"]) assert.doesNotThrow(() => changePuzzleType(p, type));
 });
