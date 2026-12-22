@@ -44,6 +44,15 @@ async function digest(response,signal){
   signal?.throwIfAborted();
   return [...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,"0")).join("");
 }
+// Without a connection a request fails, or the file it brings breaks off, with
+// the browser's own words ("Load failed" in Safari): say what to do instead.
+async function online(path,signal,load){
+  try{return await load();}
+  catch(error){
+    signal?.throwIfAborted();
+    throw error?.name==="TypeError"?diagnostic(`Could not download ${path}. Stay online and retry.`):error;
+  }
+}
 async function matchesAsset(response,asset,signal){return !!response?.ok&&(await digest(response,signal))===asset.sha256;}
 async function contentCache(){return caches.open(CONTENT);}
 function injectedCache(value){return !!value&&typeof value.match==="function"&&typeof value.put==="function";}
@@ -54,9 +63,9 @@ async function manifest({network=false,signal}={}){
   if(!response&&network){
     // Browsers may evict this cache under storage pressure. Restore the list
     // for this exact build rather than failing every request until a reinstall.
-    response=await fetch(new Request(key,{cache:"reload",signal}));
+    response=await online("the app's file list",signal,()=>fetch(new Request(key,{cache:"reload",signal})));
     if(!response.ok)throw diagnostic("Could not load the offline manifest.");
-    const assets=validateManifest(await response.clone().json());
+    const assets=validateManifest(await online("the app's file list",signal,()=>response.clone().json()));
     signal?.throwIfAborted();
     try{await cache.put(key,response.clone());}catch{}
     return assets;
@@ -77,12 +86,14 @@ async function verifiedAsset(cacheOrAsset,assetOrOptions={},maybeOptions={}){
   if(response&&verifyStored&&!trustStored&&!(await matchesAsset(response,asset,signal))){signal?.throwIfAborted();await cache.delete(key);signal?.throwIfAborted();response=null;}
   if(response)return response;
   if(!network)return null;
-  // Without a connection fetch itself fails, with the browser's own words ("Load failed").
-  try{response=await fetch(new Request(url(asset.path),{cache:"reload",signal}));}
-  catch{signal?.throwIfAborted();throw diagnostic(`Could not download ${asset.path}. Stay online and retry.`);}
-  signal?.throwIfAborted();
+  let same=false;
+  await online(asset.path,signal,async()=>{
+    response=await fetch(new Request(url(asset.path),{cache:"reload",signal}));
+    signal?.throwIfAborted();
+    same=await matchesAsset(response,asset,signal);
+  });
   if(response.ok){
-    if(!(await matchesAsset(response,asset,signal)))throw diagnostic(`Asset changed during download: ${asset.path}. Update the app and retry.`);
+    if(!same)throw diagnostic(`Asset changed during download: ${asset.path}. Update the app and retry.`);
   }else{
     const gone=response.status===404;
     response=await relocated(asset,signal);
@@ -175,9 +186,9 @@ async function relocated(asset,signal){
     for(const other of assets){
       if(other.sha256!==asset.sha256||tried.has(other.path))continue;
       tried.add(other.path);
-      const response=await fetch(new Request(url(other.path),{cache:"reload",signal}));
+      const response=await online(asset.path,signal,()=>fetch(new Request(url(other.path),{cache:"reload",signal})));
       signal?.throwIfAborted();
-      if(await matchesAsset(response,asset,signal))return response;
+      if(await online(asset.path,signal,()=>matchesAsset(response,asset,signal)))return response;
     }
     return null;
   };

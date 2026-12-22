@@ -34,7 +34,9 @@ export function createTaskController({ $, scanner, status, onStop,
     $("status").setAttribute("aria-busy", "false");
   };
   const stop = (message = null) => {
-    const line = busy ? $("status-text").textContent : null;
+    // The line on screen: its words, and the text node each status makes anew.
+    const line = () => [$("status-text").textContent, $("status-text").firstChild],
+      shown = busy ? line() : null;
     id++;
     scanner.cancel();
     onStop(busy);
@@ -45,8 +47,8 @@ export function createTaskController({ $, scanner, status, onStop,
     // flow it stopped, which may answer a few microtasks later (photo-flow.js).
     // Where neither has replaced it by then, it is the stopped task's own, over
     // "… seconds elapsed · Stop cancels this task.", and no longer true.
-    else if (line !== null) setTimeout(() => {
-      if (!busy && $("status-text").textContent === line) status("Stopped.", UNFINISHED, "warning");
+    else if (shown) setTimeout(() => {
+      if (!busy && line().every((part, i) => part === shown[i])) status("Stopped.", UNFINISHED, "warning");
     }, 0);
   };
   return {

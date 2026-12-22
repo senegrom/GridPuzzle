@@ -91,11 +91,13 @@ const storage = {
       // autosave is broken: say so once, after the current action's status.
       if (storageWarned) return;
       storageWarned = true;
-      queueMicrotask(() => status(
+      // (After a timer of its own: a task that this action stops says
+      // "Stopped." after one, unless another line has come.)
+      setTimeout(() => status(
         "Your puzzle is not being saved in this browser.",
         "Private browsing or full storage blocks autosave. Export a session backup to keep your progress and review warnings.",
         "warning",
-      ));
+      ), 0);
     }
   },
 };
