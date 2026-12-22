@@ -12,7 +12,8 @@ worker on a copy of the frame no larger than 640 pixels (the live camera) or
    grid's diagonal in the great majority.
 2. **Lines.** The quad is warped to 540 × 540 and the grid lines are read
    from the warp; the line count gives rows and columns and decides the
-   confidence (0.94 with a lattice, 0.45 without, which the callers reject).
+   confidence (0.94 with a lattice, 0.45 without, which the callers reject, and
+   0.7 where only a smaller copy shows one: "Smaller copies").
    The photo flow asks for manual corners at 0.8 or below, and a Read on
    those corners before any handle is moved puts every cell under review
    (`web/photo-flow.js`), since the crop may hold wrong, invented or missing
@@ -215,13 +216,15 @@ since a page on a dark table makes the page's edge the largest component.
 
 ### Smaller copies
 
-A page that bends in the hand bends its lines. The lattice is read from a warp
-of one size, 540 pixels, and there a line that bows by a quarter of a cell puts
-its ink into so many columns that no line stands out: most such photographs show
-nine rows and no column at all. On a smaller copy the line is thicker for its
-bend, and its ink falls into one place again. So a still photograph in which
-nothing above found a grid is looked at again at half, 0.35 and three quarters
-of its size (`shrunk`; every pixel is the mean of those that fall on it).
+Most photographs of paper in which nothing above finds a grid are blurred or
+faint. The ink mask compares every pixel with the mean of the 25 x 25 around it,
+and a line that is many pixels wide and hardly darker than the paper does not
+pass, or only along one axis. On a smaller copy the same window takes in up to
+three times as much of the page across, and every pixel is the mean of several,
+with less noise. (Of the seven newspaper photographs below, six are found at
+full size with a window of 51 pixels.) A page that bends gains too: its bowed
+lines are thicker for their bend there. So a still photograph without a grid is
+looked at again at half, 0.35 and three quarters of its size (`shrunk`).
 
 A smaller copy also shows more grids that are none. Two rules keep them out:
 
@@ -230,44 +233,49 @@ A smaller copy also shows more grids that are none. Two rules keep them out:
   6, 8 x 9, 9 x 17), and a third in pictures cropped inside the grid's border.
 - What it finds is a proposal, with a confidence of 0.7: the app places the
   corners, asks to check them, and marks every digit of the reading for review,
-  as it does on the crop it proposes when it finds nothing. In the one
-  photograph with a dark strip beside a strongly bent grid the proposal is a
-  column off.
+  as it does on the outline it proposes when it finds no grid.
 
-On 2,455 images of nine sets (2026-12-22; the still photograph's path), and of
-78 pages that change the reading as the app does it, in Chromium:
+Measured on 2,455 images of nine sets (2026-12-22; the still photograph's path,
+the controls at 9 x 9):
 
-| set | images | no grid at full size | proposed right | corners 5 to 7 % off |
-|---|---:|---:|---:|---:|
-| wichtounet-newspaper | 203 | 9 | 7 |  |
-| wichtounet-originals | 46 | 3 | 3 |  |
-| wichtounet-solved, solved-extra | 205 | 46 | 33 |  |
-| rozet-newspaper, handwritten | 409 | 12 | 3 |  |
-| kuleuven-assistant | 83 | 44 | 4 |  |
-| lexski-mixed | 1,398 | 258 | 25 | 3 |
-| janko-slitherlink | 111 | 20 | 0 |  |
-| all | 2,455 | 392 | 75 | 3 |
+| set | images | no grid at full size | proposed | corners right | 5 to 7 % off | wrong |
+|---|---:|---:|---:|---:|---:|---:|
+| wichtounet-newspaper | 203 | 9 | 7 | 7 |  |  |
+| wichtounet-originals | 46 | 3 | 3 | 3 |  |  |
+| wichtounet-solved, solved-extra | 205 | 46 | 33 | 32 |  | 1 |
+| rozet-newspaper, handwritten | 409 | 12 | 3 | 2 |  | 1 |
+| kuleuven-assistant | 83 | 44 | 4 | 4 |  |  |
+| lexski-mixed | 1,398 | 258 | 28 | 25 | 3 |  |
+| janko-slitherlink | 111 | 20 | 0 |  |  |  |
+| all | 2,455 | 392 | 78 | 73 | 3 | 2 |
 
-With its size in the controls, 9 of the 20 Slitherlink pages are proposed too.
-The three handwritten ones have no true corners on record; one of them is the
-column off.
+The true corners are on record for the lexski and newspaper pages (right: within
+3 % of the grid's side); the other 43 proposals were judged by eye. The two
+wrong ones are image27, cut through its first column, and sudoku_0049, a column
+off where a dark strip runs beside a strongly bent grid. With its size in the
+controls, 9 of the 20 Slitherlink pages are proposed too.
 
 Without a grid, the app has proposed the outline that full size shows, and still
 does where no copy finds one. On 42 of the 78 pages that outline was already
 right, within 3 % of the grid's side of the new corners, and the reading is as
 good either way (1,868 and 1,885 of 3,018 clues): there only the size is new. On
 the other 36 it was off, and the clues right rise from 601 to 984 of 1,456, with
-12 boards perfect instead of none; the page with the strip falls from 23 of 46
-to none. Every digit has its mark, before and after. A grid that full size finds
-is not looked for again, so no other page changes; a page without one takes up
-to three times as long (0.14 s became 0.45 s in the middle on the machine used).
+12 boards perfect instead of none. The two wrong pages lose: 23 of 46 clues
+become none, and 45 of 81 become 34. Every digit has its mark, before and after.
+(Read in Chromium, which scales pictures a little differently: it finds two of
+the three originals at full size, and proposes nothing on one lexski page.)
+
+A grid that full size finds is not looked for again, so no other page changes. A
+photograph without one takes about three times as long: 0.14 s became 0.44 s in
+the middle of the 392, 0.37 s became 1.02 s for the slowest tenth, and 0.84 s
+became 2.5 s at the longest, on the machine used.
 
 Two copies that agree on the corners are stronger evidence: 43 of the 78 pages
-have such a pair, none of them wrong where the true corners are known. Taking
-those as found would mark only their doubtful digits; but these are poor
-photographs, and 12 wrong digits would stay unmarked, five of them on five
-newspaper pages, where the 194 others have 16. So they are proposals too. Pages
-that bend by more than about 0.3 of a cell are found by no copy.
+have such a pair, all with the right corners. Taking those as found would mark
+only their doubtful digits; but these are poor photographs, and 12 wrong digits
+would stay unmarked, five of them on five newspaper pages, where the 194 others
+have 16. So they are proposals too. Pages that bend by more than about 0.3 of a
+cell are rarely found.
 
 ## A live frame and a photograph
 

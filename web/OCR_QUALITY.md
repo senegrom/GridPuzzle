@@ -826,9 +826,9 @@ Kakuro pages were read again on 2026-12-22 with their sums found beside the
 diagonal ("Kakuro sums"), and so were the nine newspaper pages that shadowed
 paper changes ("Faint and coloured digits on dim photographs"); the table has
 both rows. The solved set, of which 45 pages were compared, keeps its old one.
-The 78 pages without a grid for which a smaller copy now proposes one
-(`web/GRID_DETECTION.md`, "Smaller copies") were read before and after that on
-the same day, and the difference is in the rows of their seven sets.
+The 78 pages for which a smaller copy proposes a grid that full size does not
+show (`web/GRID_DETECTION.md`, "Smaller copies") were read before and after that
+on the same day, and the difference is in the rows of their seven sets.
 
 | set | images | clues right | unflagged | perfect | grid found | read through unconfirmed corners | failed to read |
 |---|---:|---:|---:|---:|---:|---:|---:|

@@ -1212,14 +1212,16 @@ function shrunk({ width, height, data }, scale) {
 // The grid in a frame: read from the ink mask; when that finds no grid in a
 // mostly dark frame (a screen with a light-on-dark theme, whose light lines
 // are not ink), from the inverted frame; failing both, as a lattice of dots;
-// and in a still photograph, last, from smaller copies. A page that bends in the
-// hand bends its lines, and a line's ink then spreads over a cell's width: often
-// only one axis is found. On a smaller copy the lines are thicker for their bend
-// and stand out again. A copy also shows more false grids, of 6 x 6 or 9 x 17,
-// so it counts only where it finds the size asked for (`rows` x `cols`) or the
-// usual one; and it can be a column off, where a dark strip runs beside a bent
-// grid. So what it shows is a proposal, under the confidence at which the app
-// takes corners as they are (GRID_DETECTION.md, "Smaller copies").
+// and in a still photograph, last, from smaller copies. Most photographs of paper
+// without a grid are blurred or faint: their lines are wide and hardly darker
+// than the 25 x 25 pixels that the ink mask compares each pixel with. On a
+// smaller copy those take in up to three times as much of the page across, and
+// each is the mean of several, with less noise. A page that bends gains too: its
+// bowed lines are thicker for their bend there. A copy also shows more false
+// grids, of 6 x 6 or 9 x 17, so it counts only where it finds the size asked for
+// (`rows` x `cols`) or the usual one; and it can be off. So what it shows is a
+// proposal, under the confidence at which the app takes corners as they are
+// (GRID_DETECTION.md, "Smaller copies").
 export function findGrid(image, { thorough = true, rows = 9, cols = 9, copies = true } = {}) {
   const g = gray(image),
     b = thresholdGray(g, image.width, image.height);

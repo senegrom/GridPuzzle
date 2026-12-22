@@ -53,6 +53,7 @@ const STRAY = [{ x: 1, y: 1 }, { x: 9, y: 1 }, { x: 9, y: 9 }, { x: 1, y: 9 }];
 const found = (corners = GRID) => ({ rows: 4, cols: 4, confidence: 0.99, corners: corners.map((p) => ({ ...p })) });
 const ALL = [...Array(16).keys()];
 const UNCONFIRMED = /^The grid was not found automatically and the crop corners were not adjusted, so every cell is highlighted\./;
+const PROPOSED = /^The grid is only proposed and the crop corners were not adjusted, so every cell is highlighted\./;
 
 // `late`: stopping a task leaves the detection running, so that its answer can
 // come after the stop, which the flow must ignore (the real scanner rejects it).
@@ -256,12 +257,12 @@ function readThroughGrid(h, { playing = false } = {}) {
 }
 // The board after a Read through a crop nobody confirmed: every cell under
 // review with the note that says why, never solved automatically.
-function readThroughUnconfirmed(h, corners) {
+function readThroughUnconfirmed(h, corners, note = UNCONFIRMED) {
   assert.equal(h.reads.length, 1);
   assert.deepEqual(h.reads[0].corners, corners);
   assert.equal(h.state.puzzle.cells[0], 1);
   assert.deepEqual(sorted(h.state.uncertain), ALL); assert.equal(h.state.needsReview, true);
-  assert.match(h.state.notes[0], UNCONFIRMED);
+  assert.match(h.state.notes[0], note);
   assert.equal(h.solves, 0);
   assert.equal(h.status, "Puzzle read.");
   const reloaded = restoreSession(h.storage);
@@ -374,7 +375,7 @@ test("a waiting Read goes through the corners of a detection that asks for them 
   await waiting(h, detection);
   detection.resolve({ ...found(), confidence: 0.6 }); await imported; await settle();
   leadIn(h, FALLBACK_LINE);
-  readThroughUnconfirmed(h, GRID);
+  readThroughUnconfirmed(h, GRID, PROPOSED);
   assert.deepEqual(h.state.layout, { rows: 4, cols: 4, boxRows: 2, boxCols: 2 });
 });
 

@@ -8,7 +8,7 @@ import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { findGrid } from "../geometry.js";
 const require = createRequire(import.meta.url);
-const { runDetectionBenchmark, items: discover, parseOptions, LIVE } = require("../../corpus/detect_benchmark.cjs");
+const { runDetectionBenchmark, summarizeDetection, items: discover, parseOptions, LIVE } = require("../../corpus/detect_benchmark.cjs");
 // The scanner_settings gate's picture; loading the gate needs no Playwright.
 const { dotLattice } = require("../../scripts/detect_benchmark_regressions.cjs");
 
@@ -67,7 +67,7 @@ function harness(t, faults = {}, args = []) {
 
 test("detection success checkpoints each image and reports both scales", async t => {
   const h = harness(t), r = await h.run();
-  assert.equal(r.status, "complete"); assert.equal(r.formatVersion, 1); assert.equal(r.benchmark, "grid-detection");
+  assert.equal(r.status, "complete"); assert.equal(r.formatVersion, 2); assert.equal(r.benchmark, "grid-detection");
   assert.equal(r.completedImages, 3); assert.equal(r.summary.length, 2);
   assert.ok(r.summary.every(s => s.good === 3 && s.failed === 0 && s.medianMs === 12));
   assert.deepEqual(h.saved(), r); assert.deepEqual(h.closed, ["context", "browser", "server"]);
@@ -80,11 +80,11 @@ test("without --live the report keeps its fields: the photograph's path at both 
     assert.deepEqual(Object.keys(row), ["family", "set", "name", "key", "rows", "cols", "at640", "at1600"]);
   assert.deepEqual(r.summary.map(s => s.scale), [640, 1600]);
   for (const s of r.summary)
-    assert.deepEqual(Object.keys(s), ["set", "scale", "images", "failed", "good", "found", "quad", "none", "medianCornerError", "medianMs"]);
+    assert.deepEqual(Object.keys(s), ["set", "scale", "images", "failed", "good", "found", "proposed", "proposedGood", "quad", "none", "medianCornerError", "medianMs"]);
 });
 test("--live also measures the live camera's detection: thorough: false at 640 pixels", async t => {
   const h = harness(t, {}, ["--live"]), r = await h.run();
-  assert.equal(r.status, "complete"); assert.equal(r.formatVersion, 1); assert.equal(r.options.live, true);
+  assert.equal(r.status, "complete"); assert.equal(r.formatVersion, 2); assert.equal(r.options.live, true);
   assert.deepEqual(r.live, { scale: 640, thorough: false }); assert.deepEqual(r.scales, [640, 1600]);
   assert.equal(h.payloads.length, 3);
   assert.ok(h.payloads.every(data => data.live.scale === 640 && data.live.thorough === false));
@@ -95,7 +95,7 @@ test("--live also measures the live camera's detection: thorough: false at 640 p
   // The photograph's rows as before, then one row per set for the live camera.
   assert.deepEqual(r.summary.map(s => [s.scale, s.thorough]), [[640, undefined], [1600, undefined], [640, false]]);
   assert.deepEqual(r.summary[2], { set: "sudoku/fixture", scale: 640, thorough: false, images: 3, failed: 0, good: 0,
-    found: 0, quad: 3, none: 0, medianCornerError: null, medianMs: 5 });
+    found: 0, proposed: 0, proposedGood: 0, quad: 3, none: 0, medianCornerError: null, medianMs: 5 });
   assert.ok(r.summary.slice(0, 2).every(s => s.good === 3 && !("thorough" in s)));
   assert.deepEqual(h.saved(), r); assert.deepEqual(h.closed, ["context", "browser", "server"]);
 });
@@ -193,4 +193,10 @@ test("--live is a flag without a value, off by default", () => {
   assert.equal(parseOptions(["--live"]).live, true);
   const options = parseOptions(["--live", "--set", "slitherlink", "--limit", "5"]);
   assert.equal(options.live, true); assert.equal(options.set, "slitherlink"); assert.equal(options.limit, 5);
+});
+test("a grid proposed from a smaller copy is counted by itself, not as found and not as a quad alone", () => {
+  const seen = (confidence, rows, cols, error, sizeOk) => ({ ms: 1, confidence, rows, cols, error, sizeOk }),
+    pages = [seen(.94, 9, 9, 1, true), seen(.7, 9, 9, 2, true), seen(.7, 9, 9, 6, true), seen(.7, 9, 9, 1, false), seen(.45, 9, 0, 4, false), seen(.45, 0, 0, 8, false), seen(0, 0, 0, 50, false)];
+  const [row] = summarizeDetection(pages.map((at) => ({ family: "sudoku", set: "fixture", at640: at, at1600: at })));
+  assert.deepEqual([row.images, row.good, row.found, row.proposed, row.proposedGood, row.quad, row.none], [7, 1, 1, 3, 1, 2, 1]);
 });
