@@ -359,8 +359,10 @@ side's own contrast. What comes in over the edge of the search is a
 neighbour's. The number is the tallest piece and those beside it on its line.
 The OCR gets it alone, black on white, and like a digit it gets two single
 readings besides the atlas's, and the three vote. With the type left to
-Automatic only a cell with a printed diagonal has sums, so a Str8ts numeral is
-not taken for one.
+Automatic only a cell with a printed diagonal has sums, light over most of its
+length, so a Str8ts numeral with a slanted stroke is not taken for one. Sums
+stand last in the atlas: a stray one moves no other region, and an atlas reading
+depends on its neighbours.
 
 Measured on janko-kakuro (Chromium, 2026-12-22; a clue is a black cell with all
 its sums right; the pages that failed count here):

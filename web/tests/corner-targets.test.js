@@ -62,6 +62,11 @@ test("where the grid may be no Kakuro, only a printed diagonal makes a sum", () 
   const plain = { line: false, numbers: [["8", 42, 38]] }; // a Str8ts numeral in the middle
   assert.deepEqual(find(grid(1, 1, 25).cell(0, 0, plain), 0, 0, { needLine: true }), []);
   assert.deepEqual(find(grid(1, 1, 25).cell(0, 0, { numbers: [["8", 66, 12]] }), 0, 0, { needLine: true }), [["across", 66, 12, 15, 21, 1]]);
+  // A numeral with a slanted stroke of its own, which does not run through the cell.
+  const slanted = grid(1, 1, 25).cell(0, 0, { line: false });
+  for (let k = 36; k < 64; k += 0.5) for (let across = -2; across <= 2; across++) slanted.put(k + across, k, 240);
+  slanted.rect(58, 36, 8, 14, 240);
+  assert.deepEqual(find(slanted, 0, 0, { needLine: true }), []);
 });
 test("the OCR gets the number alone, dark on white, however close the line and the other sum are", () => {
   const page = grid(3, 3, 25).cell(S, S, { print: 120, numbers: [["8", 46, 20], ["8", 36, 56]] });
@@ -95,6 +100,7 @@ test("a scan of a Kakuro board has one region for each printed sum", () => {
     assert.deepEqual(black.flatMap((is, i) => (is ? [i] : [])), [0, 1, 2, 3, 6]);
     assert.deepEqual(sums.map((e) => [e.kind, e.cell, e.glyphCount]), [["down", 1, 2], ["down", 2, 1], ["across", 3, 2], ["across", 6, 1]], type);
     assert.ok(sums.every((e) => e.invert && e.text === "" && e.side));
+    assert.deepEqual(entries.slice(-sums.length), sums, "after the other regions, whose places in the atlas they do not change");
   }
   assert.ok(!prepareScan(image(page), "hidato", 3, 3).entries.some((e) => ["across", "down"].includes(e.kind)));
   // A Str8ts page's numbered black cells have no sums, whichever family it is taken for.

@@ -415,7 +415,7 @@ export function prepareScan(image, type, rows, cols) {
     cellBounds = refineCellBounds(g, w, h, rows, cols),
     black = detectBlackCells(g, w, h, rows, cols),
     anyBlack = black.some(Boolean),
-    entries = [], unreadCells = [],
+    entries = [], sums = [], unreadCells = [],
     // A dim photograph's paper sits well under the 150 that bright paper
     // clears, and its faint or coloured digits then fell through every path.
     // The recovery's paper gate follows the page (three quarters of its 80th
@@ -600,7 +600,7 @@ export function prepareScan(image, type, rows, cols) {
           );
         if (type === "auto" || type === "kakuro")
           for (const target of cornerTargets(g, w, h, { x: c * cw, y: r * ch, w: cw, h: ch }, { needLine: type === "auto" }))
-            entries.push({ cell: i, other: null, invert: true, text: "", confidence: 0, ...target });
+            sums.push({ cell: i, other: null, invert: true, text: "", confidence: 0, ...target });
       } else
         region(
           "value",
@@ -671,6 +671,9 @@ export function prepareScan(image, type, rows, cols) {
         w: Math.round((x1 - x0) * cw), h: Math.round((y1 - y0) * ch), invert: false, text: "", confidence: 0, cageLabel: true });
     }
   }
+  // Sums last: a stray one on another family's page then moves no other region
+  // to another place in the atlas, whose readings depend on it.
+  entries.push(...sums);
   return { image, meta: estimateGrid(image, mask), mask, g, black, entries, unreadCells, cageAreas, contrastAdjusted: contrast.adjusted };
 }
 

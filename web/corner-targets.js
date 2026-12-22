@@ -82,11 +82,23 @@ export function cornerTargets(g, width, height, cell, { needLine = false } = {})
     let from = best, to = best;
     while (from > 0 && mean(from - 1) > edge) from--;
     while (to < bins - 1 && mean(to + 1) > edge) to++;
-    // Wider than a line is something else: a digit in the cell's middle.
-    if (place(to + 1) - place(from) <= 0.16) {
-      offset = (place(from) + place(to + 1)) / 2;
-      band = (place(to + 1) - place(from)) / 2 + 1 / unit;
-      line = true;
+    // A line is narrow, and light over most of its length. A numeral in the
+    // cell's middle, as Str8ts prints them, is light there alone.
+    const middle = (place(from) + place(to + 1)) / 2, half = (place(to + 1) - place(from)) / 2;
+    if (half <= 0.08) {
+      const parts = 10, light = new Float64Array(parts), all = new Uint32Array(parts);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const along = Math.floor(((u[x] + v[y]) / 2 - 0.1) / 0.8 * parts);
+          if (along < 0 || along >= parts || Math.abs(u[x] - v[y] - middle) > half) continue;
+          light[along] += g[(y0 + y) * width + x0 + x];
+          all[along]++;
+        }
+      line = light.filter((sum, k) => sum / Math.max(1, all[k]) > edge).length >= 0.8 * parts;
+    }
+    if (line) {
+      offset = middle;
+      band = half + 1 / unit;
     }
   }
   if (needLine && !line) return [];
