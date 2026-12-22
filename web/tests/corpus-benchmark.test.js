@@ -11,7 +11,7 @@ const { selectImages, previewSize, readingCorners, photoFlowReview, photoFlowMea
   createRequire(import.meta.url)("../../corpus/benchmark-runner.cjs");
 const { SCORE_VERSION } = createRequire(import.meta.url)("../../corpus/score.cjs");
 
-test("a set's line names the images that failed to read, whose clues are in none of its counts", () => {
+test("a set's line says how many images failed to read, whose clues are in none of its counts", () => {
   const read = { family: "sudoku", set: "photos", name: "a.jpg", grid: true, printed: 24, correct: 24, emptyCells: 57, total: 900 };
   const line = (...rows) => summaryLine(summarize(rows)[0]);
   assert.match(line(read), /^sudoku\/photos: 24\/24 clues \(0 wrong, 0 missed, 0 invented\), .* 1\/1 perfect, .* 900 ms$/);

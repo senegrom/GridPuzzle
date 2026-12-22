@@ -80,10 +80,10 @@ test('master deployment waits for moving-camera acceptance of the exact built ar
 // the name it looks for. A build that failed in a suite has left one already,
 // so each attempt packs its own, and the deployment asks for the one that the
 // build it waited for packed.
-test('a re-run deploys what it built itself: the packed site is named after its attempt',()=>{
+test('a re-run deploys the site of the build it waited for: each is named after its attempt',()=>{
  const {build,deploy}=jobs(workflow('browser-pages.yml')), named='github-pages-${{ github.run_attempt }}';
  const steps=build.split(/^      - /m), at=text=>steps.findIndex(step=>step.includes(text));
- assert.match(build,new RegExp(`^    outputs:\\n(?:      #.*\\n)*      pages: ${named.replace(/[${}.]/g,'\\$&')}$`,'m'));
+ assert.match(build,/^    outputs:\n(?:      #.*\n)*      pages: github-pages-\$\{\{ github\.run_attempt \}\}$/m);
  assert.ok(steps[at('actions/upload-pages-artifact@')].includes(`          name: ${named}\n          path: _site`));
  assert.match(deploy,/uses: actions\/deploy-pages@.*\n        with:\n          artifact_name: \$\{\{ needs\.build\.outputs\.pages \}\}$/m);
  // Packed from the fresh build, before any suite runs in its folder.
