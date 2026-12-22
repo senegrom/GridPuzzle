@@ -6,6 +6,7 @@ import pytest
 from gridsolver import web_api
 from gridsolver.abstract_grids.grid import Grid, TechniqueProfile
 from gridsolver.abstract_grids.immutable_grid import ImmutableGrid
+from gridsolver.rules.unique import ElementsAtMostOnce
 from gridsolver.solver import solver
 from gridsolver.solver.solver import QUIET, solve
 from gridsolver.solver.validation import InvalidSolutionError
@@ -85,6 +86,28 @@ def test_a_step_is_the_root_or_one_trial():
     assert len(solver._solve_quickly(square, -1, 3)) == 2
 
 
+def test_the_techniques_start_over_with_the_familys_own_profile(monkeypatch):
+    profiles, run = [], solver._solve_full
+
+    def recorded(grid, *args):
+        profiles.append(grid.technique_profile)
+        return run(grid, *args)
+    monkeypatch.setattr(solver, "_solve_full", recorded)
+    assert len(solve(web_api.build_grid(payload("latinsquare", 2)), log_level=QUIET, quick_steps=1)) == 2
+    assert profiles == [TechniqueProfile.RULES_ONLY, TechniqueProfile.FULL]
+
+
+def test_a_copy_hook_cannot_change_what_the_techniques_then_search():
+    class WritingGrid(Grid):
+        def _copy_extra_state_to(self, result):
+            self[0] = 1  # into the grid it copies
+
+    grid = WritingGrid(1, 3, max_elem=3)
+    grid.add_rule_checked(ElementsAtMostOnce(grid, cells=(0, 1, 2)))
+    assert len(solve(grid, log_level=QUIET, quick_steps=1)) == 6
+    assert grid.known == (0, 0, 0)
+
+
 def test_without_a_cap_both_searches_find_every_solution():
     square = web_api.build_grid(payload("latinsquare", 3))
     every = solve(square, log_level=QUIET)
@@ -154,6 +177,8 @@ SEVERAL = {
     "futoshiki": payload("futoshiki", 6, inequalities=[{"less": 0, "greater": 1}, {"less": 7, "greater": 13}]),
     "killersudoku": payload("killersudoku", 9, cages=[{"cells": list(range(9 * r, 9 * r + 9)), "target": 45} for r in range(9)]),
     "kenken": payload("kenken", 6, cages=[{"cells": list(range(6 * r, 6 * r + 6)), "target": 21, "op": "+"} for r in range(6)]),
+    "kakuro": payload("kakuro", 5, ["#" if i < 5 or i % 5 == 0 else None for i in range(25)],
+                      clues=[{"cell": i, "down": 20} for i in range(1, 5)] + [{"cell": 5 * i, "across": 20} for i in range(1, 5)]),
 }
 
 
@@ -171,3 +196,18 @@ def test_the_app_says_at_once_that_a_misread_digit_leaves_no_solution(searches):
     cells[10] = 7  # no other 7 stands in its row, its column or its box
     assert web_api.solve_payload(payload("sudoku", 9, cells))["status"] == "no-solution"
     assert searches == [("_solve_quickly", 0)]
+
+
+def test_the_app_leaves_a_board_the_rules_do_not_settle_to_the_techniques(searches):
+    # 119 steps by the rules alone; the techniques need no guess.
+    cages = [([20, 21, 22], 8), ([17, 18, 23], 10), ([0, 5], 7), ([7, 8], 6), ([6, 11, 16], 9), ([4, 9], 4),
+             ([19, 24], 9), ([10, 15], 4), ([1, 2, 3], 10), ([12, 13, 14], 8)]
+    board = payload("kenken", 5, cages=[{"cells": cells, "target": target, "op": "+"} for cells, target in cages])
+    assert web_api.solve_payload(board)["status"] == "unique"
+    assert searches == [("_solve_quickly", None), ("_solve_thoroughly", 1)]
+
+
+def test_the_app_gives_a_board_over_16_x_16_to_the_techniques_at_once(searches):
+    square = [None] + [(r + c) % 25 + 1 for r in range(25) for c in range(25)][1:]
+    assert web_api.solve_payload(payload("latinsquare", 25, square))["status"] == "unique"
+    assert searches == [("_solve_thoroughly", 1)]

@@ -36,8 +36,11 @@ _ALLOWED = {'version', 'type', 'rows', 'cols', 'boxRows', 'boxCols',
 # start. A reading that missed one clue usually leaves several solutions. The
 # techniques cannot choose between them, and tried it for half a minute and
 # more, where the rules find two within a few steps (DEVELOPMENT.md, "The
-# phone app's quick search").
+# phone app's quick search"). Boards over 16 x 16 go without it: on 25 x 25 ones
+# 200 steps settled nothing that the techniques do not see at once, and 100
+# took as long as a board's whole search.
 QUICK_STEPS = 100
+QUICK_LARGEST = 16
 
 
 class InvalidPuzzleError(ValueError):
@@ -243,7 +246,8 @@ def solve_payload(payload):
             grid = build_grid(payload)
         except (TypeError, ValueError) as exc:
             raise InvalidPuzzleError(str(exc)) from exc
-        solutions = solve(grid, processes=0, max_sols=2, log_level=QUIET, quick_steps=QUICK_STEPS)
+        solutions = solve(grid, processes=0, max_sols=2, log_level=QUIET,
+                          quick_steps=QUICK_STEPS if grid.max_elem <= QUICK_LARGEST else 0)
     finally:
         # One interpreter serves every browser solve: return the cached
         # partitions now, also when building or solving the grid raised.
