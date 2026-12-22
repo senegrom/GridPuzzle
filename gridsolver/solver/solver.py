@@ -2,7 +2,7 @@ from collections.abc import Generator
 from numbers import Integral
 
 from gridsolver.abstract_grids.extension_scope import sandbox_sources
-from gridsolver.abstract_grids.grid import Grid, SolveStatus
+from gridsolver.abstract_grids.grid import Grid, SolveStatus, TechniqueProfile
 from gridsolver.abstract_grids.immutable_grid import ImmutableGrid
 from gridsolver.rules.rules import Guarantee
 from gridsolver.solver.atomic_solver import AtomicSolver
@@ -50,18 +50,19 @@ def _log_solution(grid: Grid, solution: ImmutableGrid) -> None:
 def _validate_solve_options(
     max_sols: int,
     processes: int,
-) -> tuple[int, int]:
-    for name, value in (("max_sols", max_sols), ("processes", processes)):
+    quick_steps: int,
+) -> tuple[int, int, int]:
+    options = {"max_sols": max_sols, "processes": processes, "quick_steps": quick_steps}
+    for name, value in options.items():
         if isinstance(value, bool) or not isinstance(value, Integral):
             raise TypeError(f"{name} must be an integer")
 
-    max_sols = int(max_sols)
-    processes = int(processes)
     if max_sols < -1:
         raise ValueError("max_sols must be -1 (unlimited) or non-negative")
-    if processes < 0:
-        raise ValueError("processes must be non-negative")
-    return max_sols, processes
+    for name in ("processes", "quick_steps"):
+        if options[name] < 0:
+            raise ValueError(f"{name} must be non-negative")
+    return int(max_sols), int(processes), int(quick_steps)
 
 
 def solve(
@@ -69,6 +70,7 @@ def solve(
     log_level: int | None = None,
     max_sols: int = -1,
     processes: int = 0,
+    quick_steps: int = 0,
 ) -> set[ImmutableGrid]:
     """Solve a grid without mutating it.
 
@@ -89,49 +91,55 @@ def solve(
     compute a global content-key minimum. Repeated runs in one mode always
     agree; runs with different ``processes`` settings may select different
     subsets of the same solution space.
+
+    With ``quick_steps`` above 0 the grid is first searched by the puzzle's
+    rules alone (``TechniqueProfile.RULES_ONLY``), for at most that many search
+    steps. A search that ends within them is the answer, as complete and as
+    checked as any other; otherwise the grid's own techniques start over. It
+    pays where a puzzle has several solutions, which the techniques cannot
+    decide between, however long they look. A capped subset can then be
+    another one, still the same on every run.
     """
     if not isinstance(grid, Grid):
         raise TypeError("grid must be a Grid instance")
-    max_sols, processes = _validate_solve_options(max_sols, processes)
+    max_sols, processes, quick_steps = _validate_solve_options(max_sols, processes, quick_steps)
     with _lg.solve_context(log_level):
-        return _solve_validated(grid, max_sols, processes)
+        return _solve_validated(grid, max_sols, processes, quick_steps)
 
 
 def _solve_validated(
     grid: Grid,
     max_sols: int,
     processes: int,
+    quick_steps: int,
 ) -> set[ImmutableGrid]:
     if max_sols == 0:
         return set()
 
     with validation_context(grid) as plan:
-        return _solve_with_plan(grid, max_sols, processes, plan)
+        return _solve_with_plan(grid, max_sols, processes, quick_steps, plan)
+
+
+def _solve_quickly(grid: Grid, max_sols: int, max_steps: int) -> set[ImmutableGrid] | None:
+    """Search by the rules alone; None when ``max_steps`` end before the search does."""
+    with sandbox_sources():
+        working_grid = grid.deepcopy()
+    working_grid.technique_profile = TechniqueProfile.RULES_ONLY
+    return _solve_full(working_grid, [], max_sols, set(), max_steps)
 
 
 def _solve_with_plan(
     grid: Grid,
     max_sols: int,
     processes: int,
+    quick_steps: int,
     plan: _ValidationPlan,
 ) -> set[ImmutableGrid]:
-    # Protect captured caller references, including subclass copy hooks. Normal
-    # Grid.deepcopy still makes just one API-boundary clone and resets trails.
-    with sandbox_sources():
-        working_grid = grid.deepcopy()
-    if processes > 1:
-        solutions = _solve_top_parallel(
-            working_grid,
-            max_sols,
-            processes,
-        )
-    else:
-        solutions = _solve_full(
-            working_grid,
-            [],
-            max_sols,
-            set(),
-        )
+    solutions = None
+    if quick_steps and grid.technique_profile is not TechniqueProfile.RULES_ONLY:
+        solutions = _solve_quickly(grid, max_sols, quick_steps)
+    if solutions is None:
+        solutions = _solve_thoroughly(grid, max_sols, processes)
 
     # Check every generated solution before capping the returned subset. This
     # turns any future unsound deduction into an immediate, local failure rather
@@ -150,6 +158,26 @@ def _solve_with_plan(
             _lg.logs(0, "No solution found.", header=True)
 
     return solutions
+
+
+def _solve_thoroughly(grid: Grid, max_sols: int, processes: int) -> set[ImmutableGrid]:
+    """Search with the grid's own techniques to the end."""
+    # Protect captured caller references, including subclass copy hooks. Normal
+    # Grid.deepcopy still makes just one API-boundary clone and resets trails.
+    with sandbox_sources():
+        working_grid = grid.deepcopy()
+    if processes > 1:
+        return _solve_top_parallel(
+            working_grid,
+            max_sols,
+            processes,
+        )
+    return _solve_full(
+        working_grid,
+        [],
+        max_sols,
+        set(),
+    )
 
 
 def _atomic_pass_or_branches(
@@ -244,9 +272,15 @@ def _solve_full(
     steps: list[int],
     max_sols: int,
     hidden_pair_checked_gts: set[Guarantee],
-) -> set[ImmutableGrid]:
-    """Drive suspended DFS branches without consuming Python call frames."""
+    max_steps: int | None = None,
+) -> set[ImmutableGrid] | None:
+    """Drive suspended DFS branches without consuming Python call frames.
+
+    Each branch is one search step. A search that would need more than
+    ``max_steps`` of them ends unfinished, with None.
+    """
     pending = [_solve_branch(grid, steps, max_sols, hidden_pair_checked_gts)]
+    taken = 1
     solutions = None
     try:
         while True:
@@ -258,6 +292,9 @@ def _solve_full(
                     return completed.value
                 solutions = completed.value
             else:
+                if taken == max_steps:
+                    return None
+                taken += 1
                 pending.append(
                     _solve_branch(grid, steps, remaining, checked_guarantees)
                 )

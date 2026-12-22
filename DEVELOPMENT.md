@@ -44,6 +44,12 @@ The path choices are evidence-based. On the retained Parade expert Numbrix, `GEN
 
 Str8ts declares `RULES_ONLY` in `gridsolver/grid_classes/str8ts.py`; it is reached only through the browser data contract, where a solve is capped at two solutions. Do not infer technique applicability from the compact one-row storage layout. Add or change a profile only after independent solution equivalence and family-specific benchmarks.
 
+### The phone app's quick search
+
+`solve(..., quick_steps=n)` first searches by the puzzle's rules alone (`RULES_ONLY`), for at most `n` search steps; one step is one propagation pass, at the root or after a trial. A search that ends within them is the answer: complete, and validated like any other. Otherwise the family's own profile starts over. The option is off by default, so the command line and the library solve as the table above says. The phone app's entry point (`gridsolver/web_api.py`, `QUICK_STEPS`) sets it to 100.
+
+It is there for readings that missed a clue. Such a board usually has several solutions, and no technique can choose between them, however long it looks: a 28-clue Sudoku with one clue missed took the app 15 seconds, which now takes 0.06. The live camera gives a board 8 seconds. In 1,309 searches over the scanner corpus's boards, whole or with one or three clues missed or one misread, 100 steps settled every Sudoku (up to 16 × 16), Kakuro, Killer Sudoku and Latin square, all but one of 162 Futoshiki and 125 of 160 KenKen. Where they do not settle a board they cost 0.1 to 0.2 seconds. `benchmarks/quick_search_2026-12-22.md` has the measurements.
+
 ### Compact keyed grids
 
 `CompactGrid` stores only real puzzle variables and maps each solver cell to a stable domain key:

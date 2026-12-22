@@ -1,4 +1,4 @@
-"""Data-only browser boundary. No eval, module loading, or weaker solver mode.
+"""Data-only browser boundary. No eval, module loading, or incomplete answers.
 
 Coordinates at this boundary are zero-based, ROW-MAJOR flat indexes. The
 existing engine remains column-major internally; never serialize it by list().
@@ -32,6 +32,12 @@ TYPES = (
 )
 _ALLOWED = {'version', 'type', 'rows', 'cols', 'boxRows', 'boxCols',
             'cells', 'cages', 'inequalities', 'clues', 'black'}
+# How far the puzzle's rules alone may search before the solver's techniques
+# start. A reading that missed one clue usually leaves several solutions. The
+# techniques cannot choose between them, and tried it for half a minute and
+# more, where the rules find two within a few steps (DEVELOPMENT.md, "The
+# phone app's quick search").
+QUICK_STEPS = 100
 
 
 class InvalidPuzzleError(ValueError):
@@ -237,7 +243,7 @@ def solve_payload(payload):
             grid = build_grid(payload)
         except (TypeError, ValueError) as exc:
             raise InvalidPuzzleError(str(exc)) from exc
-        solutions = solve(grid, processes=0, max_sols=2, log_level=QUIET)
+        solutions = solve(grid, processes=0, max_sols=2, log_level=QUIET, quick_steps=QUICK_STEPS)
     finally:
         # One interpreter serves every browser solve: return the cached
         # partitions now, also when building or solving the grid raised.
