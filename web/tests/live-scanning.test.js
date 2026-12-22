@@ -78,9 +78,32 @@ test("camera close cancels both pipelines and ignores a delayed solution",async 
  h.s.stop();h.solves[0].resolve(unique);await tick();assert.equal(h.s.preview,null);assert.ok(h.readCancels>=2);assert.ok(h.solveCancels>=2);
  h.s.observe(h.frame());assert.equal(h.reads.length,1);
 });
-test("settings and geometry changes cancel ownership of an in-flight preview",async t=>{
- const h=session(t);h.s.observe(h.frame());h.s.observe(h.frame());h.s.observe({...h.frame(),key:"sudoku:2"});
- h.reads[0].resolve(found());await tick();assert.equal(h.s.preview,null);assert.equal(h.solves.length,0);
+test("one detection of another size hides the preview and keeps the read; two in a row retire it",async t=>{
+ // A 9 x 9 grid whose outer column leaves the picture for a moment is found as 9 x 8.
+ const h=session(t),other=()=>({...h.frame(),key:"latin:2x1"});
+ h.s.observe(h.frame());h.s.observe(h.frame());const cancels=h.readCancels;
+ h.s.observe(other());assert.equal(h.readCancels,cancels,"the read in progress goes on");assert.equal(h.s.preview,null);
+ h.reads[0].resolve(found());await tick();h.s.observe(h.frame());
+ assert.deepEqual(h.s.preview.found.puzzle.cells,[1,null,null,1]);assert.equal(h.reads.length,1,"nothing is read again");assert.equal(h.solves.length,1);
+ h.s.observe(other());h.s.observe(other());assert.equal(h.s.preview,null);assert.equal(h.readCancels,cancels+1);
+ h.solves[0].resolve(unique);await tick();assert.equal(h.s.preview,null,"the old grid's solution shows on no other");
+ h.s.observe(other());assert.equal(h.reads.length,2);assert.equal(h.reads[1].frame.key,"latin:2x1");
+});
+test("the same clues read again are not searched again",async t=>{
+ const h=session(t),multiple={...unique,status:"multiple"};
+ const readAgain=async(n,answer)=>{h.advance(24000);h.s.observe(h.frame());h.reads[n].resolve(answer);await tick();};
+ h.s.observe(h.frame());h.s.observe(h.frame());h.reads[0].resolve(found());await tick();h.solves[0].resolve(multiple);await tick();
+ for(const n of [1,2]){await readAgain(n,found());assert.equal(h.solves.length,1);assert.match(h.statuses.at(-1),/^More than one solution/);assert.equal(h.s.busy,false);}
+ const other=found();other.puzzle.cells[3]=null;other.markedCells=[0];await readAgain(3,other);assert.equal(h.solves.length,2,"other clues are");
+ h.solves[1].resolve(unique);await tick();assert.equal(h.s.preview.result.status,"unique");
+});
+test("a search that ran out of its budget is tried once more for the same clues, and afresh by a new start",async t=>{
+ const h=session(t);
+ const readAgain=async n=>{h.advance(24000);h.s.observe(h.frame());h.reads[n].resolve(found());await tick();};
+ h.s.observe(h.frame());h.s.observe(h.frame());h.reads[0].resolve(found());await tick();h.solves[0].resolve(null);await tick();
+ await readAgain(1);assert.equal(h.solves.length,2);h.solves[1].resolve(null);await tick();
+ for(const n of [2,3]){await readAgain(n);assert.equal(h.solves.length,2);assert.match(h.statuses.at(-1),/^Preview search paused/);assert.equal(h.s.busy,false);}
+ h.s.stop();h.s.start();h.s.observe(h.frame());h.s.observe(h.frame());h.reads[4].resolve(found());await tick();assert.equal(h.solves.length,3);
 });
 test("unread clues display without a solve; a later clear frame can recover",async t=>{
  const h=session(t);h.s.observe(h.frame());h.s.observe(h.frame());const f=found();f.markedCells.push(1);

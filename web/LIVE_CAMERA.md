@@ -558,7 +558,13 @@ every entry and captured clue metadata without cancelling the read: its result
 can finish off-screen and is queued, solving starts only after the exact sample
 verifies again, and a late solver result stays hidden until reverified too.
 Two mutually matching fresh detections of changed content retire the old job;
-settings changes and Stop do so at once. Five seconds of unverified loss retire
+settings changes and Stop do so at once. A grid found at another size counts as
+changed content like any other: with its outer column out of the picture for a
+moment, a 9 × 9 grid is found as 9 × 8, and until December 2026 one such
+detection dropped the read in progress, or the finished reading, at once. A
+size that the chosen type cannot take only hides the view, and the help line
+asks for the whole grid where the short side lies less than one cell from the
+picture's edge. Five seconds of unverified loss retire
 retained work, and the 90-second OCR timeout still applies. A grid that was
 never found is never lost: aimed at nothing, the session runs no loss clock,
 so the help line carries only the detector's guidance. Before, the session
@@ -1049,9 +1055,16 @@ Editing is set to Play) is not read
 again until the picture or the settings change, or autofocus yields a
 substantially sharper frame. An unresolved scene retries with a doubling
 interval (3, 6, 12, then 24 seconds), so an unreadable page does not keep OCR
-busy. A sharpness gain of both 30 percent and 40 points may retry after one
-second instead, also on a provisional solved scene, since improved focus is new
-recognition evidence; small focus fluctuations do not restart OCR. Each retry
+busy. That holds with yellow clues in the reading too: their targeted retries
+(below) look at those clues alone, and until December 2026 they took the place
+of the full re-reads, so a clue misread with confidence, or missed, stayed as
+it was for as long as the page was held. A re-read that gives the same clues is
+not searched for a solution again; a search that ran out of its eight seconds
+gets one more try. A sharpness gain of both 30 percent and 40 points may retry
+after one second instead, since improved focus is new recognition evidence;
+small focus fluctuations do not restart OCR. A solved reading without yellow
+clues may be read again so too; one with them has only its targeted retries.
+Each retry
 takes fresh pixels: a released frame is never eligible merely because it was
 sharper, and frames observed while OCR was pending do not outrank the next fresh
 capture.

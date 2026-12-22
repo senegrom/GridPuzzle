@@ -1225,6 +1225,19 @@ test("a resumed stream that delivers no frame for three seconds offers Start pre
   assert.equal(h.$("start-camera").hidden, true, "frames arrived: nothing to offer");
 });
 
+test("Restart live scanning plays a camera video that the system paused, and leaves a playing one alone", async (t) => {
+  const h = await cameraHarness(t), video = h.$("video");
+  await h.$("camera").onclick();
+  manualTimers(t);
+  let restarts = 0; h.live.restart = () => { restarts++; };
+  const before = h.plays, restart = async (paused) => { video.paused = paused; h.$("restart-live").onclick(); await tick(); return [restarts, h.plays - before]; };
+  assert.deepEqual(await restart(false), [1, 0]);
+  assert.deepEqual(await restart(true), [2, 1], "the scan starts over, and the video plays again");
+  assert.equal(h.$("start-camera").hidden, true); assert.equal(h.live.view, "live");
+  h.live.freeze();
+  assert.equal((await restart(true))[1], 1, "a frozen view's video stays paused: Clear plays it");
+});
+
 test("a retry offered for a silent stream gives way when the view freezes", async (t) => {
   const h = await cameraHarness(t);
   await h.$("camera").onclick(); h.live.freeze();

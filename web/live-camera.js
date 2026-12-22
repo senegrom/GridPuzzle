@@ -30,6 +30,18 @@ function copyCanvas(source) {
   canvas.getContext("2d").drawImage(source, 0, 0);
   return canvas;
 }
+// Whether a grid found with fewer columns than rows, or the other way round,
+// may have lost the missing ones over the picture's edge: its side there lies
+// less than one cell from that edge.
+function cutByEdge(corners, image, rows, cols) {
+  const [a, b, c, d] = corners;
+  if (cols < rows) {
+    const cell = Math.min(b.x - a.x, c.x - d.x) / cols;
+    return Math.min(a.x, d.x) < cell || image.width - Math.max(b.x, c.x) < cell;
+  }
+  const cell = Math.min(d.y - a.y, c.y - b.y) / rows;
+  return rows < cols && (Math.min(a.y, b.y) < cell || image.height - Math.max(c.y, d.y) < cell);
+}
 // The help line while the view is frozen, and the condition for freezing: the
 // result under which blue cells and Slitherlink edges are drawn (live-overlay.js).
 const FROZEN_HELP = "Solution preview — frozen. Check the clues and rules. Save picture keeps it; Clear returns to the live camera.";
@@ -552,9 +564,13 @@ export function createLiveCamera({ $, video, canvas, getSettings,
         // The detected grid contradicts the chosen rules (a 9 × 6 board for
         // Sudoku, a 12 × 12 Str8ts): no anchor is built, so nothing is
         // verified and no outline or reading is shown, and the help line says
-        // why instead of failing every frame.
-        guide = guideFrame = null; session.invalidate();
-        guidance(`Detected ${rows} × ${cols}, which does not fit ${TYPES[puzzle.type]}: ${error.message} Change the puzzle type or the grid settings.`);
+        // why instead of failing every frame. A reading, or a read in
+        // progress, outlasts it as it outlasts a moment without a grid: a
+        // 9 × 9 grid whose outer column is out of the picture is found as
+        // 9 × 8, and then the line asks for the whole grid.
+        guide = guideFrame = null; session.suspend();
+        guidance(cutByEdge(corners, image, rows, cols) ? "Keep the whole grid in view, in even light."
+          : `Detected ${rows} × ${cols}, which does not fit ${TYPES[puzzle.type]}: ${error.message} Change the puzzle type or the grid settings.`);
         return;
       }
       // Anchoring is bounded by the tracker's own, longer anchor deadline; this

@@ -557,7 +557,13 @@ export function setupPhotoFlow({
     // The camera panel covers the whole screen; Escape must leave it like a dialog.
     if (event.key === "Escape" && !$("camera-panel").hidden) { event.preventDefault?.(); closeCamera(); }
   });
-  $("restart-live").onclick = () => live?.restart?.();
+  // The system can pause the camera's video while the view is live (another app
+  // takes the camera, say). Scanning again needs its frames, and only a tap may
+  // play it again on every browser: this one does.
+  $("restart-live").onclick = () => {
+    live?.restart?.();
+    if (live?.view === "live" && $("video").paused === true) void resumePlayback();
+  };
   // Clear, from its button or once a muted camera is free: one at a time.
   function clearFrozen() {
     if (live?.view !== "frozen" || resuming) return;

@@ -107,6 +107,10 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
   let solveGeneration = 0, solving = false, activeSample = null;
   let pendingRecovery = null, recoveryQuality = null, lastRecovery = -Infinity;
   const recoveryAttempts = new Map();
+  // The clues last searched without a unique solution: `asked` (their text),
+  // `result` (the finished answer, or null where the search ran out of its
+  // budget) and `tries`. A re-read that gives the same clues has its answer.
+  let answered = null;
   let reference = null, best = null, challenger = null, stable = 0, attempts = 0;
   let lastRead = -Infinity, lastSharpness = 0, deadline = null;
   // lossStart: when the verified view was last lost (null while verified);
@@ -278,8 +282,13 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     onEvent({ stage: "solving", reason: "started" });
     void (async () => {
       try {
-        const result = await solve(clone(target.found.puzzle));
+        // A search that ran out of its budget is tried once more, no oftener:
+        // each such try ends the interpreter, which then loads again.
+        const asked = JSON.stringify(target.found.puzzle), known = answered?.asked === asked ? answered : null;
+        const result = await (known && (known.result || known.tries > 1) ? known.result : solve(clone(target.found.puzzle)));
         if (!active || id !== generation || solveId !== solveGeneration || !autoSolve() || stored !== target) return;
+        answered = result?.status === "unique" ? null
+          : { asked, result: result?.complete === true ? result : null, tries: (known?.tries ?? 0) + 1 };
         onEvent({ stage: "solving", reason: result?.status || "unfinished" });
         const guess = boxGuess(target.found);
         if (result?.status === "unique" && result.complete === true) {
@@ -304,10 +313,12 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     // A detection can finish after the camera has moved. Verify that captured
     // frame against the current pixels, rather than rejecting its background.
     if (!proof(frame)) { release(frame); hide(); return; }
-    if (reference && reference.key !== frame.key) reset();
     if (reference && !matches(reference, frame)) {
       // First mismatch hides immediately; two matching fresh detections are
       // needed to declare a different puzzle. Neither can show the old result.
+      // A grid of another size counts the same: with one outer column out of
+      // the picture for a moment, a 9 x 9 grid is found as 9 x 8. (A change
+      // of settings starts over at once: the camera invalidates the session.)
       if (!challenger || !matches(challenger, frame)) {
         challenger = { ...frame, image: null }; release(frame); hide(); return;
       }
@@ -321,21 +332,25 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     else if (frame !== best) release(frame);
     if (!validate() || pending || pendingRecovery || stable < 2) return;
     if (targets.length) {
-      if (targets.every(cell => (recoveryAttempts.get(cell) ?? 0) >= 2)) {
-        status = explained(stored.found, 'Automatic retries finished — capture to review the remaining clues.');
-        say(status); onEvent({ stage: 'checking', reason: 'retry-exhausted', targets });
+      const spent = targets.every(cell => (recoveryAttempts.get(cell) ?? 0) >= 2);
+      const cells = spent ? [] : clearerCells(stored.found, recoveryQuality, best?.quality, recoveryAttempts);
+      if (cells.length && now() - lastRecovery >= 1500) {
+        if (best && proof(stored.sample) && matches(stored.sample, best)) startRecovery(best, cells);
         return;
       }
-      const cells = clearerCells(stored.found, recoveryQuality, best?.quality, recoveryAttempts);
-      if (!cells.length || now() - lastRecovery < 1500) {
-        // A page that looks turned waits for the turn, not for a clearer
-        // frame, and the export says so in place of clearer-frame-needed.
-        const turn = turnedPage(stored.found);
-        status = TURNED_HELP[turn] ?? 'Waiting for a clearer frame of the unclear clues (uncertain ? in the legend). Capture to review them manually.';
-        say(status); onEvent({ stage: 'checking', reason: turn ? `grid-${turn}` : 'clearer-frame-needed', targets }); return;
-      }
-      if (best && proof(stored.sample) && matches(stored.sample, best)) startRecovery(best, cells);
-      return;
+      // A reading that has its solution, or is not to be solved, stays, and a
+      // page that looks turned waits for the turn. Any other may be wrong
+      // beyond its yellow clues (a clue misread with confidence, or missed),
+      // which no targeted retry looks at: it is read again in full below, at
+      // the times a reading without yellow clues is.
+      const turn = turnedPage(stored.found), stays = !autoSolve() || stored.result?.status === "unique" || !!turn;
+      if (spent && stays) status = explained(stored.found, 'Automatic retries finished — capture to review the remaining clues.');
+      // A page that looks turned waits for the turn, not for a clearer
+      // frame, and the export says so in place of clearer-frame-needed.
+      else status = TURNED_HELP[turn] ?? 'Waiting for a clearer frame of the unclear clues (uncertain ? in the legend). Capture to review them manually.';
+      say(status);
+      onEvent({ stage: 'checking', reason: spent ? 'retry-exhausted' : turn ? `grid-${turn}` : 'clearer-frame-needed', targets });
+      if (stays) return;
     }
     const elapsed = now() - lastRead, sharper = attempts > 0 && Number.isFinite(best?.sharpness) &&
       best.sharpness >= Math.max(lastSharpness * 1.3, lastSharpness + 40);
@@ -407,7 +422,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     })();
   }
   return {
-    start() { if (active) return; active = true; reset("started"); },
+    start() { if (active) return; active = true; answered = null; reset("started"); },
     stop() { active = false; reset("stopped"); lastStatus = ""; held = null; },
     // The reason goes into the reset's diagnostics event: the camera retires
     // a reading at the freeze ("frozen") and at Clear ("cleared") too.
