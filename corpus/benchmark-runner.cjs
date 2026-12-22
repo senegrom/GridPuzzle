@@ -70,6 +70,17 @@ function summarize(results) {
   });
 }
 
+// A set's line. An image that failed to read counts among the images, but its
+// clues and cells are in no count: without a word on it, a run with failures
+// would print better figures than one without.
+const summaryLine = (row) => `${row.set}: ${row.correct}/${row.printed} clues (${row.wrong} wrong, ${row.missed} missed, `
+  + `${row.invented} invented), ${row.unsafe} unflagged, `
+  + `${row.topologyWrong} topology errors, ${row.perfect}/${row.images} perfect, `
+  + `grid found ${row.gridFound}/${row.images} (${row.unconfirmed} read through unconfirmed corners), `
+  + `flags on ${row.flaggedCorrect} correct clues and ${row.flaggedEmpty}/${row.emptyCells} empty cells, `
+  + `corner error ${row.medianCornerError ?? "-"}%, ${row.medianMs} ms`
+  + (row.failed ? `, ${row.failed} FAILED to read: their clues are in none of these counts` : "");
+
 // Windows refuses to replace a file that another process holds open (someone
 // reading the report to check progress, an editor, a virus scanner): the
 // rename fails with EPERM, EACCES or EBUSY until that handle closes. Such a
@@ -442,6 +453,6 @@ function selectImages(options) {
   return options.limit ? found.slice(0, options.limit) : found;
 }
 
-module.exports = { INTERRUPTED_CLOSE_LIMIT, LATE_SIGNAL_CLOSE_LIMIT, corpusImages, interruptible, runBenchmark, summarize, writeReport, selectImages,
+module.exports = { INTERRUPTED_CLOSE_LIMIT, LATE_SIGNAL_CLOSE_LIMIT, corpusImages, interruptible, runBenchmark, summarize, summaryLine, writeReport, selectImages,
   previewSize, readingCorners, readGrid, photoFlowReview, photoFlowMeasure, photoFlowHarness, photoFlowMetadata,
   PHOTO_MAX_SIDE, CONFIRMED };

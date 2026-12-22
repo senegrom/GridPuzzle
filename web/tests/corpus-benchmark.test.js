@@ -7,9 +7,17 @@ import { createRequire } from "node:module";
 // The photo-flow reading rules of corpus/benchmark.cjs live in the runner, which the deployment's gate
 // already reads; the CLI itself stays out of it, so editing it does not redeploy the app (its option
 // checks are tested in tests/test_corpus_benchmark_cli.py).
-const { selectImages, previewSize, readingCorners, photoFlowReview, photoFlowMeasure, photoFlowHarness, photoFlowMetadata } =
+const { selectImages, previewSize, readingCorners, photoFlowReview, photoFlowMeasure, photoFlowHarness, photoFlowMetadata, summarize, summaryLine } =
   createRequire(import.meta.url)("../../corpus/benchmark-runner.cjs");
 const { SCORE_VERSION } = createRequire(import.meta.url)("../../corpus/score.cjs");
+
+test("a set's line names the images that failed to read, whose clues are in none of its counts", () => {
+  const read = { family: "sudoku", set: "photos", name: "a.jpg", grid: true, printed: 24, correct: 24, emptyCells: 57, total: 900 };
+  const line = (...rows) => summaryLine(summarize(rows)[0]);
+  assert.match(line(read), /^sudoku\/photos: 24\/24 clues \(0 wrong, 0 missed, 0 invented\), .* 1\/1 perfect, .* 900 ms$/);
+  assert.match(line(read, { family: "sudoku", set: "photos", name: "b.jpg", error: "read: No printed clues found." }),
+    /^sudoku\/photos: 24\/24 clues .* 1\/2 perfect, .* 900 ms, 1 FAILED to read: their clues are in none of these counts$/);
+});
 
 test("the preview's scale from the original's pixels is its side ratio, whichever way it was turned", () => {
   assert.deepEqual(previewSize({ width: 1600, height: 1200, natural: { width: 3264, height: 2448 } }), { width: 1600, height: 1200, scale: 1600 / 3264 });
