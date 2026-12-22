@@ -80,7 +80,9 @@ async function main(args = process.argv.slice(2)) {
       + `${row.topologyWrong} topology errors, ${row.perfect}/${row.images} perfect, `
       + `grid found ${row.gridFound}/${row.images} (${row.unconfirmed} read through unconfirmed corners), `
       + `flags on ${row.flaggedCorrect} correct clues and ${row.flaggedEmpty}/${row.emptyCells} empty cells, `
-      + `corner error ${row.medianCornerError ?? "-"}%, ${row.medianMs} ms`);
+      + `corner error ${row.medianCornerError ?? "-"}%, ${row.medianMs} ms`
+      // a failed image's clues are in none of the counts above
+      + (row.failed ? `, ${row.failed} FAILED to read and not counted` : ""));
   }
   if (report.failure) console.error(report.failure);
   for (const error of report.cleanupErrors) console.error(error);

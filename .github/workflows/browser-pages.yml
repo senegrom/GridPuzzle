@@ -104,6 +104,12 @@ jobs:
           name: scanner-static-build
           path: _site
           retention-days: 2
+      # Packed here, beside the copy the other jobs test and before any suite
+      # runs in this folder: what is published is what was built and tested.
+      - name: Upload static Pages site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: _site
       - name: OCR latency and engine reuse regressions
         run: node scripts/ocr_latency_regressions.cjs
       - name: Cross-tab solver update regressions
@@ -137,10 +143,6 @@ jobs:
           path: browser-artifacts
           if-no-files-found: ignore
           retention-days: 7
-      - name: Upload static Pages site
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
-        with:
-          path: _site
   live-acceptance:
     needs: build
     # in the Playwright image, as the build job explains
