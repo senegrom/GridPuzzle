@@ -2,9 +2,9 @@ name: Build and deploy phone scanner
 on:
   push:
     branches: [master]
-    # What the built site and its gate read, and nothing else: every
-    # deployment asks each installed app to update, so a document or a
-    # corpus README must not redeploy.
+    # What the built site and its gate read, and nothing else: a document or a
+    # corpus README must not start the gate. A change of the gate alone, such as
+    # a browser suite's, is tested here and not published (deploy).
     paths:
       - "web/**"
       - "gridsolver/**"
@@ -93,6 +93,8 @@ jobs:
       # attempts before it, also of a build that failed in a suite, and
       # deploy-pages refuses a run that has two of the name it looks for.
       pages: github-pages-${{ github.run_attempt }}
+      # What the app is, whichever commit it was built from (build_web.py).
+      content: ${{ steps.site.outputs.content }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-scanner
@@ -116,6 +118,9 @@ jobs:
         with:
           name: github-pages-${{ github.run_attempt }}
           path: _site
+      - name: Read the build's content digest
+        id: site
+        run: node -p '"content=" + JSON.parse(require("node:fs").readFileSync("_site/build-info.json", "utf8")).content' >> "$GITHUB_OUTPUT"
       - name: OCR latency and engine reuse regressions
         run: node scripts/ocr_latency_regressions.cjs
       - name: Cross-tab solver update regressions
@@ -268,6 +273,8 @@ jobs:
     permissions:
       contents: read
       pages: write
+    outputs:
+      site: ${{ steps.pages.outputs.base_url }}
     steps:
       - name: Check Pages configuration
         id: pages
@@ -281,6 +288,7 @@ jobs:
     needs: [build, configure, live-acceptance, live-camera]
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       pages: write
       id-token: write
     # The default Pages environment only accepts deployments from master.
@@ -288,8 +296,42 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Every publication asks each installed app to update, so only a change of
+      # the app is one (40 of 99 had changed nothing, December 2026). And a
+      # re-run keeps its commit, so an old run must not put its older build
+      # online: this step asks again in every attempt. In doubt about what is
+      # online it publishes, as a run started by hand always does.
+      - name: Decide whether to publish
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONTENT: ${{ needs.build.outputs.content }}
+          SITE: ${{ needs.configure.outputs.site }}
+        run: |
+          # Pushes and runs started by hand: GitHub started no run for three pushes on 2026-10-21,
+          # and such a commit is put online by hand. A fork's pull request can come from a "master" too.
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/browser-pages.yml/runs?branch=master&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | max_by(.run_number) | "\(.run_number) \(.head_sha)"')
+          if ! [[ $newest =~ ^[0-9]+\ [0-9a-f]{40}$ ]]; then
+            echo "::error::Not published: GitHub did not say which commit is the newest. Re-run the failed job."
+            exit 1
+          fi
+          if [ "${newest%% *}" -gt "$GITHUB_RUN_NUMBER" ] && [ "${newest#* }" != "$GITHUB_SHA" ]; then
+            echo "::error::Not published: commit ${newest#* } came to master after this run's $GITHUB_SHA. If that commit's run failed or was cancelled, re-run that one."
+            exit 1
+          fi
+          # GitHub's cache keeps a copy for up to ten minutes, but a publication replaces it (7 of 7 watched, December 2026).
+          online=$(curl -fsS --max-time 60 "$SITE/build-info.json" | sed -n 's/^  "content": "\([0-9a-f]*\)",$/\1/p') || online=
+          publish=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$CONTENT" ] && [ "$online" = "$CONTENT" ]; then
+            publish=false
+            echo "::notice::Not published: the app is the one that is online already."
+          fi
+          echo "this build $CONTENT, online ${online:-unknown}: publish=$publish"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
       - name: Publish the tested branch artifact
         id: deployment
+        if: steps.decide.outputs.publish == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
         with:
           artifact_name: ${{ needs.build.outputs.pages }}
