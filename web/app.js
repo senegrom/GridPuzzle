@@ -1,6 +1,6 @@
 import { setupClueReread } from "./clue-reread.js";
 import { nextReviewCell, structuralReview } from "./model.js";
-import { createTaskController } from "./task-controller.js";
+import { createTaskController, TASK_STOPPED } from "./task-controller.js";
 import { prepareEdit, restoreEdit, rememberEdit } from "./edit-history.js";
 import { setupPhotoFlow } from "./photo-flow.js";
 import { setupOffline } from "./offline.js";
@@ -45,6 +45,7 @@ const state = {
   blackReadings: [],
   cageUncertain: new Set(),
   needsReview: false,
+  confirmed: null, // what the last confirmation took off the board (confirmTranscription)
   notes: [],
   result: null,
   solution: 0,
@@ -234,6 +235,9 @@ function mutate(fn) {
   remember();
   invalidate();
   Object.assign(state, draft);
+  // The doubts still open are on the board; one that was edited or saved as
+  // checked must not come back with the ones confirmed earlier.
+  state.confirmed = null;
   persist();
   render();
 }
@@ -243,6 +247,7 @@ export function loadPuzzle(payload, session = null) {
   invalidate();
   stopCamera();
   state.puzzle = p;
+  state.confirmed = null;
   setLayout(p);
   state.uncertain = new Set(session?.uncertain ?? []);
   state.blackReadings = session?.blackReadings ?? [];
@@ -943,13 +948,15 @@ function playSolution() {
           resolve(null);
           return;
         }
+        const doubts = r.status === "no-solution" && highlightDoubts();
+        if (r.status === "no-solution") render();
         status(
           r.status === "no-solution"
             ? "These clues have no solution, so answers cannot be checked."
             : r.status === "invalid"
               ? "Check the puzzle data."
               : "The solver could not finish.",
-          r.message || "Check the printed clues and the puzzle type.",
+          r.message || (doubts ? CHECK_DOUBTS : "Check the printed clues and the puzzle type."),
           "warning",
         );
         resolve(null);
@@ -1142,12 +1149,14 @@ $("undo").onclick = () => {
   // solution that Check and Hint compare with: solving it again takes the time
   // of the first solve.
   const solution = JSON.stringify(previous.puzzle) === JSON.stringify(state.puzzle) ? state.playSolution : null;
+  // Like any edit it stops a grid search, a Read or a solve, and says so.
+  const stopped = tasks.busy;
   invalidate();
   restoreEdit(state, previous);
   state.playSolution = solution;
   persist();
   render();
-  status("Last edit undone.");
+  status("Last edit undone.", stopped ? TASK_STOPPED : "");
 };
 $("stop").onclick = () => stopTask("Stopped.");
 function ensureWorker() {
@@ -1283,14 +1292,27 @@ function requestSolve(action = "solve") {
   }
 }
 function confirmTranscription() {
-  state.uncertain.clear();
-  state.blackReadings = [];
-  state.cageUncertain.clear();
-  state.needsReview = false;
-  state.notes = [];
+  const { uncertain, blackReadings, cageUncertain, needsReview, notes } = state;
+  if (reviewCells().size || needsReview)
+    state.confirmed = { uncertain, blackReadings, cageUncertain, needsReview, notes };
+  Object.assign(state, { uncertain: new Set(), blackReadings: [], cageUncertain: new Set(), needsReview: false, notes: [] });
   persist();
   render();
 }
+// A board without a solution has a wrong clue somewhere, or a wrong type or
+// boxes, and the clues that were confirmed in doubt are the first to look at
+// (the owner's choice, December 2026): their highlights and notes come back,
+// for that board only. Also after a solve in between that was stopped or ran
+// out of time. Whatever changes the clues drops them (an edit, a saved clue,
+// another board, a Read, a capture), and Undo brings them back with the board
+// (edit-history.js). Says whether any clue is highlighted again.
+function highlightDoubts() {
+  if (!state.confirmed) return false;
+  Object.assign(state, state.confirmed);
+  persist();
+  return reviewCells().size > 0;
+}
+const CHECK_DOUBTS = "The highlighted clues were read with doubt: check those first, then the puzzle type and the other clues.";
 function executeSolverAction(action) {
   if (action === "solve") return solveNow();
   if (!playMode()) return;
@@ -1320,6 +1342,7 @@ function solveNow() {
   render();
   runSolver((r) => {
     state.result = r;
+    const doubts = r.status === "no-solution" && highlightDoubts();
     render();
     if (r.status === "unique")
       status(
@@ -1335,7 +1358,8 @@ function solveNow() {
     else if (r.status === "no-solution")
       status(
         "No solution to these clues.",
-        "Check the transcription, puzzle type and structural clues. This does not prove the photograph is wrong.",
+        doubts ? CHECK_DOUBTS
+          : "Check the transcription, puzzle type and structural clues. This does not prove the photograph is wrong.",
         "warning",
       );
     else

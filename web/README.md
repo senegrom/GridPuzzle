@@ -124,9 +124,16 @@ A numbered black-cell reading that cannot be represented by a proposed
 Hidato/Kakuro type remains highlighted and is retained in editor/session
 metadata, separately from puzzle JSON. Choosing Str8ts restores compatible
 numbered clues. Saving that cell explicitly or confirming the transcription
-clears the pending evidence; Undo restores it with the prior edit.
+clears the pending evidence; Undo restores it with the prior edit. Where a
+transcription that was confirmed has no solution, everything the confirmation
+cleared comes back, the highlighted clues and the notes: one of those clues is
+probably the wrong one.
 Find grid preserves puzzle edit history and does not discard the old crop
-or mapping on failure or cancellation. A new or rotated photograph is shown at
+or mapping on failure or cancellation. A new photograph and Rotate preserve that
+history too. While a photograph is in the crop editor, or a capture, Undo changes
+the board alone: the crop and the size controls stay as they are (undoing a Read
+that turned the crop turns it back). Like any edit it
+stops a grid search or a Read that is running, and says so. A new or rotated photograph is shown at
 once on the crop the detector proposes when it finds no grid (8% in from each
 edge), unconfirmed, until detection answers; if detection fails or is stopped,
 that crop stays, its handles can be moved, and a Read through it highlights

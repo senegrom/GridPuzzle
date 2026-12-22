@@ -101,6 +101,24 @@ async function exercise(page, report, base) {
   await page.click("#solve");
   await page.waitForFunction(() => photoApp.getState().result?.status === "unique", null, { timeout: 120000 });
   report.checks.push("a valid re-read replaces the board; Undo and the real solver still work");
+  // A game on the board goes on over another photograph and over Rotate.
+  await page.selectOption("#edit-tool", "play");
+  await page.click('[data-cell="1"]'); await page.fill("#cell-value", "2"); await page.click("#save-cell");
+  await page.waitForFunction(() => !document.getElementById("cell-dialog").open);
+  assert.deepEqual((await state(page)).play, [null, 2, null, null]);
+  const found = () => page.waitForFunction(() => document.getElementById("status-text").textContent === "Grid found.");
+  // The next photograph shows a grid of another size.
+  await page.evaluate(async () => { const { Scanner } = await import("./scanner.js"), detect = Scanner.prototype.detect; Scanner.prototype.detect = async () => ({ ...(await detect()), rows: 3, cols: 3 }); });
+  await page.setInputFiles("#photo-file", { name: "next.png", mimeType: "image/png", buffer: Buffer.from(image, "base64") }); await found();
+  await page.click("#rotate-photo"); await found();
+  assert.equal(await page.locator("#undo").isEnabled(), true);
+  await page.click("#undo");
+  assert.deepEqual((await state(page)).play, [null, null, null, null], "the move from before the photograph is undone");
+  assert.deepEqual((await state(page)).puzzle, accepted.puzzle);
+  assert.equal(await page.locator("#photo-panel").isVisible(), true);
+  assert.equal(await page.inputValue("#rows"), "3", "and the new photograph keeps the size it is read at");
+  await page.click("#rotate-photo"); await found(); // It is still in the crop editor.
+  report.checks.push("Undo goes on over a new photograph and over Rotate");
 }
 async function run() {
   const server = await serve({ pages: true });

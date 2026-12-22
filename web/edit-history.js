@@ -13,6 +13,7 @@ export function captureEdit(state) {
     blackReadings: fitBlackReadings(state.puzzle, state.blackReadings),
     cageUncertain: [...(state.cageUncertain || [])],
     needsReview: state.needsReview,
+    confirmed: state.confirmed ?? null,
     notes: [...state.notes],
     source: state.puzzleSource,
     play: Array.isArray(state.play) ? [...state.play] : [],
@@ -21,11 +22,14 @@ export function captureEdit(state) {
 }
 export function restoreEdit(state, snapshot) {
   state.puzzle = snapshot.puzzle;
-  state.layout = snapshot.layout || null;
+  // The size controls say how the photograph in the crop editor is read: while
+  // there is one they stay, and Undo changes the board alone.
+  if (!state.photo) state.layout = snapshot.layout || null;
   state.blackReadings = fitBlackReadings(state.puzzle, snapshot.blackReadings);
   state.uncertain = new Set([...snapshot.uncertain, ...state.blackReadings.map((e) => e.cell)]);
   state.cageUncertain = new Set(snapshot.cageUncertain || []);
   state.needsReview = snapshot.needsReview;
+  state.confirmed = snapshot.confirmed ?? null;
   state.notes = snapshot.notes;
   state.puzzleSource = snapshot.source;
   state.selected = [];

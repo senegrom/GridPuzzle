@@ -10,7 +10,7 @@ import { turnCue } from "./turn-cues.js";
 import { createLiveCamera, PREVIEW_NAME } from "./live-camera.js";
 import { overlayCells } from "./live-overlay.js";
 import { cameraModal } from "./camera-modal.js";
-import { UNFINISHED } from "./task-controller.js";
+import { TASK_STOPPED, UNFINISHED } from "./task-controller.js";
 
 // The line the camera's panel starts every session with, until the camera
 // writes its first (openCamera). index.html has the same text for the panel
@@ -127,9 +127,7 @@ export function setupPhotoFlow({
     const snapshot = state.history?.at(-1);
     if (!snapshot || snapshot === previous) return;
     onEditUndo(state, snapshot, () => {
-      // restoreEdit has restored the board/layout; the controls still show
-      // the current photo layout until render. Preserve that layout if a
-      // newer photograph/crop owns it instead of imposing this old one.
+      // restoreEdit has restored the board; the size controls stay.
       if (photoOwner() === owner && cropRevision === after) {
         state.corners = before.corners.map((p) => ({ ...p }));
         proposedBoxLayout = before.proposedBoxLayout && { ...before.proposedBoxLayout };
@@ -137,19 +135,17 @@ export function setupPhotoFlow({
         unconfirmedCorners = before.unconfirmedCorners;
         cropTurns = before.cropTurns;
         cropRevision = before.revision;
-      } else {
-        if (state.photo) setLayout(currentLayout());
-        // A later crop of the same photograph carries its own confirmation
-        // (a corner move or a detection). Only another photograph's crop was
-        // never confirmed in this editor.
-        if (photoOwner() !== owner) unconfirmedCorners = true;
       }
+      // A later crop, of this photograph or of a newer one, also keeps its own
+      // confirmation (a corner move, a detection or a capture's tracker).
       // Results/cell crops belong to the undone read, not to its predecessor.
       // Nothing here revives an old photo, solver result or image consent.
       clearPhotoMapping();
       drag = -1;
-      diagnostics.begin("photo", { ...(state.layout || state.puzzle), type: $("puzzle-type").value,
-        autoSolve: $("auto-solve").checked });
+      // The scan report of a newer photograph is that one's own.
+      if (!state.photo || photoOwner() === owner)
+        diagnostics.begin("photo", { ...(state.layout || state.puzzle), type: $("puzzle-type").value,
+          autoSolve: $("auto-solve").checked });
       drawCrop();
     });
   }
@@ -774,7 +770,7 @@ export function setupPhotoFlow({
         uncertain: new Set([...review.uncertain, ...(check ? valueCells(found) : [])]),
         blackReadings: fitBlackReadings(found.puzzle, found.blackReadings),
         cageUncertain: new Set(found.cageUncertain ?? []),
-        needsReview: true,
+        needsReview: true, confirmed: null,
         notes: check ? fitReviewNotes([turnNote(cue), ...review.notes])
           : cue ? fitReviewNotes([rotateNote(cue), ...review.notes]) : [...review.notes],
         rectified: found.rectified, photoRows: found.puzzle.rows, photoCols: found.puzzle.cols, selected: [],
@@ -872,11 +868,12 @@ export function setupPhotoFlow({
   // A stop that set its own line (Stop, an edit, Undo, a cell opened for
   // editing or selected with the Cages or Inequalities tool) keeps it, and
   // "The new photo was not opened." is its second line in place of a stop's
-  // "Search unfinished…" (no search ran) or an empty one, or follows its
-  // own. A newer choice of picture or board says what happens in its own
-  // words: another photograph's opening, the camera (openCamera) and a new
-  // board (boardLoaded). Returns whether the task stopped was such an
-  // opening, which used no solver: the page's warm one stays (app.js).
+  // "Search unfinished…" (no search ran), of Undo's that a task was stopped
+  // or of an empty one, or follows its own. A newer choice of picture or
+  // board says what happens in its own words: another photograph's opening,
+  // the camera (openCamera) and a new board (boardLoaded). Returns whether
+  // the task stopped was such an opening, which used no solver: the page's
+  // warm one stays (app.js).
   function taskStopped() {
     if (!opening || opening.id === getJobId()) return false;
     opening = null;
@@ -889,7 +886,7 @@ export function setupPhotoFlow({
       if (text === drop.text && detail === drop.detail) status(...OPEN_DROPPED);
       // The line's own kind stays (a stop's is a warning).
       else $("status-detail").textContent =
-        !detail || detail === UNFINISHED ? OPEN_DROPPED[1] : `${detail} ${OPEN_DROPPED[1]}`;
+        ["", UNFINISHED, TASK_STOPPED].includes(detail) ? OPEN_DROPPED[1] : `${detail} ${OPEN_DROPPED[1]}`;
     });
     return true;
   }
@@ -997,7 +994,9 @@ export function setupPhotoFlow({
     settleProposal();
     diagnostics.begin("photo", { ...currentLayout(), type: $("puzzle-type").value, autoSolve: $("auto-solve").checked });
     invalidate();
-    state.history = [];
+    // Undo goes on over a new photograph, as over a capture (the owner's
+    // choice, December 2026): the board stays until the photograph is read,
+    // and with it the edits or the game on it.
     state.puzzleSource = null;
     state.photo = canvas;
     cropRevision = {};
@@ -1417,6 +1416,9 @@ export function setupPhotoFlow({
         // Quarter-turned readings auto-solve as before, except a capture's,
         // which waits for review like every capture.
         needsReview: capture !== null || found.needsReview || found.turns === 2 || needsBoxReview || reviewAllCells,
+        // What was confirmed on the board before says nothing of this reading,
+        // also where it has the same clues; Undo brings both back.
+        confirmed: null,
         notes: fitReviewNotes(notes),
         rectified: found.rectified,
         // A reading taken turned (see Scanner.orient) keeps the crop in step,

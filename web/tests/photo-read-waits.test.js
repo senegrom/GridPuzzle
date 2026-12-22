@@ -6,7 +6,7 @@ import { setupPhotoFlow } from "../photo-flow.js";
 import { restoreSession, saveSession } from "../session.js";
 import { TYPES, boxShape, fitPlay, isPlayableCell, makePuzzle, maxValue, normalizePuzzle, playable } from "../model.js";
 import { prepareEdit, rememberEdit, restoreEdit } from "../edit-history.js";
-import { createTaskController } from "../task-controller.js";
+import { TASK_STOPPED, createTaskController } from "../task-controller.js";
 
 // A new photograph is shown on the fallback crop while its grid is found, and
 // a Read through that crop highlights every cell. Read puzzle tapped while the
@@ -846,7 +846,7 @@ function appHandlers(h) {
   Object.assign(h.$("board"), { querySelector: () => null });
   Object.assign(h.$("cell-dialog"), { showModal() { this.open = true; } });
   Object.assign(h.$("cell-value"), { select: noop });
-  const context = vm.createContext({ $: h.$, state: h.state, status: h.say, tasks: h.tasks, isPlayableCell, maxValue,
+  const context = vm.createContext({ $: h.$, state: h.state, status: h.say, tasks: h.tasks, TASK_STOPPED, isPlayableCell, maxValue,
     TYPES, fitPlay, normalizePuzzle, playable, prepareEdit, restoreEdit,
     stopTask: (message) => h.tasks.stop(message), clueReread: { open: noop, cancel: noop }, drawBoard: noop, render: noop,
     remember: () => rememberEdit(h.state), persist: noop, savePrefs: noop, setLayout: h.setLayout, warmSolver: noop,
@@ -926,6 +926,7 @@ for (const [what, stop] of Object.entries(silentStops))
 const ownLines = {
   Stop: [(h) => h.stop(), ["Stopped.", UNFINISHED]],
   "an edit": [(h) => h.tasks.stop("Stopped for editing."), ["Stopped for editing.", UNFINISHED]],
+  Undo: [(h) => { rememberEdit(h.state); appHandlers(h); h.$("undo").onclick(); h.ended(); }, ["Last edit undone.", TASK_STOPPED]],
   "Find grid": [(h) => void h.$("detect-photo").onclick(), FINDING],
   Rotate: [(h) => h.$("rotate-photo").onclick(), FINDING],
   "the camera": [(h) => h.$("camera").onclick(), ["Camera ready.", "Hold a clear grid steady; the shutter saves the view."]],
