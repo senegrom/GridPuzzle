@@ -188,9 +188,9 @@ forward-compatibility workflow, weekly, on demand and on pull requests that
 change Python code, additionally runs the bounded suite on free-threaded
 Python 3.14, with the GIL required off, on Python 3.15 and on the Python 3.16
 prerelease, with warnings treated as errors. That begins after the installation,
-since pip's own deprecated calls are not this project's. It leaves out one test,
-the one that runs ruff (the lint of the browser suites' static-server program in
-`tests/test_static_server.py`): those legs install whatever ruff is newest,
+since pip's own deprecated calls are not this project's. The workflow leaves out
+one test, the one that runs ruff (the lint of the browser suites' static-server
+program in `tests/test_static_server.py`): those legs install whatever ruff is newest,
 and the two jobs of the CI workflow that choose their ruff run that test, the
 bounded suite's with the pinned ruff and the lowest-dependencies job with the
 lowest allowed. The tests of the corpus tools that need NumPy or Pillow skip on
@@ -230,8 +230,8 @@ its own list from it, so that the record each pull request's test relies on
 cannot stay wrong for more than a week. A source that cannot be read fails
 its job with an error that names it.
 
-The extended workflow runs weekly, on demand and on every push to master that
-changes `gridsolver/`, the example corpora, the corpus runner or its timeout
+The extended workflow runs weekly, on demand and on every pull request and push
+to master that changes `gridsolver/`, the example corpora, the corpus runner or its timeout
 baseline, the regression tests that exercise them, `pyproject.toml` or the
 setup-project action and its pins. It includes:
 

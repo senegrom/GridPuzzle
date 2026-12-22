@@ -26,7 +26,7 @@ def test_deep_search_preserves_the_first_two_solutions_and_caller():
     assert sys.getrecursionlimit() == recursion_limit
 
 
-@pytest.mark.slow  # ~13 s: a blank 32x32 Slitherlink; weekly extended CI
+@pytest.mark.slow  # ~13 s: a blank 32x32 Slitherlink; extended CI
 def test_large_slitherlink_search_returns_one_connected_cycle():
     grid = Slitherlink([[None] * 32 for _ in range(32)])
 

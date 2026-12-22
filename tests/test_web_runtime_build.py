@@ -1,6 +1,9 @@
 """Build routing regressions: no downloads or vendor lifecycle scripts."""
 import hashlib
+import io
 import json
+import subprocess
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -61,6 +64,40 @@ def fake_build(monkeypatch, out, build="111111111111", paths=PACKAGE_PATHS):
     monkeypatch.setattr(build_web, "icon", lambda size, path: None)
     monkeypatch.setattr(build_web, "package", fake_packages(paths))
     build_web.build(out)
+
+
+@pytest.fixture
+def packed(monkeypatch):
+    """`npm pack` stood in for: it writes a small tarball where npm would."""
+    def pack(command, **options):
+        folder = command[command.index("--pack-destination") + 1]
+        with tarfile.open(f"{folder}/runtime-1.0.0.tgz", "w:gz") as archive:
+            entry = tarfile.TarInfo("package/runtime.js")
+            entry.size = 4
+            archive.addfile(entry, io.BytesIO(b"code"))
+        return subprocess.CompletedProcess(command, 0, json.dumps([{"filename": "runtime-1.0.0.tgz"}]), "")
+
+    monkeypatch.setattr(build_web.subprocess, "run", pack)
+
+
+def test_the_digest_is_the_one_npm_lists(tmp_path):
+    file = tmp_path / "code"
+    file.write_bytes(b"code")
+    # printf code | openssl dgst -sha512 -binary | base64
+    assert build_web.tarball_integrity(file) == "sha512-tl6nvuWJTxOqvhdJRqhFgY3pNboZRCBtpWThmv4nI8ur+Npg0hUcFGM4pPSTEHOJ1Pt2E+3xZ1HIp0sPc4aS2w=="
+
+
+def test_a_tarball_that_is_not_the_pinned_one_stops_the_build(packed, tmp_path):
+    with pytest.raises(ValueError, match=r"runtime@1\.0\.0 tarball integrity sha512-\S+ does not match the pinned sha512-other"):
+        build_web.package("runtime", "1.0.0", "sha512-other", tmp_path)
+    assert not list(tmp_path.rglob("runtime.js")), "nothing of it was unpacked"
+
+
+def test_the_pinned_tarball_is_unpacked(packed, tmp_path, monkeypatch):
+    monkeypatch.setattr(build_web, "tarball_integrity", lambda path: "sha512-pinned")
+    source, integrity = build_web.package("runtime", "1.0.0", "sha512-pinned", tmp_path)
+    assert integrity == "sha512-pinned"
+    assert (source / "runtime.js").read_bytes() == b"code"
 
 
 def test_manifest_contains_the_complete_versioned_runtime(monkeypatch, tmp_path):

@@ -21,6 +21,22 @@ on:
       # or a dependency change reaches the corpora here, not only on Sunday.
       - "pyproject.toml"
       - ".github/actions/setup-project/**"
+  # Before the merge too: on master nothing waits for this workflow, the
+  # deployment included. The push trigger's paths.
+  pull_request:
+    paths:
+      - "gridsolver/**"
+      - "Examples/**"
+      - "tests/helpers.py"
+      - "tests/test_examples_*.py"
+      - "scripts/run_new_family_corpus.py"
+      - "benchmarks/corpus_timeout_baseline.json"
+      - "tests/test_basic.py"
+      - "tests/test_scale.py"
+      - "tests/test_stack_safe_search.py"
+      - ".github/workflows/extended.yml"
+      - "pyproject.toml"
+      - ".github/actions/setup-project/**"
   schedule:
     - cron: "17 3 * * 0"
 
@@ -29,7 +45,8 @@ permissions:
 
 concurrency:
   group: extended-ci-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer push to a pull request makes the run before it pointless.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
