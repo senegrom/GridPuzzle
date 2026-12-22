@@ -123,6 +123,53 @@ test("Undo of an answer keeps the solution that Check and Hint compare with; Und
   assert.equal(h.state.puzzle.cells[3], null); assert.equal(h.state.playSolution, null);
 });
 
+// The clues a reading left in doubt, and what the page says of them.
+function doubtful(h) {
+  h.state.uncertain.add(0); h.state.cageUncertain.add(3); h.state.needsReview = true;
+  h.state.notes = ["Read from a photograph."];
+  return () => plain({ uncertain: [...h.state.uncertain], cages: [...h.state.cageUncertain], review: h.state.needsReview, notes: h.state.notes });
+}
+const DOUBTS = { uncertain: [0], cages: [3], review: true, notes: ["Read from a photograph."] },
+  NONE = { uncertain: [], cages: [], review: false, notes: [] };
+const answer = (status, count = 0) => ({ status, complete: true, elapsed: 0.1, solutions: Array.from({ length: count }, (_, i) => ({ cells: i ? [1, 2, 2, 1] : [1, 1, 2, 2], edges: [] })) });
+for (const [name, press] of [["Solve", "solve"], ["Check", "check-play"], ["Hint", "hint-play"]])
+  test(`${name} highlights the doubtful clues again where the board has no solution, and only there`, async (t) => {
+    for (const [result, after] of [[answer("no-solution"), DOUBTS], [answer("multiple", 2), NONE], [answer("unique", 1), NONE],
+      [{ status: "error", message: "It stopped." }, NONE], [{ status: "invalid", message: "Bad data." }, NONE]]) {
+      const h = harness(t), review = doubtful(h);
+      h.$(press).onclick(); h.$("confirm-solve").onclick();
+      assert.deepEqual(review(), NONE, "confirmed");
+      h.events.length = 0; h.worker().result(result); await flush();
+      assert.deepEqual(review(), after, result.status);
+      if (after === NONE) continue;
+      assert.deepEqual(h.events, ["persist", "render"], "kept over a reload, and shown");
+      assert.match(h.$("status-detail").textContent, /^The highlighted clues were read with doubt: check those first/);
+      // As after the reading: the next Solve asks about them again.
+      h.$(press).onclick(); assert.equal(h.$("confirm-dialog").open, true);
+      assert.match(h.$("confirm-text").textContent, /2 cells were highlighted/);
+    }
+  });
+test("a board without a solution whose clues were not in doubt is told so in the words from before", (t) => {
+  const h = harness(t); h.$("solve").onclick(); h.worker().result(answer("no-solution"));
+  assert.match(h.$("status-detail").textContent, /^Check the transcription, puzzle type and structural clues\./);
+  // A reading with a note alone, such as boxes suggested from the size: the note is back, and no cell is named.
+  h.state.needsReview = true; h.state.notes = ["Boxes suggested."];
+  h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.worker().result(answer("no-solution"));
+  assert.deepEqual(plain([h.state.needsReview, h.state.notes]), [true, ["Boxes suggested."]]);
+  assert.match(h.$("status-detail").textContent, /^Check the transcription/);
+});
+test("the doubts outlast a solve that was stopped, and belong to that board alone", (t) => {
+  const h = harness(t), review = doubtful(h);
+  h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.tasks.stop();
+  h.$("solve").onclick(); assert.equal(h.$("confirm-dialog").open, false, "already confirmed");
+  h.worker().result(answer("no-solution")); assert.deepEqual(review(), DOUBTS);
+  // Confirmed again and edited since: the doubts were about another board.
+  h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.tasks.stop();
+  h.loadPuzzle({ ...plain(h.state.puzzle), cells: [2, null, null, null] });
+  h.$("solve").onclick(); h.worker().result(answer("no-solution"));
+  assert.deepEqual(review(), NONE);
+});
+
 for (const action of ["check", "hint"]) {
   for (const flag of ["needsReview", "uncertain", "cageUncertain"]) {
     test(`${action} requires confirmation for ${flag}, even with a cached solution`, (t) => {

@@ -138,17 +138,41 @@ for(const change of ['keyboard','pointer','detect'])test(`${change} crop changes
  assert.doesNotMatch(h.state.notes.join(' '),/corners were not adjusted/);
 });
 
-test('a newer photograph keeps its crop and controls, never receives an old photo undo',async t=>{
- const h=photoHarness(t,6,1);await readPhoto(h);
- // Model a photo replacement while the old board history is retained, as
- // with a live capture. The owner check is independent of history clearing.
- const photo=canvas(700,700),corners=[{x:5,y:5},{x:690,y:5},{x:690,y:690},{x:5,y:690}];
- h.state.photo=photo;h.state.corners=corners;
- h.setLayout({rows:6,cols:6,boxRows:1,boxCols:6});
- h.undo();assert.equal(h.state.photo,photo);assert.equal(h.state.corners,corners);
+// Rotate makes a new photograph (acceptPhoto), as a chosen file does.
+const nextPhoto=async(h,detection)=>{if(detection)h.setDetection(detection);h.$('rotate-photo').onclick();await tick();assert.deepEqual(h.errors,[]);};
+const elsewhere=[{x:5,y:5},{x:590,y:5},{x:590,y:590},{x:5,y:590}];
+for(const [confidence,flagged] of [[.99,0],[.4,36]])test(`Undo over a newer photograph takes the board back and leaves that photograph's crop, controls and its ${flagged?'missing ':''}confirmation: ${confidence}`,async t=>{
+ const h=photoHarness(t,6,1),before=h.state.puzzle;await readPhoto(h);
+ const read=h.state.history.length;
+ await nextPhoto(h,{rows:6,cols:6,confidence,corners:structuredClone(elsewhere)});
+ assert.equal(h.state.history.length,read,'a new photograph leaves Undo as it was');
+ const photo=h.state.photo;h.setLayout({rows:6,cols:6,boxRows:1,boxCols:6});
+ h.undo();
+ assert.deepEqual(h.state.puzzle.cells,before.cells,'the board from before the first photograph was read');
+ assert.equal(h.state.photo,photo);assert.deepEqual(h.state.corners,elsewhere);
  assert.deepEqual([h.state.layout.boxRows,h.state.layout.boxCols],[1,6]);
+ assert.equal(h.state.rectified,null);assert.equal(h.state.photoSource,null);
  h.setReader(async()=>({...copyReading(h),needsReview:false,cellUncertain:[],uncertain:[]}));await readPhoto(h);
- assert.equal(h.state.needsReview,true);assert.equal(h.state.uncertain.size,36);
+ assert.equal(h.state.uncertain.size,flagged);assert.equal(h.state.needsReview,flagged>0);
+});
+
+test('a game goes on over a newer photograph: each of its moves can still be undone, before and after that is read',async t=>{
+ const h=photoHarness(t,6,0);
+ h.state.puzzle.cells[0]=1;h.setLayout({rows:6,cols:6,boxRows:2,boxCols:3});
+ for(const [cell,value] of [[1,2],[2,3]]){rememberEdit(h.state);h.state.play[cell]=value;}
+ // The next photograph shows another puzzle, 4 x 4, and the size controls follow it.
+ await nextPhoto(h,{rows:4,cols:4,confidence:.99,corners:structuredClone(elsewhere)});
+ const controls=()=>['rows','cols','box-rows','box-cols'].map(id=>h.$(id).value);
+ assert.deepEqual(controls(),['4','4','2','2']);
+ h.undo();assert.deepEqual([h.state.play[1],h.state.play[2]],[2,null],'the last move');
+ assert.deepEqual(controls(),['4','4','2','2'],'and not the size the next photograph is read at');
+ assert.deepEqual(Object.values(h.state.layout).map(String),['4','4','2','2']);
+ const other=makePuzzle('sudoku',4);other.boxRows=other.boxCols=2;other.cells[5]=4;
+ h.setReader(async()=>({...h.found,puzzle:structuredClone(other),turns:0}));await readPhoto(h);
+ assert.deepEqual(h.state.puzzle.cells,other.cells);
+ h.undo();assert.equal(h.state.puzzle.rows,6);assert.deepEqual([h.state.play[1],h.state.play[2]],[2,null],'the game is back as it was');
+ h.undo();assert.deepEqual([h.state.play[1],h.state.play[2]],[null,null]);
+ assert.deepEqual(controls(),['4','4','2','2']);assert.equal(h.state.history.length,0);
 });
 
 test('Undo after the photograph is discarded does not bring back a photo or crop',async t=>{
@@ -158,11 +182,11 @@ test('Undo after the photograph is discarded does not bring back a photo or crop
  assert.equal(h.state.rectified,null);assert.equal(h.state.photoSource,null);
 });
 
-test('manual Rotate replaces the photo and clears old read undo records',async t=>{
- const h=photoHarness(t,6,1);await readPhoto(h);
- h.$('rotate-photo').onclick();await tick();
- assert.equal(h.state.history.length,0);
- const photo=h.state.photo,corners=structuredClone(h.state.corners);h.undo();
+test('Undo after Rotate takes the reading back, not the turn',async t=>{
+ const h=photoHarness(t,6,1),blank=structuredClone(h.state.puzzle.cells);await readPhoto(h);
+ const unturned=h.state.photo;await nextPhoto(h);
+ const photo=h.state.photo,corners=structuredClone(h.state.corners);assert.notEqual(photo,unturned);
+ h.undo();assert.deepEqual(h.state.puzzle.cells,blank);
  assert.equal(h.state.photo,photo);assert.deepEqual(h.state.corners,corners);
 });
 

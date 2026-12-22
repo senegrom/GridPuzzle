@@ -671,6 +671,23 @@ test("a later Read of a capture's picture that leaves it the way it lies says th
   assert.equal(h.reads.length, 2);
   assert.deepEqual(h.reads[1].corners[0], { x: 11, y: 10 }, "read again through the moved corner");
 });
+// Undo reaches past the capture to the reading of an earlier photograph. The
+// capture's crop came with the live tracker's confirmation and keeps it: a Read
+// through it afterwards highlights what the reading doubts, not every cell.
+test("Undo past an earlier photograph's reading leaves a capture's crop confirmed", async (t) => {
+  const h = harness(t, { detect: detection(9, 9) });
+  const undo = () => { h.stopTask(); restoreEdit(h.state, h.state.history.pop()); saveSession(h.storage, h.state); };
+  const read = async () => { const reply = h.answer(); h.$("read-photo").onclick(); await settle(); reply.resolve(asItLies("sudoku", 9, 9)); await settle(); };
+  await h.still(null); await read();
+  const doubts = h.state.uncertain.size; assert.ok(doubts < 81);
+  await h.review(asItLies("sudoku", 9, 9)); h.stopTask();
+  const captured = h.state.photo;
+  undo(); undo();
+  assert.equal(h.state.history.length, 0); assert.equal(h.state.photo, captured); assert.deepEqual(h.state.corners, h.corners);
+  h.$("show-crop").onclick(); await read();
+  assert.deepEqual(h.errors, []); assert.equal(h.state.uncertain.size, doubts);
+  assert.doesNotMatch(h.state.notes.join(" "), /corners were not adjusted/);
+});
 // A Read that turns the picture keeps the turned reading's own notes, which
 // name the turn it took (half a turn waits for review; a quarter turn solves
 // automatically, as any photograph's), and turns the crop's corners with it.

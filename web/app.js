@@ -943,13 +943,15 @@ function playSolution() {
           resolve(null);
           return;
         }
+        const doubts = r.status === "no-solution" && highlightDoubts();
+        if (r.status === "no-solution") render();
         status(
           r.status === "no-solution"
             ? "These clues have no solution, so answers cannot be checked."
             : r.status === "invalid"
               ? "Check the puzzle data."
               : "The solver could not finish.",
-          r.message || "Check the printed clues and the puzzle type.",
+          r.message || (doubts ? CHECK_DOUBTS : "Check the printed clues and the puzzle type."),
           "warning",
         );
         resolve(null);
@@ -1282,15 +1284,29 @@ function requestSolve(action = "solve") {
     fail(e);
   }
 }
+// What the last confirmation took off a board: its highlighted clues and notes.
+let confirmed = null;
 function confirmTranscription() {
-  state.uncertain.clear();
-  state.blackReadings = [];
-  state.cageUncertain.clear();
-  state.needsReview = false;
-  state.notes = [];
+  const { puzzle, uncertain, blackReadings, cageUncertain, needsReview, notes } = state;
+  if (reviewCells().size || needsReview)
+    confirmed = { puzzle, uncertain, blackReadings, cageUncertain, needsReview, notes };
+  Object.assign(state, { uncertain: new Set(), blackReadings: [], cageUncertain: new Set(), needsReview: false, notes: [] });
   persist();
   render();
 }
+// A board without a solution has a wrong clue somewhere, and the ones that were
+// confirmed in doubt are the first to look at (the owner's choice, December
+// 2026): their highlights and notes come back, for the same board only. Also
+// after a solve in between that was stopped or ran out of time. Says whether
+// any clue is highlighted again.
+function highlightDoubts() {
+  if (confirmed?.puzzle !== state.puzzle) return false;
+  Object.assign(state, confirmed);
+  confirmed = null;
+  persist();
+  return reviewCells().size > 0;
+}
+const CHECK_DOUBTS = "The highlighted clues were read with doubt: check those first, then the puzzle type and the other clues.";
 function executeSolverAction(action) {
   if (action === "solve") return solveNow();
   if (!playMode()) return;
@@ -1320,6 +1336,7 @@ function solveNow() {
   render();
   runSolver((r) => {
     state.result = r;
+    const doubts = r.status === "no-solution" && highlightDoubts();
     render();
     if (r.status === "unique")
       status(
@@ -1335,7 +1352,8 @@ function solveNow() {
     else if (r.status === "no-solution")
       status(
         "No solution to these clues.",
-        "Check the transcription, puzzle type and structural clues. This does not prove the photograph is wrong.",
+        doubts ? CHECK_DOUBTS
+          : "Check the transcription, puzzle type and structural clues. This does not prove the photograph is wrong.",
         "warning",
       );
     else

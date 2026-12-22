@@ -1,4 +1,4 @@
-import { onEditUndo } from "./edit-history.js";
+import { onEditUndo, releaseLayouts } from "./edit-history.js";
 import { fitReviewNotes } from "./session.js";
 import { createScanDiagnostics } from "./scan-diagnostics.js";
 import { setupDiagnosticsUI } from "./diagnostics-ui.js";
@@ -137,13 +137,9 @@ export function setupPhotoFlow({
         unconfirmedCorners = before.unconfirmedCorners;
         cropTurns = before.cropTurns;
         cropRevision = before.revision;
-      } else {
-        if (state.photo) setLayout(currentLayout());
-        // A later crop of the same photograph carries its own confirmation
-        // (a corner move or a detection). Only another photograph's crop was
-        // never confirmed in this editor.
-        if (photoOwner() !== owner) unconfirmedCorners = true;
-      }
+      } else if (state.photo) setLayout(currentLayout());
+      // A later crop, of this photograph or of a newer one, also keeps its own
+      // confirmation (a corner move, a detection or a capture's tracker).
       // Results/cell crops belong to the undone read, not to its predecessor.
       // Nothing here revives an old photo, solver result or image consent.
       clearPhotoMapping();
@@ -997,7 +993,10 @@ export function setupPhotoFlow({
     settleProposal();
     diagnostics.begin("photo", { ...currentLayout(), type: $("puzzle-type").value, autoSolve: $("auto-solve").checked });
     invalidate();
-    state.history = [];
+    // Undo goes on over a new photograph, as over a capture (the owner's
+    // choice, December 2026): the board stays until the photograph is read,
+    // and with it the edits or the game on it.
+    releaseLayouts(state);
     state.puzzleSource = null;
     state.photo = canvas;
     cropRevision = {};
