@@ -301,7 +301,7 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
     blackNumbers: blackValueCells.size,
     triangles: triangles.length,
     boxes: meta.boxes,
-    heavy: meta.heavy,
+    uneven: meta.uneven,
     dots: !meta.rows && !meta.cols,
   });
   const chosen = type === "auto" ? suggested.type : type,

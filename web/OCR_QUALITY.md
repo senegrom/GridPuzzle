@@ -87,11 +87,16 @@ and an explicit Sudoku ignores black cells. Two things more are asked now:
   A family that the user has chosen is not asked this, since it costs grey cells
   between black lines.
 
-On 844 decoded corpus images (2026-12-22): of the 566 photographs, screenshots
-and drawn Sudokus whose grid is found, 36 had false black cells and 3 have, app
-screenshots with dark cells; of 8,260 black cells on 183 drawn pages none is
-lost. All pages of the corpus with black cells are drawn, also its "photo"
-variants (`corpus/SOURCES.md`).
+Clues that are read again by themselves (`Scanner.readCells`) are read on the
+board's own black cells if either form of the rule finds just them. Before that,
+every re-read of a shadowed Str8ts that Automatic had named was refused with
+"Black-cell layout changed."
+
+On 844 decoded corpus images (2026-12-22): of the 566 pages without black cells
+whose grid is found (photographs, screenshots, drawn Sudokus and Hidato), 36 had
+false black cells and 3 have, app screenshots with dark cells; of 8,260 black
+cells on 183 drawn pages none is lost. All pages of the corpus with black cells
+are drawn, also its "photo" variants (`corpus/SOURCES.md`).
 
 A board with black cells that is changed to a family without them now gets an
 error that says so, names the first one and says how to read the photograph
@@ -101,18 +106,24 @@ again.
 
 One mark used to be enough. A stroke that the OCR read as `<` or `v` between two
 cells proposed a Futoshiki, two labels a cage puzzle, and one number above the
-board's size a path, all before the box lines were looked at. App screenshots
-of Sudokus are full of such marks, since the player's notes stand close to the
+board's size a path, all before the box lines were looked at. App screenshots of
+Sudokus are full of such marks, since the player's notes stand close to the
 lines and in the corners. `classify` (`model.js`) weighs them now:
 
-- **Futoshiki:** no box lines, at least 90 % of the marks between cells have a
-  sign's shape (`readChevron`), and there is more than one such sign to four
-  digits. Shape names 77 of 80 drawn Futoshiki pages and 2 of 593 Sudokus and
-  Latin squares; the OCR's text had only 7 of 111 printed signs.
-- **Cage puzzles:** more than one label to two digits. Stray ones came to 0.42 of
-  the digits at most.
-- **Paths:** at least half of the numbers exceed the board's side. True ones have
-  0.54 or more, a misread Sudoku 0.42 at most.
+- **Futoshiki:** no box lines, no cell edges much thicker than the others,
+  hardly a mark between the cells without a sign's shape (`readChevron`; one is
+  allowed, or one in ten), and more than one sign to six digits. The OCR's text
+  had only 7 of 111 printed signs. Specks of the paper beside a grid line are
+  dropped first, pieces of ink under 1.5 % of the place looked at: of drawn
+  boards laid over the paper of two newspaper photographs 2 of 80 were named
+  before that, and 77 are now. Thick cage borders look like signs where they
+  turn, but beside them stand thin lines: without the second condition 30 of 40
+  KenKen pages with such borders could pass for a Futoshiki, with it none. Lines
+  that are thick throughout do no harm.
+- **Cage puzzles:** more clues in the corners than digits in the cells. The
+  player's notes in a Sudoku's corners came to 0.55 of its digits at most.
+- **Paths:** at least half of the numbers exceed the board's side. True ones
+  have 0.54 or more, a misread Sudoku 0.42 at most.
 - A grid that is not square is never proposed as Futoshiki, KenKen or Killer
   Sudoku: one stray sign or two labels there failed the whole Read with "This
   type needs a square grid."
@@ -125,20 +136,38 @@ the cells taken for black, 85 of the 198:
 | set | pages | named Sudoku, before | now | unflagged errors |
 |---|---:|---:|---:|---:|
 | lexski-mixed | 78 | 26 | 78 | 1 → 1 |
-| rozet-handwritten | 34 | 20 | 34 | 50 → 5 |
-| wichtounet-newspaper | 203 | 151 | 202 | 126 → 18 |
+| rozet-handwritten | 34 | 20 | 34 | 50 → 6 |
+| wichtounet-newspaper | 203 | 151 | 202 | 126 → 17 |
 | rozet-newspaper | 9 | 8 | 9 | 1 → 0 |
 | wichtounet-originals | 46 | 44 | 46 | 20 → 0 |
 | all | 370 | 249 | 369 | 198 → 24 |
 
-Clues right rise from 10,324 to 10,459 of 12,399, and no page reads fewer. The
-page still misnamed is image25, whose grid is not found. Of 144 drawn pages of
-eleven sets, 12 of 14 Futoshiki are named (5 before) and all 14 Numbrix (13);
-Str8ts (12 of 13), Kakuro (12 of 12) and Slitherlink (8 of 12) are as before. A
-Hidato without black cells is proposed as Numbrix and a Latin square as Sudoku,
-which the grid alone does not tell apart, for the user to confirm. None of the
-27 KenKen and Killer Sudoku pages is named, before or now: the automatic probes
-do not read their clues as labels, so the rule above only keeps false ones out.
+Clues right rise from 10,324 to 10,468 of 12,399: more on 71 pages, one to three
+fewer on 30, since the OCR gets another sheet. The page still misnamed is
+image25, whose grid is not found. The limits were set on these pages, so 296
+others, on which none was set, were read as well:
+
+| set | pages | named Sudoku, before | now | unflagged errors |
+|---|---:|---:|---:|---:|
+| lexski-mixed | 155 | 62 | 137 | 5 → 5 |
+| rozet-handwritten | 33 | 24 | 33 | 85 → 1 |
+| kuleuven-assistant | 83 | 29 | 83 | 0 → 1 |
+| wichtounet-solved | 25 | 20 | 25 | 6 → 1 |
+| all | 296 | 135 | 278 | 96 → 8 |
+
+No page that master named right is wrong now. Of the 18 still misnamed, 16 have
+a grid that is not found; all but one are app screenshots, twelve of them in
+dark colours.
+
+Of the drawn photo pages, 39 of 40 Futoshiki are named (18 before), 39 of 40
+Numbrix (37), 38 of 40 Str8ts (38) and 28 of 37 Slitherlink (25, with 8 failing
+outright). A Hidato without black cells is proposed as Numbrix and a Latin
+square as Sudoku, which the grid alone does not tell apart, for the user to
+confirm. No KenKen or Killer Sudoku page is named, before or now: the automatic
+probes do not read their clues as labels, so the rule above only keeps false
+ones out. The corpus's one photograph of a Futoshiki has separate boxes and its
+grid is not found; through corners set by hand it is named, with all 12 signs
+read right.
 
 ## Fragmented printed marks
 

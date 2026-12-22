@@ -98,6 +98,9 @@ export function detectBlackCells(g, w, h, rows, cols, strict = false) {
   return black;
 }
 
+// The black cells of a page or, where a board's clues are read again, that
+// board's own (`known`) if either form of the rule finds just them: Automatic
+// has asked the stricter one, which a chosen family is not.
 function blackLayout(g, w, h, rows, cols, strict, known) {
   const found = detectBlackCells(g, w, h, rows, cols, strict);
   if (!known || strict) return found;
@@ -439,14 +442,15 @@ export function cagePartition(mask, g, w, h, rows, cols, type) {
     const side = (sign) => Math.max(...[0.06, 0.08, 0.1, 0.12].map((d) => strip(e.vertical, e.r, e.c, sign * d)[0]));
     return Math.min(side(-1), side(1)) >= 0.2;
   };
-  const thick = (e) => {
+  const weight = (e) => {
     const centre = [-0.02, 0, 0.02].reduce((s, d) => s + strip(e.vertical, e.r, e.c, d)[1], 0) / 3,
       paper = Math.max(...[-0.2, -0.15, 0.15, 0.2].map((d) => strip(e.vertical, e.r, e.c, d)[1]));
-    return centre <= 0.35 * paper;
+    return paper ? centre / paper : 0;
   };
   let style = "inset", borders = null;
   if (type !== "killersudoku") {
-    const heavy = edges.map(thick);
+    for (const e of edges) e.weight = weight(e);
+    const heavy = edges.map((e) => e.weight <= THICK_EDGE);
     if (heavy.filter(Boolean).length >= 2) { style = "thick"; borders = heavy; }
   }
   borders ??= edges.map(inset);
@@ -459,7 +463,21 @@ export function cagePartition(mask, g, w, h, rows, cols, type) {
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(i);
   }
-  return { areas: [...groups.values()], style };
+  return { areas: [...groups.values()], style, edges };
+}
+// A thick cell edge's centre against the paper beside it, at most.
+const THICK_EDGE = 0.35;
+
+// Whether some cell edges are much thicker than others, as a cage puzzle's
+// borders are, which look like signs where they turn. A Futoshiki's lines are
+// all alike, thin or thick. An edge with a mark on it is no thin one: a sign's
+// white ground hides the line. The second darkest edge and the second lightest
+// are 0.38 apart or more on 50 cage pages with thick lines.
+function unevenEdges(edges, entries) {
+  const marked = new Set(entries.filter((e) => ["hsign", "vsign"].includes(e.kind)).map((e) => `${e.cell} ${e.other}`)),
+    weights = (list) => list.map((e) => e.weight).sort((a, b) => a - b),
+    dark = weights(edges)[1], light = weights(edges.filter((e) => !marked.has(`${e.a} ${e.b}`))).at(-2);
+  return dark <= THICK_EDGE && light - dark >= 0.25;
 }
 // Where a cage's clue is printed, as fractions of its head (top-left) cell
 // ([x0, y0, x1, y1]): inside the dashed outline for inset style, in the corner
@@ -477,7 +495,7 @@ export const CAGE_LABEL_BOX = { inset: [0.11, 0.12, 0.8, 0.44], thick: [0.05, 0.
 export const CAGE_CLUE_FLOOR = 0.5;
 
 // `known`: the black cells (their indices) of the board whose clues are read
-// again. Where Automatic named its family they come from the stricter rule.
+// again (blackLayout).
 export function prepareScan(image, type, rows, cols, known = null) {
   const w = image.width,
     h = image.height,
@@ -761,14 +779,12 @@ export function prepareScan(image, type, rows, cols, known = null) {
         w: Math.round((x1 - x0) * cw), h: Math.round((y1 - y0) * ch), invert: false, text: "", confidence: 0, cageLabel: true });
     }
   }
-  // Thick cage borders look like signs where they turn. A Futoshiki has none, nor
-  // the thick lines of a Sudoku's boxes.
-  const heavy = type === "auto" && rows === cols && entries.some((e) => e.chevron) &&
-    cagePartition(mask, g, w, h, rows, cols, type).style === "thick";
+  const uneven = type === "auto" && rows === cols && entries.some((e) => e.chevron) &&
+    unevenEdges(cagePartition(mask, g, w, h, rows, cols, type).edges, entries);
   // Sums last: a stray one on another family's page then moves no other region
   // to another place in the atlas, whose readings depend on it.
   entries.push(...sums);
-  return { image, meta: { ...estimateGrid(image, mask), heavy }, mask, g, black, entries, unreadCells, cageAreas, contrastAdjusted: contrast.adjusted };
+  return { image, meta: { ...estimateGrid(image, mask), uneven }, mask, g, black, entries, unreadCells, cageAreas, contrastAdjusted: contrast.adjusted };
 }
 
 // Value glyphs that look like pencil candidate notes rather than printed
