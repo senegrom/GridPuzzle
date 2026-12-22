@@ -340,6 +340,25 @@ def write_web_sources(out, build):
             (out / name).write_text(text, encoding="utf-8", newline="\n")
 
 
+def content_digest(out, build):
+    """What the site is, whichever commit it was built from: SHA-256 over every
+    file's path and bytes with the build id taken out of both.
+
+    The deployment publishes only a site whose digest is not the published
+    one's (browser-pages.yml), so every file counts, sw.js too, which the list
+    of assets leaves out.
+    """
+    digest = hashlib.sha256()
+    files = {}
+    for path in out.rglob("*"):
+        if path.is_file() and path.name != _OUTPUT_MARKER:
+            files[path.relative_to(out).as_posix().replace(build, "BUILD")] = path
+    for name in sorted(files):
+        for part in (name.encode(), files[name].read_bytes().replace(build.encode(), b"BUILD")):
+            digest.update(len(part).to_bytes(8) + part)
+    return digest.hexdigest()
+
+
 def build(out):
     commit = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
@@ -434,12 +453,6 @@ def build(out):
     ]:
         icon(size, out / "icons" / name)
     copy(ROOT / "LICENSE", out / "LICENSE.txt")
-    (out / "build-info.json").write_text(
-        json.dumps({"commit": commit, "build": build, "packages": provenance}, indent=2)
-        + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
     lines = [
         "GridPuzzle is AGPL-3.0-only. Source: https://github.com/senegrom/GridPuzzle",
         "Its browser dependencies are self-hosted and version-pinned, and keep their own licences.",
@@ -451,6 +464,14 @@ def build(out):
         lines.extend(f"  {path}" for path in shipped)
     (out / "THIRD_PARTY_NOTICES.txt").write_text(
         "\n".join(lines) + "\n\n" + json.dumps(provenance, indent=2) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    # Of every file above; the two below name the commit or repeat digests.
+    content = content_digest(out, build)
+    (out / "build-info.json").write_text(
+        json.dumps({"commit": commit, "build": build, "content": content, "packages": provenance}, indent=2)
+        + "\n",
         encoding="utf-8",
         newline="\n",
     )

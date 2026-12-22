@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import re
 import subprocess
 import tarfile
 from pathlib import Path
@@ -121,6 +122,44 @@ def test_manifest_contains_the_complete_versioned_runtime(monkeypatch, tmp_path)
         data = (tmp_path / Path(asset["path"])).read_bytes()
         assert hashlib.sha256(data).hexdigest() == asset["sha256"]
         assert len(data) == asset["bytes"]
+
+
+def content_of(monkeypatch, out, build="111111111111"):
+    out.mkdir()
+    fake_build(monkeypatch, out, build)
+    return json.loads((out / "build-info.json").read_text(encoding="utf-8"))["content"]
+
+
+def test_the_content_digest_is_the_apps_and_not_the_commits(monkeypatch, tmp_path):
+    first = content_of(monkeypatch, tmp_path / "a", "111111111111")
+    assert re.fullmatch("[0-9a-f]{64}", first)
+    assert content_of(monkeypatch, tmp_path / "b", "fedcba987654") == first
+    # As the deployment reads it off the site (browser-pages.yml).
+    line = next(line for line in (tmp_path / "a/build-info.json").read_text(encoding="utf-8").splitlines() if "content" in line)
+    assert line == f'  "content": "{first}",'
+
+
+def test_any_change_of_what_the_app_ships_changes_its_content_digest(monkeypatch, tmp_path):
+    first = content_of(monkeypatch, tmp_path / "a")
+    out, build = tmp_path / "a", "111111111111"
+    for name in ("build-info.json", "assets.json"):  # written after the digest: they name the commit or repeat digests
+        (out / name).unlink()
+    assert build_web.content_digest(out, build) == first
+    files = [path for path in sorted(out.rglob("*")) if path.is_file()]
+    names = {path.relative_to(out).as_posix() for path in files}
+    assert {"sw.js", "index.html", f"solver.{build}.zip", f"vendor/{build}/pyodide/pyodide.asm.wasm", "THIRD_PARTY_NOTICES.txt", ".nojekyll"} <= names
+    for path in files:
+        data = path.read_bytes()
+        path.write_bytes(data + b"x")
+        assert build_web.content_digest(out, build) != first, f"{path.name} changed"
+        path.unlink()
+        assert build_web.content_digest(out, build) != first, f"{path.name} gone"
+        moved = path.with_name(path.name + "x")
+        moved.write_bytes(data)
+        assert build_web.content_digest(out, build) != first, f"{path.name} renamed"
+        moved.unlink()
+        path.write_bytes(data)
+    assert build_web.content_digest(out, build) == first
 
 
 def test_every_package_ships_its_licence_and_no_unused_core(monkeypatch, tmp_path):

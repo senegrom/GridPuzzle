@@ -240,6 +240,88 @@ def test_result_jobs_pass_only_when_every_job_the_changes_call_for_succeeded(nam
         assert (run.returncode == 0) == passes, (name, changes, relevant, results, run.stdout, run.stderr)
 
 
+_COMMIT, _LATER, _APP, _OTHER_APP = "a" * 40, "b" * 40, "1" * 64, "2" * 64
+
+
+def _build_info(content: str | None) -> str:
+    return json.dumps({"commit": _COMMIT, "build": _COMMIT[:12], **({"content": content} if content else {}), "packages": []}, indent=2) + "\n"
+
+
+def _publishes(tmp_path: Path, *, event="push", newest=f"573 {_COMMIT}", content=_APP, online: str | None = None):
+    """Run the deploy job's deciding step as run 573 of _COMMIT, with GitHub's
+    answer `newest` (None: it fails) and the site's build-info.json `online`
+    (None: it cannot be fetched). Returns the process and the step's output."""
+    step = _step(_jobs(_workflow("browser-pages.yml"))["deploy"], "id: decide")
+    script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+    (tmp_path / "online.json").write_text(online or "", encoding="utf-8", newline="\n")
+    # Functions, which come before any program: Git's bash on Windows puts its own curl first in PATH.
+    gh = f'echo "$*" >> asked; echo "{newest}"' if newest else "return 1"
+    curl = 'echo "$*" >> asked; cat online.json' if online is not None else "return 22"
+    run = subprocess.run(
+        [_bash(), "-e", "-c", f"gh() {{ {gh}; }}\ncurl() {{ {curl}; }}\n{script}"], cwd=tmp_path, capture_output=True, text=True, check=False,
+        env={**os.environ, "GITHUB_OUTPUT": "output", "GITHUB_EVENT_NAME": event, "GITHUB_REPOSITORY": "owner/app",
+             "GITHUB_RUN_NUMBER": "573", "GITHUB_SHA": _COMMIT, "CONTENT": content, "SITE": "https://owner.example/app"},
+    )
+    output = tmp_path / "output"
+    return run, output.read_text(encoding="utf-8") if output.exists() else ""
+
+
+_NEEDS_BASH = pytest.mark.skipif(_bash() is None, reason="needs the bash GitHub runs the script with")
+
+
+@_NEEDS_BASH
+@pytest.mark.parametrize("case, publish", [
+    ({"online": _build_info(_APP)}, "false"),
+    ({"online": _build_info(_OTHER_APP)}, "true"),
+    # In doubt it publishes: a site from before the digest, one that does not
+    # answer, one that answers with something else, a build without a digest.
+    ({"online": _build_info(None)}, "true"),
+    ({"online": None}, "true"),
+    ({"online": "<html>Not found</html>"}, "true"),
+    ({"online": _build_info(None), "content": ""}, "true"),
+    # Someone who starts a run by hand wants the site put online again.
+    ({"online": _build_info(_APP), "event": "workflow_dispatch"}, "true"),
+    # The newest push is an older run than one started by hand, or this one.
+    ({"online": _build_info(_OTHER_APP), "event": "workflow_dispatch", "newest": f"570 {_LATER}"}, "true"),
+], ids=["same app", "changed app", "no digest online", "site down", "not the site", "no digest here", "by hand", "by hand after a push"])
+def test_a_run_publishes_only_a_changed_app(tmp_path, case, publish):
+    run, output = _publishes(tmp_path, **case)
+    assert (run.returncode, output) == (0, f"publish={publish}\n"), run.stderr
+    assert ("::notice::Not published" in run.stdout) == (publish == "false")
+    if case["online"] is not None:
+        runs, site = (tmp_path / "asked").read_text(encoding="utf-8").splitlines()
+        assert "repos/owner/app/actions/workflows/browser-pages.yml/runs?event=push&branch=master&per_page=1" in runs
+        assert site.endswith("https://owner.example/app/build-info.json")
+
+
+@_NEEDS_BASH
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch"])
+def test_a_run_never_publishes_once_a_newer_commit_is_on_master(tmp_path, event):
+    run, output = _publishes(tmp_path, event=event, newest=f"574 {_LATER}", online=_build_info(_OTHER_APP))
+    assert run.returncode == 1 and output == ""
+    assert f"::error::Not published: commit {_LATER} came to master after" in run.stdout
+
+
+@_NEEDS_BASH
+def test_a_run_publishes_nothing_where_github_cannot_say_which_commit_is_the_newest(tmp_path):
+    run, output = _publishes(tmp_path, newest=None, online=_build_info(_OTHER_APP))
+    assert run.returncode != 0 and output == ""
+
+
+def test_the_decision_is_made_afresh_in_every_attempt_and_the_publication_waits_for_it():
+    """Re-running failed jobs keeps the outputs of the jobs that passed, so the
+    deciding step must be in the job that publishes, before it."""
+    jobs = _jobs(_workflow("browser-pages.yml"))
+    decide, publish = (_step(jobs["deploy"], marker) for marker in ("id: decide", "actions/deploy-pages@"))
+    assert jobs["deploy"].index(decide) < jobs["deploy"].index(publish)
+    assert "        if: steps.decide.outputs.publish == 'true'\n" in publish
+    assert "CONTENT: ${{ needs.build.outputs.content }}" in decide and "SITE: ${{ needs.configure.outputs.site }}" in decide
+    assert "      content: ${{ steps.site.outputs.content }}\n" in jobs["build"]
+    assert 'readFileSync("_site/build-info.json", "utf8")).content' in _step(jobs["build"], "id: site")
+    assert "      site: ${{ steps.pages.outputs.base_url }}\n" in jobs["configure"]
+    assert "      actions: read\n" in jobs["deploy"], "the question for the newest run needs it"
+
+
 @pytest.mark.gate
 def test_the_gate_tests_run_ungated_on_every_pull_request():
     text = _workflow("browser-tests.yml")
