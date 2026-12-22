@@ -469,10 +469,11 @@ export function cagePartition(mask, g, w, h, rows, cols, type) {
 const THICK_EDGE = 0.35;
 
 // Whether some cell edges are much thicker than others, as a cage puzzle's
-// borders are, which look like signs where they turn. A Futoshiki's lines are
-// all alike, thin or thick. An edge with a mark on it is no thin one: a sign's
-// white ground hides the line. The second darkest edge and the second lightest
-// are 0.38 apart or more on 50 cage pages with thick lines.
+// borders are; with the next cage's clue beside it such a border looks like a
+// sign. A Futoshiki's lines are all alike, thin or thick. An edge with a mark on
+// it is no thin one: a sign's white ground hides the line. The second darkest
+// edge and the second lightest are 0.31 apart or more on 60 cage pages with
+// thick lines.
 function unevenEdges(edges, entries) {
   const marked = new Set(entries.filter((e) => ["hsign", "vsign"].includes(e.kind)).map((e) => `${e.cell} ${e.other}`)),
     weights = (list) => list.map((e) => e.weight).sort((a, b) => a - b),

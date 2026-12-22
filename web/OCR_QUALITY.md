@@ -112,18 +112,20 @@ lines and in the corners. `classify` (`model.js`) weighs them now:
 
 - **Futoshiki:** no box lines, no cell edges much thicker than the others,
   hardly a mark between the cells without a sign's shape (`readChevron`; one is
-  allowed, or one in ten), and more than one sign to six digits. The OCR's text
-  had only 7 of 111 printed signs. Specks of the paper beside a grid line are
-  dropped first, pieces of ink under 1.5 % of the place looked at: of drawn
-  boards laid over the paper of two newspaper photographs 2 of 80 were named
-  before that, and 77 are now. Thick cage borders look like signs where they
-  turn, but beside them stand thin lines: without the second condition 30 of 40
-  KenKen pages with such borders could pass for a Futoshiki, with it none. Lines
-  that are thick throughout do no harm.
+  allowed, or one in ten), more than one sign to six digits, and no path's
+  numbers (below). The OCR's text had only 7 of 111 printed signs. Specks of the
+  paper beside a grid line are dropped first, pieces of ink under 1.5 % of the
+  place looked at: of drawn boards laid over the paper of two newspaper
+  photographs 2 of 80 were named before that, and 77 are now. A thick cage
+  border with the next cage's clue beside it looks like a sign, but such a
+  puzzle has thin lines too: without the second condition 30 of 40 KenKen pages
+  with such borders could pass for a Futoshiki, with it none. Lines that are
+  thick throughout do no harm.
 - **Cage puzzles:** more clues in the corners than digits in the cells. The
   player's notes in a Sudoku's corners came to 0.55 of its digits at most.
 - **Paths:** at least half of the numbers exceed the board's side. True ones
-  have 0.54 or more, a misread Sudoku 0.42 at most.
+  have 0.54 or more, but for two misread pages of 80, which are named Sudoku; a
+  misread Sudoku has 0.42 at most.
 - A grid that is not square is never proposed as Futoshiki, KenKen or Killer
   Sudoku: one stray sign or two labels there failed the whole Read with "This
   type needs a square grid."
@@ -144,16 +146,16 @@ the cells taken for black, 85 of the 198:
 
 Clues right rise from 10,324 to 10,468 of 12,399: more on 71 pages, one to three
 fewer on 30, since the OCR gets another sheet. The page still misnamed is
-image25, whose grid is not found. The limits were set on these pages, so 296
-others, on which none was set, were read as well:
+image25, whose grid is not found. The limits were set on these pages, so 259
+others, which had not been looked at for any of them, were read as well:
 
 | set | pages | named Sudoku, before | now | unflagged errors |
 |---|---:|---:|---:|---:|
-| lexski-mixed | 155 | 62 | 137 | 5 → 5 |
+| lexski-mixed | 153 | 61 | 135 | 5 → 5 |
 | rozet-handwritten | 33 | 24 | 33 | 85 → 1 |
-| kuleuven-assistant | 83 | 29 | 83 | 0 → 1 |
-| wichtounet-solved | 25 | 20 | 25 | 6 → 1 |
-| all | 296 | 135 | 278 | 96 → 8 |
+| kuleuven-assistant | 53 | 20 | 53 | 0 → 1 |
+| wichtounet-solved | 20 | 16 | 20 | 2 → 1 |
+| all | 259 | 121 | 241 | 92 → 8 |
 
 No page that master named right is wrong now. Of the 18 still misnamed, 16 have
 a grid that is not found; all but one are app screenshots, twelve of them in
@@ -166,8 +168,8 @@ square as Sudoku, which the grid alone does not tell apart, for the user to
 confirm. No KenKen or Killer Sudoku page is named, before or now: the automatic
 probes do not read their clues as labels, so the rule above only keeps false
 ones out. The corpus's one photograph of a Futoshiki has separate boxes and its
-grid is not found; through corners set by hand it is named, with all 12 signs
-read right.
+grid is not found; through corners half a gap outside those boxes it is named,
+with all 12 signs read right, and through the boxes' own corners it is not.
 
 ## Fragmented printed marks
 

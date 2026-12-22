@@ -519,18 +519,20 @@ export function demo(type = "sudoku") {
 // borders are.
 export function classify({ rows, cols, values = [], signs = 0, signMarks = signs, labels = 0, operators = 0, black = 0, blackNumbers = 0, triangles = 0, boxes = false, uneven = false, dots = false }) {
   const digits = values.filter(Number.isInteger), square = rows === cols,
-    beyond = digits.filter((n) => n > Math.max(rows, cols)).length;
+    beyond = digits.filter((n) => n > Math.max(rows, cols)).length,
+    // Most numbers of a path are larger than the board's side.
+    path = beyond > 0 && beyond * 2 >= digits.length;
   if (black && blackNumbers >= 2 && rows === cols && rows <= 9) return { type:"str8ts", review:true, reason:"Multiple centered digits on black cells suggest Str8ts. Check every black cell and printed digit." };
   if (black && triangles) return { type:"kakuro", review:true, reason:"Cross-sum layout detected. Check black cells and both clue directions." };
   // These two are square. Between a Futoshiki's cells there is hardly anything
-  // but its signs, and none of its lines is thicker than the others. A cage
-  // puzzle has clues in its corners and hardly a digit in its cells.
-  if (square && !boxes && !uneven && signs && signMarks - signs <= Math.max(1, 0.1 * signMarks) && signs * 6 > digits.length) return { type:"futoshiki", review:true, reason:"Inequalities detected. Check the direction of every sign." };
+  // but its signs, none of its lines is thicker than the others, and its digits
+  // fit its side. A cage puzzle has clues in its corners and hardly a digit in
+  // its cells.
+  if (square && !boxes && !uneven && !path && signs && signMarks - signs <= Math.max(1, 0.1 * signMarks) && signs * 6 > digits.length) return { type:"futoshiki", review:true, reason:"Inequalities detected. Check the direction of every sign." };
   if (square && labels > 1 && labels > digits.length) return { type:operators?"kenken":"killersudoku", review:true, reason:"Cages detected. Check every boundary, target and operator." };
   if (rows === cols && boxes && !black)
     return { type:"sudoku", review:true, reason:"Sudoku box pattern detected. Confirm the type once because faint or cropped clues and extra variant rules may not be visible to automatic recognition." };
-  // Most numbers of a path are larger than the board's side.
-  if (black || (beyond && beyond * 2 >= digits.length))
+  if (black || path)
     return { type:black?"hidato":"numbrix", review:true, reason:"Number-path layout: confirm Hidato (diagonals allowed) or Numbrix (orthogonal only)." };
   if (dots && values.some(Number.isInteger) && values.filter(Number.isInteger).every((n) => n <= 4))
     return { type:"slitherlink", review:true, reason:"Loop layout suggested. Check the dimensions and clues, including zeroes." };

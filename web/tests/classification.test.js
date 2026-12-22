@@ -67,12 +67,13 @@ test("the families are still named by what their pages hold", () => {
   assert.equal(board(5, { values: few(4), signs: 7, signMarks: 9 }), "sudoku");
   assert.equal(board(9, { values: digits(41), signs: 7 }), "futoshiki", "more than one sign to six digits");
   assert.equal(board(9, { values: digits(42), signs: 7 }), "sudoku");
-  assert.equal(board(6, { values: few(8), signs: 12, uneven: true }), "sudoku", "thick cage borders turn like signs");
+  assert.equal(board(6, { values: few(8), signs: 12, uneven: true }), "sudoku", "a thick border with a clue beside it looks like a sign");
   assert.equal(board(9, { values: digits(3), labels: 25, boxes: true }), "killersudoku");
   assert.equal(board(6, { values: [], labels: 12, operators: 9 }), "kenken");
   assert.equal(board(6, { values: few(6), labels: 7 }), "killersudoku", "more clues in the corners than digits in the cells");
   assert.equal(board(6, { values: few(7), labels: 7 }), "sudoku");
   assert.equal(board(9, { values: digits(26, 14) }), "numbrix", "over half of its numbers are beyond nine");
+  assert.equal(board(9, { values: digits(15, 12), signs: 3 }), "numbrix", "with three stray marks too");
   assert.equal(board(9, { values: digits(0) }), "sudoku", "nothing read says nothing");
 });
 test("a sign counts by its shape, not by what the OCR read between two cells", () => {
