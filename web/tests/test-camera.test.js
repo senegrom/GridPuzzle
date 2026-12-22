@@ -32,6 +32,12 @@ for (const frames of [0, 1]) test(`a player that stands at ${frames} frames whil
   h.player.frames = 2; h.paint(100); assert.equal(h.told.length, 2, "one that shows a second frame runs on");
 });
 
+test("a restart cut short as its player starts, by a camera closed then, is no error of the page's", async () => {
+  const h = page({ readyState: 3 }); h.player.play = () => Promise.reject(new DOMException("closed", "AbortError"));
+  h.paint(9); assert.deepEqual(h.told, [PLAYER_REVIVED]);
+  await new Promise((resolve) => setTimeout(resolve, 0)); // A rejection nothing handles fails the test here.
+});
+
 test("no player is touched that runs, or that the page itself holds still", () => {
   for (const video of [{ frames: 2 }, { paused: true }, { readyState: 1 }]) {
     const h = page(video); h.paint(50); assert.deepEqual([h.done, h.told], [[], []], JSON.stringify(video));
@@ -46,4 +52,3 @@ test("the frames are counted from when the player stands: a pause and a new stre
   const next = page(); next.paint(8); next.paint(1, {}); next.paint(8); assert.deepEqual(next.done, []);
   next.paint(1); assert.deepEqual(next.done, AGAIN);
 });
-

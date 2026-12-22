@@ -1589,7 +1589,7 @@ The five jobs that run suites (`build`, `live-acceptance`, both `live-camera` le
 ### The test camera's stall
 
 A suite's camera is a canvas captured as a stream. On 22 December 2026 five of
-the deployment gate's 25 finished runs failed in WebKit because the page's
+the deployment gate's first 31 WebKit camera jobs failed because the page's
 player showed that stream's first frame and no more, with its clock and the
 stream running on. Two measurements on the hosted runner, 7,110 openings of the
 app's camera, showed what stops and what starts it again:
@@ -1605,11 +1605,14 @@ It is the player that stops, not the stream: in all of 187 stalls looked at,
 another player on the same stream ran, and the page's own ran once the stream
 was attached to it again. These did not cure it: a canvas of its own for each
 stream (6% of 176), a second between the close and the opening (6% of 214), a
-stream handed out only once another player had shown two of its frames (2% of
-211), and three other ways to pace the frames (13% to 21%). With the stream
+stream handed out only once another player had shown two of its frames, or
+after three seconds (2% of 211; that player itself stood at one frame in 9 of
+them), and three other ways to pace the frames (13% to 21%). With the stream
 attached again the app read the board in all of the 1,926 openings. Chromium has
 not shown the stall. A report counts what was started again (`playersRevived`),
-and an engine with more than five fails: that would be a fault of the app's.
+and an engine with more than five fails: chance gives most runs none and few
+more than one. A fault of the app's that stops its player at one opening only
+passes, and shows in that count.
 
 ### Suite inventory
 

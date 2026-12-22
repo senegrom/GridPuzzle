@@ -222,6 +222,7 @@ async function engines(file, suite, { context = PHONE, timeout = 20000, screensh
         if (message.text() === PLAYER_REVIVED) report.playersRevived = (report.playersRevived ?? 0) + 1;
       });
       await suite(page, report, name, browser);
+      if (report.playersRevived) console.log(`${name}: the test camera had to start its player again (${report.playersRevived})`);
       assert.ok(!(report.playersRevived > REVIVALS), `${name}: the test camera had to start its player again ${report.playersRevived} times`);
       assert.deepEqual(report.errors, [], `${name}: uncaught page errors`);
       watched.check(name);
@@ -291,10 +292,12 @@ function main(module_, run) {
    player plays that stream, has shown one frame at most and eight more were
    painted since, the stream is attached again. A player that has shown a
    second frame has never stopped and is left alone. engines() counts each time
-   in the report's `playersRevived`, and fails an engine with more than
-   REVIVALS of them: chance gives a run one or two, and a fault of the app's
-   that stops its player at every opening must not pass for chance. Runs in the
-   page, after each load: keepPlaying(page). */
+   in the report's `playersRevived`, says so in the log, and fails an engine
+   with more than REVIVALS of them: chance gives most runs none and few more
+   than one, and a fault of the app's that stops its player at every opening
+   of live_camera's 21 must not pass for chance. One that does so at a single
+   opening passes, and shows only in the count. Runs in the page, after each
+   load: keepPlaying(page). */
 const REVIVALS = 5, PLAYER_REVIVED = "test camera: the player stood at its first frame, so its stream was attached again";
 function installKeepPlaying(revived) {
   let stream = null, painted = 0;
@@ -306,7 +309,8 @@ function installKeepPlaying(revived) {
     painted = stands ? painted + 1 : 0;
     if (painted < 8) return;
     painted = 0;
-    video.srcObject = null; video.srcObject = stream; void video.play();
+    // Cut short where the page closes its camera as the new player starts: no error of the page's.
+    video.srcObject = null; video.srcObject = stream; video.play().catch(() => {});
     console.info(revived);
   };
 }
