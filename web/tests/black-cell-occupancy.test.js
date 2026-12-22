@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { detectBlackCells, normalizeScanContrast, prepareScan } from "../scan-analysis.js";
+import { makePuzzle } from "../model.js";
+import { Scanner } from "../scanner.js";
 
 function shadedBoard(fade = 1) {
   const width = 300, height = 300, gray = new Uint8Array(width * height).fill(200);
@@ -83,6 +85,11 @@ test("where the family is not known, paper in a hard shadow is no black cell: it
   const scan = (type) => prepareScan({ width: 450, height: 450, data }, type, 9, 9), black = (type) => scan(type).black.flatMap((is, i) => (is ? [i] : []));
   assert.deepEqual(black("auto"), [10, 40, 79, 80]); assert.ok(black("hidato").length > 20);
   assert.deepEqual([8, 44].map((cell) => scan("auto").entries.some((e) => e.kind === "value" && e.cell === cell)), [true, true]);
+  // Once Automatic has named it a Str8ts, its clues are read again on the board's own black cells, and on others as before.
+  const again = (known) => prepareScan({ width: 450, height: 450, data }, "str8ts", 9, 9, known).black.flatMap((is, i) => (is ? [i] : []));
+  assert.deepEqual(again([10, 40, 79, 80]), [10, 40, 79, 80]);
+  assert.deepEqual(again(black("str8ts")), black("str8ts"));
+  assert.deepEqual(again([10, 40]), black("str8ts"), "a layout that neither rule finds changes nothing");
   // The price: grey cells between black lines count for a chosen family alone.
   const grey = paper(); grey[40] = 80;
   assert.deepEqual(page(grey), [40]); assert.deepEqual(page(grey, { strict: true }), []);
@@ -98,4 +105,14 @@ test("a block of black cells is black to its innermost one", () => {
   // And not for shadowed paper beside it.
   for (const i of [45, 46, 47]) levels[i] = 95;
   assert.deepEqual(page(levels), block);
+});
+test("every targeted read is told the board's own black cells, and a full read of none", async () => {
+  const scanner = new Scanner(), asked = [], enough = Error("enough");
+  scanner.geometry = async (op, task) => { asked.push([op, task.type, task.known]); throw enough; };
+  const canvas = { width: 9, height: 9, getContext: () => ({ getImageData: (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) }) },
+    str8ts = { ...makePuzzle("str8ts", 4), black: [9, 2] }, hidato = makePuzzle("hidato", 4);
+  hidato.cells[3] = hidato.cells[12] = "#";
+  for (const puzzle of [str8ts, hidato, makePuzzle("sudoku", 4)]) await assert.rejects(scanner.readCells(canvas, [], { puzzle }, [0]), enough);
+  await assert.rejects(scanner.read(canvas, [], "str8ts", 4, 4), enough);
+  assert.deepEqual(asked, [["prepare", "str8ts", [2, 9]], ["prepare", "hidato", [3, 12]], ["prepare", "sudoku", []], ["prepare", "str8ts", undefined]]);
 });

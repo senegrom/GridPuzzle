@@ -1,4 +1,4 @@
-import { clone, conflicts, checkShape } from './model.js';
+import { blackCells, clone, conflicts, checkShape } from './model.js';
 
 const MAX_RETRY_CELLS = 12;
 // Structural targets/signs are not ordinary numeric cell values. Their review
@@ -39,8 +39,7 @@ export function mergeRecoveredClues(base, retry, requested, confirmed = []) {
   if (retry.puzzle?.type !== p.type || retry.puzzle.rows !== p.rows || retry.puzzle.cols !== p.cols ||
       JSON.stringify(retry.targetCells) !== JSON.stringify(selected)) throw Error('The clue retry belongs to a different scan.');
   if (['hidato', 'str8ts'].includes(p.type)) {
-    const black = p.type === 'str8ts' ? [...(p.black ?? [])].sort((a,b) => a-b) : p.cells.flatMap((v,i) => v === '#' ? [i] : []);
-    if (JSON.stringify(black) !== JSON.stringify(retry.blackLayout)) throw Error('Black-cell layout changed. Read the whole puzzle again.');
+    if (JSON.stringify(blackCells(p)) !== JSON.stringify(retry.blackLayout)) throw Error('Black-cell layout changed. Read the whole puzzle again.');
   }
   const eligible = new Set(recoveryCells(base, confirmed)), previous = new Map((base.entries ?? []).filter(e => ["value", "blackvalue"].includes(e.kind)).map(e => [e.cell, e]));
   const puzzle = clone(p), replacements = new Map(), changed = [], repeated = [];

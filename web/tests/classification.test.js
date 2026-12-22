@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { checkShape, classify, makePuzzle } from "../model.js";
 import { puzzleFromReadings } from "../scanner.js";
+import { prepareScan } from "../scan-analysis.js";
 test("Clear box geometry wins over an out-of-range OCR transcription", () => {
   assert.equal(
     classify({ rows: 9, cols: 9, boxes: true, values: [1, 38, 9] }).type,
@@ -52,7 +53,7 @@ test("a few stray marks do not make a Sudoku another family", () => {
   for (const boxes of [true, false]) {
     assert.equal(type({ boxes, values: digits(36), signs: 1 }), "sudoku", "one mark, however well shaped");
     assert.equal(type({ boxes, values: digits(24), signs: 22, signMarks: 50 }), "sudoku", "half of the marks are no signs");
-    assert.equal(type({ boxes, values: digits(33), labels: 14 }), "sudoku", "corner notes beside many digits");
+    assert.equal(type({ boxes, values: digits(33), labels: 18 }), "sudoku", "corner notes beside many digits");
     assert.equal(type({ boxes, values: digits(26, 11) }), "sudoku", "42 % of the numbers misread");
     assert.equal(type({ boxes, values: digits(37, 1), signs: 7, signMarks: 30, labels: 10 }), "sudoku");
   }
@@ -62,10 +63,15 @@ test("the families are still named by what their pages hold", () => {
   const board = (rows, evidence) => classify({ rows, cols: rows, ...evidence }).type, few = (n) => digits(n).slice(0, 25);
   assert.equal(board(5, { values: few(4), signs: 9, signMarks: 9 }), "futoshiki");
   assert.equal(board(5, { values: few(4), signs: 18, signMarks: 20 }), "futoshiki", "one sign in ten may be smudged");
-  assert.equal(board(9, { values: digits(24), signs: 7, signMarks: 7 }), "futoshiki", "more than one sign to four digits");
-  assert.equal(board(9, { values: digits(28), signs: 7, signMarks: 7 }), "sudoku");
+  assert.equal(board(5, { values: few(4), signs: 7, signMarks: 8 }), "futoshiki", "and one mark on any page");
+  assert.equal(board(5, { values: few(4), signs: 7, signMarks: 9 }), "sudoku");
+  assert.equal(board(9, { values: digits(41), signs: 7 }), "futoshiki", "more than one sign to six digits");
+  assert.equal(board(9, { values: digits(42), signs: 7 }), "sudoku");
+  assert.equal(board(6, { values: few(8), signs: 12, heavy: true }), "sudoku", "thick cage borders turn like signs");
   assert.equal(board(9, { values: digits(3), labels: 25, boxes: true }), "killersudoku");
   assert.equal(board(6, { values: [], labels: 12, operators: 9 }), "kenken");
+  assert.equal(board(6, { values: few(6), labels: 7 }), "killersudoku", "more clues in the corners than digits in the cells");
+  assert.equal(board(6, { values: few(7), labels: 7 }), "sudoku");
   assert.equal(board(9, { values: digits(26, 14) }), "numbrix", "over half of its numbers are beyond nine");
   assert.equal(board(9, { values: digits(0) }), "sudoku", "nothing read says nothing");
 });
@@ -76,4 +82,32 @@ test("a sign counts by its shape, not by what the OCR read between two cells", (
   assert.equal(read([value(0), value(5), mark(1, { text: "<" }), mark(9, { text: ">" })]).type, "sudoku");
   const signs = read([value(0), mark(1, { chevron: "<" }), mark(9, { chevron: ">" }), mark(13, { chevron: ">" })]);
   assert.equal(signs.type, "futoshiki"); assert.equal(signs.inequalities.length, 3);
+});
+
+// A 5 x 5 board of 100 px cells with thin lines, signs between some cells, and
+// what a photograph adds: specks beside the lines.
+function futoshiki({ specks = false, borders = 0 } = {}) {
+  const size = 500, data = new Uint8ClampedArray(size * size * 4).fill(255);
+  const rect = (x, y, w, h, v) => { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) if (xx >= 0 && yy >= 0 && xx < size && yy < size) data.set([v, v, v, 255], 4 * (yy * size + xx)); };
+  rect(0, 0, size, size, 240);
+  for (let i = 0; i <= 5; i++) { rect(i * 100 - 1, 0, 2, size, 90); rect(0, i * 100 - 1, size, 2, 90); }
+  // A sign between two cells, 20 px wide and high, its apex to the left or the right one.
+  const sign = (column, row, less) => { for (let k = 0; k < 20; k++) for (const side of [-1, 1]) rect(column * 100 - 10 + (less ? k : 19 - k), row * 100 + 50 + side * Math.round(k / 2), 2, 3, 20); };
+  for (const [column, row, less] of [[1, 0, true], [3, 0, false], [2, 1, true], [4, 2, true], [1, 3, false], [3, 4, true]]) sign(column, row, less);
+  if (specks) for (let i = 1; i < 5; i++) for (let j = 0; j < 5; j++) { rect(i * 100 + 13, j * 100 + 40 + 3 * i, 3, 3, 60); rect(j * 100 + 44, i * 100 - 16, 3, 3, 60); }
+  for (let k = 0; k < borders; k++) rect(100 * k - 1, 396, 102, 9, 20);
+  return prepareScan({ width: size, height: size, data }, "auto", 5, 5);
+}
+const marks = ({ entries }) => entries.filter((e) => ["hsign", "vsign"].includes(e.kind));
+test("specks of the paper beside a grid line are no marks between two cells", () => {
+  for (const specks of [false, true]) {
+    const found = marks(futoshiki({ specks }));
+    assert.deepEqual(found.map((e) => [e.kind, e.cell, e.chevron]), [["hsign", 0, "<"], ["hsign", 2, ">"], ["hsign", 6, "<"], ["hsign", 13, "<"], ["hsign", 15, ">"], ["hsign", 22, "<"]], `specks ${specks}`);
+  }
+});
+test("a page with thick cell edges is no Futoshiki", () => {
+  const type = (scan) => puzzleFromReadings({ ...scan, width: 500, height: 500 }, "auto", 5, 5).puzzle.type;
+  assert.equal(futoshiki().meta.heavy, false); assert.equal(type(futoshiki({ specks: true })), "futoshiki");
+  assert.equal(futoshiki({ borders: 1 }).meta.heavy, false, "one alone is a flaw of the print");
+  assert.equal(futoshiki({ borders: 3 }).meta.heavy, true); assert.notEqual(type(futoshiki({ borders: 3 })), "futoshiki");
 });

@@ -19,6 +19,8 @@ function dimension(n) {
     throw Error("Board dimensions must be whole numbers from 1 to 25.");
   return n;
 }
+// A board's black cells, in order.
+export const blackCells = (p) => p.type === "str8ts" ? [...(p.black ?? [])].sort((a, b) => a - b) : p.cells.flatMap((value, i) => (value === "#" ? [i] : []));
 export function boxShape(n) {
   dimension(n);
   let r = Math.floor(Math.sqrt(n));
@@ -513,16 +515,17 @@ export function demo(type = "sudoku") {
 // enough, and on 78 app screenshots of Sudokus 26 were named right
 // (OCR_QUALITY.md, "Shaded cells and the automatic type").
 // `signs`: the marks between cells that have a sign's shape, of `signMarks`.
-export function classify({ rows, cols, values = [], signs = 0, signMarks = signs, labels = 0, operators = 0, black = 0, blackNumbers = 0, triangles = 0, boxes = false, dots = false }) {
+// `heavy`: some cell edges are thick, as a cage puzzle's borders are.
+export function classify({ rows, cols, values = [], signs = 0, signMarks = signs, labels = 0, operators = 0, black = 0, blackNumbers = 0, triangles = 0, boxes = false, heavy = false, dots = false }) {
   const digits = values.filter(Number.isInteger), square = rows === cols,
     beyond = digits.filter((n) => n > Math.max(rows, cols)).length;
   if (black && blackNumbers >= 2 && rows === cols && rows <= 9) return { type:"str8ts", review:true, reason:"Multiple centered digits on black cells suggest Str8ts. Check every black cell and printed digit." };
   if (black && triangles) return { type:"kakuro", review:true, reason:"Cross-sum layout detected. Check black cells and both clue directions." };
-  // These two are square. Between a Futoshiki's cells there is nothing but its
-  // signs, and it prints no box lines; a cage puzzle prints hardly a digit in
-  // its cells.
-  if (square && !boxes && signs && signs >= 0.9 * signMarks && signs * 4 > digits.length) return { type:"futoshiki", review:true, reason:"Inequalities detected. Check the direction of every sign." };
-  if (square && labels > 1 && labels * 2 > digits.length) return { type:operators?"kenken":"killersudoku", review:true, reason:"Cages detected. Check every boundary, target and operator." };
+  // These two are square. Between a Futoshiki's cells there is hardly anything
+  // but its signs, and none of its lines is thicker than the others; a cage
+  // puzzle has clues in its corners and hardly a digit in its cells.
+  if (square && !boxes && !heavy && signs && signMarks - signs <= Math.max(1, 0.1 * signMarks) && signs * 6 > digits.length) return { type:"futoshiki", review:true, reason:"Inequalities detected. Check the direction of every sign." };
+  if (square && labels > 1 && labels > digits.length) return { type:operators?"kenken":"killersudoku", review:true, reason:"Cages detected. Check every boundary, target and operator." };
   if (rows === cols && boxes && !black)
     return { type:"sudoku", review:true, reason:"Sudoku box pattern detected. Confirm the type once because faint or cropped clues and extra variant rules may not be visible to automatic recognition." };
   // Most numbers of a path are larger than the board's side.

@@ -98,11 +98,17 @@ export function detectBlackCells(g, w, h, rows, cols, strict = false) {
   return black;
 }
 
-// A cage head's value region (CAGE_CLUE_FLOOR): unless a substantial piece of
-// ink (8-connected, as numberBounds sizes its fragments) reaches row `floor` of
-// the region, as a printed given does, clear every piece lying wholly above
-// it: the clue's. With such a piece the region is left as any cell's.
-function clearClueInk(mask, w, h, floor) {
+function blackLayout(g, w, h, rows, cols, strict, known) {
+  const found = detectBlackCells(g, w, h, rows, cols, strict);
+  if (!known || strict) return found;
+  const same = (black) => String(black.flatMap((is, i) => (is ? [i] : []))) === String(known);
+  const stricter = same(found) ? found : detectBlackCells(g, w, h, rows, cols, true);
+  return same(stricter) ? stricter : found;
+}
+
+// The pieces of a region's ink (8-connected, as numberBounds sizes its
+// fragments): each one's pixels and rows.
+function inkPieces(mask, w, h) {
   const seen = new Uint8Array(mask.length), stack = [], pieces = [];
   for (let start = 0; start < mask.length; start++) {
     if (!mask[start] || seen[start]) continue;
@@ -127,6 +133,15 @@ function clearClueInk(mask, w, h, floor) {
     }
     pieces.push(piece);
   }
+  return pieces;
+}
+
+// A cage head's value region (CAGE_CLUE_FLOOR): unless a substantial piece of
+// ink reaches row `floor` of the region, as a printed given does, clear every
+// piece lying wholly above it: the clue's. With such a piece the region is left
+// as any cell's.
+function clearClueInk(mask, w, h, floor) {
+  const pieces = inkPieces(mask, w, h);
   if (pieces.some((piece) => piece.maxy >= floor && piece.pixels.length >= Math.max(4, w * h * 0.008) &&
     piece.maxy - piece.miny + 1 >= h * 0.1)) return;
   for (const piece of pieces) if (piece.maxy < floor) for (const at of piece.pixels) mask[at] = 0;
@@ -461,7 +476,9 @@ export const CAGE_LABEL_BOX = { inset: [0.11, 0.12, 0.8, 0.44], thick: [0.05, 0.
 // middle.
 export const CAGE_CLUE_FLOOR = 0.5;
 
-export function prepareScan(image, type, rows, cols) {
+// `known`: the black cells (their indices) of the board whose clues are read
+// again. Where Automatic named its family they come from the stricter rule.
+export function prepareScan(image, type, rows, cols, known = null) {
   const w = image.width,
     h = image.height,
     cw = w / cols,
@@ -470,7 +487,7 @@ export function prepareScan(image, type, rows, cols) {
     g = contrast.gray,
     mask = thresholdGray(g, w, h),
     cellBounds = refineCellBounds(g, w, h, rows, cols),
-    black = detectBlackCells(g, w, h, rows, cols, type === "auto"),
+    black = blackLayout(g, w, h, rows, cols, type === "auto", known),
     anyBlack = black.some(Boolean),
     entries = [], sums = [], unreadCells = [],
     // A dim photograph's paper sits well under the 150 that bright paper
@@ -507,6 +524,9 @@ export function prepareScan(image, type, rows, cols) {
     const floor = clueFloor === null ? 0 : Math.max(0, Math.round(cellTop + clueFloor * cellHeight) - y);
     const local = new Uint8Array(rw * rh);
     let recoveredMark = false, glyphCount = 1, segments;
+    // Between two cells of a photographed page stand a stretch of the grid line
+    // and specks of the paper, and the two together are no mark.
+    const betweenCells = kind === "hsign" || kind === "vsign";
     let minx = rw,
       miny = rh,
       maxx = -1,
@@ -526,6 +546,17 @@ export function prepareScan(image, type, rows, cols) {
           ink++;
         }
       }
+    if (betweenCells && ink) {
+      for (const piece of inkPieces(local, rw, rh)) if (piece.pixels.length < 0.015 * rw * rh) for (const at of piece.pixels) local[at] = 0;
+      minx = rw; miny = rh; maxx = maxy = -1; ink = 0;
+      for (let at = 0; at < local.length; at++) {
+        if (!local[at]) continue;
+        const xx = at % rw, yy = Math.floor(at / rw);
+        minx = Math.min(minx, xx); maxx = Math.max(maxx, xx);
+        miny = Math.min(miny, yy); maxy = Math.max(maxy, yy);
+        ink++;
+      }
+    }
     // Filter speckle without cutting a multi-digit clue into a single glyph.
     if (["value", "blackvalue"].includes(kind)) {
       if (floor > 0) clearClueInk(local, rw, rh, floor);
@@ -730,10 +761,14 @@ export function prepareScan(image, type, rows, cols) {
         w: Math.round((x1 - x0) * cw), h: Math.round((y1 - y0) * ch), invert: false, text: "", confidence: 0, cageLabel: true });
     }
   }
+  // Thick cage borders look like signs where they turn. A Futoshiki has none, nor
+  // the thick lines of a Sudoku's boxes.
+  const heavy = type === "auto" && rows === cols && entries.some((e) => e.chevron) &&
+    cagePartition(mask, g, w, h, rows, cols, type).style === "thick";
   // Sums last: a stray one on another family's page then moves no other region
   // to another place in the atlas, whose readings depend on it.
   entries.push(...sums);
-  return { image, meta: estimateGrid(image, mask), mask, g, black, entries, unreadCells, cageAreas, contrastAdjusted: contrast.adjusted };
+  return { image, meta: { ...estimateGrid(image, mask), heavy }, mask, g, black, entries, unreadCells, cageAreas, contrastAdjusted: contrast.adjusted };
 }
 
 // Value glyphs that look like pencil candidate notes rather than printed
