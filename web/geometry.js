@@ -1189,11 +1189,38 @@ function dotGrid(image, b) {
   if (!validQuad(tight, w, h)) return null;
   return { corners: tight, confidence: 0.94, rows: down.cells, cols: across.cells, boxes: false };
 }
+// A smaller copy: every pixel the mean of those that fall on it.
+function shrunk({ width, height, data }, scale) {
+  const w = Math.max(1, Math.round(width * scale)),
+    h = Math.max(1, Math.round(height * scale)),
+    sums = new Uint32Array(w * h * 4),
+    out = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0, i = 0; y < height; y++) {
+    const row = Math.floor((y * h) / height) * w;
+    for (let x = 0; x < width; x++, i += 4) {
+      const at = 4 * (row + Math.floor((x * w) / width));
+      for (let c = 0; c < 3; c++) sums[at + c] += data[i + c];
+      sums[at + 3]++;
+    }
+  }
+  for (let at = 0; at < out.length; at += 4) {
+    for (let c = 0; c < 3; c++) out[at + c] = sums[at + c] / sums[at + 3];
+    out[at + 3] = 255;
+  }
+  return { width: w, height: h, data: out };
+}
 // The grid in a frame: read from the ink mask; when that finds no grid in a
 // mostly dark frame (a screen with a light-on-dark theme, whose light lines
-// are not ink), from the inverted frame; and failing both, as a lattice of
-// dots.
-export function findGrid(image, { thorough = true } = {}) {
+// are not ink), from the inverted frame; failing both, as a lattice of dots;
+// and in a still photograph, last, from smaller copies. A page that bends in the
+// hand bends its lines, and a line's ink then spreads over a cell's width: often
+// only one axis is found. On a smaller copy the lines are thicker for their bend
+// and stand out again. A copy also shows more false grids, of 6 x 6 or 9 x 17,
+// so it counts only where it finds the size asked for (`rows` x `cols`) or the
+// usual one; and it can be a column off, where a dark strip runs beside a bent
+// grid. So what it shows is a proposal, under the confidence at which the app
+// takes corners as they are (GRID_DETECTION.md, "Smaller copies").
+export function findGrid(image, { thorough = true, rows = 9, cols = 9, copies = true } = {}) {
   const g = gray(image),
     b = thresholdGray(g, image.width, image.height);
   let best = findIn(image, b, thorough);
@@ -1203,7 +1230,18 @@ export function findGrid(image, { thorough = true } = {}) {
     if (second.confidence >= 0.9) return second;
     if (second.confidence > best.confidence) best = second;
   }
-  return dotGrid(image, b) ?? best;
+  const dots = dotGrid(image, b);
+  if (dots || !copies) return dots ?? best;
+  for (const scale of [0.5, 0.35, 0.75]) {
+    const copy = shrunk(image, scale),
+      found = findGrid(copy, { copies: false }),
+      sized = (r, c) => found.rows === r && found.cols === c;
+    if (found.confidence < 0.9 || !(sized(rows, cols) || sized(9, 9))) continue;
+    // From the middle of a copy's pixel to the middle of those it stands for.
+    const full = (v, small, large) => Math.min(large - 1, Math.max(0, ((v + 0.5) * large) / small - 0.5));
+    return { ...found, confidence: 0.7, corners: found.corners.map((p) => ({ x: full(p.x, copy.width, image.width), y: full(p.y, copy.height, image.height) })) };
+  }
+  return best;
 }
 export function sharpness(image) {
   const g = gray(image),

@@ -213,6 +213,62 @@ noise.
 When a substantial candidate lies inside the largest one it is tried first,
 since a page on a dark table makes the page's edge the largest component.
 
+### Smaller copies
+
+A page that bends in the hand bends its lines. The lattice is read from a warp
+of one size, 540 pixels, and there a line that bows by a quarter of a cell puts
+its ink into so many columns that no line stands out: most such photographs show
+nine rows and no column at all. On a smaller copy the line is thicker for its
+bend, and its ink falls into one place again. So a still photograph in which
+nothing above found a grid is looked at again at half, 0.35 and three quarters
+of its size (`shrunk`; every pixel is the mean of those that fall on it).
+
+A smaller copy also shows more grids that are none. Two rules keep them out:
+
+- It counts only where it finds the size that the page's controls hold, or 9 x
+  9. Without that rule 21 of 103 were wrong, most of them of another size (6 x
+  6, 8 x 9, 9 x 17), and a third in pictures cropped inside the grid's border.
+- What it finds is a proposal, with a confidence of 0.7: the app places the
+  corners, asks to check them, and marks every digit of the reading for review,
+  as it does on the crop it proposes when it finds nothing. In the one
+  photograph with a dark strip beside a strongly bent grid the proposal is a
+  column off.
+
+On 2,455 images of nine sets (2026-12-22; the still photograph's path), and of
+78 pages that change the reading as the app does it, in Chromium:
+
+| set | images | no grid at full size | proposed right | corners 5 to 7 % off |
+|---|---:|---:|---:|---:|
+| wichtounet-newspaper | 203 | 9 | 7 |  |
+| wichtounet-originals | 46 | 3 | 3 |  |
+| wichtounet-solved, solved-extra | 205 | 46 | 33 |  |
+| rozet-newspaper, handwritten | 409 | 12 | 3 |  |
+| kuleuven-assistant | 83 | 44 | 4 |  |
+| lexski-mixed | 1,398 | 258 | 25 | 3 |
+| janko-slitherlink | 111 | 20 | 0 |  |
+| all | 2,455 | 392 | 75 | 3 |
+
+With its size in the controls, 9 of the 20 Slitherlink pages are proposed too.
+The three handwritten ones have no true corners on record; one of them is the
+column off.
+
+Without a grid, the app has proposed the outline that full size shows, and still
+does where no copy finds one. On 42 of the 78 pages that outline was already
+right, within 3 % of the grid's side of the new corners, and the reading is as
+good either way (1,868 and 1,885 of 3,018 clues): there only the size is new. On
+the other 36 it was off, and the clues right rise from 601 to 984 of 1,456, with
+12 boards perfect instead of none; the page with the strip falls from 23 of 46
+to none. Every digit has its mark, before and after. A grid that full size finds
+is not looked for again, so no other page changes; a page without one takes up
+to three times as long (0.14 s became 0.45 s in the middle on the machine used).
+
+Two copies that agree on the corners are stronger evidence: 43 of the 78 pages
+have such a pair, none of them wrong where the true corners are known. Taking
+those as found would mark only their doubtful digits; but these are poor
+photographs, and 12 wrong digits would stay unmarked, five of them on five
+newspaper pages, where the 194 others have 16. So they are proposals too. Pages
+that bend by more than about 0.3 of a cell are found by no copy.
+
 ## A live frame and a photograph
 
 The readings above are tried in order and each costs only when the ones
@@ -221,8 +277,8 @@ ones the live camera sees most: a page in view, not yet framed, with a quad
 and no grid. `findGrid(image, { thorough })` divides them. A live frame gets
 the outline, the widening, the inverted line stage and the
 partial lattice; a still photograph also gets the extra outline candidates,
-the continuous-run profile, the inverted outline pass, the dot lattice and the
-check of where the second settling warp puts the border.
+the continuous-run profile, the inverted outline pass, the dot lattice, the
+smaller copies and the check of where the second settling warp puts the border.
 Measured on the app photographs at the live scale, a frame with a quad and
 no grid takes 68 ms in the middle and 218 at its worst the quick way,
 against 53 and 192 before this change and 120 and 794 with everything on;

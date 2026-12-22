@@ -5,7 +5,7 @@ self.onmessage = ({ data }) => {
   try {
     let result;
     if (data.op === "detect") {
-      result = { ...findGrid(data.image, { thorough: data.thorough !== false }), sharpness: sharpness(data.image) };
+      result = { ...findGrid(data.image, { thorough: data.thorough !== false, rows: data.rows, cols: data.cols }), sharpness: sharpness(data.image) };
       result.quality = gridQuality(data.image, result.corners, result.rows || data.rows, result.cols || data.cols);
     }
     else if (data.op === "warp" || data.op === "prepare") {

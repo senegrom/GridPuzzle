@@ -2109,6 +2109,13 @@ function harness(t) {
     import: (bytes) => $("photo-file").onchange({ target: { files: [new Blob([bytes])], value: "photo" } }) };
 }
 
+test("the grid is looked for with the size that the controls hold", async (t) => {
+  const h = harness(t), asked = [];
+  h.scanner.detect = async (canvas, options) => { asked.push([canvas === h.state.photo, options]); return { rows: 6, cols: 6, confidence: 0.94, corners: h.state.corners }; };
+  await h.$("detect-photo").onclick(); await h.$("detect-photo").onclick();
+  assert.deepEqual(asked, [[true, { rows: 3, cols: 3 }], [true, { rows: 6, cols: 6 }]]); assert.deepEqual(h.errors, []);
+});
+
 test("a highly compressed 36MP WebP takes the resized route, never full decode", async (t) => {
   const h = harness(t);
   await h.import(webp("VP8L", 6000, 6000));

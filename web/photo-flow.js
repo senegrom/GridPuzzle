@@ -1060,7 +1060,8 @@ export function setupPhotoFlow({
       // crop canvas the browser refuses (iOS under memory pressure) must not
       // cost the detection: the drawing after it reports the failure.
       try { drawCrop(); } catch {}
-      const found = await scanner.detect(canvas);
+      const { rows, cols } = currentLayout(),
+        found = await scanner.detect(canvas, { rows, cols });
       if (id !== getJobId()) return;
       clearPhotoMapping();
       state.corners = found.corners;
