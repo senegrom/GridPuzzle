@@ -196,7 +196,8 @@ function baselineSite(commit, files) {
    report is written and the next engine run all the same. `report` starts as
    { browser, version, errors, ended, cleanupErrors } (the first two lists as
    watch() records them, for the browser and every context and page the suite
-   opens on it); the suite adds what it measures. */
+   opens on it); the suite adds what it measures, and the suite's page how
+   often a test camera's player was started again (`playersRevived`, below). */
 async function engines(file, suite, { context = PHONE, timeout = 20000, screenshot = path.basename(file, ".json"), closeLimit } = {}) {
   const selected = selectedEngines();
   // Loaded here, not at the top, so the engine selection can be tested
@@ -217,7 +218,12 @@ async function engines(file, suite, { context = PHONE, timeout = 20000, screensh
     try {
       page = await (await browser.newContext(context)).newPage();
       page.setDefaultTimeout(timeout);
+      page.on("console", (message) => {
+        if (message.text() === PLAYER_REVIVED) report.playersRevived = (report.playersRevived ?? 0) + 1;
+      });
       await suite(page, report, name, browser);
+      if (report.playersRevived) console.log(`${name}: the test camera had to start its player again (${report.playersRevived})`);
+      assert.ok(!(report.playersRevived > REVIVALS), `${name}: the test camera had to start its player again ${report.playersRevived} times`);
       assert.deepEqual(report.errors, [], `${name}: uncaught page errors`);
       watched.check(name);
       report.status = "passed";
@@ -278,6 +284,38 @@ function main(module_, run) {
     run().catch((error) => { console.error(error); process.exitCode = 1; }).finally(() => exitIfUnclosed(module_));
 }
 
+/* A test camera is a canvas captured as a stream, and WebKit's player on Linux
+   now and then shows the first frame of such a stream and no more, while its
+   clock and the stream run on (web/TESTING.md, "The test camera's stall").
+   Attaching the stream to the player again starts it. So a test camera calls
+   window.__keepPlaying(stream) after each frame it paints: where the page's
+   player plays that stream, has shown one frame at most and eight more were
+   painted since, the stream is attached again. A player that has shown a
+   second frame has never stopped and is left alone. engines() counts each time
+   in the report's `playersRevived`, says so in the log, and fails an engine
+   with more than REVIVALS of them: chance gives most runs none and few more
+   than one, and a fault of the app's that stops its player at every opening
+   of live_camera's 21 must not pass for chance. One that does so at a single
+   opening passes, and shows only in the count. Runs in the page, after each
+   load: keepPlaying(page). */
+const REVIVALS = 5, PLAYER_REVIVED = "test camera: the player stood at its first frame, so its stream was attached again";
+function installKeepPlaying(revived) {
+  let stream = null, painted = 0;
+  window.__keepPlaying = (current) => {
+    const video = document.getElementById("video"),
+      stands = !!current && current === stream && video.srcObject === current && !video.paused && video.readyState >= 2 &&
+        video.getVideoPlaybackQuality().totalVideoFrames <= 1;
+    stream = current;
+    painted = stands ? painted + 1 : 0;
+    if (painted < 8) return;
+    painted = 0;
+    // Cut short where the page closes its camera as the new player starts: no error of the page's.
+    video.srcObject = null; video.srcObject = stream; video.play().catch(() => {});
+    console.info(revived);
+  };
+}
+const keepPlaying = (page) => page.evaluate(installKeepPlaying, PLAYER_REVIVED);
+
 /* The camera the page's getUserMedia hands out, so a suite can test the app's
    camera wiring without CI camera hardware. Runs in the page. It creates
    navigator.mediaDevices where the browser has none (WebKit on Windows).
@@ -305,4 +343,5 @@ function installCamera(answer) {
 }
 const stubCamera = (page, answer) => page.evaluate(installCamera, answer);
 
-module.exports = { PHONE, SMALL_PHONE, serve, baselineSite, engines, exitIfUnclosed, main, running, sleep, stubCamera, selectedEngines, temporaryDirectory, watch };
+module.exports = { PHONE, PLAYER_REVIVED, REVIVALS, SMALL_PHONE, serve, baselineSite, engines, exitIfUnclosed, installKeepPlaying, keepPlaying, main,
+  running, sleep, stubCamera, selectedEngines, temporaryDirectory, watch };

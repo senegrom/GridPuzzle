@@ -3,7 +3,7 @@
    moving OCR and solver integration have their own mandatory suites. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { PHONE, serve, engines, main, stubCamera } = require('./harness.cjs');
+const { PHONE, serve, engines, keepPlaying, main, stubCamera } = require('./harness.cjs');
 // The page has handled everything already dispatched to it once a frame has
 // been painted and a following task has run.
 const settled=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0))));
@@ -102,13 +102,14 @@ async function preferenceChecks(page, report) {
       ctx.fillStyle='#000';ctx.font='58px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
       cells.forEach((v,i)=>{if(v!==null)ctx.fillText(String(v),50+(i%4+.5)*150,50+(Math.floor(i/4)+.5)*150);});
       window.__camera?.stream?.getVideoTracks().forEach(t=>t.requestFrame?.());
+      window.__keepPlaying?.(window.__camera?.stream);
     }
     paint();window.reviewPaint=setInterval(paint,80);
     window.__cameraCanvas=paper;
     document.getElementById('auto-capture').checked=true;document.getElementById('auto-solve').checked=false;
     document.getElementById('puzzle-type').value='auto';
   });
-  await stubCamera(page,'canvas');
+  await stubCamera(page,'canvas');await keepPlaying(page);
   await page.click('#camera');
   await page.waitForFunction(()=>!document.getElementById('start-camera').hidden || document.getElementById('video').videoWidth>0);
   if(await page.locator('#start-camera').isVisible())await page.click('#start-camera');
