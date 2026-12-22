@@ -151,6 +151,8 @@ def test_any_change_of_what_the_app_ships_changes_its_content_digest(monkeypatch
     for path in files:
         data = path.read_bytes()
         path.write_bytes(data + b"x")
+        assert build_web.content_digest(out, build) != first, f"{path.name} longer"
+        path.write_bytes(data[:-1] + b"~" if data else b"~")
         assert build_web.content_digest(out, build) != first, f"{path.name} changed"
         path.unlink()
         assert build_web.content_digest(out, build) != first, f"{path.name} gone"
@@ -160,6 +162,16 @@ def test_any_change_of_what_the_app_ships_changes_its_content_digest(monkeypatch
         moved.unlink()
         path.write_bytes(data)
     assert build_web.content_digest(out, build) == first
+
+
+def test_a_change_of_the_builder_changes_the_content_digest(monkeypatch, tmp_path):
+    """It alone decides what assets.json, written after the digest, tells the
+    app to keep offline: a repaired list must be published."""
+    first = content_of(monkeypatch, tmp_path / "a")
+    changed = tmp_path / "build_web.py"
+    changed.write_bytes(Path(build_web.__file__).read_bytes() + b"# changed\n")
+    monkeypatch.setattr(build_web, "__file__", str(changed))
+    assert content_of(monkeypatch, tmp_path / "b") != first
 
 
 def test_every_package_ships_its_licence_and_no_unused_core(monkeypatch, tmp_path):

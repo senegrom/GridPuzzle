@@ -283,14 +283,21 @@ _NEEDS_BASH = pytest.mark.skipif(_bash() is None, reason="needs the bash GitHub 
     ({"online": _build_info(_APP), "event": "workflow_dispatch"}, "true"),
     # The newest push is an older run than one started by hand, or this one.
     ({"online": _build_info(_OTHER_APP), "event": "workflow_dispatch", "newest": f"570 {_LATER}"}, "true"),
-], ids=["same app", "changed app", "no digest online", "site down", "not the site", "no digest here", "by hand", "by hand after a push"])
+    # A commit pushed twice has two runs, as 103 and 104 were.
+    ({"online": _build_info(_OTHER_APP), "newest": f"574 {_COMMIT}"}, "true"),
+], ids=["same app", "changed app", "no digest online", "site down", "not the site", "no digest here", "by hand", "by hand after a push", "same commit again"])
 def test_a_run_publishes_only_a_changed_app(tmp_path, case, publish):
     run, output = _publishes(tmp_path, **case)
     assert (run.returncode, output) == (0, f"publish={publish}\n"), run.stderr
     assert ("::notice::Not published" in run.stdout) == (publish == "false")
     if case["online"] is not None:
         runs, site = (tmp_path / "asked").read_text(encoding="utf-8").splitlines()
-        assert "repos/owner/app/actions/workflows/browser-pages.yml/runs?event=push&branch=master&per_page=1" in runs
+        # The stand-in runs no jq, so the whole question is compared.
+        assert runs == (
+            'api repos/owner/app/actions/workflows/browser-pages.yml/runs?branch=master&per_page=100 --jq '
+            '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] '
+            '| max_by(.run_number) | "\\(.run_number) \\(.head_sha)"'
+        )
         assert site.endswith("https://owner.example/app/build-info.json")
 
 
@@ -303,8 +310,9 @@ def test_a_run_never_publishes_once_a_newer_commit_is_on_master(tmp_path, event)
 
 
 @_NEEDS_BASH
-def test_a_run_publishes_nothing_where_github_cannot_say_which_commit_is_the_newest(tmp_path):
-    run, output = _publishes(tmp_path, newest=None, online=_build_info(_OTHER_APP))
+@pytest.mark.parametrize("newest", [None, "null null", f"{_COMMIT} 573"], ids=["fails", "names no run", "not a number"])
+def test_a_run_publishes_nothing_where_github_cannot_say_which_commit_is_the_newest(tmp_path, newest):
+    run, output = _publishes(tmp_path, newest=newest, online=_build_info(_OTHER_APP))
     assert run.returncode != 0 and output == ""
 
 
@@ -316,6 +324,7 @@ def test_the_decision_is_made_afresh_in_every_attempt_and_the_publication_waits_
     assert jobs["deploy"].index(decide) < jobs["deploy"].index(publish)
     assert "        if: steps.decide.outputs.publish == 'true'\n" in publish
     assert "CONTENT: ${{ needs.build.outputs.content }}" in decide and "SITE: ${{ needs.configure.outputs.site }}" in decide
+    assert "GH_TOKEN: ${{ github.token }}" in decide
     assert "      content: ${{ steps.site.outputs.content }}\n" in jobs["build"]
     assert 'readFileSync("_site/build-info.json", "utf8")).content' in _step(jobs["build"], "id: site")
     assert "      site: ${{ steps.pages.outputs.base_url }}\n" in jobs["configure"]

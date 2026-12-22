@@ -308,13 +308,19 @@ jobs:
           CONTENT: ${{ needs.build.outputs.content }}
           SITE: ${{ needs.configure.outputs.site }}
         run: |
-          newest=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/browser-pages.yml/runs?event=push&branch=master&per_page=1" \
-            --jq '.workflow_runs[0] | "\(.run_number) \(.head_sha)"')
-          if [ "${newest%% *}" -gt "$GITHUB_RUN_NUMBER" ] && [ "${newest#* }" != "$GITHUB_SHA" ]; then
-            echo "::error::Not published: commit ${newest#* } came to master after this run's $GITHUB_SHA. If that commit's run failed, re-run that one."
+          # Pushes and runs started by hand: GitHub started no run for three pushes on 2026-10-21,
+          # and such a commit is put online by hand. A fork's pull request can come from a "master" too.
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/browser-pages.yml/runs?branch=master&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | max_by(.run_number) | "\(.run_number) \(.head_sha)"')
+          if ! [[ $newest =~ ^[0-9]+\ [0-9a-f]{40}$ ]]; then
+            echo "::error::Not published: GitHub did not say which commit is the newest. Re-run the failed job."
             exit 1
           fi
-          # Up to ten minutes old, as long as GitHub's cache keeps it; the gate takes longer than that.
+          if [ "${newest%% *}" -gt "$GITHUB_RUN_NUMBER" ] && [ "${newest#* }" != "$GITHUB_SHA" ]; then
+            echo "::error::Not published: commit ${newest#* } came to master after this run's $GITHUB_SHA. If that commit's run failed or was cancelled, re-run that one."
+            exit 1
+          fi
+          # GitHub's cache keeps a copy for up to ten minutes, but a publication replaces it (7 of 7 watched, December 2026).
           online=$(curl -fsS --max-time 60 "$SITE/build-info.json" | sed -n 's/^  "content": "\([0-9a-f]*\)",$/\1/p') || online=
           publish=true
           if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$CONTENT" ] && [ "$online" = "$CONTENT" ]; then

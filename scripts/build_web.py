@@ -341,14 +341,15 @@ def write_web_sources(out, build):
 
 
 def content_digest(out, build):
-    """What the site is, whichever commit it was built from: SHA-256 over every
-    file's path and bytes with the build id taken out of both.
+    """What the site is, whichever commit it was built from: SHA-256 over this
+    script and every file's path and bytes, with the build id taken out of both.
 
     The deployment publishes only a site whose digest is not the published
     one's (browser-pages.yml), so every file counts, sw.js too, which the list
-    of assets leaves out.
+    of assets leaves out. This script counts because it alone decides what the
+    two files written later say: assets.json lists what the app keeps offline.
     """
-    digest = hashlib.sha256()
+    digest = hashlib.sha256(Path(__file__).read_bytes())
     files = {}
     for path in out.rglob("*"):
         if path.is_file() and path.name != _OUTPUT_MARKER:
@@ -467,7 +468,7 @@ def build(out):
         encoding="utf-8",
         newline="\n",
     )
-    # Of every file above; the two below name the commit or repeat digests.
+    # Of every file above; the two below name the commit or list the files.
     content = content_digest(out, build)
     (out / "build-info.json").write_text(
         json.dumps({"commit": commit, "build": build, "content": content, "packages": provenance}, indent=2)
