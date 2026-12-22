@@ -34,7 +34,9 @@ export function createTaskController({ $, scanner, status, onStop,
     $("status").setAttribute("aria-busy", "false");
   };
   const stop = (message = null) => {
-    // The line on screen: its words, and the text node each status makes anew.
+    // The line on screen: its words, and the text node each status makes anew
+    // (Chromium keeps the node for the same words unless the page watches for
+    // changes, as diagnostics-ui.js watches this very line).
     const line = () => [$("status-text").textContent, $("status-text").firstChild],
       shown = busy ? line() : null;
     id++;

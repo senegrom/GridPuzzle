@@ -45,12 +45,13 @@ async function digest(response,signal){
   return [...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,"0")).join("");
 }
 // Without a connection a request fails, or the file it brings breaks off, with
-// the browser's own words ("Load failed" in Safari): say what to do instead.
+// the browser's own words ("Load failed" in Safari; Firefox can call the
+// second an AbortError that nobody asked for): say what to do instead.
 async function online(path,signal,load){
   try{return await load();}
   catch(error){
     signal?.throwIfAborted();
-    throw error?.name==="TypeError"?diagnostic(`Could not download ${path}. Stay online and retry.`):error;
+    throw ["TypeError","AbortError"].includes(error?.name)?diagnostic(`Could not download ${path}. Stay online and retry.`):error;
   }
 }
 async function matchesAsset(response,asset,signal){return !!response?.ok&&(await digest(response,signal))===asset.sha256;}

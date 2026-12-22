@@ -160,10 +160,10 @@ test("a file the server fails to send is not called gone", async () => {
 // browser's own words for that ("Load failed" in Safari, "Failed to fetch" in
 // Chrome) say nothing of what to do.
 const down = () => Promise.reject(TypeError("Load failed"));
-const brokenOff = () => {
+const brokenOff = (error = TypeError("Load failed")) => {
   let begun = false;
   return new Response(new ReadableStream({ pull(stream) {
-    if (begun) stream.error(TypeError("Load failed"));
+    if (begun) stream.error(error);
     else { begun = true; stream.enqueue(new TextEncoder().encode("tess")); }
   } }));
 };
@@ -173,17 +173,24 @@ test("an offline download without a connection says what to do", async (t) => {
     assert.equal(last.gone, undefined);
     return last.error;
   };
-  for (const [how, answer] of [["the request fails", down], ["the file breaks off", brokenOff]])
+  for (const [how, answer] of [["the request fails", down], ["the file breaks off", () => brokenOff()]])
     await t.test(how, async () => {
       const h = deploys(), read = await h.activate(X);
       h.serve(OCR(X), answer);
       assert.equal(await told(read), `Could not download ${OCR(X)}. Stay online and retry.`);
     });
+  await t.test("the file breaks off, in Firefox's words; and no other failure is called that", async () => {
+    const h = deploys(), read = await h.activate(X);
+    h.serve(OCR(X), () => brokenOff(new DOMException("The operation was aborted.", "AbortError")));
+    assert.equal(await told(read), `Could not download ${OCR(X)}. Stay online and retry.`);
+    h.serve(OCR(X), () => brokenOff(RangeError("Array buffer allocation failed")));
+    assert.equal(await told(read), "Array buffer allocation failed");
+  });
   await t.test("the copy of a file that a deploy moved", async () => {
     for (const answer of [down, brokenOff]) {
       const h = deploys(), read = await h.activate(X);
       h.deploy(Y);
-      h.serve(OCR(Y), answer);
+      h.serve(OCR(Y), () => answer());
       assert.equal(await told(read), `Could not download ${OCR(X)}. Stay online and retry.`);
     }
   });
@@ -191,7 +198,7 @@ test("an offline download without a connection says what to do", async (t) => {
     for (const answer of [down, brokenOff]) {
       const h = deploys(), read = await h.activate(X);
       h.stores.get(`${prefix}meta:${X}`).entries.clear();
-      h.serve("assets.json", answer);
+      h.serve("assets.json", () => answer());
       assert.equal(await told(read), "Could not download the app's file list. Stay online and retry.");
     }
   });
