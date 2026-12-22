@@ -32,8 +32,9 @@ jobs:
 
   # The tests of the changes and result jobs that decide whether the other
   # workflows' jobs run. Behind those jobs, a pull request that broke
-  # changed-paths or a result job would skip the very tests that catch it;
-  # they need only pytest, so they run here, where nothing decides.
+  # changed-paths or a result job would skip the very tests that catch it, as
+  # one that changes documents alone would skip the test that reads them; they
+  # need only pytest, so they run here, where nothing decides.
   gates:
     name: Workflow gate tests
     runs-on: ubuntu-latest

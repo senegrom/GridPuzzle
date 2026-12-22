@@ -22,8 +22,10 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parent.parent
 _GITHUB = _ROOT / ".github"
-# The workflows a pull request runs. Each must report on every pull request,
-# because a required check that never reports stays pending forever.
+# The workflows every pull request runs. Each must report on every pull
+# request, because a required check that never reports stays pending forever.
+# (extended.yml runs on one too, but only where its paths are touched: its
+# checks must never be required.)
 _PULL_REQUEST_WORKFLOWS = (
     "ci.yml",
     "browser-tests.yml",

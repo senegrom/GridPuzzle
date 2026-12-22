@@ -45,7 +45,8 @@ permissions:
 
 concurrency:
   group: extended-ci-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer push to a pull request makes the run before it pointless.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"

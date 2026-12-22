@@ -123,7 +123,8 @@ jobs:
       - name: Compile Python sources with warnings as errors
         run: python -m compileall -q gridsolver tests scripts corpus Examples run.py
 
-      # Every bounded test but one. tests/test_static_server.py lints the
+      # Every bounded test but one, and those that need the corpus extra, which
+      # skip themselves here. tests/test_static_server.py lints the
       # browser suites' static-server program with ruff, and these legs install
       # whatever ruff is newest, with a deprecation warning in any child
       # process an error (PYTHONWARNINGS above): a new ruff that flags the

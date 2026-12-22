@@ -103,6 +103,39 @@ def test_a_familys_own_rule_reaches_the_solver(rule):
     assert solve_payload(without)['status'] == 'multiple'
 
 
+PLACES = {
+    'futoshiki: two signs, one along each axis': (
+        puzzle('futoshiki', 3, inequalities=[{'less': 1, 'greater': 0}, {'less': 0, 'greater': 3}]),
+        [2, 1, 3, 3, 2, 1, 1, 3, 2]),
+    'kakuro: a cell with both sums, and a digit above the board size': (
+        puzzle('kakuro', 4, cells=['#', '#', '#', '#', '#', '#', 5, None, '#', None, None, None, '#', None, None, '#'],
+               clues=[{'cell': 2, 'down': 10}, {'cell': 3, 'down': 4}, {'cell': 5, 'across': 8, 'down': 7},
+                      {'cell': 8, 'across': 7}, {'cell': 12, 'across': 6}]),
+        ['#', '#', '#', '#', '#', '#', 5, 3, '#', 2, 4, 1, '#', 5, 1, '#']),
+    'str8ts: a black cell off the diagonal': (
+        puzzle('str8ts', 3, cells=[1, '#', None, None, 1, None, None, None, None], black=[1]),
+        [1, '#', 2, 2, 1, 3, 3, 2, 1]),
+}
+
+
+@pytest.mark.parametrize('board', PLACES)
+def test_every_clue_reaches_the_solver_in_its_place(board):
+    """None of these is its own mirror image, and each has more than one clue
+    of its kind, so one that is lost, or put where its row and column are
+    swapped, changes the answer."""
+    clues, solution = PLACES[board]
+    result = solve_payload(clues)
+    assert result['status'] == 'unique'
+    assert result['solutions'][0]['cells'] == solution
+
+
+def test_a_slitherlink_loop_that_is_not_its_own_mirror_image():
+    result = solve_payload(puzzle('slitherlink', 2, cells=[3, 3, 1, 1]))
+    assert result['status'] == 'unique'
+    assert result['solutions'][0]['edges'] == [
+        ['H', 0, 0], ['H', 0, 1], ['H', 1, 0], ['H', 1, 1], ['V', 0, 0], ['V', 0, 2]]
+
+
 def test_path_blocked_and_rectangular():
     p = puzzle('hidato', 2, 3, [1, '#', 5, 2, None, 4])
     result = solve_payload(p)

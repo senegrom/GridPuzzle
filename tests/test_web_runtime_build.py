@@ -80,6 +80,13 @@ def packed(monkeypatch):
     monkeypatch.setattr(build_web.subprocess, "run", pack)
 
 
+def test_the_digest_is_the_one_npm_lists(tmp_path):
+    file = tmp_path / "code"
+    file.write_bytes(b"code")
+    # printf code | openssl dgst -sha512 -binary | base64
+    assert build_web.tarball_integrity(file) == "sha512-tl6nvuWJTxOqvhdJRqhFgY3pNboZRCBtpWThmv4nI8ur+Npg0hUcFGM4pPSTEHOJ1Pt2E+3xZ1HIp0sPc4aS2w=="
+
+
 def test_a_tarball_that_is_not_the_pinned_one_stops_the_build(packed, tmp_path):
     with pytest.raises(ValueError, match=r"runtime@1\.0\.0 tarball integrity sha512-\S+ does not match the pinned sha512-other"):
         build_web.package("runtime", "1.0.0", "sha512-other", tmp_path)
