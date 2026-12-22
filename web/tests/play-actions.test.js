@@ -78,6 +78,51 @@ function harness(t, failure = "") {
     worker: () => workers.at(-1), text: () => $("status-text").textContent };
 }
 
+for (const next of [null, "Another line."])
+  test(`a check ended by another editing tool ${next ? "leaves the line that came next" : "says that it stopped, not that it runs"}`, (t) => {
+    const h = harness(t); h.$("check-play").onclick();
+    assert.match(h.text(), /^Checking your answers/); assert.equal(h.$("stop").hidden, false);
+    h.$("edit-tool").value = "value"; h.$("edit-tool").onchange();
+    if (next) h.$("status-text").textContent = next;
+    for (const run of [...h.timers.values()]) run();
+    assert.equal(h.text(), next ?? "Stopped."); assert.equal(h.$("stop").hidden, true);
+  });
+test("a line that says the same as the stopped task's, but came after it, stays", (t) => {
+  const h = harness(t), text = h.$("status-text");
+  // Each status is a text node of its own, as in a browser.
+  let words = "Last edit undone.", node = {};
+  Object.defineProperty(text, "textContent", { get: () => words, set(value) { words = value; node = {}; } });
+  Object.defineProperty(text, "firstChild", { get: () => node });
+  h.tasks.begin(); h.tasks.stop(); text.textContent = "Last edit undone.";
+  for (const run of [...h.timers.values()]) run();
+  assert.equal(h.text(), "Last edit undone.", "set by what stopped the task");
+  h.tasks.begin(); h.tasks.stop();
+  for (const run of [...h.timers.values()]) run();
+  assert.equal(h.text(), "Stopped.", "left over from before the task");
+});
+test("the warning that the puzzle is not being saved outlasts a task that the same tap stops", (t) => {
+  const h = harness(t), code = section("const storage = {", "const clueReread =");
+  const timers = [], shown = [];
+  const storage = vm.runInNewContext(`let storageWarned = false; ${code}\nstorage`, {
+    localStorage: { setItem() { throw Error("full"); } }, setTimeout: (run) => timers.push(run), queueMicrotask: (run) => run(),
+    status: (text) => { shown.push(text); h.$("status-text").textContent = text; } });
+  h.tasks.begin(); h.$("status-text").textContent = "Straightening the photograph…";
+  // The change of editing tool: its preference is saved first, then it stops the task.
+  storage.set("settings", 1); h.tasks.stop();
+  for (const run of [...timers, ...h.timers.values()]) run();
+  assert.equal(h.text(), "Your puzzle is not being saved in this browser.");
+  storage.set("settings", 2); assert.equal(shown.length, 1, "said once");
+});
+test("Undo of an answer keeps the solution that Check and Hint compare with; Undo of a clue does not", (t) => {
+  const h = harness(t), solution = h.unique.solutions[0].cells;
+  rememberEdit(h.state); h.state.play[2] = 1; h.state.playSolution = solution;
+  h.$("undo").onclick();
+  assert.equal(h.state.play[2], null); assert.equal(h.state.playSolution, solution);
+  rememberEdit(h.state); h.state.puzzle.cells[3] = 1; h.state.playSolution = solution;
+  h.$("undo").onclick();
+  assert.equal(h.state.puzzle.cells[3], null); assert.equal(h.state.playSolution, null);
+});
+
 for (const action of ["check", "hint"]) {
   for (const flag of ["needsReview", "uncertain", "cageUncertain"]) {
     test(`${action} requires confirmation for ${flag}, even with a cached solution`, (t) => {

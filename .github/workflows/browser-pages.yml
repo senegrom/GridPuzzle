@@ -88,6 +88,11 @@ jobs:
         - /usr/share/fonts/truetype/lato:/usr/share/fonts/truetype/lato:ro
         - /etc/os-release:/run/host/os-release:ro
     timeout-minutes: 30
+    outputs:
+      # The artifact this attempt packs. A re-run keeps the artifacts of the
+      # attempts before it, also of a build that failed in a suite, and
+      # deploy-pages refuses a run that has two of the name it looks for.
+      pages: github-pages-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-scanner
@@ -104,6 +109,13 @@ jobs:
           name: scanner-static-build
           path: _site
           retention-days: 2
+      # Packed here, beside the copy the other jobs test and before any suite
+      # runs in this folder: what is published is what was built and tested.
+      - name: Upload static Pages site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: _site
       - name: OCR latency and engine reuse regressions
         run: node scripts/ocr_latency_regressions.cjs
       - name: Cross-tab solver update regressions
@@ -137,10 +149,6 @@ jobs:
           path: browser-artifacts
           if-no-files-found: ignore
           retention-days: 7
-      - name: Upload static Pages site
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
-        with:
-          path: _site
   live-acceptance:
     needs: build
     # in the Playwright image, as the build job explains
@@ -283,6 +291,8 @@ jobs:
       - name: Publish the tested branch artifact
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        with:
+          artifact_name: ${{ needs.build.outputs.pages }}
   # The check to require: the gate's jobs skipped by the changes job report
   # success, but a failed changes job would skip them too. This job always
   # runs and tells the two apart.

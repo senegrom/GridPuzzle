@@ -168,7 +168,7 @@ The cells must hold distinct values that form one run of consecutive numbers, in
 Install the package and development dependencies from the repository metadata, then run the bounded suite as CI does on Linux and Windows:
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,corpus]"
 python -X dev -m pytest -q tests -m "not slow"
 ```
 

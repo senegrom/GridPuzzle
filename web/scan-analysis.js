@@ -1,4 +1,5 @@
 import { refineCellBounds } from './cell-boundaries.js';
+import { cornerTargets } from "./corner-targets.js";
 import { isGridStroke } from "./ocr-map.js";
 import { isCage } from "./model.js";
 import { gray, thresholdGray, estimateGrid, fraction, otsuCut, clueHeight } from "./geometry.js";
@@ -471,7 +472,7 @@ export function prepareScan(image, type, rows, cols) {
     cellBounds = refineCellBounds(g, w, h, rows, cols),
     black = detectBlackCells(g, w, h, rows, cols, type === "auto"),
     anyBlack = black.some(Boolean),
-    entries = [], unreadCells = [],
+    entries = [], sums = [], unreadCells = [],
     // A dim photograph's paper sits well under the 150 that bright paper
     // clears, and its faint or coloured digits then fell through every path.
     // The recovery's paper gate follows the page (three quarters of its 80th
@@ -644,7 +645,12 @@ export function prepareScan(image, type, rows, cols) {
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
       if (black[i] && ["auto", "kakuro", "hidato", "str8ts"].includes(type)) {
-        if (type === "auto" || type === "str8ts")
+        // A black cell with sums has no numeral of its own.
+        const targets = type === "auto" || type === "kakuro"
+          ? cornerTargets(g, w, h, { x: c * cw, y: r * ch, w: cw, h: ch }, { unsure: type === "auto" }) : [];
+        for (const target of targets)
+          sums.push({ cell: i, other: null, invert: true, text: "", confidence: 0, ...target });
+        if ((type === "auto" && !targets.length) || type === "str8ts")
           region(
             "blackvalue",
             i,
@@ -654,26 +660,6 @@ export function prepareScan(image, type, rows, cols) {
             0.68 * ch,
             true,
           );
-        if (type === "auto" || type === "kakuro") {
-          region(
-            "across",
-            i,
-            (c + 0.48) * cw,
-            (r + 0.04) * ch,
-            0.46 * cw,
-            0.4 * ch,
-            true,
-          );
-          region(
-            "down",
-            i,
-            (c + 0.05) * cw,
-            (r + 0.55) * ch,
-            0.4 * cw,
-            0.4 * ch,
-            true,
-          );
-        }
       } else
         region(
           "value",
@@ -744,6 +730,9 @@ export function prepareScan(image, type, rows, cols) {
         w: Math.round((x1 - x0) * cw), h: Math.round((y1 - y0) * ch), invert: false, text: "", confidence: 0, cageLabel: true });
     }
   }
+  // Sums last: a stray one on another family's page then moves no other region
+  // to another place in the atlas, whose readings depend on it.
+  entries.push(...sums);
   return { image, meta: estimateGrid(image, mask), mask, g, black, entries, unreadCells, cageAreas, contrastAdjusted: contrast.adjusted };
 }
 

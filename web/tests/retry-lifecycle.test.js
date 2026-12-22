@@ -62,6 +62,31 @@ test('exhausted cells stop retries and request manual review rather than a bette
   assert.equal(h.events.at(-1).reason,'retry-exhausted');assert.match(h.statuses.at(-1),/Automatic retries finished/);
   assert.equal(h.session.preview.found,h.original);
 });
+for (const solution of [{status:'no-solution',complete:true,solutions:[]}, {status:'multiple',complete:true,solutions:[]}, null])
+test(`a yellow clue does not end the full re-reads of a reading without its solution (${solution?.status ?? 'search ran out'})`, async t => {
+  // The other clue is misread with confidence: no targeted retry looks at it.
+  let time = 0, reads = 0, sharp = 20;
+  const reading = value => { const puzzle = makePuzzle('latinsquare', 2); puzzle.cells = [value, null, null, 1];
+    return { puzzle, cellUncertain: [3], uncertain: [3], cageUncertain: [], markedCells: [0, 3], notes: [], needsReview: true,
+      entries: [0, 3].map(cell => ({ cell, kind: 'value', text: String(puzzle.cells[cell]), confidence: 90 })) }; };
+  const events = [], statuses = [], unique = { status: 'unique', complete: true, solutions: [{ cells: [1, 2, 2, 1] }] };
+  const s = createLiveSession({ read: async () => { reads++; return reading(sharp > 50 ? 1 : 2); }, readCells: () => new Promise(() => {}),
+    solve: async puzzle => puzzle.cells[0] === 1 ? unique : solution, cancelRead() {}, cancelSolve() {},
+    onChange() {}, onStatus: m => statuses.push(m), onEvent: e => events.push(e.reason), sameScene: () => true, isCurrent: () => true,
+    now: () => time, setTimer: () => 0, clearTimer() {} });
+  // No cell is clearer than it was, so no targeted retry can start.
+  const observe = async () => { s.observe({ key: 'same', width: 100, height: 100, image: { width: 100, height: 100 }, sharpness: sharp,
+    corners: [{x:0,y:0},{x:99,y:0},{x:99,y:99},{x:0,y:99}], quality: { cellPixels: 40, cells: [{ cell: 3, score: 20, contrast: 100 }] } }); await flush(); };
+  t.after(() => s.stop()); s.start(); await observe(); await observe();
+  assert.equal(reads, 1); assert.equal(s.preview.result, null);
+  time = 1000; await observe(); assert.equal(reads, 1, 'not before its time'); assert.ok(events.includes('clearer-frame-needed'));
+  assert.match(statuses.at(-1), /^Waiting for a clearer frame/);
+  time = 3100; await observe(); assert.equal(reads, 2, 'after three seconds'); assert.equal(s.preview.result, null);
+  time = 6000; await observe(); assert.equal(reads, 2, 'then after six');
+  sharp = 90; time = 6100; await observe(); assert.equal(reads, 3, 'a much sharper frame may come sooner');
+  assert.equal(s.preview.result?.status, 'unique'); assert.equal(s.preview.found.puzzle.cells[0], 1);
+  sharp = 400; time = 60000; await observe(); assert.equal(reads, 3, 'a reading with its solution stays as it is, however sharp the frame');
+});
 test('a failed hidden retry cannot show a reading until the original scene is verified',async t=>{
   const h=setup(t);await flush();await h.at(1600);h.observe(60);h.visible(false);
   h.jobs[0].reject(Error('failed'));await flush();assert.equal(h.session.preview,null);
@@ -75,4 +100,24 @@ test('late timed-out result cannot overwrite a subsequent successful retry',asyn
   const h=setup(t);await flush();await h.at(1600);h.observe(60);await h.at(91600);
   await h.at(94000);h.observe(150);assert.equal(h.jobs.length,2);h.jobs[1].resolve(h.result(2));await flush();
   h.jobs[0].resolve(h.result(1));await flush();assert.equal(h.session.preview.found.puzzle.cells[1],2);
+});
+
+// With yellow clues the latest frame is read, not the sharpest. A soft one must
+// not make the next ordinary one count as much sharper, or the reads follow
+// each other after one second instead of 3, 6, 12 and 24.
+test('an ordinary frame after a soft one is no gain in sharpness', async t => {
+  let time = 0, reads = 0, sharp = 200;
+  const reading = () => { const puzzle = makePuzzle('latinsquare', 2); puzzle.cells = [2, null, null, 1];
+    return { puzzle, cellUncertain: [3], uncertain: [3], cageUncertain: [], markedCells: [0, 3], notes: [], needsReview: true,
+      entries: [0, 3].map(cell => ({ cell, kind: 'value', text: String(puzzle.cells[cell]), confidence: 90 })) }; };
+  const s = createLiveSession({ read: async () => { reads++; return reading(); }, readCells: () => new Promise(() => {}),
+    solve: async () => ({ status: 'multiple', complete: true, solutions: [] }), cancelRead() {}, cancelSolve() {},
+    onChange() {}, onStatus() {}, onEvent() {}, sameScene: () => true, isCurrent: () => true, now: () => time, setTimer: () => 0, clearTimer() {} });
+  const observe = async () => { s.observe({ key: 'same', width: 100, height: 100, image: { width: 100, height: 100 }, sharpness: sharp,
+    corners: [{x:0,y:0},{x:99,y:0},{x:99,y:99},{x:0,y:99}], quality: { cellPixels: 40, cells: [{ cell: 3, score: 20, contrast: 100 }] } }); await flush(); };
+  t.after(() => s.stop()); s.start(); await observe(); await observe(); assert.equal(reads, 1);
+  sharp = 60; time = 3100; await observe(); assert.equal(reads, 2, 'the re-read takes the soft frame');
+  sharp = 200; time = 4500; await observe(); assert.equal(reads, 2, 'as sharp as the first one: no reason to read again');
+  time = 9200; await observe(); assert.equal(reads, 3, 'after six seconds');
+  sharp = 300; time = 10500; await observe(); assert.equal(reads, 4, 'sharper than any frame read');
 });

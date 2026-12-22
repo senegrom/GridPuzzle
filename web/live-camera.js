@@ -272,6 +272,9 @@ export function createLiveCamera({ $, video, canvas, getSettings,
   // streak of rejected candidates: the alignment message the heartbeat holds
   // describes a grid that is still being found, and must not hide this one.
   const guidance = (message) => { unmatchedCandidates = 0; say(message); };
+  // The detector gave no grid to follow: nothing is outlined or shown, and the
+  // session keeps saying why while it still holds a reading.
+  const lost = (message) => { guide = guideFrame = null; session.suspend(message); guidance(message); };
   const session = createLiveSession({
     read: async (frame, progress, onPreview = () => {}) => {
       const boxed = (found) => {
@@ -531,7 +534,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       const corners = found.corners?.map((p) => ({ x: p.x * (image.width - 1) / (small.width - 1), y: p.y * (image.height - 1) / (small.height - 1) }));
       if (found.confidence < .8 || !validQuad(corners, image.width, image.height)) {
         diagnostics?.event({stage:"detecting",reason:"no-grid"});
-        guide = guideFrame = null; session.suspend(); guidance("Keep the whole grid in view, in even light."); return;
+        lost("Keep the whole grid in view, in even light."); return;
       }
       const rows = found.rows || settings.rows, cols = found.cols || settings.cols;
       const selected = settings.rows === rows && settings.cols === cols &&
@@ -552,9 +555,11 @@ export function createLiveCamera({ $, video, canvas, getSettings,
         // The detected grid contradicts the chosen rules (a 9 × 6 board for
         // Sudoku, a 12 × 12 Str8ts): no anchor is built, so nothing is
         // verified and no outline or reading is shown, and the help line says
-        // why instead of failing every frame.
-        guide = guideFrame = null; session.invalidate();
-        guidance(`Detected ${rows} × ${cols}, which does not fit ${TYPES[puzzle.type]}: ${error.message} Change the puzzle type or the grid settings.`);
+        // why instead of failing every frame. A reading, or a read in
+        // progress, outlasts it as it outlasts a moment without a grid: a
+        // 9 × 9 grid whose outer column is out of the picture is found as
+        // 9 × 8, which is why the line asks for the whole grid too.
+        lost(`Detected ${rows} × ${cols}, which does not fit ${TYPES[puzzle.type]}: ${error.message} Keep the whole grid in view, or change the puzzle type or the grid settings.`);
         return;
       }
       // Anchoring is bounded by the tracker's own, longer anchor deadline; this
@@ -563,7 +568,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       const anchorStarted = now(), anchor = await anchorOf(image, corners, rows, cols, current);
       anchorMs = now() - anchorStarted;
       if (!current()) return;
-      if (!anchor) { session.suspend(); return; }
+      if (!anchor) { session.suspend(""); return; }
       const frame = { image, corners, width: image.width, height: image.height,
         rows, cols, boxRows: br, boxCols: bc, guessedBoxes, settings, key: `${key}:${rows}:${cols}:${br}:${bc}`,
         anchor };
@@ -684,12 +689,12 @@ export function createLiveCamera({ $, video, canvas, getSettings,
             session.invalidate(); release(candidate.image);
             say("Automatic reading is paused (Grid size & settings). Capture to crop and read in the editor.");
           } else if (candidate.warning) {
-            release(candidate.image); session.suspend(); say(candidate.warning);
+            release(candidate.image); session.suspend(candidate.warning); say(candidate.warning);
           } else {
             session.observe(candidate); guideFrame = session.anchorFrame ?? guideFrame;
           }
         } else {
-          release(candidate.image); session.suspend(); unmatchedCandidates++;
+          release(candidate.image); session.suspend(""); unmatchedCandidates++;
           const rejection = result.rejections?.[candidate.anchor.id];
           diagnostics?.event({ stage: 'tracking', reason: 'alignment-rejected',
             mismatch: rejection?.reason, region: rejection?.region });

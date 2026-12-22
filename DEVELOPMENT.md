@@ -192,7 +192,8 @@ that runs ruff (the lint of the browser suites' static-server program in
 `tests/test_static_server.py`): those legs install whatever ruff is newest,
 and the two jobs of the CI workflow that choose their ruff run that test, the
 bounded suite's with the pinned ruff and the lowest-dependencies job with the
-lowest allowed.
+lowest allowed. The tests of the corpus tools that need NumPy or Pillow skip on
+those legs, which install the `dev` extra alone.
 
 A forward-compatibility leg tests a CPython before its final release by
 allowing prereleases, and says so in its label ("Python 3.16 prerelease").
