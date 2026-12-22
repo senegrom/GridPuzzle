@@ -339,6 +339,51 @@ givens above, of which 2,414 in Chromium and 2,427 in WebKit are lost without
 a digit flag (the others sit in cells flagged for a cage conflict). It was not
 taken; that is for the owner to decide.
 
+## Kakuro sums
+
+A Kakuro's black cell prints up to two sums, the run across above a diagonal
+line and the run down below it. Until December 2026 each had one fixed window
+in the cell and one reading, the atlas's. That failed in three ways:
+
+- The windows cut the second digit off some two-digit sums on 17 of 35 clean
+  drawings, 262 of 1,661 of them, and more on photographs, whose cells can be
+  off by a tenth.
+- White print had to be lighter than a fixed 135. On the photo renders, where
+  it is grey, 1,029 of 2,103 sums had no region, and five pages none at all, so
+  that their Read failed ("No printed clues found").
+- No acceptance suite read a Kakuro, so nothing said so.
+
+`corner-targets.js` finds the printed diagonal first, up to a fifth of a cell
+off the cell's own, and searches each side up to it for pieces of print by that
+side's own contrast. What comes in over the edge of the search is a
+neighbour's. The number is the tallest piece and those beside it on its line.
+The OCR gets it alone, black on white, and like a digit it gets two single
+readings besides the atlas's, and the three vote. With the type left to
+Automatic only a cell with a printed diagonal has sums, so a Str8ts numeral is
+not taken for one.
+
+Measured on janko-kakuro (Chromium, 2026-12-22; a clue is a black cell with all
+its sums right; the pages that failed count here):
+
+| variant | clues right, before | now | perfect pages | failed to read |
+|---|---:|---:|---:|---:|
+| clean | 1,460 / 1,848 | 1,788 | 9 → 30 | 0 |
+| print | 1,420 / 1,848 | 1,771 | 9 → 28 | 0 |
+| photo | 498 / 1,848 | 1,365 | 1 → 1 | 5 → 0 |
+
+The regions were counted on 47 of the pages: 3,025 of 3,025 sums have one, and
+there are 8 where no sum is printed. One page reads fewer clues,
+0506-photo with 45 of its 49, which it read all before. What is left on clean
+drawings is almost only 0506, on which another grid is found (5 x 11 for
+12 x 12), and 0152, found a column short. On the photo renders 263 clues are
+misread, often a blurred 9 as 0 or a 1 lost beside another digit. As before,
+every black cell stays highlighted for review, so nothing wrong is unflagged.
+
+The two extra readings cost time: 3.8 s for a page at the median against 2.3 s
+on the same busy computer. `web/tests/corner-targets.test.js` covers the finder
+and the crops, and `scripts/ocr_quality_regressions.cjs` reads a board of 22
+sums in two fonts, clean and as small and grey as on a photograph.
+
 ## Unread Futoshiki signs
 
 Tesseract reads few inequality signs: on the corpus's 121 Futoshiki images
@@ -645,14 +690,16 @@ still-photo detection the settling check changes (`web/GRID_DETECTION.md`,
 their new rows too; see the end of this section. The two photographs stored
 upside down, wichtounet image1083 and its original, were read again with the
 half-turn check on 2026-10-16 (and again, identically, with its final rule on
-2026-10-17), and the table has their new rows as well; see "Half turns".
+2026-10-17), and the table has their new rows as well; see "Half turns". The
+Kakuro pages were read again on 2026-12-22 with their sums found beside the
+diagonal ("Kakuro sums"), and the table has that row.
 
 | set | images | clues right | unflagged | perfect | grid found | read through unconfirmed corners | failed to read |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | futoshiki/janko-futoshiki | 120 | 1,988 / 1,989 | 0 | 119 | 120 | 0 |  |
 | futoshiki/newspaper-photo | 1 | 4 / 15 | 0 | 0 | 0 | 1 |  |
 | hidato/janko-hidato | 120 | 3,115 / 3,162 | 0 | 107 | 120 | 1 |  |
-| kakuro/janko-kakuro | 111 | 3,378 / 5,315 | 0 | 19 | 106 | 8 | 5 |
+| kakuro/janko-kakuro | 111 | 4,924 / 5,544 | 0 | 59 | 106 | 8 |  |
 | kenken/janko-kenken | 120 | 1,571 / 2,508 | 0 | 1 | 120 | 0 |  |
 | kenken/janko-kenken-thick | 120 | 1,968 / 2,508 | 0 | 7 | 120 | 0 |  |
 | kenken/janko-killersudoku | 120 | 1,572 / 2,139 | 0 | 21 | 120 | 0 |  |
@@ -672,9 +719,10 @@ half-turn check on 2026-10-16 (and again, identically, with its final rule on
 | sudoku/wichtounet-originals | 46 | 1,289 / 1,328 | 0 | 35 | 45 | 1 |  |
 | sudoku/wichtounet-solved | 200 | 9,125 / 16,200 | 74 | 0 | 155 | 48 |  |
 | sudoku/wichtounet-solved-extra | 5 | 253 / 361 | 2 | 0 | 4 | 1 |  |
-| all | 3,978 | 119,782 / 149,672 | 214 | 1,603 | 3,582 | 455 | 5 |
+| all | 3,978 | 121,328 / 149,901 | 214 | 1,643 | 3,582 | 455 |  |
 
-The five failures are the Kakuro photo renders that read no clues.
+Before the Kakuro row's change five photo renders of that set failed, reading
+no clues at all.
 `scoreVersion: 6` re-scores the four cage rows and Futoshiki's, with readings
 before and after the change to cage heads' value regions (2026-10-19/20):
 "Digits on cage boards". Scored that way, master's four cage rows held 210, 148, 2 and 3

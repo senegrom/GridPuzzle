@@ -1,4 +1,5 @@
 import { refineCellBounds } from './cell-boundaries.js';
+import { cornerTargets } from "./corner-targets.js";
 import { isGridStroke } from "./ocr-map.js";
 import { isCage } from "./model.js";
 import { gray, thresholdGray, estimateGrid, fraction, otsuCut, clueHeight } from "./geometry.js";
@@ -597,26 +598,9 @@ export function prepareScan(image, type, rows, cols) {
             0.68 * ch,
             true,
           );
-        if (type === "auto" || type === "kakuro") {
-          region(
-            "across",
-            i,
-            (c + 0.48) * cw,
-            (r + 0.04) * ch,
-            0.46 * cw,
-            0.4 * ch,
-            true,
-          );
-          region(
-            "down",
-            i,
-            (c + 0.05) * cw,
-            (r + 0.55) * ch,
-            0.4 * cw,
-            0.4 * ch,
-            true,
-          );
-        }
+        if (type === "auto" || type === "kakuro")
+          for (const target of cornerTargets(g, w, h, { x: c * cw, y: r * ch, w: cw, h: ch }, { needLine: type === "auto" }))
+            entries.push({ cell: i, other: null, invert: true, text: "", confidence: 0, ...target });
       } else
         region(
           "value",
