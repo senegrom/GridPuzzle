@@ -127,8 +127,9 @@ Editing is set to Play: [README.md](README.md)), and like
 every note they show only while the board waits for review ("Live captures"
 in [OCR_QUALITY.md](OCR_QUALITY.md) has the measurements). If the
 detected grid contradicts the selected rules (a 9 × 6 board while Sudoku is
-selected, a 12 × 12 Str8ts), the help line gives the reason and asks to change
-the puzzle type or the grid settings; such a grid is neither outlined nor read.
+selected, a 12 × 12 Str8ts), the help line gives the reason and asks to keep
+the whole grid in view or to change the puzzle type or the grid settings; such
+a grid is neither outlined nor read.
 
 A Sudoku whose size the grid settings are not for (they are 9 × 9 by default)
 gets its boxes from its size: 3 × 3 for 9 × 9, 2 rows × 3 columns for 6 × 6,
@@ -558,7 +559,15 @@ every entry and captured clue metadata without cancelling the read: its result
 can finish off-screen and is queued, solving starts only after the exact sample
 verifies again, and a late solver result stays hidden until reverified too.
 Two mutually matching fresh detections of changed content retire the old job;
-settings changes and Stop do so at once. Five seconds of unverified loss retire
+settings changes and Stop do so at once. A smaller grid counts as changed
+content like any other: with its outer column out of the picture for a moment,
+a 9 × 9 grid is found as 9 × 8, and until December 2026 one such detection
+dropped the read in progress, or the finished reading, at once. A larger grid
+than the one followed still takes its place at once, since over the picture's
+edge a grid only loses rows and columns. A size that the chosen type cannot
+take only hides the view, and so does no grid at all; the help line keeps
+saying which, in place of "Aligning the grid" and "Grid lost", until a grid is
+followed again or the detector finds another. Five seconds of unverified loss retire
 retained work, and the 90-second OCR timeout still applies. A grid that was
 never found is never lost: aimed at nothing, the session runs no loss clock,
 so the help line carries only the detector's guidance. Before, the session
@@ -1043,18 +1052,25 @@ or sub-noise marks remain heuristic.
 Once a complete unique solution is shown, the view is frozen and nothing is
 read again until Clear; before that, while the freeze waits (at most three
 seconds, for a fresh frame or, with the setting for clearer clues on, for a
-retry), targeted retries and a re-read of a much sharper frame can still run.
-A complete reading that is not solved (without automatic solving, or while
-Editing is set to Play) is not read
-again until the picture or the settings change, or autofocus yields a
-substantially sharper frame. An unresolved scene retries with a doubling
-interval (3, 6, 12, then 24 seconds), so an unreadable page does not keep OCR
-busy. A sharpness gain of both 30 percent and 40 points may retry after one
-second instead, also on a provisional solved scene, since improved focus is new
-recognition evidence; small focus fluctuations do not restart OCR. Each retry
-takes fresh pixels: a released frame is never eligible merely because it was
-sharper, and frames observed while OCR was pending do not outrank the next fresh
-capture.
+retry), targeted retries and a re-read of a much sharper frame can still run. A
+complete reading that is not solved (without automatic solving, or while
+Editing is set to Play) is not read again until the picture or the settings
+change, or autofocus yields a substantially sharper frame. An unresolved scene
+retries with a doubling interval (3, 6, 12, then 24 seconds), so an unreadable
+page does not keep OCR busy. Where a solution is looked for, that holds with
+yellow clues in the reading too: their targeted retries (below) look at those
+clues alone, and until December 2026 they took the place of the full re-reads,
+so a clue misread with confidence, or missed, stayed as it was for as long as
+the page was held. A re-read that gives the same clues is not searched for a
+solution again; a search that ran out of its eight seconds gets one more try,
+and one that failed (Python did not load, its worker crashed) found out nothing
+and is made again. A sharpness gain, over the sharpest frame read so far, of
+both 30 percent and 40 points may retry after one second instead, since
+improved focus is new recognition evidence; small focus fluctuations do not
+restart OCR. A solved reading without yellow clues may be read again so too;
+one with them has only its targeted retries. Each retry takes fresh pixels: a
+released frame is never eligible merely because it was sharper, and frames
+observed while OCR was pending do not outrank the next fresh capture.
 
 A full re-read of a completed reading is a proposal until it finishes. The
 completed reading stays in place, with its tracking anchor still verified, and
@@ -1098,8 +1114,10 @@ only current identity verification can authorize their display, and a late
 reply cannot restore a retired scene or replace a newer retry. Each cell has two
 automatic attempts; a request reserves an attempt before it starts, an explicit
 identical-crop skip or a zero-OCR result refunds it, and an error or timeout
-consumes it. Once every remaining cell is exhausted, the status line and the
-diagnostics ask for manual review instead of promising another retry.
+consumes it. Once every remaining cell is exhausted, the diagnostics ask for
+manual review instead of promising another retry, and so does the status line
+of a reading that has its solution or is not to be solved; any other is still
+read again in full, and its line waits for a clearer frame.
 
 ### Re-reading one clue in the editor
 
@@ -1129,7 +1147,9 @@ failure stops automatic tracking and the camera offers **Restart live scanning**
 (`tracking-recovery.js`), never while the solution is frozen. One successful
 message does not clear the streak; two seconds of sustained verified work does.
 Restart retires the prior work, fences its replies and starts the callbacks and
-the worker again. Until then the shutter still captures the current frame by
+the worker again. Where the system has paused the camera's video, the tap first
+plays it, or asks for a camera that has ended; if that fails, nothing restarts
+and the help line keeps saying why. Until then the shutter still captures the current frame by
 hand, and readings the camera can no longer verify stay hidden rather than being
 shown on the wrong frame. Start/Stop cycles reset the pipeline, a repeated Start
 is idempotent, and retired detector clean-up or solver errors cannot cancel a

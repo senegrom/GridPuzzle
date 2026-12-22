@@ -3,9 +3,10 @@ export function createLiveSolver({ makeWorker = () => new Worker(new URL("./solv
   setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   let worker = null, serial = 0, finish = null, timer = null;
   const clear = () => { clearTimer(timer); timer = null; };
-  function cancel() {
+  // `answer`: what a search under way is told; null where nothing was found out.
+  function cancel(answer = null) {
     serial++; clear(); const done = finish; finish = null;
-    worker?.terminate(); worker = null; done?.(null);
+    worker?.terminate(); worker = null; done?.(answer);
   }
   // A warm-up is a real request too: bound it, handle failure immediately,
   // and ignore late notifications from an interpreter already retired. The
@@ -49,9 +50,11 @@ export function createLiveSolver({ makeWorker = () => new Worker(new URL("./solv
   // Cancelling a running Python search needs termination; discarding a camera
   // alignment does not. Keep an idle or warming worker for the next reading.
   function invalidate() { if (finish) cancel(); }
-  const expire = () => { cancel(); prepare(); };
+  // The budget is spent: said, so that a session can tell such a search from
+  // one that a broken or missing interpreter ended.
+  const expire = () => { cancel({ status: "out-of-time" }); prepare(); };
   return {
-    cancel, invalidate, prepare, adopt, release,
+    cancel: () => cancel(), invalidate, prepare, adopt, release,
     solve(puzzle) {
       if (finish) cancel();
       clear(); // The solve now owns a fresh deadline, replacing warm-up's timer.
@@ -72,7 +75,7 @@ export function createLiveSolver({ makeWorker = () => new Worker(new URL("./solv
           owned.onerror = () => {
             if (owned === worker && id === serial) cancel();
           };
-          timer = setTimer(cancel, 90000);
+          timer = setTimer(() => cancel(), 90000);
           owned.postMessage({ id, puzzle });
         } catch { cancel(); }
       });

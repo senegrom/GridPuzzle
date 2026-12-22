@@ -499,7 +499,7 @@ const TURN_ONLY = (words) => `The grid looked ${words} in the live view.`;
 // and the note is the capture's Rotate note (ROTATE, above).
 const KEPT = (words) => `The live view suggested that the page may be ${words}, but Read puzzle's check kept the captured picture the way it lies. If its numbers do not stand upright, Adjust scan → Rotate until they do, then Read puzzle.`;
 const noteFor = (rows, cols) => (rows === cols ? KEPT : ROTATE);
-const UNCONFIRMED = "The grid was not found automatically and the crop corners were not adjusted, so every cell is highlighted. Set the corners on the grid and read again, or check each cell against the photograph.";
+const UNCONFIRMED = "The grid was not found automatically and the crop corners were not adjusted, so every cell is highlighted. Set the corners on the grid (moving any corner confirms them, even if they already sit there) and read again, or check each cell against the photograph.";
 // What Read puzzle answers for the picture read the way it lies (no turns) at
 // `rows` × `cols`: four clues, two of them flagged, with the reading's own
 // note; `clean`: none flagged, no note, nothing to review.

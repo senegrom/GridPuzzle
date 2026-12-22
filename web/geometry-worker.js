@@ -5,14 +5,16 @@ self.onmessage = ({ data }) => {
   try {
     let result;
     if (data.op === "detect") {
-      result = { ...findGrid(data.image, { thorough: data.thorough !== false }), sharpness: sharpness(data.image) };
-      result.quality = gridQuality(data.image, result.corners, result.rows || data.rows, result.cols || data.cols);
+      const live = data.thorough === false, { rows, cols } = data;
+      result = { ...findGrid(data.image, { thorough: !live, rows, cols }), sharpness: sharpness(data.image) };
+      // A live frame without a grid is judged at the size that the controls hold.
+      result.quality = gridQuality(data.image, result.corners, result.rows || (live && rows), result.cols || (live && cols));
     }
     else if (data.op === "warp" || data.op === "prepare") {
       const image = warp(data.image, data.corners, data.width, data.height);
       result =
         data.op === "prepare"
-          ? prepareScan(image, data.type, data.rows, data.cols)
+          ? prepareScan(image, data.type, data.rows, data.cols, data.known)
           : { image, meta: estimateGrid(image) };
     } else throw Error("Unknown image task");
     const transfer = result.image

@@ -1225,6 +1225,51 @@ test("a resumed stream that delivers no frame for three seconds offers Start pre
   assert.equal(h.$("start-camera").hidden, true, "frames arrived: nothing to offer");
 });
 
+test("Restart live scanning plays a camera video that the system paused, and leaves a playing one alone", async (t) => {
+  const h = await cameraHarness(t), video = h.$("video");
+  await h.$("camera").onclick();
+  manualTimers(t);
+  let restarts = 0, refused = false; h.live.restart = () => { restarts++; assert.equal(video.paused, false, "the video plays by then"); };
+  const play = video.play;
+  video.play = async () => { await play.call(video); if (refused) throw Object.assign(Error("refused"), { name: "NotAllowedError" }); video.paused = false; };
+  const before = h.plays, restart = async (paused) => { video.paused = paused; const done = h.$("restart-live").onclick(); await tick(); await done; return [restarts, h.plays - before]; };
+  assert.deepEqual(await restart(false), [1, 0]);
+  assert.deepEqual(await restart(true), [2, 1], "the video plays again, and the scan starts over");
+  // A camera that another app holds, or a play() that the browser refuses: the
+  // help line says so, and no restart writes over it.
+  h.tracks[0].muted = true;
+  assert.deepEqual(await restart(true), [2, 1]); assert.match(h.$("camera-help").textContent, /^Another app or the system is using the camera/);
+  h.tracks[0].muted = false; refused = true;
+  assert.deepEqual(await restart(true), [2, 2]); assert.equal(h.$("start-camera").hidden, false);
+  refused = false; assert.deepEqual(await restart(true), [3, 3]);
+  assert.equal(h.$("start-camera").hidden, true); assert.equal(h.live.view, "live");
+  // A play() that never answers, though the video no longer says paused.
+  const timers = manualTimers(t); let done = false;
+  video.play = () => { video.paused = false; return new Promise(() => {}); };
+  video.paused = true; void h.$("restart-live").onclick().then(() => { done = true; }); await tick();
+  for (const { fn } of [...timers.values()]) fn();
+  for (let k = 0; k < 10 && !done; k++) await tick();
+  assert.equal(done, true); assert.equal(restarts, 3);
+  assert.equal(h.$("camera-help").textContent, "No camera frame arrived. Tap Start preview to retry.");
+  assert.equal(h.$("start-camera").hidden, false); video.play = play;
+  h.live.freeze();
+  h.live.restart = () => {};
+  assert.equal((await restart(true))[1], 3, "a frozen view's video stays paused: Clear plays it");
+});
+
+test("Restart live scanning says so when the camera is off and cannot be had again, in a live view's words", async (t) => {
+  const h = await cameraHarness(t, { freshStreams: true });
+  await h.$("camera").onclick();
+  let restarts = 0; h.live.restart = () => { restarts++; };
+  for (const [name, message, line] of [["NotAllowedError", "Permission denied", "Camera permission was denied. Restart live scanning tries again."],
+    ["NotReadableError", "Could not start video source.", "The camera could not turn on: Could not start video source. Restart live scanning tries again."]]) {
+    h.tracks.at(-1).readyState = "ended"; h.$("video").paused = true;
+    h.refuse(Object.assign(Error(message), { name }));
+    await h.$("restart-live").onclick();
+    assert.equal(h.$("camera-help").textContent, line); assert.equal(restarts, 0); assert.equal(h.live.view, "live");
+  }
+});
+
 test("a retry offered for a silent stream gives way when the view freezes", async (t) => {
   const h = await cameraHarness(t);
   await h.$("camera").onclick(); h.live.freeze();
@@ -1529,7 +1574,7 @@ for (const [how, adjust] of Object.entries(adjustments))
 test('an unconfident detection read at another size keeps the note about unconfirmed corners', async t => {
   const h = photoHarness(t); await detectThenReadAs(h, 3, 3, () => {}, 0.8);
   assert.deepEqual([...h.state.uncertain].sort(), [0, 1, 2, 3]);
-  assert.match(h.state.notes[0], /not found automatically/);
+  assert.match(h.state.notes[0], /^The grid is only proposed and the crop corners were not adjusted/);
 });
 test('the size goes with the latest detection, and a lattice found along one axis proposes none', async t => {
   const h = photoHarness(t); await detectThenReadAs(h, 3, 3);
@@ -2031,7 +2076,7 @@ function webp(kind, width, height, prefix = false) {
   return bytes;
 }
 
-function harness(t) {
+function harness(t, { status } = {}) {
   const descriptors = ["document", "Image", "createImageBitmap"].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
   t.after(() => { for (const [k, d] of descriptors) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } });
   const noop = () => {}, ctx = new Proxy({}, { get: (o, k) => o[k] ?? noop }),
@@ -2057,12 +2102,27 @@ function harness(t) {
   setLayout({ rows: 3, cols: 3, boxRows: 1, boxCols: 3 });
   const stopTask = () => ++epoch;
   setupPhotoFlow({ $, state, scanner, stopTask, invalidate: stopTask, begin: stopTask, finish: noop,
-    fail: (e) => errors.push(e.message), render: noop, status: noop, remember: () => rememberEdit(state),
+    fail: (e) => errors.push(e.message), render: noop, status: status ?? noop, remember: () => rememberEdit(state),
     persist: noop, drawBoard: noop, clearPhotoMapping: () => mappingsCleared++, solveNow: noop,
     boxDefault: boxShape, setLayout, getJobId: () => epoch, setDeadline: noop });
   return { $, state, scanner, errors, stopTask, counts: () => ({ bitmapCalls, fullCalls, closed, mappingsCleared }),
     import: (bytes) => $("photo-file").onchange({ target: { files: [new Blob([bytes])], value: "photo" } }) };
 }
+
+test("the grid is looked for with the size that the controls hold", async (t) => {
+  const h = harness(t), asked = [];
+  h.scanner.detect = async (canvas, options) => { asked.push([canvas === h.state.photo, options]); return { rows: 6, cols: 4, confidence: 0.94, corners: h.state.corners }; };
+  await h.$("detect-photo").onclick(); await h.$("detect-photo").onclick();
+  assert.deepEqual(asked, [[true, { rows: 3, cols: 3 }], [true, { rows: 6, cols: 4 }]]); assert.deepEqual(h.errors, []);
+});
+test("a grid seen along one axis alone is not called detected, and a proposed one is", async (t) => {
+  const lines = [], h = harness(t, { status: (...line) => lines.push(line) }), manual = "Drag the numbered handles. Set rows and columns in Grid size & settings.";
+  for (const [rows, cols, confidence, detail] of [[9, 0, 0.45, manual], [0, 9, 0.45, manual], [0, 0, 0.45, manual], [6, 4, 0.7, "Detected 6 × 4. Check the corners, then read the puzzle."]]) {
+    h.scanner.detect = async () => ({ rows, cols, confidence, corners: h.state.corners });
+    await h.$("detect-photo").onclick();
+    assert.deepEqual(lines.at(-1), ["Set the four crop corners.", detail], `${rows} x ${cols}`);
+  }
+});
 
 test("a highly compressed 36MP WebP takes the resized route, never full decode", async (t) => {
   const h = harness(t);

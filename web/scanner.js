@@ -1,8 +1,9 @@
 import { validateRetryCells, evidenceKey } from "./clue-recovery.js";
 import { numericCropBounds } from './cell-boundaries.js';
+import { targetPixels } from "./corner-targets.js";
 import { createOCRRuntime } from "./ocr-runtime.js";
 import { visibleTimers } from "./visible-time.js";
-import { makePuzzle, classify, conflicts, isCage } from "./model.js";
+import { blackCells, makePuzzle, classify, conflicts, isCage } from "./model.js";
 import { mapAtlas, atlasLayout, voteDigit } from "./ocr-map.js";
 import { separatedCrops, applySeparatedReading } from "./ocr-segments.js";
 import { aspectEligible, aspectSamples, applyAspectReading } from "./ocr-aspect.js";
@@ -140,6 +141,14 @@ function grayCrop(entry, g, imageWidth, imageHeight, cellWidth, cellHeight, cols
   context.putImageData(pixels, 0, 0);
   return canvas;
 }
+function targetCrop(entry, g, imageWidth, grey = false) {
+  const { values, w, h } = targetPixels(entry, g, imageWidth, grey), data = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < values.length; i++) {
+    data[4 * i] = data[4 * i + 1] = data[4 * i + 2] = values[i];
+    data[4 * i + 3] = 255;
+  }
+  return canvasOf({ data, width: w, height: h });
+}
 function sampleCanvas(source) {
   const scale = SAMPLE_HEIGHT / source.height,
     canvas = document.createElement("canvas");
@@ -170,10 +179,10 @@ export function digitSamples(entries, crops, g, w, h, cw, ch, cols) {
       crops.get(i).width > crops.get(i).height * 0.85 ? "7" : "10";
     singles.push({ index: i, kind: "binary", psm, png: sampleOf(crops.get(i)) });
     if (withGray) {
-      const separated = entries[i].segments?.length <= segmentBudget
+      const target = entries[i].side, separated = entries[i].segments?.length <= segmentBudget
         ? separatedCrops(entries[i], g, w, h, cw, ch) : [];
       segmentBudget -= separated.length;
-      const graySample = sampleCanvas(grayCrop(entries[i], g, w, h, cw, ch, cols)),
+      const graySample = sampleCanvas(target ? targetCrop(entries[i], g, w, true) : grayCrop(entries[i], g, w, h, cw, ch, cols)),
         aspect = aspectBudget >= 2 && aspectEligible(entries[i]) ? aspectSamples(graySample) : [];
       aspectBudget -= aspect.length;
       singles.push({
@@ -275,9 +284,7 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
   const labels = entries.filter(
     (e) => e.kind === "label" && /^\d{1,12}[+\-xX*\/÷×=]?$/.test(e.text),
   );
-  const signs = entries.filter(
-    (e) => ["hsign", "vsign"].includes(e.kind) && /^[<>^vV]$/.test(e.text),
-  );
+  const signMarks = entries.filter((e) => ["hsign", "vsign"].includes(e.kind));
   const triangles = entries.filter(
     (e) => ["across", "down"].includes(e.kind) && /^\d{1,2}$/.test(e.text),
   );
@@ -285,13 +292,16 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
     rows,
     cols,
     values,
-    signs: signs.length,
+    // By their shape: on 14 drawn Futoshiki pages the OCR read 7 of 111.
+    signs: signMarks.filter((e) => e.chevron).length,
+    signMarks: signMarks.length,
     labels: labels.length,
     operators: labels.filter((e) => /[+\-xX*\/÷×=]/.test(e.text)).length,
     black: black.filter(Boolean).length,
     blackNumbers: blackValueCells.size,
     triangles: triangles.length,
     boxes: meta.boxes,
+    uneven: meta.uneven,
     dots: !meta.rows && !meta.cols,
   });
   const chosen = type === "auto" ? suggested.type : type,
@@ -539,7 +549,7 @@ export class Scanner {
   readCells(canvas, corners, found, cells, onProgress = () => {}, options = {}) {
     const { type, rows, cols } = found.puzzle;
     const skipEvidence = Object.fromEntries((found.entries ?? []).filter(e => ["value", "blackvalue"].includes(e.kind)).map(e => [e.cell, e.evidence]));
-    return this.read(canvas, corners, type, rows, cols, onProgress, { ...options, cells, skipEvidence });
+    return this.read(canvas, corners, type, rows, cols, onProgress, { ...options, cells, skipEvidence, known: blackCells(found.puzzle) });
   }
   async read(canvas, corners, type, rows, cols, onProgress = () => {}, options = {}) {
     const targetCells = (options.cells ?? null) === null ? null : validateRetryCells(options.cells, rows, cols);
@@ -705,7 +715,7 @@ export class Scanner {
       this.deadlines.clearTimer(budget);
     }
   }
-  async readOnce(canvas, corners, type, rows, cols, onProgress, { onPreview = () => {}, skipEvidence = {}, onDiagnostic = () => {} }, targetCells, check) {
+  async readOnce(canvas, corners, type, rows, cols, onProgress, { onPreview = () => {}, skipEvidence = {}, onDiagnostic = () => {}, known = null }, targetCells, check) {
     const started = performance.now();
     onDiagnostic({ stage: "preparing", reason: targetCells ? "targeted" : "full-read", targets: targetCells ?? [] });
     onProgress("Straightening the photograph…", null);
@@ -719,6 +729,7 @@ export class Scanner {
         type,
         rows,
         cols,
+        ...(targetCells && known ? { known } : {}),
       },
     );
     check();
@@ -770,16 +781,16 @@ export class Scanner {
     entries.forEach((e, i) => {
       const isDigit = ["value", "blackvalue"].includes(e.kind),
         clue = e.cageLabel ? cageLabelCrop(e, rectified, type === "kenken") : null,
-        // White-on-black triangle and label crops are inverted per pixel by
-        // grayCrop: canvas filters are unsupported in shipping Safari, where
+        // A Kakuro sum, white on black, is turned dark on white pixel by pixel:
+        // canvas filters are unsupported in shipping Safari, where
         // ctx.filter = "invert(1)" is a silent no-op.
-        cropped = isDigit || e.invert || e.cageLabel,
+        cropped = isDigit || e.side || e.cageLabel,
         source = isDigit
           ? digitCrop(e, g, w, h, cw, ch, cols)
           : clue
             ? clue.canvas
-            : e.invert
-              ? grayCrop(e, g, w, h, cw, ch, cols)
+            : e.side
+              ? targetCrop(e, g, w)
               : binaryCanvas(),
         sx = cropped ? 0 : e.x,
         sy = cropped ? 0 : e.y,
@@ -791,7 +802,7 @@ export class Scanner {
         x = (i % columns) * tile + (tile - dw) / 2,
         y = Math.floor(i / columns) * tile + (tile - dh) / 2;
       ctx.drawImage(source, sx, sy, sw, sh, x, y, dw, dh);
-      if (isDigit) crops.set(i, source);
+      if (isDigit || e.side) crops.set(i, source);
       // A KenKen clue's operator comes from the shape of its ink, which tells
       // a division sign and a hyphen from "+" (Killer clues are all sums).
       if (clue && type === "kenken") e.operator = readOperator(clue.ink, clue.canvas.width, clue.canvas.height, clue.core);

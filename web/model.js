@@ -19,6 +19,8 @@ function dimension(n) {
     throw Error("Board dimensions must be whole numbers from 1 to 25.");
   return n;
 }
+// A board's black cells, in order.
+export const blackCells = (p) => p.type === "str8ts" ? [...(p.black ?? [])].sort((a, b) => a - b) : p.cells.flatMap((value, i) => (value === "#" ? [i] : []));
 export function boxShape(n) {
   dimension(n);
   let r = Math.floor(Math.sqrt(n));
@@ -244,6 +246,14 @@ export function changePuzzleType(p, type, blackReadings = []) {
   if (type === "killersudoku" && (p.cages || []).some((c) => c.op && c.op !== "+"))
     throw Error(
       "Killer Sudoku cages must be sums. Correct the operators before changing the type.",
+    );
+  // A grid that the family cannot take at all gets that reason (checkShape
+  // below): reading it again would not help.
+  const blocked = p.cells.flatMap((value, i) => (value === "#" ? [i] : []));
+  if (blocked.length && !["hidato", "kakuro", "str8ts"].includes(type) &&
+      (p.rows === p.cols || ["numbrix", "slitherlink"].includes(type)))
+    throw Error(
+      `${TYPES[type]} has no black cells, and this board has ${blocked.length} (the first in row ${Math.floor(blocked[0] / p.cols) + 1}, column ${blocked[0] % p.cols + 1}). Adjust scan → Read puzzle reads a photograph again as ${TYPES[type]}; otherwise clear them first.`,
     );
   const next = clone(p);
   if (type === "str8ts" && p.type !== "str8ts")
@@ -498,14 +508,31 @@ export function demo(type = "sudoku") {
   if (type === "futoshiki") p.inequalities = [{ less: 0, greater: 1 }];
   return p;
 }
-export function classify({ rows, cols, values = [], signs = 0, labels = 0, operators = 0, black = 0, blackNumbers = 0, triangles = 0, boxes = false, dots = false }) {
+// The family that a reading's evidence speaks for. No single mark decides: a
+// Sudoku with the player's notes in its cells holds strokes between cells that
+// read as signs, digits in the corners that read as cage clues, and now and
+// then two digits read as one number. Until December 2026 one such mark was
+// enough, and on 78 app screenshots of Sudokus 26 were named right
+// (OCR_QUALITY.md, "Shaded cells and the automatic type").
+// `signs`: the marks between cells that have a sign's shape, of `signMarks`.
+// `uneven`: some cell edges are much thicker than others, as a cage puzzle's
+// borders are.
+export function classify({ rows, cols, values = [], signs = 0, signMarks = signs, labels = 0, operators = 0, black = 0, blackNumbers = 0, triangles = 0, boxes = false, uneven = false, dots = false }) {
+  const digits = values.filter(Number.isInteger), square = rows === cols,
+    beyond = digits.filter((n) => n > Math.max(rows, cols)).length,
+    // Most numbers of a path are larger than the board's side.
+    path = beyond > 0 && beyond * 2 >= digits.length;
   if (black && blackNumbers >= 2 && rows === cols && rows <= 9) return { type:"str8ts", review:true, reason:"Multiple centered digits on black cells suggest Str8ts. Check every black cell and printed digit." };
   if (black && triangles) return { type:"kakuro", review:true, reason:"Cross-sum layout detected. Check black cells and both clue directions." };
-  if (signs) return { type:"futoshiki", review:true, reason:"Inequalities detected. Check the direction of every sign." };
-  if (labels > 1) return { type:operators?"kenken":"killersudoku", review:true, reason:"Cages detected. Check every boundary, target and operator." };
+  // These two are square. Between a Futoshiki's cells there is hardly anything
+  // but its signs, none of its lines is thicker than the others, and its digits
+  // fit its side. A cage puzzle has clues in its corners and hardly a digit in
+  // its cells.
+  if (square && !boxes && !uneven && !path && signs && signMarks - signs <= Math.max(1, 0.1 * signMarks) && signs * 6 > digits.length) return { type:"futoshiki", review:true, reason:"Inequalities detected. Check the direction of every sign." };
+  if (square && labels > 1 && labels > digits.length) return { type:operators?"kenken":"killersudoku", review:true, reason:"Cages detected. Check every boundary, target and operator." };
   if (rows === cols && boxes && !black)
     return { type:"sudoku", review:true, reason:"Sudoku box pattern detected. Confirm the type once because faint or cropped clues and extra variant rules may not be visible to automatic recognition." };
-  if (black || values.some((n) => Number.isInteger(n) && n > Math.max(rows, cols)))
+  if (black || path)
     return { type:black?"hidato":"numbrix", review:true, reason:"Number-path layout: confirm Hidato (diagonals allowed) or Numbrix (orthogonal only)." };
   if (dots && values.some(Number.isInteger) && values.filter(Number.isInteger).every((n) => n <= 4))
     return { type:"slitherlink", review:true, reason:"Loop layout suggested. Check the dimensions and clues, including zeroes." };

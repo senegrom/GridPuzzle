@@ -39,6 +39,25 @@ test("a shaded panel on a bright page is still not read as a mark", () => {
   const { entry, unread } = centre(prepareScan(board({ cell4: [130, 130, 130], mark: [110, 110, 110] }), "latinsquare", 3, 3));
   assert.equal(entry, undefined); assert.equal(unread, false);
 });
+// A digit's stroke with the soft edges of a photograph, `share` of its paper's
+// level darker, on a page whose other cells are bright.
+function softDigit(paper, share) {
+  const image = board({ cell4: [paper, paper, paper] });
+  for (let y = 100; y < 200; y++) for (let x = 100; x < 200; x++) {
+    const far = Math.hypot(Math.max(0, Math.abs(x - 150) - 3), Math.max(0, Math.abs(y - 151) - 25)),
+      at = 4 * (y * image.width + x), level = Math.round(paper * (1 - share * Math.max(0, 1 - far / 10)));
+    image.data[at] = image.data[at + 1] = image.data[at + 2] = level;
+  }
+  return image;
+}
+test("a clear digit on paper in shadow is found, and flagged; a shaded panel's texture there is not", () => {
+  // That paper is under three quarters of the page's, as a shaded panel's is.
+  for (const paper of [90, 100, 110]) {
+    assert.equal(centre(prepareScan(softDigit(paper, 0.28), "latinsquare", 3, 3)).entry?.recoveredMark, true, `on ${paper}`);
+    const { entry, unread } = centre(prepareScan(softDigit(paper, 0.22), "latinsquare", 3, 3));
+    assert.equal(entry, undefined, `on ${paper}`); assert.equal(unread, false, `on ${paper}`);
+  }
+});
 test("pale coloured print is found through its darkest channel", () => {
   // Pink on light grey: shallow in luminance, deep in the green and blue channels.
   const { entry } = centre(prepareScan(board({ paper: [205, 205, 205], mark: [250, 165, 165] }), "latinsquare", 3, 3));
