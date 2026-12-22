@@ -78,6 +78,25 @@ function harness(t, failure = "") {
     worker: () => workers.at(-1), text: () => $("status-text").textContent };
 }
 
+for (const next of [null, "Another line."])
+  test(`a check ended by another editing tool ${next ? "leaves the line that came next" : "says that it stopped, not that it runs"}`, (t) => {
+    const h = harness(t); h.$("check-play").onclick();
+    assert.match(h.text(), /^Checking your answers/); assert.equal(h.$("stop").hidden, false);
+    h.$("edit-tool").value = "value"; h.$("edit-tool").onchange();
+    if (next) h.$("status-text").textContent = next;
+    for (const run of [...h.timers.values()]) run();
+    assert.equal(h.text(), next ?? "Stopped."); assert.equal(h.$("stop").hidden, true);
+  });
+test("Undo of an answer keeps the solution that Check and Hint compare with; Undo of a clue does not", (t) => {
+  const h = harness(t), solution = h.unique.solutions[0].cells;
+  rememberEdit(h.state); h.state.play[2] = 1; h.state.playSolution = solution;
+  h.$("undo").onclick();
+  assert.equal(h.state.play[2], null); assert.equal(h.state.playSolution, solution);
+  rememberEdit(h.state); h.state.puzzle.cells[3] = 1; h.state.playSolution = solution;
+  h.$("undo").onclick();
+  assert.equal(h.state.puzzle.cells[3], null); assert.equal(h.state.playSolution, null);
+});
+
 for (const action of ["check", "hint"]) {
   for (const flag of ["needsReview", "uncertain", "cageUncertain"]) {
     test(`${action} requires confirmation for ${flag}, even with a cached solution`, (t) => {

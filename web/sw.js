@@ -77,7 +77,9 @@ async function verifiedAsset(cacheOrAsset,assetOrOptions={},maybeOptions={}){
   if(response&&verifyStored&&!trustStored&&!(await matchesAsset(response,asset,signal))){signal?.throwIfAborted();await cache.delete(key);signal?.throwIfAborted();response=null;}
   if(response)return response;
   if(!network)return null;
-  response=await fetch(new Request(url(asset.path),{cache:"reload",signal}));
+  // Without a connection fetch itself fails, with the browser's own words ("Load failed").
+  try{response=await fetch(new Request(url(asset.path),{cache:"reload",signal}));}
+  catch{signal?.throwIfAborted();throw diagnostic(`Could not download ${asset.path}. Stay online and retry.`);}
   signal?.throwIfAborted();
   if(response.ok){
     if(!(await matchesAsset(response,asset,signal)))throw diagnostic(`Asset changed during download: ${asset.path}. Update the app and retry.`);

@@ -1136,8 +1136,13 @@ $("remove-inequality").onclick = () => {
 $("undo").onclick = () => {
   const previous = state.history.pop();
   if (!previous) return;
+  // Undo of an answer or a hint leaves the puzzle as it is, and with it the
+  // solution that Check and Hint compare with: solving it again takes the time
+  // of the first solve.
+  const solution = JSON.stringify(previous.puzzle) === JSON.stringify(state.puzzle) ? state.playSolution : null;
   invalidate();
   restoreEdit(state, previous);
+  state.playSolution = solution;
   persist();
   render();
   status("Last edit undone.");

@@ -156,6 +156,17 @@ test("a file the server fails to send is not called gone", async () => {
   assert.equal(last.gone, undefined);
 });
 
+// Without a connection the request itself fails, and a browser's own words for
+// that ("Load failed" in Safari, "Failed to fetch" in Chrome) say nothing of
+// what to do.
+test("an offline download without a connection says what to do", async () => {
+  const h = deploys(), read = await h.activate(X);
+  h.serve(OCR(X), () => Promise.reject(TypeError("Load failed")));
+  const last = (await read.send("PREPARE_OFFLINE", "tab")).at(-1);
+  assert.equal(last.error, `Could not download ${OCR(X)}. Stay online and retry.`);
+  assert.equal(last.gone, undefined);
+});
+
 // The browser looks for a deploy's worker when a page navigates, and may
 // when a page starts a worker, so a page kept open that does neither would
 // offer the update only after a reload. When the origin's list names another

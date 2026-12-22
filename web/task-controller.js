@@ -34,11 +34,20 @@ export function createTaskController({ $, scanner, status, onStop,
     $("status").setAttribute("aria-busy", "false");
   };
   const stop = (message = null) => {
+    const line = busy ? $("status-text").textContent : null;
     id++;
     scanner.cancel();
     onStop(busy);
     finish();
     if (message) status(message, UNFINISHED, "warning");
+    // A stop without a message (a crop corner touched, another editing tool, a
+    // Play cell opened) leaves the line to whatever stopped the task, or to the
+    // flow it stopped, which may answer a few microtasks later (photo-flow.js).
+    // Where neither has replaced it by then, it is the stopped task's own, over
+    // "… seconds elapsed · Stop cancels this task.", and no longer true.
+    else if (line !== null) setTimeout(() => {
+      if (!busy && $("status-text").textContent === line) status("Stopped.", UNFINISHED, "warning");
+    }, 0);
   };
   return {
     get id() {
