@@ -940,6 +940,28 @@ def test_pytest_sees_every_way_to_mark_a_test_slow(tmp_path):
     }
 
 
+def test_the_forward_compatibility_legs_hold_this_project_to_its_warnings_and_not_pip():
+    """Warnings are errors there, so that a deprecation that will break this
+    project shows while the release is a prerelease. pip is not this project:
+    run under the same setting, it ended the 3.16 leg inside
+    actions/setup-python, before a test ran, when an alpha deprecated a call
+    of pip's own (December 2026). One step sets the warnings for every step
+    after it. All that installs stands before that step, and all that runs
+    this project's code after it."""
+    text = _workflow("forward-compatibility.yml")
+    code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    steps = re.split(r"^      - ", _jobs(code)["compatibility"], flags=re.M)[1:]
+    (strict,) = [k for k, step in enumerate(steps) if "PYTHONWARNINGS" in step]
+    assert code.count("PYTHONWARNINGS") == 1, "set in one place, for the steps after it"
+    assert 'run: echo "PYTHONWARNINGS=$WARNINGS" >> "$GITHUB_ENV"' in steps[strict]
+    for category in ("DeprecationWarning", "PendingDeprecationWarning", "ResourceWarning", "SyntaxWarning"):
+        assert re.search(rf'[",]error::{category},', steps[strict]), category
+    installs = [k for k, step in enumerate(steps) if re.search(r"-m pip\b|actions/setup-python@", step)]
+    runs = [k for k, step in enumerate(steps) if re.search(r"\bgridpuzzle\b|\bpython (?:-c|-X|-m compileall)\b", step)]
+    assert len(installs) == 2 and len(runs) == 4
+    assert max(installs) < strict < min(runs)
+
+
 # The one bounded test the forward-compatibility legs leave out.
 _LINT_TEST = "tests/test_static_server.py::test_the_program_passes_the_projects_lint"
 
