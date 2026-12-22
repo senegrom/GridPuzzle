@@ -19,20 +19,6 @@ env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   PYTHONHASHSEED: random
   PYTHONUNBUFFERED: "1"
-  # Warnings are errors. Three filters come after the categories: an import
-  # that re-enables the GIL on the free-threaded build fails too, where
-  # Python only warns; Python 3.15's linecache warning that module
-  # globals lack __spec__.loader is ignored. Python itself creates such
-  # globals for the __mp_main__ module of a spawned worker, so formatting a
-  # traceback through a worker function defined in a script's __main__
-  # killed the worker and turned the two process-failure probes'
-  # deliberate errors into BrokenProcessPool. The third ignores Python
-  # 3.16's deprecation of typing.AnyStr where _pytest.capture imports it,
-  # as pytest 9.2.0 does; without it pytest cannot start. typing warns only
-  # at the first import of AnyStr, so outside pytest, as in gridpuzzle
-  # --help, an import of it anywhere else still fails. Drop the filter once
-  # a pytest release no longer imports AnyStr.
-  PYTHONWARNINGS: "error::DeprecationWarning,error::PendingDeprecationWarning,error::ResourceWarning,error::SyntaxWarning,error:The global interpreter lock (GIL) has been enabled:RuntimeWarning,ignore:Module globals is missing a __spec__.loader:DeprecationWarning,ignore:'typing.AnyStr' is deprecated:DeprecationWarning:_pytest.capture"
 
 jobs:
   changes:
@@ -108,7 +94,31 @@ jobs:
           python -m pip install -e ".[dev]"
           python -m pip check
           python -m pip wheel --no-deps . --wheel-dir dist
-          gridpuzzle --help
+
+      # The steps above install, and pip's own deprecated calls are not this
+      # project's: under this setting one ended the 3.16 leg inside
+      # actions/setup-python, which upgrades pip, before a test ran. The steps
+      # below run this project's code, and there warnings are errors.
+      # Three filters come after the categories: an import that re-enables
+      # the GIL on the free-threaded build fails too, where Python only
+      # warns; Python 3.15's linecache warning that module globals lack
+      # __spec__.loader is ignored. Python itself creates such globals for
+      # the __mp_main__ module of a spawned worker, so formatting a
+      # traceback through a worker function defined in a script's __main__
+      # killed the worker and turned the two process-failure probes'
+      # deliberate errors into BrokenProcessPool. The third ignores Python
+      # 3.16's deprecation of typing.AnyStr where _pytest.capture imports it,
+      # as pytest 9.2.0 does; without it pytest cannot start. typing warns
+      # only at the first import of AnyStr, so outside pytest, as in
+      # gridpuzzle --help, an import of it anywhere else still fails. Drop
+      # the filter once a pytest release no longer imports AnyStr.
+      - name: Treat warnings as errors from here on
+        env:
+          WARNINGS: "error::DeprecationWarning,error::PendingDeprecationWarning,error::ResourceWarning,error::SyntaxWarning,error:The global interpreter lock (GIL) has been enabled:RuntimeWarning,ignore:Module globals is missing a __spec__.loader:DeprecationWarning,ignore:'typing.AnyStr' is deprecated:DeprecationWarning:_pytest.capture"
+        run: echo "PYTHONWARNINGS=$WARNINGS" >> "$GITHUB_ENV"
+
+      - name: Run the console command
+        run: gridpuzzle --help
 
       # setup-python's freethreaded input must really have produced a build
       # without the GIL, and importing the package and what the tests use
