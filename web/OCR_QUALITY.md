@@ -67,6 +67,32 @@ the degraded automatic cases allow one flagged numeric error, as the strong-fade
 cases do; the normal-photo accuracy floor, exact black-cell geometry, correct
 automatic family and zero unflagged discrepancies are still required.
 
+Both thresholds follow the page, so plain paper in a deep shadow, a corner of
+the page under the reader's hand, passed them too. With the type left to
+Automatic, the page's default, one such cell made the page a Hidato: 22 of the
+193 newspaper photographs whose grid is found, on which the shadowed cells
+became `#` and their printed clues were lost without a flag, and choosing Sudoku afterwards failed
+with "Cell 73 is outside the allowed range." No benchmark had seen it, since
+every one reads with the reference type, and an explicit Sudoku ignores black
+cells. A black cell must now also be darker than 0.45 of the lightest ground
+(each cell's median) within two rows and columns, or stand beside a black cell
+as dark as itself, for the inside of a block. On those 193 photographs
+shadowed paper has 0.48 or more, but for image201 (0.33 to 0.46, still taken for
+black); 2,520 black cells of rendered pages and photographs of them have 0.14 at
+most. The 37 pages of 330 photographs on which anything changes, read in
+Automatic (Chromium, 2026-12-22):
+
+| | taken for Hidato | for Sudoku | clues right | unflagged errors |
+|---|---:|---:|---:|---:|
+| before | 29 | 8 | 624 / 1,065 | 126 |
+| now | 1 | 30 | 739 / 1,065 | 8 |
+
+A board with black cells that is changed to a family without them now gets an
+error that names the first one and says to read the puzzle again. And a grid
+that is not square is never proposed as Futoshiki, KenKen or Killer Sudoku: one
+stray sign or two labels there failed the whole Read with "This type needs a
+square grid."
+
 ## Fragmented printed marks
 
 A narrow print or glare gap can split a glyph into pieces below the component
@@ -490,7 +516,11 @@ to be at least 150, which a dim photograph's paper never is, so faint print,
 red or pink print and digits on shaded boxes there fell through as empty cells
 without a flag. The gate now follows the page: three quarters of its
 80th-percentile gray, never above 150, so bright pages (and shaded panels on
-them) keep the old behaviour. When the luminance look finds nothing and the
+them) keep the old behaviour, with one exception since December 2026: on paper
+darker than that gate a mark counts if it is darker than its paper by a quarter
+of the paper's own level. A shaded panel's texture is far shallower, but a digit
+in a shadowed corner is not, and it was dropped without a flag. When the
+luminance look finds nothing and the
 cell's darkest pixels are strongly coloured, the same look runs on the darkest
 channel, in which coloured print is dark.
 
@@ -500,8 +530,16 @@ correct clues 108,003 → 108,018; flagged empty cells 34,335 → 34,343 (23.05%
 23.06% of empty cells), invented clues and perfect readings unchanged. The new
 atlas regions also change three other cells' votes to agreement on a wrong
 digit. `web/tests/ink-recovery.test.js` covers the dim page, the bright page,
-a shaded panel on a bright page, pale coloured print, and grainy or coloured
-empty cells.
+a shaded panel on a bright page, a clear digit on shadowed paper, pale coloured
+print, and grainy or coloured empty cells.
+
+The exception for clear marks was measured by comparing the regions of 573
+photographs and screenshots (all 258 of newspapers and their originals, 155 of
+lexski, 67 handwritten, 45 solved, 48 others) and reading the pages that differ,
+in Sudoku mode: 9 newspaper pages and 3 solved ones. On the newspaper pages 164 of
+257 clues were right and are 184 now, and unflagged errors fall from 18 to 3; on
+the solved ones 126 → 131 of 243, and 5 → 3. No blank cell of these pages is
+newly flagged.
 
 ## Benchmark readings as the photo flow takes them
 
@@ -645,7 +683,9 @@ still-photo detection the settling check changes (`web/GRID_DETECTION.md`,
 their new rows too; see the end of this section. The two photographs stored
 upside down, wichtounet image1083 and its original, were read again with the
 half-turn check on 2026-10-16 (and again, identically, with its final rule on
-2026-10-17), and the table has their new rows as well; see "Half turns".
+2026-10-17), and the table has their new rows as well; see "Half turns". The
+nine newspaper pages that shadowed paper changes were read again on 2026-12-22
+("Faint and coloured digits on dim photographs"), and the table has that row.
 
 | set | images | clues right | unflagged | perfect | grid found | read through unconfirmed corners | failed to read |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -668,11 +708,11 @@ half-turn check on 2026-10-16 (and again, identically, with its final rule on
 | sudoku/rozet-handwritten | 400 | 15,543 / 17,821 | 20 | 89 | 388 | 22 |  |
 | sudoku/rozet-newspaper | 9 | 247 / 250 | 0 | 6 | 9 | 0 |  |
 | sudoku/rozet-render | 100 | 2,285 / 2,498 | 12 | 57 | 100 | 0 |  |
-| sudoku/wichtounet-newspaper | 203 | 4,633 / 5,902 | 31 | 47 | 194 | 10 |  |
+| sudoku/wichtounet-newspaper | 203 | 4,653 / 5,902 | 16 | 47 | 194 | 10 |  |
 | sudoku/wichtounet-originals | 46 | 1,289 / 1,328 | 0 | 35 | 45 | 1 |  |
 | sudoku/wichtounet-solved | 200 | 9,125 / 16,200 | 74 | 0 | 155 | 48 |  |
 | sudoku/wichtounet-solved-extra | 5 | 253 / 361 | 2 | 0 | 4 | 1 |  |
-| all | 3,978 | 119,782 / 149,672 | 214 | 1,603 | 3,582 | 455 | 5 |
+| all | 3,978 | 119,802 / 149,672 | 199 | 1,603 | 3,582 | 455 | 5 |
 
 The five failures are the Kakuro photo renders that read no clues.
 `scoreVersion: 6` re-scores the four cage rows and Futoshiki's, with readings

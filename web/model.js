@@ -245,6 +245,11 @@ export function changePuzzleType(p, type, blackReadings = []) {
     throw Error(
       "Killer Sudoku cages must be sums. Correct the operators before changing the type.",
     );
+  const blocked = p.cells.flatMap((value, i) => (value === "#" ? [i] : []));
+  if (blocked.length && !["hidato", "kakuro", "str8ts"].includes(type))
+    throw Error(
+      `${TYPES[type]} has no black cells, and this board has ${blocked.length} (the first in row ${Math.floor(blocked[0] / p.cols) + 1}, column ${blocked[0] % p.cols + 1}). For a photograph, tap Read puzzle again with ${TYPES[type]} chosen; otherwise clear them first.`,
+    );
   const next = clone(p);
   if (type === "str8ts" && p.type !== "str8ts")
     // Automatic recognition can propose Hidato for a Str8ts board without
@@ -501,8 +506,10 @@ export function demo(type = "sudoku") {
 export function classify({ rows, cols, values = [], signs = 0, labels = 0, operators = 0, black = 0, blackNumbers = 0, triangles = 0, boxes = false, dots = false }) {
   if (black && blackNumbers >= 2 && rows === cols && rows <= 9) return { type:"str8ts", review:true, reason:"Multiple centered digits on black cells suggest Str8ts. Check every black cell and printed digit." };
   if (black && triangles) return { type:"kakuro", review:true, reason:"Cross-sum layout detected. Check black cells and both clue directions." };
-  if (signs) return { type:"futoshiki", review:true, reason:"Inequalities detected. Check the direction of every sign." };
-  if (labels > 1) return { type:operators?"kenken":"killersudoku", review:true, reason:"Cages detected. Check every boundary, target and operator." };
+  // These two are square, as every family without black cells or paths is: a
+  // stray sign or two labels read on any other grid are no such puzzle.
+  if (signs && rows === cols) return { type:"futoshiki", review:true, reason:"Inequalities detected. Check the direction of every sign." };
+  if (labels > 1 && rows === cols) return { type:operators?"kenken":"killersudoku", review:true, reason:"Cages detected. Check every boundary, target and operator." };
   if (rows === cols && boxes && !black)
     return { type:"sudoku", review:true, reason:"Sudoku box pattern detected. Confirm the type once because faint or cropped clues and extra variant rules may not be visible to automatic recognition." };
   if (black || values.some((n) => Number.isInteger(n) && n > Math.max(rows, cols)))

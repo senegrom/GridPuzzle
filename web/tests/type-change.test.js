@@ -109,3 +109,13 @@ test("compatible rule changes preserve explicitly selected Sudoku box orientatio
   assert.deepEqual(changePuzzleType(p, "sudoku"), { ...p, type: "sudoku" });
   assert.throws(() => changePuzzleType(p, "auto"), /explicit puzzle type/);
 });
+
+test("a board with black cells says why it cannot become a family without them, and what to do", () => {
+  const p = makePuzzle("hidato", 9);
+  p.cells[72] = p.cells[80] = "#"; p.cells[0] = 5;
+  const before = structuredClone(p);
+  assert.throws(() => changePuzzleType(p, "sudoku"), {
+    message: "Sudoku has no black cells, and this board has 2 (the first in row 9, column 1). For a photograph, tap Read puzzle again with Sudoku chosen; otherwise clear them first." });
+  assert.deepEqual(p, before);
+  for (const type of ["kakuro", "str8ts"]) assert.doesNotThrow(() => changePuzzleType(p, type));
+});

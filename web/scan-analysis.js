@@ -13,23 +13,42 @@ function mean(grayImage, w, h, x, y, rw, rh) {
     }
   return sum / Math.max(1, n);
 }
+// A cell's ground: the level that half of its pixels are at or under, whatever
+// is printed on it.
+function median(grayImage, w, h, x, y, rw, rh) {
+  const levels = new Uint32Array(256);
+  let n = 0,
+    level = 0;
+  for (let yy = Math.max(0, Math.floor(y)); yy < Math.min(h, y + rh); yy++)
+    for (let xx = Math.max(0, Math.floor(x)); xx < Math.min(w, x + rw); xx++) {
+      levels[grayImage[yy * w + xx]]++;
+      n++;
+    }
+  for (let seen = levels[0]; seen * 2 < n; ) seen += levels[++level];
+  return level;
+}
 
 // Solid Str8ts/Kakuro/Hidato blocks are much darker than the bright-cell
-// population even under an illumination gradient. Newspaper Sudoku shading is
-// halftone grey and must not become a black structural cell merely because the
-// lower corner of the photograph is in shadow.
+// population even under an illumination gradient, and than the paper beside
+// them. Newspaper Sudoku shading is halftone grey and must not become a black
+// structural cell merely because the lower corner of the photograph is in
+// shadow: with the type left to Automatic, one black cell makes the page a
+// Hidato (model.js classify).
 export function detectBlackCells(g, w, h, rows, cols) {
   const cw = w / cols,
     ch = h / rows,
-    means = [];
+    means = [],
+    grounds = [];
   const interior = (i) => [
     (i % cols + 0.16) * cw,
     (Math.floor(i / cols) + 0.16) * ch,
     0.68 * cw,
     0.68 * ch,
   ];
-  for (let i = 0; i < rows * cols; i++)
+  for (let i = 0; i < rows * cols; i++) {
     means.push(mean(g, w, h, ...interior(i)));
+    grounds.push(median(g, w, h, ...interior(i)));
+  }
   const sorted = [...means].sort((a, b) => a - b),
     brightReference = sorted[Math.floor((sorted.length - 1) * 0.8)] || 255,
     meanCutoff = Math.min(105, brightReference * 0.48),
@@ -38,9 +57,35 @@ export function detectBlackCells(g, w, h, rows, cols) {
   // A digit can pull shaded paper's mean below the cutoff even though most
   // pixels are above it, especially after low-contrast normalization.
   for (let i = 0; i < g.length; i++) dark[i] = g[i] < meanCutoff ? 1 : 0;
-  return means.map((value, i) =>
-    value < meanCutoff && fraction(dark, w, h, ...interior(i)) > 0.65,
-  );
+  const dim = means.map((value, i) =>
+      value < meanCutoff && fraction(dark, w, h, ...interior(i)) > 0.65,
+    ),
+    // The cells within `reach` rows and columns of a cell, itself included.
+    around = (i, reach) => {
+      const r = Math.floor(i / cols), c = i % cols, cells = [];
+      for (let y = Math.max(0, r - reach); y <= Math.min(rows - 1, r + reach); y++)
+        for (let x = Math.max(0, c - reach); x <= Math.min(cols - 1, c + reach); x++)
+          cells.push(y * cols + x);
+      return cells;
+    },
+    // Those two cutoffs follow the page, so paper in a deep shadow passes them
+    // too. It is not much darker than the paper beside it, as a black cell is:
+    // on 193 newspaper photographs it had 0.48 or more of the lightest ground
+    // within two rows and columns, but for one page (0.33), where 2,520 black
+    // cells of rendered pages and photographs of them had 0.14 at most. The
+    // limit leaves room for print that is grey.
+    black = dim.map((is, i) => is && grounds[i] < 0.45 * Math.max(...around(i, 2).map((j) => grounds[j])));
+  // Inside a block of black cells no lighter one is near: they are what the
+  // black cells beside them are, as long as they are as dark.
+  for (const next = black.flatMap((is, i) => (is ? [i] : [])); next.length; ) {
+    const i = next.pop();
+    for (const j of around(i, 1))
+      if (dim[j] && !black[j] && grounds[j] <= grounds[i] * 1.5 + 5) {
+        black[j] = true;
+        next.push(j);
+      }
+  }
+  return black;
 }
 
 // A cage head's value region (CAGE_CLUE_FLOOR): unless a substantial piece of
@@ -241,9 +286,10 @@ export function normalizeScanContrast(g) {
 // Only missed white-cell marks take this path. Work in the cell interior so
 // dark grid lines elsewhere cannot hide a light digit. Preserve original gray
 // pixels for OCR; local thresholding supplies geometry, never a guessed value.
-// `paperFloor` is the lightest a cell's paper may be too dark to be paper:
-// 150 on a bright page, lower on a dim photograph (see prepareScan). In a cage
-// head, `clueFloor` keeps the clue from counting as a mark (clearClueInk).
+// `paperFloor` is the level under which a cell's paper is too dark for its
+// page, and only a clear mark counts: 150 on a bright page, lower on a dim
+// photograph (see prepareScan). In a cage head, `clueFloor` keeps the clue from
+// counting as a mark (clearClueInk).
 function lightCellMark(g, width, x, y, w, h, paperFloor = 150, clueFloor = 0) {
   const pixels = new Uint8Array(w * h), histogram = new Uint32Array(256);
   for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
@@ -257,7 +303,9 @@ function lightCellMark(g, width, x, y, w, h, paperFloor = 150, clueFloor = 0) {
     if (cumulative >= pixels.length * .8) { paper = value; break; }
   }
   const contrast = paper - dark;
-  if (paper < paperFloor || contrast < 16) return null; // Shaded panel, flat paper or shallow noise.
+  // Flat paper or shallow noise; and, on paper too dark for this page, all but
+  // a clear mark: a shaded panel is no clue, a digit in a shadowed corner is.
+  if (contrast < 16 || (paper < paperFloor && contrast < 0.25 * paper)) return null;
   const local = thresholdGray(pixels, w, h, Math.max(9, Math.round(h * .55)),
     Math.max(4, contrast * .15), 256);
   if (clueFloor > 0) clearClueInk(local, w, h, clueFloor);
