@@ -352,11 +352,12 @@ failed:
   sums master read 526 right, the new regions alone 527, and with the two
   single readings 671.
 - **A fixed level for white print**, over 135. On the photo variants, where it
-  is grey, 1,029 of 2,103 sums had no region, and five pages none at all, so
-  that their Read failed ("No printed clues found").
+  is grey, 1,029 of 2,103 sums had no region (on the 33 of 37 pages found at
+  their size), and five pages none at all, so that their Read failed ("No
+  printed clues found").
 - **Fixed windows.** On the photo variants a cell can be off by a tenth, and
-  its numbers stand partly outside them. On clean drawings 262 of 1,661
-  two-digit sums reached a window's edge.
+  its numbers stand partly outside them. On the 35 clean drawings found at
+  their size 262 of 1,661 two-digit sums reached a window's edge.
 
 No acceptance suite read a Kakuro, so nothing said so.
 
@@ -369,8 +370,10 @@ it gets two single readings besides the atlas's, and the three vote. With the
 type left to Automatic a cell without a light diagonal has sums only if the
 diagonal's place is clear of print, so that a Str8ts numeral, which stands
 there, is not taken for one; and a black cell with sums is not asked for a
-numeral. Sums stand last in the atlas: a stray one moves no other region, and
-an atlas reading depends on its neighbours.
+numeral, which made a square Kakuro of up to 9 x 9 a Str8ts. A diagonal drawn
+in long dashes still gives no sums in Automatic. Sums stand last in the atlas:
+a stray one moves no other region, and an atlas reading depends on its
+neighbours.
 
 On the 103 pages of janko-kakuro that are found at their size, all 6,605 sums
 have a region, and five regions stand where none is printed. Read (Chromium,
@@ -382,15 +385,15 @@ have a region, and five regions stand where none is printed. Read (Chromium,
 | print | 1,420 / 1,848 | 1,775 | 9 → 30 | 0 |
 | photo | 498 / 1,848 | 1,498 | 1 → 14 | 5 → 0 |
 
-The photo variant is simulated (`corpus/SOURCES.md`): there are no public
-photographs of Kakuros, so how well a real one reads is not known. On it 196
-clues are misread and 154 missed, on clean drawings 60 are left, 53 of them on
-two pages whose grid is found at another size: 0506 (5 x 11 for 12 x 12) and
-0152 (a column short). No page reads fewer clues than before. As before, every
-black cell stays highlighted for review, so nothing wrong is unflagged.
+The photo variant is simulated (`corpus/SOURCES.md`): no public photographs of
+Kakuros were found, so how well a real one reads is not known. On it 196 clues
+are misread and 154 missed, on clean drawings 60 are left, 53 of them on two
+pages whose grid is found at another size: 0506 (5 x 11 for 12 x 12) and 0152
+(a column short). No page reads fewer clues than before. As before, every black
+cell stays highlighted for review, so nothing wrong is unflagged.
 
 The two single readings cost time: 114 OCR calls in place of one on a page with
-the median of 56 sums, 273 on the largest. Read in turn on four pages, master
+the median of 56 sums, 293 on the largest. Read in turn on four pages, master
 took 0.5 to 1.1 s and this 0.9 to 2.6 s. `web/tests/corner-targets.test.js`
 covers the finder and the crops, and `scripts/ocr_quality_regressions.cjs`
 reads a board of 22 sums in two fonts, clean and small and grey, where master

@@ -144,7 +144,7 @@ export function cornerTargets(g, width, height, cell, { unsure = false } = {}) {
       if (sign < 0 && neighbour(lightRows, rows, h - 1 - step, w)) bottom = h - 1 - step;
     }
     // This side's own contrast: white print is grey in a photograph. A single
-    // small digit covers less than a hundredth of its side.
+    // small digit can cover less than 1.5 % of its side.
     levels.fill(0);
     count = 0;
     for (let y = top; y < bottom; y++) {
