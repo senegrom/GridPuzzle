@@ -109,20 +109,20 @@ PLACES = {
         [2, 1, 3, 3, 2, 1, 1, 3, 2]),
     'kakuro: a cell with both sums, and a digit above the board size': (
         puzzle('kakuro', 4, cells=['#', '#', '#', '#', '#', '#', 5, None, '#', None, None, None, '#', None, None, '#'],
-               clues=[{'cell': 2, 'down': 10}, {'cell': 3, 'down': 4}, {'cell': 5, 'across': 8, 'down': 7},
-                      {'cell': 8, 'across': 7}, {'cell': 12, 'across': 6}]),
-        ['#', '#', '#', '#', '#', '#', 5, 3, '#', 2, 4, 1, '#', 5, 1, '#']),
-    'str8ts: a black cell off the diagonal': (
-        puzzle('str8ts', 3, cells=[1, '#', None, None, 1, None, None, None, None], black=[1]),
+               clues=[{'cell': 2, 'down': 9}, {'cell': 3, 'down': 3}, {'cell': 5, 'across': 6, 'down': 3},
+                      {'cell': 8, 'across': 6}, {'cell': 12, 'across': 3}]),
+        ['#', '#', '#', '#', '#', '#', 5, 1, '#', 1, 3, 2, '#', 2, 1, '#']),
+    'str8ts: a black cell and two digits off the diagonal': (
+        puzzle('str8ts', 3, cells=[None, '#', 2, None, None, None, 3, None, None], black=[1]),
         [1, '#', 2, 2, 1, 3, 3, 2, 1]),
 }
 
 
 @pytest.mark.parametrize('board', PLACES)
 def test_every_clue_reaches_the_solver_in_its_place(board):
-    """None of these is its own mirror image, and each has more than one clue
-    of its kind, so one that is lost, or put where its row and column are
-    swapped, changes the answer."""
+    """None of these is its own mirror image, and each clue is needed, so one
+    that is lost, or put where its row and column are swapped, changes what
+    comes back."""
     clues, solution = PLACES[board]
     result = solve_payload(clues)
     assert result['status'] == 'unique'

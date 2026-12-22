@@ -964,6 +964,7 @@ def test_the_forward_compatibility_legs_hold_this_project_to_its_warnings_and_no
     (strict,) = [k for k, step in enumerate(steps) if "PYTHONWARNINGS" in step]
     assert code.count("PYTHONWARNINGS") == 1, "set in one place, for the steps after it"
     assert 'run: echo "PYTHONWARNINGS=$WARNINGS" >> "$GITHUB_ENV"' in steps[strict]
+    assert not re.search(r"^        if:", steps[strict], re.M), "on every leg"
     for category in ("DeprecationWarning", "PendingDeprecationWarning", "ResourceWarning", "SyntaxWarning"):
         assert re.search(rf'[",]error::{category},', steps[strict]), category
     installs = [k for k, step in enumerate(steps) if re.search(r"-m pip\b|actions/setup-python@", step)]
