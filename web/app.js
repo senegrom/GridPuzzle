@@ -1292,9 +1292,9 @@ function requestSolve(action = "solve") {
   }
 }
 function confirmTranscription() {
-  const { puzzle, uncertain, blackReadings, cageUncertain, needsReview, notes } = state;
+  const { uncertain, blackReadings, cageUncertain, needsReview, notes } = state;
   if (reviewCells().size || needsReview)
-    state.confirmed = { puzzle, uncertain, blackReadings, cageUncertain, needsReview, notes };
+    state.confirmed = { uncertain, blackReadings, cageUncertain, needsReview, notes };
   Object.assign(state, { uncertain: new Set(), blackReadings: [], cageUncertain: new Set(), needsReview: false, notes: [] });
   persist();
   render();
@@ -1302,11 +1302,12 @@ function confirmTranscription() {
 // A board without a solution has a wrong clue somewhere, or a wrong type or
 // boxes, and the clues that were confirmed in doubt are the first to look at
 // (the owner's choice, December 2026): their highlights and notes come back,
-// for the same clues only. Also after a solve in between that was stopped or
-// ran out of time. Says whether any clue is highlighted again.
+// for that board only. Also after a solve in between that was stopped or ran
+// out of time. Whatever changes the clues drops them (an edit, a saved clue,
+// another board, a Read, a capture), and Undo brings them back with the board
+// (edit-history.js). Says whether any clue is highlighted again.
 function highlightDoubts() {
-  // By its clues: Undo of an answer puts back a copy of the same board.
-  if (!state.confirmed || JSON.stringify(state.confirmed.puzzle) !== JSON.stringify(state.puzzle)) return false;
+  if (!state.confirmed) return false;
   Object.assign(state, state.confirmed);
   persist();
   return reviewCells().size > 0;

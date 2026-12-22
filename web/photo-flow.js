@@ -770,7 +770,7 @@ export function setupPhotoFlow({
         uncertain: new Set([...review.uncertain, ...(check ? valueCells(found) : [])]),
         blackReadings: fitBlackReadings(found.puzzle, found.blackReadings),
         cageUncertain: new Set(found.cageUncertain ?? []),
-        needsReview: true,
+        needsReview: true, confirmed: null,
         notes: check ? fitReviewNotes([turnNote(cue), ...review.notes])
           : cue ? fitReviewNotes([rotateNote(cue), ...review.notes]) : [...review.notes],
         rectified: found.rectified, photoRows: found.puzzle.rows, photoCols: found.puzzle.cols, selected: [],
@@ -1416,6 +1416,9 @@ export function setupPhotoFlow({
         // Quarter-turned readings auto-solve as before, except a capture's,
         // which waits for review like every capture.
         needsReview: capture !== null || found.needsReview || found.turns === 2 || needsBoxReview || reviewAllCells,
+        // What was confirmed on the board before says nothing of this reading,
+        // also where it has the same clues; Undo brings both back.
+        confirmed: null,
         notes: fitReviewNotes(notes),
         rectified: found.rectified,
         // A reading taken turned (see Scanner.orient) keeps the crop in step,

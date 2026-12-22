@@ -131,7 +131,8 @@ probably the wrong one.
 Find grid preserves puzzle edit history and does not discard the old crop
 or mapping on failure or cancellation. A new photograph and Rotate preserve that
 history too. While a photograph is in the crop editor, or a capture, Undo changes
-the board alone: the crop and the size controls stay as they are. Like any edit it
+the board alone: the crop and the size controls stay as they are (undoing a Read
+that turned the crop turns it back). Like any edit it
 stops a grid search or a Read that is running, and says so. A new or rotated photograph is shown at
 once on the crop the detector proposes when it finds no grid (8% in from each
 edge), unconfirmed, until detection answers; if detection fails or is stopped,

@@ -197,6 +197,21 @@ test('once the photograph is gone, Undo brings back the size controls of the boa
  h.undo();h.undo();assert.equal(h.state.puzzle.rows,6);assert.deepEqual(Object.values(h.state.layout).map(Number),[6,6,2,3]);
 });
 
+// The same clues read again, now without a doubt: what was confirmed on the
+// first reading (app.js confirmTranscription) is not the second one's.
+test('a Read starts without the doubts confirmed on the board before it, and Undo brings them back with that board',async t=>{
+ const h=photoHarness(t,6,0);await readPhoto(h);
+ const clues=structuredClone(h.state.puzzle),confirmed=h.state.confirmed={uncertain:new Set([1]),needsReview:true,notes:['The crop corners were not adjusted.']};
+ await readPhoto(h);assert.deepEqual(h.state.puzzle,clues);assert.equal(h.state.confirmed,null);
+ h.undo();assert.equal(h.state.confirmed,confirmed);
+});
+
+test("Undo of an older photograph's reading leaves the newer one its scan report; Undo of its own begins it anew",async t=>{
+ const h=photoHarness(t,6,1),stage=()=>h.$('scan-diagnostics/summary').textContent;
+ await readPhoto(h);await nextPhoto(h);assert.equal(stage(),'Finding the grid');
+ h.undo();assert.equal(stage(),'Finding the grid');
+ await readPhoto(h);assert.equal(stage(),'Checking the readings');h.undo();assert.equal(stage(),'Ready');
+});
 test('Undo after the photograph is discarded does not bring back a photo or crop',async t=>{
  const h=photoHarness(t,6,3);await readPhoto(h);
  h.state.photo=null;h.state.corners=null;h.undo();

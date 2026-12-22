@@ -688,6 +688,12 @@ test("Undo past an earlier photograph's reading leaves a capture's crop confirme
   assert.deepEqual(h.errors, []); assert.equal(h.state.uncertain.size, doubts);
   assert.doesNotMatch(h.state.notes.join(" "), /corners were not adjusted/);
 });
+test("a capture starts without the doubts confirmed on the board before it, and Undo brings them back with that board", async (t) => {
+  const h = harness(t), confirmed = h.state.confirmed = { uncertain: new Set([1]), needsReview: true, notes: [] };
+  await h.review(asItLies("sudoku", 9, 9)); h.stopTask();
+  assert.equal(h.state.confirmed, null);
+  restoreEdit(h.state, h.state.history.pop()); assert.equal(h.state.confirmed, confirmed);
+});
 test("Undo over a capture of another size leaves the size it is read at", async (t) => {
   const h = harness(t, { detect: detection(9, 9) });
   const undo = () => { h.stopTask(); restoreEdit(h.state, h.state.history.pop()); };

@@ -13,6 +13,7 @@ export function captureEdit(state) {
     blackReadings: fitBlackReadings(state.puzzle, state.blackReadings),
     cageUncertain: [...(state.cageUncertain || [])],
     needsReview: state.needsReview,
+    confirmed: state.confirmed ?? null,
     notes: [...state.notes],
     source: state.puzzleSource,
     play: Array.isArray(state.play) ? [...state.play] : [],
@@ -28,6 +29,7 @@ export function restoreEdit(state, snapshot) {
   state.uncertain = new Set([...snapshot.uncertain, ...state.blackReadings.map((e) => e.cell)]);
   state.cageUncertain = new Set(snapshot.cageUncertain || []);
   state.needsReview = snapshot.needsReview;
+  state.confirmed = snapshot.confirmed ?? null;
   state.notes = snapshot.notes;
   state.puzzleSource = snapshot.source;
   state.selected = [];

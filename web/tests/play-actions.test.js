@@ -193,6 +193,14 @@ test("a doubtful clue that was checked and saved does not come back with the oth
   h.$("solve").onclick(); assert.equal(h.$("confirm-dialog").open, false); h.worker().result(answer("no-solution"));
   assert.deepEqual(review(), NONE);
 });
+test("Undo of an edit or of a loaded board brings the doubts back with the board", (t) => {
+  for (const step of [(h) => h.mutate((draft) => { draft.puzzle.cells[1] = 2; }), (h) => h.loadPuzzle(model.makePuzzle("latinsquare", 3))]) {
+    const h = harness(t), review = doubtful(h);
+    h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.tasks.stop();
+    step(h); h.$("undo").onclick();
+    h.$("solve").onclick(); h.worker().result(answer("no-solution")); assert.deepEqual(review(), DOUBTS);
+  }
+});
 test("Undo says so when it stops what is running", (t) => {
   const h = harness(t); rememberEdit(h.state); rememberEdit(h.state);
   h.$("undo").onclick(); assert.deepEqual([h.text(), h.$("status-detail").textContent], ["Last edit undone.", ""]);
