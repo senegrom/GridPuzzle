@@ -21,9 +21,9 @@ export function captureEdit(state) {
 }
 export function restoreEdit(state, snapshot) {
   state.puzzle = snapshot.puzzle;
-  // A snapshot older than the photograph in the crop editor has none (see
-  // releaseLayouts): the size controls are that photograph's and stay.
-  if (snapshot.layout !== undefined) state.layout = snapshot.layout;
+  // The size controls say how the photograph in the crop editor is read: while
+  // there is one they stay, and Undo changes the board alone.
+  if (!state.photo) state.layout = snapshot.layout || null;
   state.blackReadings = fitBlackReadings(state.puzzle, snapshot.blackReadings);
   state.uncertain = new Set([...snapshot.uncertain, ...state.blackReadings.map((e) => e.cell)]);
   state.cageUncertain = new Set(snapshot.cageUncertain || []);
@@ -45,12 +45,6 @@ export function restoreEdit(state, snapshot) {
 export function rememberEdit(state) {
   state.history.push(captureEdit(state));
   if (state.history.length > 30) state.history.shift();
-}
-
-// Another photograph came into the crop editor. The size controls describe it
-// from now on, so no board from before it brings its own back with an Undo.
-export function releaseLayouts(state) {
-  for (const snapshot of state.history) delete snapshot.layout;
 }
 
 // Stage only editable data, not results, history, photo resources or tasks.

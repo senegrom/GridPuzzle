@@ -65,7 +65,7 @@ function harness(t, failure = "") {
     'const applyType = $("apply-type");',
     section("applyType.onclick =", "function openCell("),
     section("function ensureWorker()", '$("next-solution").onclick ='),
-    "globalThis.api = { state, tasks, requestSolve, playSolution, hintPlay, checkPlayAnswers, reportPlayProgress, loadPuzzle, drawBoard };",
+    "globalThis.api = { state, tasks, requestSolve, playSolution, hintPlay, checkPlayAnswers, reportPlayProgress, loadPuzzle, drawBoard, mutate };",
   ].join("\n").replaceAll("import.meta.url", '"http://localhost/app.js"');
   vm.runInContext(code, context);
   const { state, tasks } = context.api;
@@ -126,11 +126,11 @@ test("Undo of an answer keeps the solution that Check and Hint compare with; Und
 // The clues a reading left in doubt, and what the page says of them.
 function doubtful(h) {
   h.state.uncertain.add(0); h.state.cageUncertain.add(3); h.state.needsReview = true;
-  h.state.notes = ["Read from a photograph."];
-  return () => plain({ uncertain: [...h.state.uncertain], cages: [...h.state.cageUncertain], review: h.state.needsReview, notes: h.state.notes });
+  h.state.notes = ["Read from a photograph."]; h.state.blackReadings = [{ cell: 0, value: 2 }];
+  return () => plain({ uncertain: [...h.state.uncertain], black: h.state.blackReadings, cages: [...h.state.cageUncertain], review: h.state.needsReview, notes: h.state.notes });
 }
-const DOUBTS = { uncertain: [0], cages: [3], review: true, notes: ["Read from a photograph."] },
-  NONE = { uncertain: [], cages: [], review: false, notes: [] };
+const DOUBTS = { uncertain: [0], black: [{ cell: 0, value: 2 }], cages: [3], review: true, notes: ["Read from a photograph."] },
+  NONE = { uncertain: [], black: [], cages: [], review: false, notes: [] };
 const answer = (status, count = 0) => ({ status, complete: true, elapsed: 0.1, solutions: Array.from({ length: count }, (_, i) => ({ cells: i ? [1, 2, 2, 1] : [1, 1, 2, 2], edges: [] })) });
 for (const [name, press] of [["Solve", "solve"], ["Check", "check-play"], ["Hint", "hint-play"]])
   test(`${name} highlights the doubtful clues again where the board has no solution, and only there`, async (t) => {
@@ -168,6 +168,42 @@ test("the doubts outlast a solve that was stopped, and belong to that board alon
   h.loadPuzzle({ ...plain(h.state.puzzle), cells: [2, null, null, null] });
   h.$("solve").onclick(); h.worker().result(answer("no-solution"));
   assert.deepEqual(review(), NONE);
+});
+
+// Undo of an answer puts back a copy of the same clues (captureEdit).
+test("Undo of an answer given since the confirmation does not lose the doubts", (t) => {
+  const h = harness(t), review = doubtful(h);
+  h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.tasks.stop();
+  for (const cell of [2, 3]) { rememberEdit(h.state); h.state.play[cell] = 1; }
+  for (const when of ["before the board had no solution", "after it"]) {
+    h.$("undo").onclick(); h.$("solve").onclick(); h.worker().result(answer("no-solution"));
+    assert.deepEqual(review(), DOUBTS, when);
+  }
+});
+test("a doubtful clue that was checked and saved does not come back with the others", (t) => {
+  const h = harness(t), review = doubtful(h); h.state.uncertain.add(2);
+  h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.worker().result(answer("no-solution"));
+  // Save on a clue that is right: the same clues, one doubt less (app.js saveCell).
+  h.mutate((draft) => { draft.uncertain.delete(0); draft.blackReadings = []; draft.cageUncertain.clear(); });
+  const left = { uncertain: [2], black: [], cages: [], review: true, notes: ["Read from a photograph."] };
+  h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.worker().result(answer("no-solution"));
+  assert.deepEqual(review(), left);
+  // The last one saved too, and the reading confirmed as a whole: nothing is left to highlight.
+  h.mutate((draft) => { draft.uncertain.clear(); draft.needsReview = false; draft.notes = []; });
+  h.$("solve").onclick(); assert.equal(h.$("confirm-dialog").open, false); h.worker().result(answer("no-solution"));
+  assert.deepEqual(review(), NONE);
+});
+test("Undo says so when it stops what is running", (t) => {
+  const h = harness(t); rememberEdit(h.state); rememberEdit(h.state);
+  h.$("undo").onclick(); assert.deepEqual([h.text(), h.$("status-detail").textContent], ["Last edit undone.", ""]);
+  h.$("solve").onclick(); assert.equal(h.tasks.busy, true);
+  h.$("undo").onclick(); assert.equal(h.tasks.busy, false);
+  assert.deepEqual([h.text(), h.$("status-detail").textContent], ["Last edit undone.", "The task that was running was stopped."]);
+});
+test("a doubtful clue without the review flag comes back too", (t) => {
+  const h = harness(t); h.state.uncertain.add(0);
+  h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.worker().result(answer("no-solution"));
+  assert.deepEqual([...h.state.uncertain], [0]);
 });
 
 for (const action of ["check", "hint"]) {

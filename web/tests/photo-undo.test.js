@@ -6,6 +6,7 @@ import { setupPhotoFlow } from '../photo-flow.js';
 import { makePuzzle, boxShape, fitPlay, conflicts } from '../model.js';
 import { rememberEdit, restoreEdit, prepareEdit } from '../edit-history.js';
 import { saveSession, restoreSession } from '../session.js';
+import { TASK_STOPPED } from '../task-controller.js';
 
 // Real photo flow and the app's actual Undo handler with controlled DOM and
 // recognition results. Tests state ownership, not OCR or physical devices.
@@ -42,7 +43,7 @@ function photoHarness(t,size,turns){
  t.after(()=>{flow.stopCamera();for(const [k,desc]of originals){if(desc)Object.defineProperty(globalThis,k,desc);else delete globalThis[k];}});
  const invalidate=()=>{epoch++;state.result=null;state.playSolution=null;state.playFeedback=null;};
  const render=()=>setLayout(state.layout||state.puzzle);
- runInNewContext(undoHandler,{$,state,invalidate,restoreEdit,persist:()=>saveSession(storage,state),render,status(){}});
+ runInNewContext(undoHandler,{$,state,tasks:{busy:false},TASK_STOPPED,invalidate,restoreEdit,persist:()=>saveSession(storage,state),render,status(){}});
  return {$,state,expected,errors,found,setLayout,corners,storage,undo:()=>$('undo').onclick(),
    setReader(fn){readImpl=fn;},setDetection(value){detection=value;}};
 }
@@ -173,6 +174,27 @@ test('a game goes on over a newer photograph: each of its moves can still be und
  h.undo();assert.equal(h.state.puzzle.rows,6);assert.deepEqual([h.state.play[1],h.state.play[2]],[2,null],'the game is back as it was');
  h.undo();assert.deepEqual([h.state.play[1],h.state.play[2]],[null,null]);
  assert.deepEqual(controls(),['4','4','2','2']);assert.equal(h.state.history.length,0);
+});
+
+// The size controls say how the photograph in the crop editor is read: Undo
+// leaves them, whether the step is from before that photograph, or from after
+// it opened and before its size was found or set.
+for(const later of ['Find grid','the user'])test(`Undo of an answer keeps the size that ${later} has set for the photograph since`,async t=>{
+ const h=photoHarness(t,6,0),controls=()=>['rows','cols','box-rows','box-cols'].map(id=>h.$(id).value);
+ await nextPhoto(h);rememberEdit(h.state);h.state.play[2]=3;
+ if(later==='Find grid'){h.setDetection({rows:4,cols:4,confidence:.99,corners:structuredClone(elsewhere)});await h.$('detect-photo').onclick();}
+ else h.setLayout({rows:4,cols:4,boxRows:2,boxCols:2});
+ h.undo();assert.equal(h.state.play[2],null);assert.deepEqual(controls(),['4','4','2','2']);
+});
+test('Undo of a Read keeps the size set since for a later crop of the same photograph',async t=>{
+ const h=photoHarness(t,6,1);await readPhoto(h);keyMove(h);h.setLayout({rows:6,cols:6,boxRows:1,boxCols:6});
+ h.undo();assert.deepEqual([h.state.layout.boxRows,h.state.layout.boxCols].map(Number),[1,6]);
+});
+test('once the photograph is gone, Undo brings back the size controls of the board it brings back',async t=>{
+ const h=photoHarness(t,6,0);rememberEdit(h.state);h.state.play[2]=3;
+ await nextPhoto(h,{rows:4,cols:4,confidence:.99,corners:structuredClone(elsewhere)});
+ rememberEdit(h.state);h.state.photo=h.state.corners=null;h.state.puzzle=makePuzzle('sudoku',9);h.setLayout(h.state.puzzle);
+ h.undo();h.undo();assert.equal(h.state.puzzle.rows,6);assert.deepEqual(Object.values(h.state.layout).map(Number),[6,6,2,3]);
 });
 
 test('Undo after the photograph is discarded does not bring back a photo or crop',async t=>{

@@ -1,6 +1,6 @@
 import { setupClueReread } from "./clue-reread.js";
 import { nextReviewCell, structuralReview } from "./model.js";
-import { createTaskController } from "./task-controller.js";
+import { createTaskController, TASK_STOPPED } from "./task-controller.js";
 import { prepareEdit, restoreEdit, rememberEdit } from "./edit-history.js";
 import { setupPhotoFlow } from "./photo-flow.js";
 import { setupOffline } from "./offline.js";
@@ -45,6 +45,7 @@ const state = {
   blackReadings: [],
   cageUncertain: new Set(),
   needsReview: false,
+  confirmed: null, // what the last confirmation took off the board (confirmTranscription)
   notes: [],
   result: null,
   solution: 0,
@@ -234,6 +235,9 @@ function mutate(fn) {
   remember();
   invalidate();
   Object.assign(state, draft);
+  // The doubts still open are on the board; one that was edited or saved as
+  // checked must not come back with the ones confirmed earlier.
+  state.confirmed = null;
   persist();
   render();
 }
@@ -243,6 +247,7 @@ export function loadPuzzle(payload, session = null) {
   invalidate();
   stopCamera();
   state.puzzle = p;
+  state.confirmed = null;
   setLayout(p);
   state.uncertain = new Set(session?.uncertain ?? []);
   state.blackReadings = session?.blackReadings ?? [];
@@ -1144,12 +1149,14 @@ $("undo").onclick = () => {
   // solution that Check and Hint compare with: solving it again takes the time
   // of the first solve.
   const solution = JSON.stringify(previous.puzzle) === JSON.stringify(state.puzzle) ? state.playSolution : null;
+  // Like any edit it stops a grid search, a Read or a solve, and says so.
+  const stopped = tasks.busy;
   invalidate();
   restoreEdit(state, previous);
   state.playSolution = solution;
   persist();
   render();
-  status("Last edit undone.");
+  status("Last edit undone.", stopped ? TASK_STOPPED : "");
 };
 $("stop").onclick = () => stopTask("Stopped.");
 function ensureWorker() {
@@ -1284,25 +1291,23 @@ function requestSolve(action = "solve") {
     fail(e);
   }
 }
-// What the last confirmation took off a board: its highlighted clues and notes.
-let confirmed = null;
 function confirmTranscription() {
   const { puzzle, uncertain, blackReadings, cageUncertain, needsReview, notes } = state;
   if (reviewCells().size || needsReview)
-    confirmed = { puzzle, uncertain, blackReadings, cageUncertain, needsReview, notes };
+    state.confirmed = { puzzle, uncertain, blackReadings, cageUncertain, needsReview, notes };
   Object.assign(state, { uncertain: new Set(), blackReadings: [], cageUncertain: new Set(), needsReview: false, notes: [] });
   persist();
   render();
 }
-// A board without a solution has a wrong clue somewhere, and the ones that were
-// confirmed in doubt are the first to look at (the owner's choice, December
-// 2026): their highlights and notes come back, for the same board only. Also
-// after a solve in between that was stopped or ran out of time. Says whether
-// any clue is highlighted again.
+// A board without a solution has a wrong clue somewhere, or a wrong type or
+// boxes, and the clues that were confirmed in doubt are the first to look at
+// (the owner's choice, December 2026): their highlights and notes come back,
+// for the same clues only. Also after a solve in between that was stopped or
+// ran out of time. Says whether any clue is highlighted again.
 function highlightDoubts() {
-  if (confirmed?.puzzle !== state.puzzle) return false;
-  Object.assign(state, confirmed);
-  confirmed = null;
+  // By its clues: Undo of an answer puts back a copy of the same board.
+  if (!state.confirmed || JSON.stringify(state.confirmed.puzzle) !== JSON.stringify(state.puzzle)) return false;
+  Object.assign(state, state.confirmed);
   persist();
   return reviewCells().size > 0;
 }

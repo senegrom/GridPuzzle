@@ -688,6 +688,15 @@ test("Undo past an earlier photograph's reading leaves a capture's crop confirme
   assert.deepEqual(h.errors, []); assert.equal(h.state.uncertain.size, doubts);
   assert.doesNotMatch(h.state.notes.join(" "), /corners were not adjusted/);
 });
+test("Undo over a capture of another size leaves the size it is read at", async (t) => {
+  const h = harness(t, { detect: detection(9, 9) });
+  const undo = () => { h.stopTask(); restoreEdit(h.state, h.state.history.pop()); };
+  const read = async (n) => { const reply = h.answer(); h.$("read-photo").onclick(); await settle(); reply.resolve(asItLies("sudoku", n, n)); await settle(); };
+  await h.still(null); await read(9);
+  await h.review(asItLies("sudoku", 6, 6)); h.stopTask();
+  undo(); assert.equal(h.state.puzzle.rows, 9);
+  assert.deepEqual(Object.values(h.state.layout), [6, 6, 2, 3]);
+});
 // A Read that turns the picture keeps the turned reading's own notes, which
 // name the turn it took (half a turn waits for review; a quarter turn solves
 // automatically, as any photograph's), and turns the crop's corners with it.

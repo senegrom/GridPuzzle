@@ -6,6 +6,8 @@
 // every half second, unless the task keeps that line (keep).
 // The second line of the status a stop with a message leaves.
 export const UNFINISHED = "Search unfinished. No claim about uniqueness or impossibility has been made.";
+// And the one Undo leaves where it stopped a task (app.js).
+export const TASK_STOPPED = "The task that was running was stopped.";
 export function createTaskController({ $, scanner, status, onStop,
   deadlines = { setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (handle) => clearTimeout(handle) } }) {
   let id = 0,
