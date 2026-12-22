@@ -568,7 +568,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       const anchorStarted = now(), anchor = await anchorOf(image, corners, rows, cols, current);
       anchorMs = now() - anchorStarted;
       if (!current()) return;
-      if (!anchor) { session.suspend(); return; }
+      if (!anchor) { session.suspend(""); return; }
       const frame = { image, corners, width: image.width, height: image.height,
         rows, cols, boxRows: br, boxCols: bc, guessedBoxes, settings, key: `${key}:${rows}:${cols}:${br}:${bc}`,
         anchor };
@@ -689,12 +689,12 @@ export function createLiveCamera({ $, video, canvas, getSettings,
             session.invalidate(); release(candidate.image);
             say("Automatic reading is paused (Grid size & settings). Capture to crop and read in the editor.");
           } else if (candidate.warning) {
-            release(candidate.image); session.suspend(); say(candidate.warning);
+            release(candidate.image); session.suspend(candidate.warning); say(candidate.warning);
           } else {
             session.observe(candidate); guideFrame = session.anchorFrame ?? guideFrame;
           }
         } else {
-          release(candidate.image); session.suspend(); unmatchedCandidates++;
+          release(candidate.image); session.suspend(""); unmatchedCandidates++;
           const rejection = result.rejections?.[candidate.anchor.id];
           diagnostics?.event({ stage: 'tracking', reason: 'alignment-rejected',
             mismatch: rejection?.reason, region: rejection?.region });

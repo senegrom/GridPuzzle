@@ -277,8 +277,13 @@ test("what the detector said of the view is forgotten once the grid is followed 
  // Followed by the tracker alone: no new detection comes to the session.
  verified=true;s.validate();assert.match(statuses.at(-1),/^Reading printed clues/);
  lose(2500);assert.match(statuses.at(-1),/^Aligning the grid/);
- // And by a new detection.
+ // And by a new detection, also of a grid that does not match the followed one.
  s.suspend(line);assert.equal(statuses.at(-1),line);verified=true;s.observe(frame());lose(2500);assert.match(statuses.at(-1),/^Aligning the grid/);
+ verified=true;s.validate();s.suspend(line);const said=statuses.length;s.observe({...frame(),key:"latin:2x1"});
+ assert.ok(!statuses.slice(said).includes(line));lose(2500);assert.match(statuses.at(-1),/^Aligning the grid/);
+ // A newer word of the detector takes its place, and an empty one the session's own line, "Grid lost" at last.
+ verified=true;s.validate();verified=false;s.suspend(line);s.suspend("Hold still for sharper numbers.");lose(2500);assert.equal(statuses.at(-1),"Hold still for sharper numbers.");
+ s.suspend("");s.validate();assert.match(statuses.at(-1),/^Aligning the grid/);lose(3000);assert.match(statuses.at(-1),/^Grid lost/);
 });
 test("a delayed but verified proof keeps the preview published and still lets reading and solving start",async t=>{
  const reads=[],solves=[],changes=[];

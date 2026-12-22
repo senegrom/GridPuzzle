@@ -150,8 +150,10 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     return a.key === b.key && sameScene(a, b);
   }
   // `line`: why the camera's detector gave no grid to follow (none found, one
-  // that does not fit the type). It stands in place of "Aligning…" and "Grid
-  // lost" until a grid is followed again.
+  // that does not fit the type, one too blurred to read). It stands in place of
+  // "Aligning…" and "Grid lost" until a grid is followed again or the detector
+  // has another word on the view; "" is that a grid was found and could not be
+  // followed, for which the session has its own line.
   function hide(line = null) {
     publish(null); release(best); best = null;
     // Nothing was ever found (the camera aimed at no grid, whose detector
@@ -172,7 +174,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     else { if (!lossPaused()) lossCounted += time - lossTick; lossTick = time; }
     if (lossCounted >= LOSS_LIMIT) {
       const why = lossLine;
-      reset("grid-lost"); say(why ?? "Grid lost. Keep the whole puzzle in view to read again.");
+      reset("grid-lost"); say(why || "Grid lost. Keep the whole puzzle in view to read again.");
     } else if (lossLine) say(lossLine);
     else if (time - lossStart >= ALIGN_NOTICE)
       say(pending ? "Aligning the grid — keeping the current read…" : "Aligning the grid — checking the printed clues…");

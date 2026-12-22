@@ -1243,6 +1243,15 @@ test("Restart live scanning plays a camera video that the system paused, and lea
   assert.deepEqual(await restart(true), [2, 2]); assert.equal(h.$("start-camera").hidden, false);
   refused = false; assert.deepEqual(await restart(true), [3, 3]);
   assert.equal(h.$("start-camera").hidden, true); assert.equal(h.live.view, "live");
+  // A play() that never answers, though the video no longer says paused.
+  const timers = manualTimers(t); let done = false;
+  video.play = () => { video.paused = false; return new Promise(() => {}); };
+  video.paused = true; void h.$("restart-live").onclick().then(() => { done = true; }); await tick();
+  for (const { fn } of [...timers.values()]) fn();
+  for (let k = 0; k < 10 && !done; k++) await tick();
+  assert.equal(done, true); assert.equal(restarts, 3);
+  assert.equal(h.$("camera-help").textContent, "No camera frame arrived. Tap Start preview to retry.");
+  assert.equal(h.$("start-camera").hidden, false); video.play = play;
   h.live.freeze();
   h.live.restart = () => {};
   assert.equal((await restart(true))[1], 3, "a frozen view's video stays paused: Clear plays it");

@@ -333,7 +333,8 @@ export function setupPhotoFlow({
   // view may clear one, so a solution that freezes during that retry stays.
   // No frame check runs while a call waits, so none can take back an offer
   // that the call's failure then makes again; a live retry that fails
-  // watches for frames to take its own offer back.
+  // watches for frames to take its own offer back. True once a live view
+  // plays that was live before.
   async function resumePlayback() {
     const epoch = cameraEpoch;
     if (!live) return;
@@ -374,6 +375,7 @@ export function setupPhotoFlow({
       if (live.view !== "live") return;
       $("take-photo").focus?.();
       watchFrames(epoch);
+      return true;
     } catch (error) {
       // Closed, captured, or the stream released or replaced meanwhile
       // (play() then rejects): that path's own text stands. So does a view
@@ -566,10 +568,7 @@ export function setupPhotoFlow({
   // play it again on every browser: this one does, before scanning starts over.
   // Where the video cannot play yet, the help line keeps saying why.
   $("restart-live").onclick = async () => {
-    if (live?.view === "live" && $("video").paused === true) {
-      await resumePlayback();
-      if ($("video").paused === true) return;
-    }
+    if (live?.view === "live" && $("video").paused === true && !(await resumePlayback())) return;
     live?.restart?.();
   };
   // Clear, from its button or once a muted camera is free: one at a time.

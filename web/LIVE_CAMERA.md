@@ -567,7 +567,7 @@ than the one followed still takes its place at once, since over the picture's
 edge a grid only loses rows and columns. A size that the chosen type cannot
 take only hides the view, and so does no grid at all; the help line keeps
 saying which, in place of "Aligning the grid" and "Grid lost", until a grid is
-followed again. Five seconds of unverified loss retire
+followed again or the detector finds another. Five seconds of unverified loss retire
 retained work, and the 90-second OCR timeout still applies. A grid that was
 never found is never lost: aimed at nothing, the session runs no loss clock,
 so the help line carries only the detector's guidance. Before, the session
@@ -1147,7 +1147,9 @@ failure stops automatic tracking and the camera offers **Restart live scanning**
 (`tracking-recovery.js`), never while the solution is frozen. One successful
 message does not clear the streak; two seconds of sustained verified work does.
 Restart retires the prior work, fences its replies and starts the callbacks and
-the worker again. Until then the shutter still captures the current frame by
+the worker again. Where the system has paused the camera's video, the tap first
+plays it, or asks for a camera that has ended; if that fails, nothing restarts
+and the help line keeps saying why. Until then the shutter still captures the current frame by
 hand, and readings the camera can no longer verify stay hidden rather than being
 shown on the wrong frame. Start/Stop cycles reset the pipeline, a repeated Start
 is idempotent, and retired detector clean-up or solver errors cannot cancel a
