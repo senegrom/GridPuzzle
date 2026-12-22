@@ -1,4 +1,4 @@
-import { checkShape, maxValue } from './model.js';
+import { blackCells, checkShape, maxValue } from './model.js';
 
 const supported = p => p && !['auto', 'kakuro', 'kenken', 'killersudoku'].includes(p.type);
 const bytesEqual = (a, b) => a?.length === b?.length && a.every((v, i) => v === b[i]);
@@ -88,8 +88,7 @@ export function setupClueReread({ $, getSelection, makeReader, setTimer = setTim
       const v = result.puzzle?.cells[s.cell];
       const compatible = result.puzzle?.type === p.type && result.puzzle.rows === p.rows && result.puzzle.cols === p.cols &&
         result.targetCells?.length === 1 && result.targetCells[0] === s.cell;
-      const black = p.type === 'str8ts' ? [...(p.black ?? [])].sort((a,b) => a-b) : p.cells.flatMap((v,i) => v === '#' ? [i] : []);
-      const layout = !['str8ts','hidato'].includes(p.type) || JSON.stringify(result.blackLayout) === JSON.stringify(black);
+      const layout = !['str8ts','hidato'].includes(p.type) || JSON.stringify(result.blackLayout) === JSON.stringify(blackCells(p));
       const numeric = compatible && layout && e && /^\d{1,3}$/.test(e.text) && Number(e.text) === v &&
         Number.isInteger(v) && v >= (p.type === 'slitherlink' ? 0 : 1) && v <= maxValue(p);
       const value = numeric ? { value: v, message: `OCR proposes ${v}${e.confidence < 85 ? ' (readers disagreed or evidence was uncertain)' : ''}. Compare with the crop. Use proposal only copies it into the field; Save confirms it.` }

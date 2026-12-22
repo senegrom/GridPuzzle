@@ -14,23 +14,46 @@ function mean(grayImage, w, h, x, y, rw, rh) {
     }
   return sum / Math.max(1, n);
 }
+// The level that `share` of an area's pixels are at or under. Half: a cell's
+// ground, whatever is printed on it.
+function quantile(grayImage, w, h, x, y, rw, rh, share) {
+  const levels = new Uint32Array(256);
+  let n = 0,
+    level = 0;
+  for (let yy = Math.max(0, Math.floor(y)); yy < Math.min(h, y + rh); yy++)
+    for (let xx = Math.max(0, Math.floor(x)); xx < Math.min(w, x + rw); xx++) {
+      levels[grayImage[yy * w + xx]]++;
+      n++;
+    }
+  for (let seen = levels[0]; seen < share * n; ) seen += levels[++level];
+  return level;
+}
 
 // Solid Str8ts/Kakuro/Hidato blocks are much darker than the bright-cell
-// population even under an illumination gradient. Newspaper Sudoku shading is
-// halftone grey and must not become a black structural cell merely because the
-// lower corner of the photograph is in shadow.
-export function detectBlackCells(g, w, h, rows, cols) {
+// population even under an illumination gradient, and than the paper beside
+// them. Newspaper Sudoku shading is halftone grey and must not become a black
+// structural cell merely because the lower corner of the photograph is in
+// shadow: with the type left to Automatic, one black cell makes the page a
+// Hidato (model.js classify). `strict` is for such a page: paper in a hard
+// shadow, whose edge runs across the grid, is as dark beside its neighbours as
+// a black cell, but the lines printed around it are darker still, and around a
+// black cell nothing is. Where the user has chosen a family with black cells
+// that is not asked, since it costs grey cells between black lines.
+export function detectBlackCells(g, w, h, rows, cols, strict = false) {
   const cw = w / cols,
     ch = h / rows,
-    means = [];
+    means = [],
+    grounds = [];
   const interior = (i) => [
     (i % cols + 0.16) * cw,
     (Math.floor(i / cols) + 0.16) * ch,
     0.68 * cw,
     0.68 * ch,
   ];
-  for (let i = 0; i < rows * cols; i++)
+  for (let i = 0; i < rows * cols; i++) {
     means.push(mean(g, w, h, ...interior(i)));
+    grounds.push(quantile(g, w, h, ...interior(i), 0.5));
+  }
   const sorted = [...means].sort((a, b) => a - b),
     brightReference = sorted[Math.floor((sorted.length - 1) * 0.8)] || 255,
     meanCutoff = Math.min(105, brightReference * 0.48),
@@ -39,16 +62,56 @@ export function detectBlackCells(g, w, h, rows, cols) {
   // A digit can pull shaded paper's mean below the cutoff even though most
   // pixels are above it, especially after low-contrast normalization.
   for (let i = 0; i < g.length; i++) dark[i] = g[i] < meanCutoff ? 1 : 0;
-  return means.map((value, i) =>
-    value < meanCutoff && fraction(dark, w, h, ...interior(i)) > 0.65,
-  );
+  // Measured on 844 pages: the darkest twentieth or so of a cell with its lines
+  // lies 26 levels or more under shadowed paper, 18 at most under a drawn black
+  // cell and 12 under those of a photographed Str8ts.
+  const outlined = (i) => grounds[i] - quantile(g, w, h, (i % cols - 0.05) * cw, (Math.floor(i / cols) - 0.05) * ch, 1.1 * cw, 1.1 * ch, 0.04) >= 20,
+    dim = means.map((value, i) =>
+      value < meanCutoff && fraction(dark, w, h, ...interior(i)) > 0.65 && !(strict && outlined(i)),
+    ),
+    // The cells within `reach` rows and columns of a cell, itself included.
+    around = (i, reach) => {
+      const r = Math.floor(i / cols), c = i % cols, cells = [];
+      for (let y = Math.max(0, r - reach); y <= Math.min(rows - 1, r + reach); y++)
+        for (let x = Math.max(0, c - reach); x <= Math.min(cols - 1, c + reach); x++)
+          cells.push(y * cols + x);
+      return cells;
+    },
+    // Those two cutoffs follow the page, so paper in a deep shadow passes them
+    // too. Where the shadow falls off softly it is not much darker than the
+    // paper beside it, as a black cell is: on 193 newspaper photographs it had
+    // 0.48 or more of the lightest ground within two rows and columns, but for
+    // one page (0.33), where 2,520 drawn black cells had 0.14 at most and the 22
+    // of a photographed Str8ts 0.28. The limit leaves room for grey print.
+    black = dim.map((is, i) => is && grounds[i] < 0.45 * Math.max(...around(i, 2).map((j) => grounds[j])));
+  // Inside a block of black cells no lighter one is near: they are what a black
+  // cell beside them is, if they are about as dark (up to one and a half times
+  // and five levels).
+  for (const next = black.flatMap((is, i) => (is ? [i] : [])); next.length; ) {
+    const i = next.pop();
+    for (const j of around(i, 1))
+      if (dim[j] && !black[j] && grounds[j] <= grounds[i] * 1.5 + 5) {
+        black[j] = true;
+        next.push(j);
+      }
+  }
+  return black;
 }
 
-// A cage head's value region (CAGE_CLUE_FLOOR): unless a substantial piece of
-// ink (8-connected, as numberBounds sizes its fragments) reaches row `floor` of
-// the region, as a printed given does, clear every piece lying wholly above
-// it: the clue's. With such a piece the region is left as any cell's.
-function clearClueInk(mask, w, h, floor) {
+// The black cells of a page or, where a board's clues are read again, that
+// board's own (`known`) if either form of the rule finds just them: Automatic
+// has asked the stricter one, which a chosen family is not.
+function blackLayout(g, w, h, rows, cols, strict, known) {
+  const found = detectBlackCells(g, w, h, rows, cols, strict);
+  if (!known || strict) return found;
+  const same = (black) => String(black.flatMap((is, i) => (is ? [i] : []))) === String(known);
+  const stricter = same(found) ? found : detectBlackCells(g, w, h, rows, cols, true);
+  return same(stricter) ? stricter : found;
+}
+
+// The pieces of a region's ink (8-connected, as numberBounds sizes its
+// fragments): each one's pixels and rows.
+function inkPieces(mask, w, h) {
   const seen = new Uint8Array(mask.length), stack = [], pieces = [];
   for (let start = 0; start < mask.length; start++) {
     if (!mask[start] || seen[start]) continue;
@@ -73,6 +136,15 @@ function clearClueInk(mask, w, h, floor) {
     }
     pieces.push(piece);
   }
+  return pieces;
+}
+
+// A cage head's value region (CAGE_CLUE_FLOOR): unless a substantial piece of
+// ink reaches row `floor` of the region, as a printed given does, clear every
+// piece lying wholly above it: the clue's. With such a piece the region is left
+// as any cell's.
+function clearClueInk(mask, w, h, floor) {
+  const pieces = inkPieces(mask, w, h);
   if (pieces.some((piece) => piece.maxy >= floor && piece.pixels.length >= Math.max(4, w * h * 0.008) &&
     piece.maxy - piece.miny + 1 >= h * 0.1)) return;
   for (const piece of pieces) if (piece.maxy < floor) for (const at of piece.pixels) mask[at] = 0;
@@ -242,9 +314,10 @@ export function normalizeScanContrast(g) {
 // Only missed white-cell marks take this path. Work in the cell interior so
 // dark grid lines elsewhere cannot hide a light digit. Preserve original gray
 // pixels for OCR; local thresholding supplies geometry, never a guessed value.
-// `paperFloor` is the lightest a cell's paper may be too dark to be paper:
-// 150 on a bright page, lower on a dim photograph (see prepareScan). In a cage
-// head, `clueFloor` keeps the clue from counting as a mark (clearClueInk).
+// `paperFloor` is the level under which a cell's paper is too dark for its
+// page, and only a clear mark counts: 150 on a bright page, lower on a dim
+// photograph (see prepareScan). In a cage head, `clueFloor` keeps the clue from
+// counting as a mark (clearClueInk).
 function lightCellMark(g, width, x, y, w, h, paperFloor = 150, clueFloor = 0) {
   const pixels = new Uint8Array(w * h), histogram = new Uint32Array(256);
   for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
@@ -258,7 +331,9 @@ function lightCellMark(g, width, x, y, w, h, paperFloor = 150, clueFloor = 0) {
     if (cumulative >= pixels.length * .8) { paper = value; break; }
   }
   const contrast = paper - dark;
-  if (paper < paperFloor || contrast < 16) return null; // Shaded panel, flat paper or shallow noise.
+  // Flat paper or shallow noise; and, on paper too dark for this page, all but
+  // a clear mark: a shaded panel is no clue, a digit in a shadowed corner is.
+  if (contrast < 16 || (paper < paperFloor && contrast < 0.25 * paper)) return null;
   const local = thresholdGray(pixels, w, h, Math.max(9, Math.round(h * .55)),
     Math.max(4, contrast * .15), 256);
   if (clueFloor > 0) clearClueInk(local, w, h, clueFloor);
@@ -367,14 +442,15 @@ export function cagePartition(mask, g, w, h, rows, cols, type) {
     const side = (sign) => Math.max(...[0.06, 0.08, 0.1, 0.12].map((d) => strip(e.vertical, e.r, e.c, sign * d)[0]));
     return Math.min(side(-1), side(1)) >= 0.2;
   };
-  const thick = (e) => {
+  const weight = (e) => {
     const centre = [-0.02, 0, 0.02].reduce((s, d) => s + strip(e.vertical, e.r, e.c, d)[1], 0) / 3,
       paper = Math.max(...[-0.2, -0.15, 0.15, 0.2].map((d) => strip(e.vertical, e.r, e.c, d)[1]));
-    return centre <= 0.35 * paper;
+    return paper ? centre / paper : 0;
   };
   let style = "inset", borders = null;
   if (type !== "killersudoku") {
-    const heavy = edges.map(thick);
+    for (const e of edges) e.weight = weight(e);
+    const heavy = edges.map((e) => e.weight <= THICK_EDGE);
     if (heavy.filter(Boolean).length >= 2) { style = "thick"; borders = heavy; }
   }
   borders ??= edges.map(inset);
@@ -387,7 +463,22 @@ export function cagePartition(mask, g, w, h, rows, cols, type) {
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(i);
   }
-  return { areas: [...groups.values()], style };
+  return { areas: [...groups.values()], style, edges };
+}
+// A thick cell edge's centre against the paper beside it, at most.
+const THICK_EDGE = 0.35;
+
+// Whether some cell edges are much thicker than others, as a cage puzzle's
+// borders are; with the next cage's clue beside it such a border looks like a
+// sign. A Futoshiki's lines are all alike, thin or thick. An edge with a mark on
+// it is no thin one: a sign's white ground hides the line. The second darkest
+// edge and the second lightest are 0.31 apart or more on 60 cage pages with
+// thick lines.
+function unevenEdges(edges, entries) {
+  const marked = new Set(entries.filter((e) => ["hsign", "vsign"].includes(e.kind)).map((e) => `${e.cell} ${e.other}`)),
+    weights = (list) => list.map((e) => e.weight).sort((a, b) => a - b),
+    dark = weights(edges)[1], light = weights(edges.filter((e) => !marked.has(`${e.a} ${e.b}`))).at(-2);
+  return dark <= THICK_EDGE && light - dark >= 0.25;
 }
 // Where a cage's clue is printed, as fractions of its head (top-left) cell
 // ([x0, y0, x1, y1]): inside the dashed outline for inset style, in the corner
@@ -404,7 +495,9 @@ export const CAGE_LABEL_BOX = { inset: [0.11, 0.12, 0.8, 0.44], thick: [0.05, 0.
 // middle.
 export const CAGE_CLUE_FLOOR = 0.5;
 
-export function prepareScan(image, type, rows, cols) {
+// `known`: the black cells (their indices) of the board whose clues are read
+// again (blackLayout).
+export function prepareScan(image, type, rows, cols, known = null) {
   const w = image.width,
     h = image.height,
     cw = w / cols,
@@ -413,7 +506,7 @@ export function prepareScan(image, type, rows, cols) {
     g = contrast.gray,
     mask = thresholdGray(g, w, h),
     cellBounds = refineCellBounds(g, w, h, rows, cols),
-    black = detectBlackCells(g, w, h, rows, cols),
+    black = blackLayout(g, w, h, rows, cols, type === "auto", known),
     anyBlack = black.some(Boolean),
     entries = [], sums = [], unreadCells = [],
     // A dim photograph's paper sits well under the 150 that bright paper
@@ -450,6 +543,9 @@ export function prepareScan(image, type, rows, cols) {
     const floor = clueFloor === null ? 0 : Math.max(0, Math.round(cellTop + clueFloor * cellHeight) - y);
     const local = new Uint8Array(rw * rh);
     let recoveredMark = false, glyphCount = 1, segments;
+    // Between two cells of a photographed page stand a stretch of the grid line
+    // and specks of the paper, and the two together are no mark.
+    const betweenCells = kind === "hsign" || kind === "vsign";
     let minx = rw,
       miny = rh,
       maxx = -1,
@@ -469,6 +565,17 @@ export function prepareScan(image, type, rows, cols) {
           ink++;
         }
       }
+    if (betweenCells && ink) {
+      for (const piece of inkPieces(local, rw, rh)) if (piece.pixels.length < 0.015 * rw * rh) for (const at of piece.pixels) local[at] = 0;
+      minx = rw; miny = rh; maxx = maxy = -1; ink = 0;
+      for (let at = 0; at < local.length; at++) {
+        if (!local[at]) continue;
+        const xx = at % rw, yy = Math.floor(at / rw);
+        minx = Math.min(minx, xx); maxx = Math.max(maxx, xx);
+        miny = Math.min(miny, yy); maxy = Math.max(maxy, yy);
+        ink++;
+      }
+    }
     // Filter speckle without cutting a multi-digit clue into a single glyph.
     if (["value", "blackvalue"].includes(kind)) {
       if (floor > 0) clearClueInk(local, rw, rh, floor);
@@ -673,10 +780,12 @@ export function prepareScan(image, type, rows, cols) {
         w: Math.round((x1 - x0) * cw), h: Math.round((y1 - y0) * ch), invert: false, text: "", confidence: 0, cageLabel: true });
     }
   }
+  const uneven = type === "auto" && rows === cols && entries.some((e) => e.chevron) &&
+    unevenEdges(cagePartition(mask, g, w, h, rows, cols, type).edges, entries);
   // Sums last: a stray one on another family's page then moves no other region
   // to another place in the atlas, whose readings depend on it.
   entries.push(...sums);
-  return { image, meta: estimateGrid(image, mask), mask, g, black, entries, unreadCells, cageAreas, contrastAdjusted: contrast.adjusted };
+  return { image, meta: { ...estimateGrid(image, mask), uneven }, mask, g, black, entries, unreadCells, cageAreas, contrastAdjusted: contrast.adjusted };
 }
 
 // Value glyphs that look like pencil candidate notes rather than printed

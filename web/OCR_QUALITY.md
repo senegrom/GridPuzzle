@@ -67,6 +67,110 @@ the degraded automatic cases allow one flagged numeric error, as the strong-fade
 cases do; the normal-photo accuracy floor, exact black-cell geometry, correct
 automatic family and zero unflagged discrepancies are still required.
 
+Both thresholds follow the page, so plain paper in a deep shadow, a corner of
+the page under the reader's hand, passed them too. With the type left to
+Automatic, the page's default, one such cell made the page a Hidato: the
+shadowed cells became `#`, their printed clues were lost without a flag, and
+choosing Sudoku afterwards failed with "Cell 73 is outside the allowed range."
+The corpus benchmark had not seen it, since it reads with the reference type,
+and an explicit Sudoku ignores black cells. Two things more are asked now:
+
+- A black cell is darker than 0.45 of the lightest ground (each cell's median)
+  within two rows and columns, or stands beside a black cell and is about as
+  dark (up to one and a half times and five levels), for the inside of a block.
+  Paper where a shadow falls off softly has 0.48 or more, drawn black cells 0.14
+  at most, the 22 of the repository's photographed Str8ts 0.28.
+- With the type left to Automatic, nothing around a black cell is much darker
+  than the cell. Paper in a hard shadow, whose edge can run along a grid line,
+  still shows the lines printed around it: the darkest 4 % of the cell with its
+  lines lie 26 levels or more under its ground, under a black cell's 18 at most.
+  A family that the user has chosen is not asked this, since it costs grey cells
+  between black lines.
+
+Clues that are read again by themselves (`Scanner.readCells`) are read on the
+board's own black cells if either form of the rule finds just them. Before that,
+every re-read of a shadowed Str8ts that Automatic had named was refused with
+"Black-cell layout changed."
+
+On 844 decoded corpus images (2026-12-22): of the 566 pages without black cells
+whose grid is found (photographs, screenshots, drawn Sudokus and Hidato), 36 had
+false black cells and 3 have, app screenshots with dark cells; of 8,260 black
+cells on 183 drawn pages none is lost. All pages of the corpus with black cells
+are drawn, also its "photo" variants (`corpus/SOURCES.md`).
+
+A board with black cells that is changed to a family without them now gets an
+error that says so, names the first one and says how to read the photograph
+again.
+
+### What names the family
+
+One mark used to be enough. A stroke that the OCR read as `<` or `v` between two
+cells proposed a Futoshiki, two labels a cage puzzle, and one number above the
+board's size a path, all before the box lines were looked at. App screenshots of
+Sudokus are full of such marks, since the player's notes stand close to the
+lines and in the corners. `classify` (`model.js`) weighs them now:
+
+- **Futoshiki:** no box lines, no cell edges much thicker than the others,
+  hardly a mark between the cells without a sign's shape (`readChevron`; one is
+  allowed, or one in ten), more than one sign to six digits, and no path's
+  numbers (below). The OCR's text had only 7 of 111 printed signs. Specks of the
+  paper beside a grid line are dropped first, pieces of ink under 1.5 % of the
+  place looked at: of drawn boards laid over the paper of two newspaper
+  photographs 2 of 80 were named before that, and 77 are now. A thick cage
+  border with the next cage's clue beside it looks like a sign, but such a
+  puzzle has thin lines too: without the second condition 30 of 40 KenKen pages
+  with such borders could pass for a Futoshiki, with it none. Lines that are
+  thick throughout do no harm.
+- **Cage puzzles:** more clues in the corners than digits in the cells. The
+  player's notes in a Sudoku's corners came to 0.55 of its digits at most.
+- **Paths:** at least half of the numbers exceed the board's side. True ones
+  have 0.54 or more, but for two misread pages of 80, which are named Sudoku; a
+  misread Sudoku has 0.42 at most.
+- A grid that is not square is never proposed as Futoshiki, KenKen or Killer
+  Sudoku: one stray sign or two labels there failed the whole Read with "This
+  type needs a square grid."
+
+Every photograph below shows a Sudoku and was read in Automatic, by master and
+with these rules (Chromium, 2026-12-22; all newspapers and originals, every
+eighteenth lexski and every twelfth handwritten page). Unflagged errors count
+the cells taken for black, 85 of the 198:
+
+| set | pages | named Sudoku, before | now | unflagged errors |
+|---|---:|---:|---:|---:|
+| lexski-mixed | 78 | 26 | 78 | 1 → 1 |
+| rozet-handwritten | 34 | 20 | 34 | 50 → 6 |
+| wichtounet-newspaper | 203 | 151 | 202 | 126 → 17 |
+| rozet-newspaper | 9 | 8 | 9 | 1 → 0 |
+| wichtounet-originals | 46 | 44 | 46 | 20 → 0 |
+| all | 370 | 249 | 369 | 198 → 24 |
+
+Clues right rise from 10,324 to 10,468 of 12,399: more on 71 pages, one to three
+fewer on 30, since the OCR gets another sheet. The page still misnamed is
+image25, whose grid is not found. The limits were set on these pages, so 259
+others, which had not been looked at for any of them, were read as well:
+
+| set | pages | named Sudoku, before | now | unflagged errors |
+|---|---:|---:|---:|---:|
+| lexski-mixed | 153 | 61 | 135 | 5 → 5 |
+| rozet-handwritten | 33 | 24 | 33 | 85 → 1 |
+| kuleuven-assistant | 53 | 20 | 53 | 0 → 1 |
+| wichtounet-solved | 20 | 16 | 20 | 2 → 1 |
+| all | 259 | 121 | 241 | 92 → 8 |
+
+No page that master named right is wrong now. Of the 18 still misnamed, 16 have
+a grid that is not found; all but one are app screenshots, twelve of them in
+dark colours.
+
+Of the drawn photo pages, 39 of 40 Futoshiki are named (18 before), 39 of 40
+Numbrix (37), 38 of 40 Str8ts (38) and 28 of 37 Slitherlink (25, with 8 failing
+outright). A Hidato without black cells is proposed as Numbrix and a Latin
+square as Sudoku, which the grid alone does not tell apart, for the user to
+confirm. No KenKen or Killer Sudoku page is named, before or now: the automatic
+probes do not read their clues as labels, so the rule above only keeps false
+ones out. The corpus's one photograph of a Futoshiki has separate boxes and its
+grid is not found; through corners half a gap outside those boxes it is named,
+with all 12 signs read right, and through the boxes' own corners it is not.
+
 ## Fragmented printed marks
 
 A narrow print or glare gap can split a glyph into pieces below the component
@@ -550,7 +654,11 @@ to be at least 150, which a dim photograph's paper never is, so faint print,
 red or pink print and digits on shaded boxes there fell through as empty cells
 without a flag. The gate now follows the page: three quarters of its
 80th-percentile gray, never above 150, so bright pages (and shaded panels on
-them) keep the old behaviour. When the luminance look finds nothing and the
+them) keep the old behaviour, with one exception since December 2026: on paper
+darker than that gate a mark counts if it is darker than its paper by a quarter
+of the paper's own level. A shaded panel's texture is far shallower, but a digit
+in a shadowed corner is not, and it was dropped without a flag. When the
+luminance look finds nothing and the
 cell's darkest pixels are strongly coloured, the same look runs on the darkest
 channel, in which coloured print is dark.
 
@@ -560,8 +668,16 @@ correct clues 108,003 → 108,018; flagged empty cells 34,335 → 34,343 (23.05%
 23.06% of empty cells), invented clues and perfect readings unchanged. The new
 atlas regions also change three other cells' votes to agreement on a wrong
 digit. `web/tests/ink-recovery.test.js` covers the dim page, the bright page,
-a shaded panel on a bright page, pale coloured print, and grainy or coloured
-empty cells.
+a shaded panel on a bright page, a clear digit on shadowed paper, pale coloured
+print, and grainy or coloured empty cells.
+
+The exception for clear marks was measured by comparing the regions of 573
+photographs, screenshots and drawn pages (all 258 of newspapers and their
+originals, 155 of lexski, 67 handwritten, 45 solved, 28 of the assistant's, 20
+drawn) and reading the pages that differ, in Sudoku mode: 9 newspaper pages and 3 solved ones. On the newspaper pages 164 of
+257 clues were right and are 184 now, and unflagged errors fall from 18 to 3; on
+the solved ones 126 → 131 of 243, and 5 → 3. No blank cell of these pages is
+newly flagged.
 
 ## Benchmark readings as the photo flow takes them
 
@@ -707,7 +823,9 @@ upside down, wichtounet image1083 and its original, were read again with the
 half-turn check on 2026-10-16 (and again, identically, with its final rule on
 2026-10-17), and the table has their new rows as well; see "Half turns". The
 Kakuro pages were read again on 2026-12-22 with their sums found beside the
-diagonal ("Kakuro sums"), and the table has that row.
+diagonal ("Kakuro sums"), and so were the nine newspaper pages that shadowed
+paper changes ("Faint and coloured digits on dim photographs"); the table has
+both rows. The solved set, of which 45 pages were compared, keeps its old one.
 
 | set | images | clues right | unflagged | perfect | grid found | read through unconfirmed corners | failed to read |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -730,11 +848,11 @@ diagonal ("Kakuro sums"), and the table has that row.
 | sudoku/rozet-handwritten | 400 | 15,543 / 17,821 | 20 | 89 | 388 | 22 |  |
 | sudoku/rozet-newspaper | 9 | 247 / 250 | 0 | 6 | 9 | 0 |  |
 | sudoku/rozet-render | 100 | 2,285 / 2,498 | 12 | 57 | 100 | 0 |  |
-| sudoku/wichtounet-newspaper | 203 | 4,633 / 5,902 | 31 | 47 | 194 | 10 |  |
+| sudoku/wichtounet-newspaper | 203 | 4,653 / 5,902 | 16 | 47 | 194 | 10 |  |
 | sudoku/wichtounet-originals | 46 | 1,289 / 1,328 | 0 | 35 | 45 | 1 |  |
 | sudoku/wichtounet-solved | 200 | 9,125 / 16,200 | 74 | 0 | 155 | 48 |  |
 | sudoku/wichtounet-solved-extra | 5 | 253 / 361 | 2 | 0 | 4 | 1 |  |
-| all | 3,978 | 121,465 / 149,901 | 214 | 1,658 | 3,587 | 455 |  |
+| all | 3,978 | 121,485 / 149,901 | 199 | 1,658 | 3,587 | 455 |  |
 
 Before the Kakuro row's change five pages of that set's photo variant failed,
 reading no clues at all.

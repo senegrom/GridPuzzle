@@ -12,7 +12,7 @@ self.onmessage = ({ data }) => {
       const image = warp(data.image, data.corners, data.width, data.height);
       result =
         data.op === "prepare"
-          ? prepareScan(image, data.type, data.rows, data.cols)
+          ? prepareScan(image, data.type, data.rows, data.cols, data.known)
           : { image, meta: estimateGrid(image) };
     } else throw Error("Unknown image task");
     const transfer = result.image

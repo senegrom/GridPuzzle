@@ -3,7 +3,7 @@ import { numericCropBounds } from './cell-boundaries.js';
 import { targetPixels } from "./corner-targets.js";
 import { createOCRRuntime } from "./ocr-runtime.js";
 import { visibleTimers } from "./visible-time.js";
-import { makePuzzle, classify, conflicts, isCage } from "./model.js";
+import { blackCells, makePuzzle, classify, conflicts, isCage } from "./model.js";
 import { mapAtlas, atlasLayout, voteDigit } from "./ocr-map.js";
 import { separatedCrops, applySeparatedReading } from "./ocr-segments.js";
 import { aspectEligible, aspectSamples, applyAspectReading } from "./ocr-aspect.js";
@@ -284,9 +284,7 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
   const labels = entries.filter(
     (e) => e.kind === "label" && /^\d{1,12}[+\-xX*\/÷×=]?$/.test(e.text),
   );
-  const signs = entries.filter(
-    (e) => ["hsign", "vsign"].includes(e.kind) && /^[<>^vV]$/.test(e.text),
-  );
+  const signMarks = entries.filter((e) => ["hsign", "vsign"].includes(e.kind));
   const triangles = entries.filter(
     (e) => ["across", "down"].includes(e.kind) && /^\d{1,2}$/.test(e.text),
   );
@@ -294,13 +292,16 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
     rows,
     cols,
     values,
-    signs: signs.length,
+    // By their shape: on 14 drawn Futoshiki pages the OCR read 7 of 111.
+    signs: signMarks.filter((e) => e.chevron).length,
+    signMarks: signMarks.length,
     labels: labels.length,
     operators: labels.filter((e) => /[+\-xX*\/÷×=]/.test(e.text)).length,
     black: black.filter(Boolean).length,
     blackNumbers: blackValueCells.size,
     triangles: triangles.length,
     boxes: meta.boxes,
+    uneven: meta.uneven,
     dots: !meta.rows && !meta.cols,
   });
   const chosen = type === "auto" ? suggested.type : type,
@@ -548,7 +549,7 @@ export class Scanner {
   readCells(canvas, corners, found, cells, onProgress = () => {}, options = {}) {
     const { type, rows, cols } = found.puzzle;
     const skipEvidence = Object.fromEntries((found.entries ?? []).filter(e => ["value", "blackvalue"].includes(e.kind)).map(e => [e.cell, e.evidence]));
-    return this.read(canvas, corners, type, rows, cols, onProgress, { ...options, cells, skipEvidence });
+    return this.read(canvas, corners, type, rows, cols, onProgress, { ...options, cells, skipEvidence, known: blackCells(found.puzzle) });
   }
   async read(canvas, corners, type, rows, cols, onProgress = () => {}, options = {}) {
     const targetCells = (options.cells ?? null) === null ? null : validateRetryCells(options.cells, rows, cols);
@@ -714,7 +715,7 @@ export class Scanner {
       this.deadlines.clearTimer(budget);
     }
   }
-  async readOnce(canvas, corners, type, rows, cols, onProgress, { onPreview = () => {}, skipEvidence = {}, onDiagnostic = () => {} }, targetCells, check) {
+  async readOnce(canvas, corners, type, rows, cols, onProgress, { onPreview = () => {}, skipEvidence = {}, onDiagnostic = () => {}, known = null }, targetCells, check) {
     const started = performance.now();
     onDiagnostic({ stage: "preparing", reason: targetCells ? "targeted" : "full-read", targets: targetCells ?? [] });
     onProgress("Straightening the photograph…", null);
@@ -728,6 +729,7 @@ export class Scanner {
         type,
         rows,
         cols,
+        ...(targetCells && known ? { known } : {}),
       },
     );
     check();
