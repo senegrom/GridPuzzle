@@ -826,6 +826,9 @@ Kakuro pages were read again on 2026-12-22 with their sums found beside the
 diagonal ("Kakuro sums"), and so were the nine newspaper pages that shadowed
 paper changes ("Faint and coloured digits on dim photographs"); the table has
 both rows. The solved set, of which 45 pages were compared, keeps its old one.
+The 78 pages for which a smaller copy proposes a grid that full size does not
+show (`web/GRID_DETECTION.md`, "Smaller copies") were read before and after that
+on the same day, and the difference is in the rows of their seven sets.
 
 | set | images | clues right | unflagged | perfect | grid found | read through unconfirmed corners | failed to read |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -843,16 +846,16 @@ both rows. The solved set, of which 45 pages were compared, keeps its old one.
 | str8ts/janko-str8ts | 120 | 1,578 / 1,587 | 0 | 111 | 120 | 0 |  |
 | sudoku/generated-render | 120 | 2,704 / 2,706 | 0 | 118 | 120 | 0 |  |
 | sudoku/janko-sudoku | 111 | 4,507 / 4,509 | 0 | 109 | 111 | 0 |  |
-| sudoku/kuleuven-assistant | 83 | 2,061 / 3,851 | 1 | 9 | 39 | 56 |  |
-| sudoku/lexski-mixed | 1398 | 49,269 / 59,831 | 72 | 400 | 1140 | 285 |  |
-| sudoku/rozet-handwritten | 400 | 15,543 / 17,821 | 20 | 89 | 388 | 22 |  |
+| sudoku/kuleuven-assistant | 83 | 2,065 / 3,851 | 1 | 9 | 39 | 56 |  |
+| sudoku/lexski-mixed | 1398 | 49,500 / 59,831 | 72 | 412 | 1140 | 285 |  |
+| sudoku/rozet-handwritten | 400 | 15,537 / 17,821 | 20 | 89 | 388 | 22 |  |
 | sudoku/rozet-newspaper | 9 | 247 / 250 | 0 | 6 | 9 | 0 |  |
 | sudoku/rozet-render | 100 | 2,285 / 2,498 | 12 | 57 | 100 | 0 |  |
-| sudoku/wichtounet-newspaper | 203 | 4,653 / 5,902 | 16 | 47 | 194 | 10 |  |
+| sudoku/wichtounet-newspaper | 203 | 4,730 / 5,902 | 16 | 47 | 194 | 10 |  |
 | sudoku/wichtounet-originals | 46 | 1,289 / 1,328 | 0 | 35 | 45 | 1 |  |
-| sudoku/wichtounet-solved | 200 | 9,125 / 16,200 | 74 | 0 | 155 | 48 |  |
-| sudoku/wichtounet-solved-extra | 5 | 253 / 361 | 2 | 0 | 4 | 1 |  |
-| all | 3,978 | 121,485 / 149,901 | 199 | 1,658 | 3,587 | 455 |  |
+| sudoku/wichtounet-solved | 200 | 9,218 / 16,200 | 74 | 0 | 155 | 48 |  |
+| sudoku/wichtounet-solved-extra | 5 | 254 / 361 | 2 | 0 | 4 | 1 |  |
+| all | 3,978 | 121,885 / 149,901 | 199 | 1,670 | 3,587 | 455 |  |
 
 Before the Kakuro row's change five pages of that set's photo variant failed,
 reading no clues at all.

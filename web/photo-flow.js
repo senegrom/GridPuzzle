@@ -1060,7 +1060,8 @@ export function setupPhotoFlow({
       // crop canvas the browser refuses (iOS under memory pressure) must not
       // cost the detection: the drawing after it reports the failure.
       try { drawCrop(); } catch {}
-      const found = await scanner.detect(canvas);
+      const { rows, cols } = currentLayout(),
+        found = await scanner.detect(canvas, { rows, cols });
       if (id !== getJobId()) return;
       clearPhotoMapping();
       state.corners = found.corners;
@@ -1098,7 +1099,7 @@ export function setupPhotoFlow({
       // detected, or with no grid found the controls' own.
       status(
         found.confidence > 0.8 ? "Grid found." : "Set the four crop corners.",
-        withTurn(canvas, found.rows
+        withTurn(canvas, found.rows && found.cols
           ? `Detected ${found.rows} × ${found.cols}. Check the corners, then read the puzzle.`
           : "Drag the numbered handles. Set rows and columns in Grid size & settings."),
       );
@@ -1378,7 +1379,7 @@ export function setupPhotoFlow({
       if (reviewAllCells)
         notes.unshift(resized
           ? `The grid was found with ${resized.rows} × ${resized.cols} cells and read as ${rows} × ${cols} through the same corners, so every cell is highlighted. Adjust the corners onto the grid's outer edge (moving any corner confirms them, even if they already sit there) and read again, or check each cell against the photograph.`
-          : "The grid was not found automatically and the crop corners were not adjusted, so every cell is highlighted. Set the corners on the grid and read again, or check each cell against the photograph.",
+          : `The grid ${detectedLayout ? "is only proposed" : "was not found automatically"} and the crop corners were not adjusted, so every cell is highlighted. Set the corners on the grid (moving any corner confirms them, even if they already sit there) and read again, or check each cell against the photograph.`,
         );
       // Before every other note, the turn of a capture's picture that this
       // reading leaves the way it lies: Read puzzle checked a square grid's

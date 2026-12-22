@@ -1574,7 +1574,7 @@ for (const [how, adjust] of Object.entries(adjustments))
 test('an unconfident detection read at another size keeps the note about unconfirmed corners', async t => {
   const h = photoHarness(t); await detectThenReadAs(h, 3, 3, () => {}, 0.8);
   assert.deepEqual([...h.state.uncertain].sort(), [0, 1, 2, 3]);
-  assert.match(h.state.notes[0], /not found automatically/);
+  assert.match(h.state.notes[0], /^The grid is only proposed and the crop corners were not adjusted/);
 });
 test('the size goes with the latest detection, and a lattice found along one axis proposes none', async t => {
   const h = photoHarness(t); await detectThenReadAs(h, 3, 3);
@@ -2076,7 +2076,7 @@ function webp(kind, width, height, prefix = false) {
   return bytes;
 }
 
-function harness(t) {
+function harness(t, { status } = {}) {
   const descriptors = ["document", "Image", "createImageBitmap"].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
   t.after(() => { for (const [k, d] of descriptors) { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; } });
   const noop = () => {}, ctx = new Proxy({}, { get: (o, k) => o[k] ?? noop }),
@@ -2102,12 +2102,27 @@ function harness(t) {
   setLayout({ rows: 3, cols: 3, boxRows: 1, boxCols: 3 });
   const stopTask = () => ++epoch;
   setupPhotoFlow({ $, state, scanner, stopTask, invalidate: stopTask, begin: stopTask, finish: noop,
-    fail: (e) => errors.push(e.message), render: noop, status: noop, remember: () => rememberEdit(state),
+    fail: (e) => errors.push(e.message), render: noop, status: status ?? noop, remember: () => rememberEdit(state),
     persist: noop, drawBoard: noop, clearPhotoMapping: () => mappingsCleared++, solveNow: noop,
     boxDefault: boxShape, setLayout, getJobId: () => epoch, setDeadline: noop });
   return { $, state, scanner, errors, stopTask, counts: () => ({ bitmapCalls, fullCalls, closed, mappingsCleared }),
     import: (bytes) => $("photo-file").onchange({ target: { files: [new Blob([bytes])], value: "photo" } }) };
 }
+
+test("the grid is looked for with the size that the controls hold", async (t) => {
+  const h = harness(t), asked = [];
+  h.scanner.detect = async (canvas, options) => { asked.push([canvas === h.state.photo, options]); return { rows: 6, cols: 4, confidence: 0.94, corners: h.state.corners }; };
+  await h.$("detect-photo").onclick(); await h.$("detect-photo").onclick();
+  assert.deepEqual(asked, [[true, { rows: 3, cols: 3 }], [true, { rows: 6, cols: 4 }]]); assert.deepEqual(h.errors, []);
+});
+test("a grid seen along one axis alone is not called detected, and a proposed one is", async (t) => {
+  const lines = [], h = harness(t, { status: (...line) => lines.push(line) }), manual = "Drag the numbered handles. Set rows and columns in Grid size & settings.";
+  for (const [rows, cols, confidence, detail] of [[9, 0, 0.45, manual], [0, 9, 0.45, manual], [0, 0, 0.45, manual], [6, 4, 0.7, "Detected 6 × 4. Check the corners, then read the puzzle."]]) {
+    h.scanner.detect = async () => ({ rows, cols, confidence, corners: h.state.corners });
+    await h.$("detect-photo").onclick();
+    assert.deepEqual(lines.at(-1), ["Set the four crop corners.", detail], `${rows} x ${cols}`);
+  }
+});
 
 test("a highly compressed 36MP WebP takes the resized route, never full decode", async (t) => {
   const h = harness(t);

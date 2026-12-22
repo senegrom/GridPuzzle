@@ -113,10 +113,13 @@ function summarizeDetection(results, { live = false } = {}) {
     ...(live ? [{ scale: LIVE.scale, field: "live", path: { thorough: LIVE.thorough } }] : [])];
   return [...groups].sort().flatMap(([set, rows]) => columns.map(({ scale, field, path }) => {
     const ok = rows.filter(r => !r.error).map(r => r[field]), found = ok.filter(r => r.confidence >= .9);
-    const quad = ok.filter(r => r.confidence > 0 && r.confidence < .9).length;
+    // Proposed: a size and corners from a smaller copy (web/geometry.js findGrid).
+    const proposed = ok.filter(r => r.confidence < .9 && r.rows && r.cols),
+      quad = ok.filter(r => r.confidence > 0 && r.confidence < .9).length - proposed.length;
     return { set, scale, ...path, images: rows.length, failed: rows.length - ok.length,
-      good: found.filter(r => r.sizeOk && r.error <= 3).length, found: found.length, quad,
-      none: ok.length - found.length - quad, medianCornerError: median(found.map(r => r.error)),
+      good: found.filter(r => r.sizeOk && r.error <= 3).length, found: found.length,
+      proposed: proposed.length, proposedGood: proposed.filter(r => r.sizeOk && r.error <= 3).length, quad,
+      none: ok.length - found.length - proposed.length - quad, medianCornerError: median(found.map(r => r.error)),
       medianMs: median(ok.map(r => r.ms)) };
   }));
 }
@@ -126,7 +129,7 @@ function runDetectionBenchmark({ items, options, signal }, dependencies) {
   return runBenchmark({ items, options, signal, output: options.out, base: BASE,
     measure: (page, item) => measureDetection(page, item, { live }),
     summarizeResults: results => summarizeDetection(results, { live }),
-    reportMetadata: { benchmark: "grid-detection", formatVersion: 1, scales: SCALES, ...(live ? { live: LIVE } : {}) } }, dependencies);
+    reportMetadata: { benchmark: "grid-detection", formatVersion: 2, scales: SCALES, ...(live ? { live: LIVE } : {}) } }, dependencies);
 }
 
 async function main(args = process.argv.slice(2)) {
@@ -137,7 +140,7 @@ async function main(args = process.argv.slice(2)) {
   const report = await interruptible("Detection benchmark", signal => runDetectionBenchmark({ items: list, options, signal }));
   for (const row of report.summary)
     console.log(`${row.set} ${row.thorough === false ? "live " : ""}at ${row.scale}: ${row.good}/${row.images} good, ${row.found} found, `
-      + `${row.quad} quad only, ${row.none} none, ${row.failed} failed; `
+      + `${row.proposed} proposed (${row.proposedGood} good), ${row.quad} quad only, ${row.none} none, ${row.failed} failed; `
       + `median corner error ${row.medianCornerError ?? "-"}%, ${row.medianMs ?? "-"} ms`);
   if (report.failure) console.error(report.failure);
   for (const error of report.cleanupErrors) console.error(error);
