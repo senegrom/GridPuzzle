@@ -985,9 +985,9 @@ for (const turn of [null, "sideways"])
 // answers a Play tap on a clue cell that way, run here as it is) replaces the
 // answer: the elapsed time then replaces that status's second line, as any
 // status's, and the Read still follows the detection. Editing is set to Play
-// for that tap, so that Read's clear reading is not solved automatically. A stop
-// without a status or Hide photo leaves that status as it is, since no
-// answer is on screen to take back.
+// for that tap, so that Read's clear reading is not solved automatically. Hide
+// photo leaves that status as it is, since no answer is on screen to take back;
+// a stop without a status says "Stopped." over it (below).
 const CLUE = ["That cell holds a printed clue.", "Pick a blank cell for your answer, or switch Editing to Clues to change the clue."];
 test("on screen, a status set while the Read waits (a Play tap on a clue cell) replaces the answer, its elapsed time alone, and the Read still follows the detection", async (t) => {
   const h = harness(t), s = screen(t, h), { imported, detection } = await h.photograph();
@@ -1004,8 +1004,11 @@ test("on screen, a status set while the Read waits (a Play tap on a clue cell) r
   leadIn(h, FOUND_LINE);
   readThroughGrid(h, { playing: true });
 });
-for (const [what, drop] of [["a stop without a status", (h) => h.tasks.stop()], ["Hide photo", (h) => h.$("hide-photo").onclick()]])
-  test(`on screen, ${what} leaves a status set while the Read waited as it is`, async (t) => {
+// Hide photo leaves the detection running, under the status set meanwhile. A
+// stop ends it: what is on screen by then, with "Stop cancels this task." under
+// it from the next half second on, gives way to "Stopped.".
+for (const [what, drop, left] of [["a stop without a status", (h) => h.tasks.stop(), ["Stopped.", UNFINISHED]], ["Hide photo", (h) => h.$("hide-photo").onclick(), CLUE]])
+  test(`on screen, ${what} ${left === CLUE ? "leaves a status set while the Read waited as it is" : "says Stopped. also over a status set while the Read waited"}`, async (t) => {
     const h = harness(t), s = screen(t, h), { detection } = await h.photograph();
     await h.tapRead();
     h.say(...CLUE);
@@ -1013,22 +1016,41 @@ for (const [what, drop] of [["a stop without a status", (h) => h.tasks.stop()], 
     drop(h); await settle(); await sleep(50);
     detection.resolve(found()); await settle();
     const after = s.since(dropped).filter(([text]) => text !== "Grid found.");
-    assert.ok(after.every(([text, detail]) => text === CLUE[0] && (detail === CLUE[1] || ELAPSED.test(detail))), JSON.stringify(after, null, 1));
+    assert.ok(after.every(([text, detail]) => text === left[0] && (detail === left[1] || (left === CLUE && ELAPSED.test(detail)))
+      || text === CLUE[0] && detail === CLUE[1]), JSON.stringify(after, null, 1));
+    if (left !== CLUE) assert.deepEqual([h.$("status-text").textContent, h.$("status-detail").textContent], left);
     assert.equal(h.reads.length, 0);
+  });
+// A Read that runs, not one that waits: until December 2026 its line stayed,
+// "… seconds elapsed · Stop cancels this task." and all, with nothing running.
+for (const late of [false, true])
+  test(`touching a crop corner during a Read says that it stopped${late ? ", also once its elapsed time shows" : ""}`, async (t) => {
+    const h = harness(t, { holdReads: true }), { imported, detection } = await h.photograph();
+    detection.resolve(found()); await imported; await settle();
+    await h.tapRead(); await settle();
+    assert.equal(h.reads.length, 1); h.running();
+    if (late) { await sleep(600); assert.match(h.$("status-detail").textContent, /Stop cancels this task/); }
+    const crop = h.$("crop-canvas"), corner = h.state.corners[0];
+    crop.getBoundingClientRect = () => ({ left: 0, top: 0, width: crop.width, height: crop.height }); crop.setPointerCapture = () => {};
+    crop.onpointerdown({ clientX: corner.x, clientY: corner.y, pointerId: 1, preventDefault() {} });
+    await settle(); await sleep(5);
+    assert.deepEqual([h.$("status-text").textContent, h.$("status-detail").textContent], ["Stopped.", UNFINISHED]);
+    assert.equal(h.$("stop").hidden, true);
   });
 
 // The real scanner rejects a stopped detection at once, so the answer goes
-// one microtask after a stop without a status. A detection that answers only
-// later has the answer replaced when it does, never a line set since; and
-// Hide photo meanwhile says what a stop says, since no detection runs.
-test("a stop without a status whose detection answers late: the answer goes when it answers, and never a line set since", async (t) => {
+// one microtask after a stop without a status. Where a detection answered only
+// later, "Stopped." is there by then (task-controller.js), and neither it nor a
+// line set since is replaced; and Hide photo tapped at once says what a Read
+// does now, since no detection runs.
+test("a stop without a status whose detection answers late: the answer goes at once, and never a line set since", async (t) => {
   const line = (h) => [h.$("status-text").textContent, h.$("status-detail").textContent];
   await t.test("nothing set meanwhile", async (t) => {
     const h = harness(t, { late: true }), { detection } = await h.photograph();
-    await h.tapRead(); h.tasks.stop(); await settle();
-    assert.equal(line(h)[0], STILL, "the stopped detection has not answered yet");
+    await h.tapRead(); h.tasks.stop(); await settle(); await sleep(5);
+    assert.deepEqual(line(h), ["Stopped.", UNFINISHED], "the stopped detection has not answered yet: the task's own line says that it stopped");
     detection.resolve(found(STRAY)); await settle();
-    assert.deepEqual(line(h), DROPPED); assert.equal(h.reads.length, 0);
+    assert.deepEqual(line(h), ["Stopped.", UNFINISHED]); assert.equal(h.reads.length, 0);
   });
   await t.test("a Read tapped meanwhile", async (t) => {
     const h = harness(t, { late: true }), { detection } = await h.photograph();
@@ -1041,7 +1063,7 @@ test("a stop without a status whose detection answers late: the answer goes when
   });
   await t.test("Hide photo meanwhile", async (t) => {
     const h = harness(t, { late: true }), { detection } = await h.photograph();
-    await h.tapRead(); h.tasks.stop(); await settle();
+    await h.tapRead(); h.tasks.stop();
     h.$("hide-photo").onclick();
     assert.deepEqual(line(h), DROPPED, "no detection runs, so not its line");
     detection.resolve(found(STRAY)); await settle();

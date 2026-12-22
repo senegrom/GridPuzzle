@@ -178,7 +178,9 @@ Read puzzle also
 stages its candidate: failed/cancelled reads of an unchanged crop preserve the
 accepted solution, photo mapping, Play cache and undo history. Any other new
 Read click cancels earlier work even when the new dimensions, boxes or crop
-fail validation. Actual crop or photograph changes still invalidate
+fail validation. A running Read, solve or check that is stopped by something
+without a status of its own (a corner touched, a Play cell, a change of editing
+tool) says "Stopped." in place of its last line. Actual crop or photograph changes still invalidate
 incompatible mappings.
 
 Box height and Box width describe the printed Sudoku as it stands upright,
