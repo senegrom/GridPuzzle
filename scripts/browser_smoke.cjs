@@ -389,10 +389,7 @@ async function checkStartupCancellation(browser, image, report) {
         await load(page, kind);
         await page.click("#solve");
         const r = await result(page);
-        assert.ok(
-          ["unique", "multiple"].includes(r.status),
-          `${kind}: ${JSON.stringify(r)}`,
-        );
+        assert.equal(r.status, "unique", `${kind}: ${JSON.stringify(r)}`);
         report.checks.push(`browser solver: ${kind}`);
       }
       console.log(name, "all twelve solver families passed");

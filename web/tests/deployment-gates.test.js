@@ -76,6 +76,20 @@ test('master deployment waits for moving-camera acceptance of the exact built ar
  assert.deepEqual(new Set(needs(all.deploy)),new Set([...gated,'configure']));
 });
 
+// deploy-pages lists the artifacts of all attempts of a run and refuses two of
+// the name it looks for. A build that failed in a suite has left one already,
+// so each attempt packs its own, and the deployment asks for the one that the
+// build it waited for packed.
+test('a re-run deploys the site of the build it waited for: each is named after its attempt',()=>{
+ const {build,deploy}=jobs(workflow('browser-pages.yml')), named='github-pages-${{ github.run_attempt }}';
+ const steps=build.split(/^      - /m), at=text=>steps.findIndex(step=>step.includes(text));
+ assert.match(build,/^    outputs:\n(?:      #.*\n)*      pages: github-pages-\$\{\{ github\.run_attempt \}\}$/m);
+ assert.ok(steps[at('actions/upload-pages-artifact@')].includes(`          name: ${named}\n          path: _site`));
+ assert.match(deploy,/uses: actions\/deploy-pages@.*\n        with:\n          artifact_name: \$\{\{ needs\.build\.outputs\.pages \}\}$/m);
+ // Packed from the fresh build, before any suite runs in its folder.
+ assert.equal(at('actions/upload-pages-artifact@'),at('name: scanner-static-build')+1);
+ assert.ok(at('actions/upload-pages-artifact@')<steps.findIndex(step=>/node scripts\/\w+\.cjs/.test(step)));
+});
 test('the harness runs both engines unless BROWSER_ENGINES selects some',()=>{
  for (const value of [undefined,'',' ']) assert.deepEqual(selectedEngines(value),ENGINES);
  assert.deepEqual(selectedEngines('webkit'),['webkit']);

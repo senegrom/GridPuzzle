@@ -33,7 +33,7 @@
    --family, --set, --variant, --list, --limit, --engine, --site, --out and
    --corpus, each with a value (`--name value` or `--name=value`), and the flag
    --true-corners; anything else stops the run before it starts.             */
-const { interruptible, runBenchmark, selectImages, photoFlowMeasure, photoFlowMetadata } = require("./benchmark-runner.cjs");
+const { interruptible, runBenchmark, selectImages, photoFlowMeasure, photoFlowMetadata, summaryLine } = require("./benchmark-runner.cjs");
 const { exitIfUnclosed } = require("../scripts/watch.cjs");
 
 const BASE = "http://127.0.0.1:8780/";
@@ -74,14 +74,7 @@ async function main(args = process.argv.slice(2)) {
   const report = await interruptible("Benchmark", signal => runBenchmark({ items, options, base: BASE, signal, output: options.out,
     measure: (page, item) => photoFlowMeasure(page, item, options),
     reportMetadata: photoFlowMetadata(options) }));
-  for (const row of report.summary) {
-    console.log(`${row.set}: ${row.correct}/${row.printed} clues (${row.wrong} wrong, ${row.missed} missed, `
-      + `${row.invented} invented), ${row.unsafe} unflagged, `
-      + `${row.topologyWrong} topology errors, ${row.perfect}/${row.images} perfect, `
-      + `grid found ${row.gridFound}/${row.images} (${row.unconfirmed} read through unconfirmed corners), `
-      + `flags on ${row.flaggedCorrect} correct clues and ${row.flaggedEmpty}/${row.emptyCells} empty cells, `
-      + `corner error ${row.medianCornerError ?? "-"}%, ${row.medianMs} ms`);
-  }
+  for (const row of report.summary) console.log(summaryLine(row));
   if (report.failure) console.error(report.failure);
   for (const error of report.cleanupErrors) console.error(error);
   return report.status !== "complete" || report.results.some(row => row.error) ? 1 : 0;
