@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createLiveCamera } from "../live-camera.js";
 import { createLiveSolver } from "../live-solver.js";
+import { qualityMessage } from "../scan-quality.js";
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 function deferred() {
@@ -29,8 +30,11 @@ function harness(t, solver = { solve: async () => null, cancel() {} }, initial =
   const held = [];
   const tracker = {
     anchor: async task => { if (trackingError) throw Error('injected worker failure'); return core.run({ ...task, op: 'anchor' }); },
-    // rejectAll: the worker answers, but no candidate's printed content matches.
-    verify: task => rejectAll ? Promise.resolve({ proofs: Object.fromEntries(task.anchors.map(id => [id, null])),
+    // rejectAll: the worker answers, but no candidate's printed content matches;
+    // a function says which anchors' does not.
+    verify: task => typeof rejectAll === "function" ? Promise.resolve(core.run({ ...task, op: 'verify' })).then(reply => ({ ...reply,
+      proofs: Object.fromEntries(Object.entries(reply.proofs).map(([id, proof]) => [id, rejectAll(id) ? null : proof])) })) :
+      rejectAll ? Promise.resolve({ proofs: Object.fromEntries(task.anchors.map(id => [id, null])),
       rejections: Object.fromEntries(task.anchors.map(id => [id, { reason: 'cell-content', region: 0 }])) }) :
       hold ? new Promise(resolve => held.push({ task, at: time, resolve, result: () => core.run({ ...task, op: 'verify' }) })) : Promise.resolve(core.run({ ...task, op: 'verify' })),
     reset() { core = createTrackingCore(); },
@@ -333,7 +337,7 @@ test('the rejected-alignment message gives way when the detector stops finding a
  assert.doesNotMatch(h.$('camera-help').textContent,/not matching between frames/,'a new streak starts from zero');
  await h.result();await h.advance(700);
  assert.match(h.$('camera-help').textContent,/not matching between frames/);
- h.detections.at(-1).resolve({confidence:.99,rows:3,cols:2,sharpness:200,corners:[{x:0,y:0},{x:639,y:0},{x:639,y:639},{x:0,y:639}]});
+ h.detections.at(-1).resolve({confidence:.99,rows:3,cols:2,sharpness:200,corners:[{x:220,y:20},{x:420,y:20},{x:420,y:320},{x:220,y:320}]});
  await flush();await h.advance(700);
  assert.match(h.$('camera-help').textContent,/does not fit/,'a grid that contradicts the rules is reported, not hidden behind the streak');
 });
@@ -399,6 +403,63 @@ test("replay() starts the frame scheduler over for a new player whose clock star
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 // --- live-camera: a detected grid that contradicts the chosen rules --------
+// With its outer column out of the picture a square grid is found one column
+// short, which no square family can take. That moment ends neither the read in
+// progress nor the reading, and the line asks for the whole grid.
+const UNFIT = { confidence: .99, rows: 2, cols: 1, sharpness: 200, corners: [{ x: 0, y: 0 }, { x: 540, y: 0 }, { x: 540, y: 639 }, { x: 0, y: 639 }] };
+const UNFIT_LINE = "Detected 2 × 1, which does not fit Latin square: This type needs a square grid. Keep the whole grid in view, or change the puzzle type or the grid settings.";
+// Detections come further apart once the grid is tracked: wait for the next.
+const nextDetection = (h) => async () => { const n = h.detections.length; for (let k = 0; k < 50 && h.detections.length === n; k++) await h.advance(100); };
+test("a grid cut by the picture's edge for a moment keeps the read in progress", async t => {
+  const h = harness(t), next = nextDetection(h);
+  await h.advance(100); await h.result(); await next(); await h.result(); await next();
+  assert.equal(h.readings.length, 1);
+  h.detections.at(-1).resolve(UNFIT); await flush();
+  assert.equal(h.$("camera-help").textContent, UNFIT_LINE);
+  await next(); await h.result(); await h.advance(300);
+  // The read that was running is still the one whose clues are shown.
+  const { makePuzzle } = await import("../model.js"), puzzle = makePuzzle("latinsquare", 2); puzzle.cells = [1, null, null, 1];
+  h.readings[0].resolve({ puzzle, cellUncertain: [], uncertain: [], markedCells: [0, 3], needsReview: true, notes: [] });
+  await flush(); await h.advance(300);
+  assert.deepEqual(h.camera.capture().found?.puzzle.cells, [1, null, null, 1]); assert.equal(h.readings.length, 1);
+  assert.doesNotMatch(h.$("camera-help").textContent, /does not fit|Keep the whole grid/);
+});
+for (const [what, answer, line] of [["a grid that does not fit the type", UNFIT, UNFIT_LINE], ["no grid", { confidence: 0, corners: null }, "Keep the whole grid in view, in even light."]])
+test(`${what} in view keeps its own line, from the first detection until long after the reading is dropped`, async t => {
+  const h = harness(t), next = nextDetection(h);
+  await h.advance(100); await h.result(); await next(); await h.result(); await next();
+  assert.equal(h.readings.length, 1);
+  // Another page: nothing of the first one is found in the picture again.
+  h.detections.at(-1).resolve(answer); h.rejectVerify(true); await flush();
+  const lines = new Set();
+  for (let k = 0; k < 80; k++) {
+    await h.advance(100);
+    // A reply that was on its way still verified the first page.
+    if (k > 2) lines.add(h.$("camera-help").textContent);
+    h.detections.at(-1).resolve(answer); await flush();
+  }
+  assert.deepEqual([...lines], [line], "neither “Aligning the grid” nor “Grid lost” between its detections");
+  assert.equal(h.camera.capture().found, null);
+});
+// The next puzzle comes into view after one that the type cannot take, while the
+// first one's reading is still held (five seconds): the line is about the grid
+// that is found now, not about the one before it.
+const BLURRED = { assessable: true, score: 10, reason: "blur" };
+for (const [what, follow, line] of [
+  ["too blurred to read", (h, old) => { h.rejectVerify((id) => old.has(id)); return h.result(h.detections.at(-1), BLURRED); }, qualityMessage(BLURRED)],
+  ["whose content does not match between frames", (h) => h.result(), "Aligning the grid — keeping the current read…"]])
+test(`a grid found again ${what} ends the line of the one before it`, async t => {
+  const h = harness(t), next = nextDetection(h);
+  await h.advance(100); await h.result(); await next(); await h.result(); await next();
+  assert.equal(h.readings.length, 1);
+  // The first puzzle's printed content is in the picture no more.
+  const old = new Set(); h.rejectVerify((id) => !!old.add(id));
+  for (let k = 0; k < 10; k++) { h.detections.at(-1).resolve(UNFIT); await flush(); await h.advance(100); }
+  assert.equal(h.$("camera-help").textContent, UNFIT_LINE);
+  const lines = new Set();
+  for (let k = 0; k < 20; k++) { await follow(h, old); await h.advance(100); if (k >= 12) lines.add(h.$("camera-help").textContent); }
+  assert.deepEqual([...lines], [line]);
+});
 // The reason goes to the help line; no anchor is built for such a grid, so
 // nothing verifies it and no outline is drawn (LIVE_CAMERA.md).
 test("a detected grid that does not fit the selected rules shows the reason instead of failing every frame", async (t) => {
@@ -423,7 +484,7 @@ test("a detected grid that does not fit the selected rules shows the reason inst
   t.after(() => camera.stop());
   camera.start(); await advance(100);
   assert.equal(detections.length, 1);
-  detections[0].resolve({ confidence: .99, rows: 9, cols: 6, sharpness: 200, corners: [{ x: 0, y: 0 }, { x: 639, y: 0 }, { x: 639, y: 639 }, { x: 0, y: 639 }] });
+  detections[0].resolve({ confidence: .99, rows: 9, cols: 6, sharpness: 200, corners: [{ x: 120, y: 20 }, { x: 520, y: 20 }, { x: 520, y: 620 }, { x: 120, y: 620 }] });
   await tick();
   assert.match($("camera-help").textContent, /Detected 9 × 6, which does not fit Sudoku/);
   await advance(300);

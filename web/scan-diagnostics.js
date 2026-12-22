@@ -3,7 +3,7 @@ const STAGES = new Set(['idle','detecting','quality','tracking','preparing','rea
 const REASONS = new Set(['ready','started','stopped','reset','settings-or-detection','grid-lost','content-changed',
   'found','no-grid','small','blur','contrast','full-read','targeted','identical-crops','ocr-complete','read-complete',
   'retry-skipped','retry-exhausted','video-stalled','clearer-frame-needed','targeted-complete','retry-expired','retry-rejected','retry-failed','retry-timeout',
-  'worker-error','worker-paused','worker-backoff','worker-restarted','tracking-pending','unique','multiple','no-solution','invalid','unfinished','failed','cancelled',
+  'worker-error','worker-paused','worker-backoff','worker-restarted','tracking-pending','unique','multiple','no-solution','invalid','unfinished','out-of-time','failed','cancelled',
   'manual-corners','review-required','auto-solve-off','alignment-rejected','frozen','cleared','camera-released','tracking-transport',
   'tracking-late','grid-sideways','grid-upside-down']);
 const MISMATCHES = new Set(['cell-content','structural-content','invalid-content','geometry-mismatch','missing-anchor']);
@@ -199,7 +199,8 @@ export const REASON_LABELS = Object.freeze({ 'no-grid': 'No convincing grid foun
   'alignment-rejected': 'A grid was detected, but its printed content did not match between frames. Capture a single picture for review; the report records the rejected region when available.',
   'no-solution': 'These transcribed clues have no solution. Check the readings and puzzle rules.',
   multiple: 'These clues allow more than one solution. Check for a missing clue or rule.',
-  unfinished: 'Search ended before a definitive result.', 'review-required': 'Check highlighted clues and confirm the rules.',
+  unfinished: 'Search ended before a definitive result.',
+  'out-of-time': 'The search ran out of the time the live view has. Check for a missed or wrong clue, or solve in the editor, which has longer.', 'review-required': 'Check highlighted clues and confirm the rules.',
   'auto-solve-off': 'Clues can be read without revealing a solution.',
   'retry-skipped': 'No new crop evidence was read. The OCR retry allowance is unchanged; waiting for a clearer frame.',
   'retry-exhausted': 'Automatic retries finished. Capture to review the remaining clues manually.',

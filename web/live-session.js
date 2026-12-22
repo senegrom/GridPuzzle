@@ -107,11 +107,17 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
   let solveGeneration = 0, solving = false, activeSample = null;
   let pendingRecovery = null, recoveryQuality = null, lastRecovery = -Infinity;
   const recoveryAttempts = new Map();
+  // The clues last searched without a unique solution: `asked` (their text),
+  // `result` (the finished answer, or "out-of-time" where the search ran out of
+  // its budget) and `tries`. A re-read that gives the same clues has its
+  // answer. A search that failed (no interpreter) found out nothing.
+  let answered = null;
   let reference = null, best = null, challenger = null, stable = 0, attempts = 0;
   let lastRead = -Infinity, lastSharpness = 0, deadline = null;
   // lossStart: when the verified view was last lost (null while verified);
-  // lossCounted: how much of the loss since then counts, updated at lossTick.
-  let lossStart = null, lossCounted = 0, lossTick = 0;
+  // lossCounted: how much of the loss since then counts, updated at lossTick;
+  // lossLine: what the camera's detector says of the view meanwhile.
+  let lossStart = null, lossCounted = 0, lossTick = 0, lossLine = null;
   let status = "Reading printed clues… Keep the grid in view.", lastStatus = "", held = null;
   // While the camera holds a message (a stalled feed, a paused worker), the
   // session's own status stays off the help line; releasing the hold shows
@@ -129,7 +135,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     onEvent({ stage: "tracking", reason, cancelledRead: pending && !solving, cancelledSolve: solving });
     generation++; solveGeneration++; solving = false; clearDeadline(); pending = false; stable = 0; attempts = 0;
     release(best); release(activeSample); release(pendingRecovery?.sample); best = reference = challenger = stored = activeSample = null;
-    lastRead = -Infinity; lastSharpness = 0; lossStart = null;
+    lastRead = -Infinity; lastSharpness = 0; lossStart = lossLine = null;
     pendingRecovery = recoveryQuality = null; lastRecovery = -Infinity; recoveryAttempts.clear();
     cancelRead(); cancelSolve(); publish(null);
   }
@@ -143,7 +149,12 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
   function matches(a, b) {
     return a.key === b.key && sameScene(a, b);
   }
-  function hide() {
+  // `line`: why the camera's detector gave no grid to follow (none found, one
+  // that does not fit the type, one too blurred to read). It stands in place of
+  // "Aligning…" and "Grid lost" until a grid is followed again or the detector
+  // has another word on the view; "" is that a grid was found and could not be
+  // followed, for which the session has its own line.
+  function hide(line = null) {
     publish(null); release(best); best = null;
     // Nothing was ever found (the camera aimed at no grid, whose detector
     // suspends on every frame without one): there is no loss to count and
@@ -158,11 +169,14 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     // it stands still while the worker builds an anchor: no proof can arrive
     // meanwhile, and an anchor longer than the limit once reset every read.
     const time = now();
+    lossLine = line ?? lossLine;
     if (lossStart === null) { lossStart = lossTick = time; lossCounted = 0; }
     else { if (!lossPaused()) lossCounted += time - lossTick; lossTick = time; }
     if (lossCounted >= LOSS_LIMIT) {
-      reset("grid-lost"); say("Grid lost. Keep the whole puzzle in view to read again.");
-    } else if (time - lossStart >= ALIGN_NOTICE)
+      const why = lossLine;
+      reset("grid-lost"); say(why || "Grid lost. Keep the whole puzzle in view to read again.");
+    } else if (lossLine) say(lossLine);
+    else if (time - lossStart >= ALIGN_NOTICE)
       say(pending ? "Aligning the grid — keeping the current read…" : "Aligning the grid — checking the printed clues…");
     return false;
   }
@@ -179,7 +193,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     if (!target) return false;
     const view = proof(target);
     if (!view) return hide();
-    lossStart = null;
+    lossStart = lossLine = null;
     commitRecovery();
     if (stored) publish({ ...stored, corners: view.corners, stale: view.stale === true });
     if (stored || pending) say(status);
@@ -278,8 +292,15 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     onEvent({ stage: "solving", reason: "started" });
     void (async () => {
       try {
-        const result = await solve(clone(target.found.puzzle));
+        // A search that ran out of its budget is tried once more, no oftener:
+        // each such try ends the interpreter, which then loads again.
+        const asked = JSON.stringify(target.found.puzzle), known = answered?.asked === asked ? answered : null,
+          over = (answer) => answer?.status === "out-of-time";
+        const result = await (known && (!over(known.result) || known.tries > 1) ? known.result : solve(clone(target.found.puzzle)));
         if (!active || id !== generation || solveId !== solveGeneration || !autoSolve() || stored !== target) return;
+        const tries = (known?.tries ?? 0) + 1;
+        if (result?.status === "unique") answered = null;
+        else if (result?.complete === true || over(result)) answered = { asked, result, tries };
         onEvent({ stage: "solving", reason: result?.status || "unfinished" });
         const guess = boxGuess(target.found);
         if (result?.status === "unique" && result.complete === true) {
@@ -289,6 +310,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
             ? `More than one solution with ${guess}. ${SET_BOXES}` : "More than one solution — check the readings and puzzle type.")
           : result?.status === "no-solution" ? explained(target.found, guess
             ? `No solution with ${guess}. ${SET_BOXES}` : "No solution to these readings — move closer or review the clues.")
+          : over(result) && tries > 1 ? "No answer in the time the live view has. Check the readings, or capture and solve in the full editor."
           : "Preview search paused. Keep the grid in view to retry, or capture and use the full editor.";
       } catch (error) {
         if (active && id === generation && solveId === solveGeneration && autoSolve()) status = error.message || "Preview search failed. Capture to review the clues.";
@@ -304,10 +326,16 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     // A detection can finish after the camera has moved. Verify that captured
     // frame against the current pixels, rather than rejecting its background.
     if (!proof(frame)) { release(frame); hide(); return; }
-    if (reference && reference.key !== frame.key) reset();
+    lossLine = null;
+    // Over the picture's edge a grid only loses rows and columns: with one
+    // outer column out of view for a moment, 9 x 9 is found as 9 x 8. So a
+    // larger one shows that the reference was cut, and takes its place at once.
+    if (reference && reference.key !== frame.key && frame.rows >= reference.rows && frame.cols >= reference.cols) reset();
     if (reference && !matches(reference, frame)) {
       // First mismatch hides immediately; two matching fresh detections are
       // needed to declare a different puzzle. Neither can show the old result.
+      // A smaller grid counts the same. (A change of settings starts over at
+      // once: the camera invalidates the session.)
       if (!challenger || !matches(challenger, frame)) {
         challenger = { ...frame, image: null }; release(frame); hide(); return;
       }
@@ -321,21 +349,25 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     else if (frame !== best) release(frame);
     if (!validate() || pending || pendingRecovery || stable < 2) return;
     if (targets.length) {
-      if (targets.every(cell => (recoveryAttempts.get(cell) ?? 0) >= 2)) {
-        status = explained(stored.found, 'Automatic retries finished — capture to review the remaining clues.');
-        say(status); onEvent({ stage: 'checking', reason: 'retry-exhausted', targets });
+      const spent = targets.every(cell => (recoveryAttempts.get(cell) ?? 0) >= 2);
+      const cells = spent ? [] : clearerCells(stored.found, recoveryQuality, best?.quality, recoveryAttempts);
+      if (cells.length && now() - lastRecovery >= 1500) {
+        if (best && proof(stored.sample) && matches(stored.sample, best)) startRecovery(best, cells);
         return;
       }
-      const cells = clearerCells(stored.found, recoveryQuality, best?.quality, recoveryAttempts);
-      if (!cells.length || now() - lastRecovery < 1500) {
-        // A page that looks turned waits for the turn, not for a clearer
-        // frame, and the export says so in place of clearer-frame-needed.
-        const turn = turnedPage(stored.found);
-        status = TURNED_HELP[turn] ?? 'Waiting for a clearer frame of the unclear clues (uncertain ? in the legend). Capture to review them manually.';
-        say(status); onEvent({ stage: 'checking', reason: turn ? `grid-${turn}` : 'clearer-frame-needed', targets }); return;
-      }
-      if (best && proof(stored.sample) && matches(stored.sample, best)) startRecovery(best, cells);
-      return;
+      // A reading that has its solution, or is not to be solved, stays, and a
+      // page that looks turned waits for the turn. Any other may be wrong
+      // beyond its yellow clues (a clue misread with confidence, or missed),
+      // which no targeted retry looks at: it is read again in full below, at
+      // the times a reading without yellow clues is.
+      const turn = turnedPage(stored.found), stays = !autoSolve() || stored.result?.status === "unique" || !!turn;
+      if (spent && stays) status = explained(stored.found, 'Automatic retries finished — capture to review the remaining clues.');
+      // A page that looks turned waits for the turn, not for a clearer
+      // frame, and the export says so in place of clearer-frame-needed.
+      else status = TURNED_HELP[turn] ?? 'Waiting for a clearer frame of the unclear clues (uncertain ? in the legend). Capture to review them manually.';
+      say(status);
+      onEvent({ stage: 'checking', reason: spent ? 'retry-exhausted' : turn ? `grid-${turn}` : 'clearer-frame-needed', targets });
+      if (stays) return;
     }
     const elapsed = now() - lastRead, sharper = attempts > 0 && Number.isFinite(best?.sharpness) &&
       best.sharpness >= Math.max(lastSharpness * 1.3, lastSharpness + 40);
@@ -347,7 +379,9 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     const id = ++generation, sample = best;
     if (!sample) return;
     best = null; activeSample = sample; pending = true; attempts = sharper ? 1 : attempts + 1;
-    lastRead = now(); lastSharpness = Number.isFinite(sample.sharpness) ? sample.sharpness : 0;
+    // The sharpest frame read so far: with yellow clues the latest frame is
+    // read, and an ordinary one after a soft one is no gain in sharpness.
+    lastRead = now(); lastSharpness = Math.max(lastSharpness, Number.isFinite(sample.sharpness) ? sample.sharpness : 0);
     // A full retry is a proposal until it completes. Keep the accepted reading
     // in stored so its anchor stays retained/proved and a failed partial atlas
     // cannot replace it. First acquisition still publishes partial clues.
@@ -407,7 +441,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     })();
   }
   return {
-    start() { if (active) return; active = true; reset("started"); },
+    start() { if (active) return; active = true; answered = null; reset("started"); },
     stop() { active = false; reset("stopped"); lastStatus = ""; held = null; },
     // The reason goes into the reset's diagnostics event: the camera retires
     // a reading at the freeze ("frozen") and at Clear ("cleared") too.
