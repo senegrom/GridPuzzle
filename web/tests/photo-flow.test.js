@@ -1229,13 +1229,36 @@ test("Restart live scanning plays a camera video that the system paused, and lea
   const h = await cameraHarness(t), video = h.$("video");
   await h.$("camera").onclick();
   manualTimers(t);
-  let restarts = 0; h.live.restart = () => { restarts++; };
-  const before = h.plays, restart = async (paused) => { video.paused = paused; h.$("restart-live").onclick(); await tick(); return [restarts, h.plays - before]; };
+  let restarts = 0, refused = false; h.live.restart = () => { restarts++; assert.equal(video.paused, false, "the video plays by then"); };
+  const play = video.play;
+  video.play = async () => { await play.call(video); if (refused) throw Object.assign(Error("refused"), { name: "NotAllowedError" }); video.paused = false; };
+  const before = h.plays, restart = async (paused) => { video.paused = paused; const done = h.$("restart-live").onclick(); await tick(); await done; return [restarts, h.plays - before]; };
   assert.deepEqual(await restart(false), [1, 0]);
-  assert.deepEqual(await restart(true), [2, 1], "the scan starts over, and the video plays again");
+  assert.deepEqual(await restart(true), [2, 1], "the video plays again, and the scan starts over");
+  // A camera that another app holds, or a play() that the browser refuses: the
+  // help line says so, and no restart writes over it.
+  h.tracks[0].muted = true;
+  assert.deepEqual(await restart(true), [2, 1]); assert.match(h.$("camera-help").textContent, /^Another app or the system is using the camera/);
+  h.tracks[0].muted = false; refused = true;
+  assert.deepEqual(await restart(true), [2, 2]); assert.equal(h.$("start-camera").hidden, false);
+  refused = false; assert.deepEqual(await restart(true), [3, 3]);
   assert.equal(h.$("start-camera").hidden, true); assert.equal(h.live.view, "live");
   h.live.freeze();
-  assert.equal((await restart(true))[1], 1, "a frozen view's video stays paused: Clear plays it");
+  h.live.restart = () => {};
+  assert.equal((await restart(true))[1], 3, "a frozen view's video stays paused: Clear plays it");
+});
+
+test("Restart live scanning says so when the camera is off and cannot be had again, in a live view's words", async (t) => {
+  const h = await cameraHarness(t, { freshStreams: true });
+  await h.$("camera").onclick();
+  let restarts = 0; h.live.restart = () => { restarts++; };
+  for (const [name, message, line] of [["NotAllowedError", "Permission denied", "Camera permission was denied. Restart live scanning tries again."],
+    ["NotReadableError", "Could not start video source.", "The camera could not turn on: Could not start video source. Restart live scanning tries again."]]) {
+    h.tracks.at(-1).readyState = "ended"; h.$("video").paused = true;
+    h.refuse(Object.assign(Error(message), { name }));
+    await h.$("restart-live").onclick();
+    assert.equal(h.$("camera-help").textContent, line); assert.equal(restarts, 0); assert.equal(h.live.view, "live");
+  }
 });
 
 test("a retry offered for a silent stream gives way when the view freezes", async (t) => {

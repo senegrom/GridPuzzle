@@ -390,9 +390,13 @@ export function setupPhotoFlow({
           : error.name === "AbortError" ? "Camera playback was interrupted. Tap Start preview to resume the camera."
           : "Tap Start preview to resume the camera.";
         if (view === "live") watchFrames(epoch, true, seen);
-      } else $("camera-help").textContent = error.name === "NotAllowedError"
-        ? "Camera permission was denied. Save picture keeps this solution; Clear tries again."
-        : `The camera could not turn on: ${String(error.message || "unavailable").replace(/[.\s]+$/, "")}. Save picture keeps this solution.`;
+      } else {
+        const denied = error.name === "NotAllowedError";
+        $("camera-help").textContent = (denied ? "Camera permission was denied."
+          : `The camera could not turn on: ${String(error.message || "unavailable").replace(/[.\s]+$/, "")}.`)
+          + (!clearing ? " Restart live scanning tries again."
+            : denied ? " Save picture keeps this solution; Clear tries again." : " Save picture keeps this solution.");
+      }
     } finally {
       if (epoch === cameraEpoch) { $("start-camera").disabled = false; $("clear-freeze").disabled = false; }
     }
@@ -559,10 +563,14 @@ export function setupPhotoFlow({
   });
   // The system can pause the camera's video while the view is live (another app
   // takes the camera, say). Scanning again needs its frames, and only a tap may
-  // play it again on every browser: this one does.
-  $("restart-live").onclick = () => {
+  // play it again on every browser: this one does, before scanning starts over.
+  // Where the video cannot play yet, the help line keeps saying why.
+  $("restart-live").onclick = async () => {
+    if (live?.view === "live" && $("video").paused === true) {
+      await resumePlayback();
+      if ($("video").paused === true) return;
+    }
     live?.restart?.();
-    if (live?.view === "live" && $("video").paused === true) void resumePlayback();
   };
   // Clear, from its button or once a muted camera is free: one at a time.
   function clearFrozen() {

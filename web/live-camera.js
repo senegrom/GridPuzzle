@@ -30,18 +30,6 @@ function copyCanvas(source) {
   canvas.getContext("2d").drawImage(source, 0, 0);
   return canvas;
 }
-// Whether a grid found with fewer columns than rows, or the other way round,
-// may have lost the missing ones over the picture's edge: its side there lies
-// less than one cell from that edge.
-function cutByEdge(corners, image, rows, cols) {
-  const [a, b, c, d] = corners;
-  if (cols < rows) {
-    const cell = Math.min(b.x - a.x, c.x - d.x) / cols;
-    return Math.min(a.x, d.x) < cell || image.width - Math.max(b.x, c.x) < cell;
-  }
-  const cell = Math.min(d.y - a.y, c.y - b.y) / rows;
-  return rows < cols && (Math.min(a.y, b.y) < cell || image.height - Math.max(c.y, d.y) < cell);
-}
 // The help line while the view is frozen, and the condition for freezing: the
 // result under which blue cells and Slitherlink edges are drawn (live-overlay.js).
 const FROZEN_HELP = "Solution preview — frozen. Check the clues and rules. Save picture keeps it; Clear returns to the live camera.";
@@ -284,6 +272,9 @@ export function createLiveCamera({ $, video, canvas, getSettings,
   // streak of rejected candidates: the alignment message the heartbeat holds
   // describes a grid that is still being found, and must not hide this one.
   const guidance = (message) => { unmatchedCandidates = 0; say(message); };
+  // The detector gave no grid to follow: nothing is outlined or shown, and the
+  // session keeps saying why while it still holds a reading.
+  const lost = (message) => { guide = guideFrame = null; session.suspend(message); guidance(message); };
   const session = createLiveSession({
     read: async (frame, progress, onPreview = () => {}) => {
       const boxed = (found) => {
@@ -543,7 +534,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       const corners = found.corners?.map((p) => ({ x: p.x * (image.width - 1) / (small.width - 1), y: p.y * (image.height - 1) / (small.height - 1) }));
       if (found.confidence < .8 || !validQuad(corners, image.width, image.height)) {
         diagnostics?.event({stage:"detecting",reason:"no-grid"});
-        guide = guideFrame = null; session.suspend(); guidance("Keep the whole grid in view, in even light."); return;
+        lost("Keep the whole grid in view, in even light."); return;
       }
       const rows = found.rows || settings.rows, cols = found.cols || settings.cols;
       const selected = settings.rows === rows && settings.cols === cols &&
@@ -567,10 +558,8 @@ export function createLiveCamera({ $, video, canvas, getSettings,
         // why instead of failing every frame. A reading, or a read in
         // progress, outlasts it as it outlasts a moment without a grid: a
         // 9 × 9 grid whose outer column is out of the picture is found as
-        // 9 × 8, and then the line asks for the whole grid.
-        guide = guideFrame = null; session.suspend();
-        guidance(cutByEdge(corners, image, rows, cols) ? "Keep the whole grid in view, in even light."
-          : `Detected ${rows} × ${cols}, which does not fit ${TYPES[puzzle.type]}: ${error.message} Change the puzzle type or the grid settings.`);
+        // 9 × 8, which is why the line asks for the whole grid too.
+        lost(`Detected ${rows} × ${cols}, which does not fit ${TYPES[puzzle.type]}: ${error.message} Keep the whole grid in view, or change the puzzle type or the grid settings.`);
         return;
       }
       // Anchoring is bounded by the tracker's own, longer anchor deadline; this

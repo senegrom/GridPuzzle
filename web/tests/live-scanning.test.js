@@ -89,6 +89,14 @@ test("one detection of another size hides the preview and keeps the read; two in
  h.solves[0].resolve(unique);await tick();assert.equal(h.s.preview,null,"the old grid's solution shows on no other");
  h.s.observe(other());assert.equal(h.reads.length,2);assert.equal(h.reads[1].frame.key,"latin:2x1");
 });
+test("a larger grid than the one followed takes its place at once: that one was cut by the picture's edge",async t=>{
+ const h=session(t),sized=(rows,cols)=>({...h.frame(),rows,cols,key:`grid:${rows}:${cols}`});
+ h.s.observe(sized(9,8));h.s.observe(sized(9,8));assert.equal(h.reads[0].frame.cols,8);
+ h.s.observe(sized(9,9));h.s.observe(sized(9,9));assert.equal(h.reads.length,2,"two detections, and it is read");assert.equal(h.reads[1].frame.cols,9);
+ const cancels=h.readCancels;
+ for(const [rows,cols] of [[9,8],[8,9],[8,10]]){h.s.observe(sized(rows,cols));assert.equal(h.readCancels,cancels,`${rows} x ${cols} for a moment`);h.s.observe(sized(9,9));}
+ h.reads[1].resolve(found());await tick();assert.ok(h.s.preview);assert.equal(h.reads.length,2);
+});
 test("the same clues read again are not searched again",async t=>{
  const h=session(t),multiple={...unique,status:"multiple"};
  const readAgain=async(n,answer)=>{h.advance(24000);h.s.observe(h.frame());h.reads[n].resolve(answer);await tick();};
@@ -100,10 +108,24 @@ test("the same clues read again are not searched again",async t=>{
 test("a search that ran out of its budget is tried once more for the same clues, and afresh by a new start",async t=>{
  const h=session(t);
  const readAgain=async n=>{h.advance(24000);h.s.observe(h.frame());h.reads[n].resolve(found());await tick();};
- h.s.observe(h.frame());h.s.observe(h.frame());h.reads[0].resolve(found());await tick();h.solves[0].resolve(null);await tick();
- await readAgain(1);assert.equal(h.solves.length,2);h.solves[1].resolve(null);await tick();
- for(const n of [2,3]){await readAgain(n);assert.equal(h.solves.length,2);assert.match(h.statuses.at(-1),/^Preview search paused/);assert.equal(h.s.busy,false);}
+ const over={status:"out-of-time"};
+ h.s.observe(h.frame());h.s.observe(h.frame());h.reads[0].resolve(found());await tick();h.solves[0].resolve(over);await tick();
+ assert.match(h.statuses.at(-1),/^Preview search paused\. Keep the grid in view to retry/);
+ await readAgain(1);assert.equal(h.solves.length,2);h.solves[1].resolve(over);await tick();
+ assert.match(h.statuses.at(-1),/^No answer in the time the live view has/,"no further retry is promised");
+ for(const n of [2,3]){await readAgain(n);assert.equal(h.solves.length,2);assert.match(h.statuses.at(-1),/^No answer in the time the live view has/);assert.equal(h.s.busy,false);}
  h.s.stop();h.s.start();h.s.observe(h.frame());h.s.observe(h.frame());h.reads[4].resolve(found());await tick();assert.equal(h.solves.length,3);
+});
+for(const [what,answer] of [["whose interpreter failed",null],["that Python could not run",{status:"error",complete:false,solutions:[]}]])
+ test(`a search ${what} found out nothing: the next reading of the same clues is searched again, however often`,async t=>{
+ const h=session(t);h.s.observe(h.frame());h.s.observe(h.frame());
+ for(const n of [0,1,2,3]){
+  if(n){h.advance(24000);h.s.observe(h.frame());}
+  h.reads[n].resolve(found());await tick();assert.equal(h.solves.length,n+1);
+  h.solves[n].resolve(n<3?answer:unique);await tick();
+  if(n<3)assert.match(h.statuses.at(-1),/^Preview search paused\. Keep the grid in view to retry/);
+ }
+ assert.equal(h.s.preview.result.status,"unique");
 });
 test("unread clues display without a solve; a later clear frame can recover",async t=>{
  const h=session(t);h.s.observe(h.frame());h.s.observe(h.frame());const f=found();f.markedCells.push(1);
@@ -122,7 +144,12 @@ function workerHarness(){const workers=[],timers=new Map();let count=0;
 test("preview solver limits runtime initialization and search independently",async()=>{
  const h=workerHarness(),pending=h.solver.solve(found().puzzle),w=h.workers[0];
  assert.equal([...h.timers.values()][0].ms,90000);w.onmessage({data:{id:1,type:"status",message:"Solving and checking uniqueness…"}});
- assert.equal([...h.timers.values()][0].ms,8000);[...h.timers.values()][0].fn();assert.equal(await pending,null);assert.equal(w.terminated,true);
+ assert.equal([...h.timers.values()][0].ms,8000);[...h.timers.values()][0].fn();assert.deepEqual(await pending,{status:"out-of-time"});assert.equal(w.terminated,true);
+});
+test("a search ended by anything but its budget has no answer to give",async()=>{
+ for(const end of [h=>h.workers[0].onerror(),h=>h.solver.invalidate(),h=>h.solver.cancel(),h=>h.solver.release(),h=>[...h.timers.values()][0].fn()]){
+  const h=workerHarness(),pending=h.solver.solve(found().puzzle);end(h);assert.equal(await pending,null,String(end));
+ }
 });
 test("preview solver reuses its runtime and settles cancelled requests",async()=>{
  const h=workerHarness(),one=h.solver.solve(found().puzzle),w=h.workers[0];h.result(w,unique);assert.equal(await one,unique);
@@ -222,7 +249,7 @@ test("sampled frames release their pixels once recognition has used them",async 
 test("an exhausted search budget warms a replacement runtime for the next preview",async()=>{
  const h=workerHarness(),pending=h.solver.solve(found().puzzle),w=h.workers[0];
  w.onmessage({data:{id:1,type:"status",message:"Solving and checking uniqueness…"}});
- [...h.timers.values()][0].fn();assert.equal(await pending,null);assert.equal(w.terminated,true);
+ [...h.timers.values()][0].fn();assert.deepEqual(await pending,{status:"out-of-time"});assert.equal(w.terminated,true);
  assert.equal(h.workers.length,2);assert.deepEqual(h.workers[1].messages,[{type:"warm"}]);
  const next=h.solver.solve(found().puzzle);assert.equal(h.workers.length,2,"the warmed worker serves the next preview");
  assert.equal(h.workers[1].messages.length,2);h.result(h.workers[1],unique);assert.equal(await next,unique);
@@ -237,6 +264,21 @@ test("a session cannot be built without the camera's identity functions",()=>{
  const base={read:async()=>found(),solve:async()=>null,cancelRead(){},cancelSolve(){},onChange(){},onStatus(){}};
  assert.throws(()=>createLiveSession({...base,sameScene:()=>true}),/isCurrent/);
  assert.throws(()=>createLiveSession({...base,isCurrent:()=>true}),/sameScene/);
+});
+test("what the detector said of the view is forgotten once the grid is followed again",t=>{
+ let time=0,verified=true;const statuses=[];
+ const s=createLiveSession({read:()=>new Promise(()=>{}),solve:async()=>null,cancelRead(){},cancelSolve(){},onChange(){},onStatus:m=>statuses.push(m),
+  isCurrent:()=>verified,sameScene:()=>true,now:()=>time});
+ s.start();t.after(()=>s.stop());
+ const frame=()=>({key:"latin:2",width:200,corners:[{x:0,y:0},{x:199,y:0},{x:199,y:199},{x:0,y:199}],sharpness:200});
+ s.observe(frame());s.observe(frame());
+ const line="Keep the whole grid in view, in even light.",lose=ms=>{verified=false;for(let at=0;at<ms;at+=100){time+=100;s.validate();}};
+ verified=false;s.suspend(line);lose(2500);assert.equal(statuses.at(-1),line);assert.ok(!statuses.some(m=>/^Aligning/.test(m)));
+ // Followed by the tracker alone: no new detection comes to the session.
+ verified=true;s.validate();assert.match(statuses.at(-1),/^Reading printed clues/);
+ lose(2500);assert.match(statuses.at(-1),/^Aligning the grid/);
+ // And by a new detection.
+ s.suspend(line);assert.equal(statuses.at(-1),line);verified=true;s.observe(frame());lose(2500);assert.match(statuses.at(-1),/^Aligning the grid/);
 });
 test("a delayed but verified proof keeps the preview published and still lets reading and solving start",async t=>{
  const reads=[],solves=[],changes=[];

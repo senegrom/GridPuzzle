@@ -402,16 +402,16 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 // With its outer column out of the picture a square grid is found one column
 // short, which no square family can take. That moment ends neither the read in
 // progress nor the reading, and the line asks for the whole grid.
-for (const [side, corners] of [["left", [0, 0, 540, 640]], ["right", [100, 0, 639, 640]]])
-test(`a grid cut by the picture's ${side} edge for a moment keeps the read in progress`, async t => {
-  const h = harness(t), [x0, y0, x1, y1] = corners;
-  // Detections come further apart once the grid is tracked: wait for the next.
-  const next = async () => { const n = h.detections.length; for (let k = 0; k < 50 && h.detections.length === n; k++) await h.advance(100); };
+const UNFIT = { confidence: .99, rows: 2, cols: 1, sharpness: 200, corners: [{ x: 0, y: 0 }, { x: 540, y: 0 }, { x: 540, y: 639 }, { x: 0, y: 639 }] };
+const UNFIT_LINE = "Detected 2 × 1, which does not fit Latin square: This type needs a square grid. Keep the whole grid in view, or change the puzzle type or the grid settings.";
+// Detections come further apart once the grid is tracked: wait for the next.
+const nextDetection = (h) => async () => { const n = h.detections.length; for (let k = 0; k < 50 && h.detections.length === n; k++) await h.advance(100); };
+test("a grid cut by the picture's edge for a moment keeps the read in progress", async t => {
+  const h = harness(t), next = nextDetection(h);
   await h.advance(100); await h.result(); await next(); await h.result(); await next();
   assert.equal(h.readings.length, 1);
-  h.detections.at(-1).resolve({ confidence: .99, rows: 2, cols: 1, sharpness: 200, corners: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 - 1 }, { x: x0, y: y1 - 1 }] });
-  await flush();
-  assert.equal(h.$("camera-help").textContent, "Keep the whole grid in view, in even light.");
+  h.detections.at(-1).resolve(UNFIT); await flush();
+  assert.equal(h.$("camera-help").textContent, UNFIT_LINE);
   await next(); await h.result(); await h.advance(300);
   // The read that was running is still the one whose clues are shown.
   const { makePuzzle } = await import("../model.js"), puzzle = makePuzzle("latinsquare", 2); puzzle.cells = [1, null, null, 1];
@@ -419,6 +419,23 @@ test(`a grid cut by the picture's ${side} edge for a moment keeps the read in pr
   await flush(); await h.advance(300);
   assert.deepEqual(h.camera.capture().found?.puzzle.cells, [1, null, null, 1]); assert.equal(h.readings.length, 1);
   assert.doesNotMatch(h.$("camera-help").textContent, /does not fit|Keep the whole grid/);
+});
+for (const [what, answer, line] of [["a grid that does not fit the type", UNFIT, UNFIT_LINE], ["no grid", { confidence: 0, corners: null }, "Keep the whole grid in view, in even light."]])
+test(`${what} in view keeps its own line, from the first detection until long after the reading is dropped`, async t => {
+  const h = harness(t), next = nextDetection(h);
+  await h.advance(100); await h.result(); await next(); await h.result(); await next();
+  assert.equal(h.readings.length, 1);
+  // Another page: nothing of the first one is found in the picture again.
+  h.detections.at(-1).resolve(answer); h.rejectVerify(true); await flush();
+  const lines = new Set();
+  for (let k = 0; k < 80; k++) {
+    await h.advance(100);
+    // A reply that was on its way still verified the first page.
+    if (k > 2) lines.add(h.$("camera-help").textContent);
+    h.detections.at(-1).resolve(answer); await flush();
+  }
+  assert.deepEqual([...lines], [line], "neither “Aligning the grid” nor “Grid lost” between its detections");
+  assert.equal(h.camera.capture().found, null);
 });
 // The reason goes to the help line; no anchor is built for such a grid, so
 // nothing verifies it and no outline is drawn (LIVE_CAMERA.md).

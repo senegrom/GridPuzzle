@@ -101,3 +101,23 @@ test('late timed-out result cannot overwrite a subsequent successful retry',asyn
   await h.at(94000);h.observe(150);assert.equal(h.jobs.length,2);h.jobs[1].resolve(h.result(2));await flush();
   h.jobs[0].resolve(h.result(1));await flush();assert.equal(h.session.preview.found.puzzle.cells[1],2);
 });
+
+// With yellow clues the latest frame is read, not the sharpest. A soft one must
+// not make the next ordinary one count as much sharper, or the reads follow
+// each other after one second instead of 3, 6, 12 and 24.
+test('an ordinary frame after a soft one is no gain in sharpness', async t => {
+  let time = 0, reads = 0, sharp = 200;
+  const reading = () => { const puzzle = makePuzzle('latinsquare', 2); puzzle.cells = [2, null, null, 1];
+    return { puzzle, cellUncertain: [3], uncertain: [3], cageUncertain: [], markedCells: [0, 3], notes: [], needsReview: true,
+      entries: [0, 3].map(cell => ({ cell, kind: 'value', text: String(puzzle.cells[cell]), confidence: 90 })) }; };
+  const s = createLiveSession({ read: async () => { reads++; return reading(); }, readCells: () => new Promise(() => {}),
+    solve: async () => ({ status: 'multiple', complete: true, solutions: [] }), cancelRead() {}, cancelSolve() {},
+    onChange() {}, onStatus() {}, onEvent() {}, sameScene: () => true, isCurrent: () => true, now: () => time, setTimer: () => 0, clearTimer() {} });
+  const observe = async () => { s.observe({ key: 'same', width: 100, height: 100, image: { width: 100, height: 100 }, sharpness: sharp,
+    corners: [{x:0,y:0},{x:99,y:0},{x:99,y:99},{x:0,y:99}], quality: { cellPixels: 40, cells: [{ cell: 3, score: 20, contrast: 100 }] } }); await flush(); };
+  t.after(() => s.stop()); s.start(); await observe(); await observe(); assert.equal(reads, 1);
+  sharp = 60; time = 3100; await observe(); assert.equal(reads, 2, 'the re-read takes the soft frame');
+  sharp = 200; time = 4500; await observe(); assert.equal(reads, 2, 'as sharp as the first one: no reason to read again');
+  time = 9200; await observe(); assert.equal(reads, 3, 'after six seconds');
+  sharp = 300; time = 10500; await observe(); assert.equal(reads, 4, 'sharper than any frame read');
+});
