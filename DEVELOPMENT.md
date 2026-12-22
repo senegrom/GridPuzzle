@@ -228,8 +228,8 @@ its own list from it, so that the record each pull request's test relies on
 cannot stay wrong for more than a week. A source that cannot be read fails
 its job with an error that names it.
 
-The extended workflow runs weekly, on demand and on every push to master that
-changes `gridsolver/`, the example corpora, the corpus runner or its timeout
+The extended workflow runs weekly, on demand and on every pull request and push
+to master that changes `gridsolver/`, the example corpora, the corpus runner or its timeout
 baseline, the regression tests that exercise them, `pyproject.toml` or the
 setup-project action and its pins. It includes:
 

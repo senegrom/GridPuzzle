@@ -394,10 +394,10 @@ def test_scanner_quality_runs_after_merge_too():
     assert cron not in others
 
 
-def _push_paths(text: str) -> list[str]:
-    """The push trigger's `paths` list."""
-    on_push = re.search(r"^  push:\n((?:    .*\n|[ \t]*\n)+)", text, re.M).group(1)
-    block = re.search(r"^    paths:\n((?:      .*\n)+)", on_push, re.M).group(1)
+def _push_paths(text: str, event: str = "push") -> list[str]:
+    """The push trigger's `paths` list, or another event's."""
+    trigger = re.search(rf"^  {event}:\n((?:    .*\n|[ \t]*\n)+)", text, re.M).group(1)
+    block = re.search(r"^    paths:\n((?:      .*\n)+)", trigger, re.M).group(1)
     return [
         line.strip()[2:].strip('"')
         for line in block.splitlines()
@@ -594,6 +594,13 @@ def test_extended_ci_runs_when_what_its_jobs_read_changes():
     assert unused == []
 
 
+def test_extended_ci_runs_on_a_pull_request_for_the_files_a_push_runs_it_for():
+    """A solver change that breaks a corpus is red before it is merged:
+    nothing on master waits for Extended CI, the deployment included."""
+    text = _workflow("extended.yml")
+    assert _push_paths(text, "pull_request") == _push_paths(text)
+
+
 def test_extended_ci_solves_every_new_family_file_in_exactly_one_shard():
     from scripts.run_new_family_corpus import FAMILY_DIRECTORIES
 
@@ -717,6 +724,7 @@ def test_the_scanner_jobs_run_in_the_playwright_image_of_the_pinned_version():
     assert re.findall(r'"([^"]+)"', families.group(1)) == ["DejaVu Sans", "DejaVu Serif", "DejaVu Sans Mono"]
 
 
+@pytest.mark.gate  # it reads a document, whose own pull request runs no other suite
 def test_the_testing_guide_installs_playwright_as_setup_scanner_does():
     """The repository has no package.json at its root, so npm has nothing to
     install from there, and the Playwright version lives in setup-scanner

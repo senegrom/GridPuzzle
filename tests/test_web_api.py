@@ -49,6 +49,60 @@ def test_dense_families(kind):
     assert solve_payload(p)['solutions'][0]['cells'] == SQUARE
 
 
+PATH = [1, 2, None, None, None, None, None, None, 9]
+DIAGONAL = [1,2,3,4, 3,4,1,2, 4,3,2,1, 2,1,4,3]
+PANDIAGONAL = [(2 * (i // 5) + i % 5) % 5 + 1 for i in range(25)]
+RUNS_OF_FIVE = [{'cell': 1, 'down': 5}, {'cell': 2, 'down': 5},
+                {'cell': 3, 'across': 5}, {'cell': 6, 'across': 5}]
+
+
+def given(solution, *cells):
+    return [value if i in cells else None for i, value in enumerate(solution)]
+
+
+# (the board, the same board without its family's rule, the one solution)
+RULES = {
+    'sudoku: the boxes': (
+        puzzle(cells=given(SQUARE, 0, 3, 13, 14)),
+        puzzle('latinsquare', cells=given(SQUARE, 0, 3, 13, 14)), SQUARE),
+    'killersudoku: the cages': (
+        puzzle('killersudoku', cages=[{'cells': [i], 'target': n} for i, n in enumerate(SQUARE)]),
+        puzzle(), SQUARE),
+    'kenken: the cages': (
+        puzzle('kenken', 2, cages=[{'cells': [0], 'target': 1, 'op': '='}, {'cells': [2], 'target': 2, 'op': '='},
+                                   {'cells': [1, 3], 'target': 1, 'op': '-'}]),
+        puzzle('latinsquare', 2), [1, 2, 2, 1]),
+    'futoshiki: the signs': (
+        puzzle('futoshiki', 2, inequalities=[{'less': 0, 'greater': 1}]),
+        puzzle('futoshiki', 2), [1, 2, 2, 1]),
+    'diagonallatinsquare: the diagonals': (
+        puzzle('diagonallatinsquare', cells=given(DIAGONAL, 0, 1, 8)),
+        puzzle('latinsquare', cells=given(DIAGONAL, 0, 1, 8)), DIAGONAL),
+    'pandiagonallatinsquare: the broken diagonals': (
+        puzzle('pandiagonallatinsquare', 5, cells=given(PANDIAGONAL, 0, 1, 2, 3, 4, 5)),
+        puzzle('latinsquare', 5, cells=given(PANDIAGONAL, 0, 1, 2, 3, 4, 5)), PANDIAGONAL),
+    'numbrix: no diagonal steps': (
+        puzzle('numbrix', 3, cells=PATH), puzzle('hidato', 3, cells=PATH), [1, 2, 3, 6, 5, 4, 7, 8, 9]),
+    'kakuro: a printed digit': (
+        puzzle('kakuro', 3, cells=['#', '#', '#', '#', 1, None, '#', None, None], clues=RUNS_OF_FIVE),
+        puzzle('kakuro', 3, cells=['#', '#', '#', '#', None, None, '#', None, None], clues=RUNS_OF_FIVE),
+        ['#', '#', '#', '#', 1, 4, '#', 4, 1]),
+}
+
+
+@pytest.mark.parametrize('rule', RULES)
+def test_a_familys_own_rule_reaches_the_solver(rule):
+    """Each board has one solution under its family's rule and several without
+    it, so an adapter that loses or swaps the rule changes the answer. The
+    almost full boards of test_dense_families and the app's demo boards do not
+    show that: a row alone decides their blanks."""
+    board, without, solution = RULES[rule]
+    result = solve_payload(board)
+    assert result['status'] == 'unique'
+    assert result['solutions'][0]['cells'] == solution
+    assert solve_payload(without)['status'] == 'multiple'
+
+
 def test_path_blocked_and_rectangular():
     p = puzzle('hidato', 2, 3, [1, '#', 5, 2, None, 4])
     result = solve_payload(p)

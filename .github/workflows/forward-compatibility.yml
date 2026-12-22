@@ -121,7 +121,7 @@ jobs:
           else f'the GIL is enabled: {sys.version}')"
 
       - name: Compile Python sources with warnings as errors
-        run: python -m compileall -q gridsolver tests scripts Examples run.py
+        run: python -m compileall -q gridsolver tests scripts corpus Examples run.py
 
       # Every bounded test but one. tests/test_static_server.py lints the
       # browser suites' static-server program with ruff, and these legs install
