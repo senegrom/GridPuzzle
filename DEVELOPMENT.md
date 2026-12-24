@@ -35,8 +35,8 @@ The measured defaults are:
 
 | Family | Profile |
 |---|---|
-| Sudoku, Killer Sudoku, Futoshiki, KenKen, Latin-square variants | `FULL` |
-| Kakuro | `GENERIC` |
+| Sudoku, Killer Sudoku, Futoshiki, KenKen, Latin and diagonal Latin squares | `FULL` |
+| Kakuro, pandiagonal Latin squares | `GENERIC` |
 | Hidato, Numbrix, Slitherlink | `RULES_ONLY` |
 | Str8ts | `RULES_ONLY` |
 
@@ -243,7 +243,6 @@ setup-project action and its pins. It includes:
 
 - existing supported example corpora;
 - a 7-job matrix for Hidato, Numbrix, Kakuro, and Slitherlink: one job each for the first three, which finish in seconds, and four deterministic shards for Slitherlink, with one fresh interpreter per file, a hard per-file timeout, and uploaded JSON reports;
-- the slow pandiagonal Latin-square corpus;
 - the slow deterministic checks: full parallel/sequential enumeration
   equivalence, the 4x4 and 6x6 Sudoku enumerations, a blank 32x32 Slitherlink
   search and the 100x100 Sudoku propagation test.
