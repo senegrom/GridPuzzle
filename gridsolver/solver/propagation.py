@@ -39,6 +39,15 @@ class BranchConsensus:
                 seen.update(possible)
         self.branch_count += 1
 
+    def is_void(self, grid: Grid) -> bool:
+        """Whether nothing follows for ``grid``, whatever further branches come."""
+        if self.branch_count == 0:
+            return False
+        return all(
+            grid._known[cell] or not known and grid._candidates[cell] <= seen
+            for cell, (known, seen) in enumerate(zip(self.common_known, self.candidate_union))
+        )
+
     def forced_value(self, cell: int) -> int:
         if self.branch_count == 0:
             return 0

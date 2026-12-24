@@ -22,7 +22,7 @@ from gridsolver.solver.solve_als import ALSAnalysis, als_xy_wing, als_xz
 from gridsolver.solver.solve_chain import w_wing, x_chain, xy_chain
 from gridsolver.solver.solve_empty_rectangle import empty_rectangle
 from gridsolver.solver.solve_fish import finned_fish, fish
-from gridsolver.solver.solve_forcing_chain import forcing_chain
+from gridsolver.solver.solve_forcing_chain import MAX_FORCING_CHAIN_CANDIDATES, forcing_chain
 from gridsolver.solver.solve_forcing_net import forcing_net
 from gridsolver.solver.solve_guarantees import filter_guarantees, remove_hidden_tuples
 from gridsolver.solver.solve_ineq_bounds import ineq_bounds
@@ -316,7 +316,7 @@ class AtomicSolver:
         yield self._act("hidden_tuples4", self._hidden_tuples, 4, 4)
         if not in_trial:
             yield self._act("hidden_tuples", self._hidden_tuples_max)
-            yield self._act("nishio", nishio, grid)
+            yield self._act("nishio", nishio, grid, MAX_FORCING_CHAIN_CANDIDATES + 1)
             yield self._act("forcing_net", forcing_net, grid)
 
     def _solve_power_actions(self) -> Iterator[str]:
@@ -396,7 +396,7 @@ class AtomicSolver:
             topology,
         )
         if not in_trial:
-            yield self._act("nishio", nishio, grid)
+            yield self._act("nishio", nishio, grid, MAX_FORCING_CHAIN_CANDIDATES + 1)
             yield self._act("fish", fish, grid, _MAX_FISH)
             yield self._act(
                 "finned-fish",
