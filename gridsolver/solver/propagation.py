@@ -318,7 +318,9 @@ def apply_rules(grid: Grid) -> None:
             if refresh:
                 update_candidates_from_known(candidates, known)
     except BaseException as error:
-        if isinstance(error, InvalidGrid):
+        # An extension's own hash can put the rules in another order on every
+        # run, and so decide which of them meets a contradiction: not counted.
+        if isinstance(error, InvalidGrid) and not grid._has_untrusted_rule_set_methods:
             for cell in error.cells:
                 grid.trouble[cell] += 1
         # Include selection itself, not just the loop body: custom selection,

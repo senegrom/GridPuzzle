@@ -12,12 +12,13 @@ from itertools import combinations, product
 
 import pytest
 
-from gridsolver.abstract_grids.grid import SolveStatus
+from gridsolver.abstract_grids.grid import Grid, SolveStatus
 from gridsolver.abstract_grids.immutable_grid import ImmutableGrid
 from gridsolver.grid_classes.slitherlink import Slitherlink
 from gridsolver.rules.loop import BoardLoopRule
+from gridsolver.rules.rules import InvalidGrid, Rule
 from gridsolver.solver import solver
-from gridsolver.solver.propagation import propagate_basic
+from gridsolver.solver.propagation import apply_rules, propagate_basic
 from gridsolver.solver.validation import InvalidSolutionError, validate_solution
 
 OFF, ON = Slitherlink.OFF, Slitherlink.ON
@@ -319,6 +320,36 @@ def test_guesses_start_beside_clues_and_go_where_contradictions_came_up():
     assert grid.deepcopy().trouble == grid.trouble, "a solve works on a copy"
 
 
+class OneOf(Rule):
+    """A user's rule: at most one of its lines is used. Its hash can be another one on every run, as that of a string is."""
+
+    def __init__(self, gsz, cells, hash_now):
+        super().__init__(gsz, cells)
+        self.hash_now = hash_now
+
+    def apply(self, known, candidates, guarantees=None):
+        used = [cell for cell in self.cells if OFF not in candidates[cell]]
+        if len(used) > 1:
+            raise InvalidGrid()
+        for cell in self.cells:
+            if used and cell not in used:
+                candidates[cell].discard(ON)
+        return False, None, None
+
+    def __hash__(self):
+        return self.hash_now
+
+
+def test_a_capped_answer_does_not_depend_on_the_order_of_the_rules():
+    answers = set()
+    for hash_now in range(8):
+        grid = Slitherlink([[None, None, None], [0, None, None]])
+        lines = ("H", 1, 0), ("H", 1, 2), ("V", 1, 3)
+        grid.add_rule_checked(OneOf(grid, map(grid.compact_cell, lines), hash_now))
+        answers.add(frozenset(solver.solve(grid, max_sols=1, log_level=solver.QUIET)))
+    assert len(answers) == 1
+
+
 def test_a_capped_answer_is_the_same_for_every_copy_and_leaves_the_board_alone():
     clues = [[None, 2, None, 1], [None] * 4, [3, None, None, 2], [None, None, 1, None]]
     grid, untouched = Slitherlink(clues), Slitherlink(clues)
@@ -333,3 +364,21 @@ def test_rules_are_equal_if_their_clues_are():
     grid = Slitherlink([[None, 2]])
     assert {*grid.rules} == {BoardLoopRule(grid, [[None, 2]])}
     assert BoardLoopRule(grid, [[None, 2]]) != BoardLoopRule(grid, [[None, 3]])
+
+
+def test_a_contradiction_of_any_kind_is_one():
+    """A user's exception that does not know about cells ends a trial like any other."""
+    class Reason(InvalidGrid):
+        def __init__(self, reason):
+            self.reason = reason
+
+    class Never(OneOf):
+        def apply(self, known, candidates, guarantees=None):
+            raise Reason("never")
+        __hash__ = Rule.__hash__
+
+    grid = Grid(1, 2, max_elem=2)
+    grid.add_rule_checked(Never(grid, (0, 1), 0))
+    with pytest.raises(Reason):
+        apply_rules(grid)
+    assert solver.solve(grid, log_level=solver.QUIET) == set()
