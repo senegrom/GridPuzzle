@@ -75,8 +75,8 @@ EDITS = {
     ],
     "rules/uneq.py": [
         (
-            "for possible in (candidates[cell] for cell in self.rel_cells):\n                possible.discard",
-            "for possible in (candidates[cell] for cell in sorted(self.rel_cells)):\n                possible.discard",
+            "for cell in self.rel_cells:\n                possible = candidates[cell]",
+            "for cell in sorted(self.rel_cells):\n                possible = candidates[cell]",
         ),
         (
             "for possible in (candidates[cell] for cell in self.rel_cells):\n                possible -= forbidden",
@@ -88,7 +88,7 @@ EDITS = {
         ),
     ],
     "solver/solve_guarantees.py": [
-        ("cands[next(iter(gt.cells))].clear()", "cands[min(gt.cells)].clear()"),
+        ("cands[next(iter(cells))].clear()", "cands[min(cells)].clear()"),
         ('for values {values}"', 'for values {listed(values)}"'),
         ("            cands[union_cells.pop()].clear()\n", "            cands[min(union_cells)].clear()\n"),
         ("            for cell in union_cells:\n", "            for cell in sorted(union_cells):\n"),
@@ -109,7 +109,6 @@ EDITS = {
             "from gridsolver.solver.logger import CoordToString\n",
             "from gridsolver.solver.logger import CoordToString, listed\n",
         ),
-        ("for cell in cells if known[cell] == 0]", "for cell in sorted(cells) if known[cell] == 0]"),
         ('f"{set(iter_bits(theirs))} in', 'f"{listed(iter_bits(theirs))} in'),
         (
             "removed {set(iter_bits(lost & theirs))} from {set(possible)}",
@@ -194,17 +193,6 @@ EDITS = {
     "solver/solve_fish.py": [
         ("        for cell in group:\n", "        for cell in sorted(group):\n"),
         ("    for cell in all_gts:\n", "    for cell in sorted(all_gts):\n"),
-    ],
-    "solver/solve_aic.py": [
-        (
-            "from gridsolver.abstract_grids.grid import Grid\n",
-            "from gridsolver.abstract_grids.grid import Grid\nfrom gridsolver.abstract_grids.rule_container import OrderedSet\n",
-        ),
-        ("links.setdefault(source, set()).add(target)", "links.setdefault(source, OrderedSet()).add(target)"),
-        (
-            "    group_nodes = {\n        node for node in strong if isinstance(node[0], frozenset)\n    }\n",
-            "    group_nodes = [\n        node for node in strong if isinstance(node[0], frozenset)\n    ]\n",
-        ),
     ],
     "solver/rulehelpers.py": [
         (

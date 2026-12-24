@@ -37,7 +37,7 @@ a.add_argument("--jobs", type=int, default=3)
 args = a.parse_args()
 sys.path.insert(0, args.copy)
 from gridsolver import web_api  # noqa: E402
-from gridsolver.abstract_grids.grid import Grid  # noqa: E402
+from gridsolver.abstract_grids.grid import Grid, SolveStatus  # noqa: E402
 from gridsolver.rules import cages, lines, rules, straights, sumrules, uneq, unique  # noqa: E402
 from gridsolver.solver import propagation, rulehelpers, solve_guarantees  # noqa: E402
 
@@ -149,8 +149,7 @@ def run(case):
     after = []
     for step in case["steps"]:
         try:
-            STEPS[step](grid)
-            outcome = "ok"
+            outcome = "contradiction" if STEPS[step](grid) is SolveStatus.INVALID else "ok"
         except rules.InvalidGrid:
             outcome = "contradiction"
         after.append(f"{step} {outcome} | {describe(grid)}")

@@ -74,7 +74,7 @@ fn apply(step: str, p: gridsolver.Puzzle, mut g: gridsolver.Grid) fails { gridso
     match step {
         "rules" => gridsolver.apply_rules(p, mut g)?,
         "guarantees" => gridsolver.filter_guarantees(mut g)?,
-        "propagate" => { let _ = gridsolver.propagate(p, mut g) },
+        "propagate" => if gridsolver.propagate(p, mut g) == .Invalid { fail gridsolver.Contradiction {} },
         "unequal_pairs" => gridsolver.unequal_pairs(mut g),
         "cage_sums" => gridsolver.cage_sums(p, mut g),
         _ => gridsolver.house_sums(p, mut g)?,
