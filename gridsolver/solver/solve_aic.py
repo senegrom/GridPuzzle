@@ -160,8 +160,9 @@ def _first_start(
         starts_about[value] = starts_about.get(value, 0) | 1 << index
     first = len(nodes)
     for index, (_, value) in enumerate(nodes):
-        starts = true[index] & ~at_once[index] & starts_about[value] & ~(1 << index)
-        for start in iter_bits(starts & (1 << first) - 1):
+        # A chain can be read from both ends: look from the later one.
+        starts = true[index] & ~at_once[index] & starts_about[value]
+        for start in iter_bits(starts & (1 << min(first, index)) - 1):
             if losing[start] & losing[index]:
                 first = start
                 break
