@@ -18,6 +18,18 @@ def cells_mask(cells: Iterable[int]) -> int:
 iter_cells = iter_bits
 
 
+def guarantee_masks(grid: Grid) -> tuple[tuple[int, ...], ...]:
+    """For each value the cells of its live guarantees; index zero is unused."""
+
+    def build() -> tuple[tuple[int, ...], ...]:
+        masks: list[list[int]] = [[] for _ in range(grid.max_elem + 1)]
+        for guarantee in grid.guarantees:
+            masks[guarantee.val].append(cells_mask(guarantee.cells))
+        return tuple(map(tuple, masks))
+
+    return grid.cached_guarantee_struct("guarantee_masks_by_value", build)
+
+
 @dataclass(slots=True)
 class CandidateTopology:
     """Immutable candidate and visibility bitsets for one stalled state.

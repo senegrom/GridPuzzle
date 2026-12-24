@@ -2,7 +2,7 @@ from gridsolver.abstract_grids.grid import Grid
 from gridsolver.rules.rules import InvalidGrid
 from gridsolver.solver.candidate_topology import (
     CandidateTopology,
-    cells_mask,
+    guarantee_masks,
     iter_cells,
 )
 from gridsolver.solver.logger import CoordToString
@@ -29,18 +29,7 @@ def empty_rectangle(
     c = CoordToString(grid.rows)
     semi_strong = grid.semi_strong_links
 
-    def build_guarantee_masks() -> tuple[tuple[int, ...], ...]:
-        masks: list[list[int]] = [
-            [] for _ in range(grid.max_elem + 1)
-        ]
-        for guarantee in grid.guarantees:
-            masks[guarantee.val].append(cells_mask(guarantee.cells))
-        return tuple(tuple(items) for items in masks)
-
-    guarantee_masks = grid.cached_guarantee_struct(
-        "guarantee_masks_by_value",
-        build_guarantee_masks,
-    )
+    masks_by_value = guarantee_masks(grid)
     eliminations: dict[
         tuple[int, int],
         tuple[int, int, tuple[int, ...]],
@@ -48,7 +37,7 @@ def empty_rectangle(
 
     # The cells at which a strong pair of each value starts.
     pair_masks = [0] * (grid.max_elem + 1)
-    for value, masks in enumerate(guarantee_masks):
+    for value, masks in enumerate(masks_by_value):
         for guarantee_mask in masks:
             if guarantee_mask.bit_count() == 2:
                 pair_masks[value] |= guarantee_mask
@@ -62,7 +51,7 @@ def empty_rectangle(
                 continue
             if not any(
                 guarantee_mask & ~box_mask == 0
-                for guarantee_mask in guarantee_masks[value]
+                for guarantee_mask in masks_by_value[value]
             ):
                 continue
 

@@ -1313,21 +1313,6 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
 
         return links
 
-    @property
-    def guarantee_cells_by_value(self) -> dict[int, list[frozenset[int]]]:
-        """Cached; callers must not mutate the returned structure."""
-        return self.cached_guarantee_struct(
-            "guarantee_cells_by_value",
-            lambda: {
-                value: [
-                    guarantee.cells
-                    for guarantee in self.guarantees
-                    if guarantee.val == value
-                ]
-                for value in range(1, self.max_elem + 1)
-            },
-        )
-
     def get_guarantees_shorter_than(self, length: int) -> list[Guarantee]:
         return [guarantee for guarantee in self.guarantees if len(guarantee.cells) <= length]
 
