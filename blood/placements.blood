@@ -1,0 +1,67 @@
+/// Where a value can go if one looks at this value alone.
+///
+/// A placement puts the value in one cell of every guarantee and of every house, and in no two cells that see each
+/// other. The solution contains one, but there are many more. What a technique that argues with one value alone finds
+/// out is true of every placement: a skyscraper, an X-chain or a fish takes the value from a cell that is in none of
+/// them. Mostly a few placements show that every place is in some of them and not in others, and then none of these
+/// techniques needs to look any closer.
+namespace gridsolver
+
+/// How many steps the search for a placement may take for each guarantee.
+const PATIENCE: u64 = 2
+
+/// For every value the places that may be fixed: in every placement, or in none.
+fn fixed_places(p: Puzzle, g: Grid, t: Topology) -> Vec<Bits> {
+    let needs = g.guaranteed(p)
+    for house in t.houses {
+        for v in 1..=p.values {
+            let places = house.intersection(t.places[v])
+            if !places.is_empty() && !(needs[v].any { cells => cells.is_subset(house) }) { needs[v].push(places) }
+        }
+    }
+    [fixed_among(t.places[v], needs[v], t.peers) for v in 0..=p.values]
+}
+
+/// The same for one value with these `places`, which has to be in each of `needs`. Gives up when it finds no placement
+/// for a place. Then all those that no placement has used so far count as fixed.
+fn fixed_among(places: Bits, needs: Vec<Bits>, peers: Vec<Bits>) -> Bits {
+    let always = places.clone()
+    let never = places.clone()
+    while !never.is_empty() {
+        let start = never.first()
+        let taken = Bits.of([start])
+        let left = PATIENCE * needs.len()
+        if !serve(needs, places.difference(peers[start]), never, peers, mut taken, mut left) { break }
+        always.intersection_with(taken)
+        never.difference_with(taken)
+    }
+    always.union(never)
+}
+
+/// Adds one of the `free` cells to `taken` for each of `needs` that has none yet, those with the fewest cells left
+/// first. Of these cells the `wanted` ones come first.
+fn serve(needs: Vec<Bits>, free: Bits, wanted: Bits, peers: Vec<Bits>, mut taken: Bits, mut left: u64) -> bool {
+    let next: Option<u64> = .None
+    let fewest = std.u64.MAX
+    for i in 0..needs.len() {
+        if !needs[i].is_disjoint(taken) { continue }
+        let options = needs[i].len() - needs[i].count_outside(free)
+        if options < fewest {
+            fewest = options
+            next = .Some(i)
+        }
+        if options < 2 { break }
+    }
+    let .Some(i) = next else { return true }
+    if left == 0 { return false }
+    left -= 1
+    let options = needs[i].intersection(free)
+    for some in [options.intersection(wanted), options.difference(wanted)] {
+        for c in some.each() {
+            taken.insert(c)
+            if serve(needs, free.difference(peers[c]), wanted, peers, mut taken, mut left) { return true }
+            let _ = taken.remove(c)
+        }
+    }
+    false
+}

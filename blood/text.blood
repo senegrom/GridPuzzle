@@ -1,0 +1,145 @@
+/// Reads puzzles from text: `Class::values`, and the CSP-Rules files' solve forms.
+namespace gridsolver
+
+/// The text is no puzzle; `message` says why.
+@derive(Eq, Show)
+pub struct Unreadable { pub message: str }
+
+/// How values are written.
+@derive(Copy)
+pub struct Layout {
+    /// Column by column instead of row by row.
+    pub by_columns: bool = false
+    /// With white space between them, so that they may have several digits.
+    pub spaced: bool = false
+}
+
+/// The puzzle in the text of a file. Lines that start with `#` or `;` are comments.
+pub fn read_file(text: str, layout: Layout) -> Puzzle fails { Unreadable } {
+    let whole = (text.strip_prefix(BYTE_ORDER_MARK) ?? text.clone()).replace("\r\n", "\n").replace("\r", "\n")
+    if is_csp_rules(whole) { return read_solve_form(whole)? }
+    let kept = [line.clone() for line in lines(whole) if !line.starts_with("#") && !line.starts_with(";")]
+    read_puzzle(std.text.join(kept, "\n"), layout)?
+}
+
+/// The puzzle in `Class::values` or a CSP-Rules form.
+pub fn read_puzzle(text: str, layout: Layout) -> Puzzle fails { Unreadable } {
+    if is_csp_rules(text) { return read_solve_form(text)? }
+    let .Ok(parts) = try text.split_once("::") else { fail Unreadable { message: "Puzzle string contains no :: class separator" } }
+    read_values(parts.after, parts.before, layout)?
+}
+
+/// The puzzle of a named class with these values.
+pub fn read_values(text: str, class: str, layout: Layout) -> Puzzle fails { Unreadable } {
+    let family = class_named(class)?
+    try {
+        if family is .KillerSudoku | .Kenken { read_cages(family, text, layout)? } else { read_cells(family, written(text, layout.spaced), layout.by_columns)? }
+    } catch {
+        Unreadable { message } => fail Unreadable { message: "Cannot parse puzzle input with class ${family.name()}: $message" }
+    }
+}
+
+fn reject_if(wrong: bool, message: str) fails { Unreadable } {
+    if wrong { fail Unreadable { message: message.clone() } }
+}
+
+/// The family that a text calls `class`, in any case.
+fn class_named(class: str) -> Family fails { Unreadable } {
+    // In lower case a capital I with a dot becomes an i and a dot of its own, so it is not the i of the names.
+    let lower = std.text.lower(class.replace("İ", "i\u{307}"))
+    let name = trimmed(unmarked(trimmed(lower)))
+    let known: Vec<Family> = [.DiagonalLatinSquare, .Futoshiki, .Kenken, .KillerSudoku, .LatinSquare, .PandiagonalLatinSquare, .Sudoku]
+    let names = [std.text.ascii_lower_str(f.name()) for f in known]
+    reject_if(!names.contains(name), "Puzzle class ${quoted(name)} is not supported; choose one of ${std.text.join(names, ", ")}")?
+    known[names.index_of(name) ?? 0]
+}
+
+/// The values as they are written: what white space separates, or every character. A dot is a 0.
+fn written(text: str, spaced: bool) -> Vec<str> {
+    if spaced { return [if word == "." { "0" } else { word.clone() } for word in words(text)] }
+    let found: Vec<str> = []
+    for c: u32 in trimmed(text).chars() {
+        if c != ' ' && c != '\n' && c != '\r' && c != '\t' { found.push(if c == '.' { "0" } else { std.text.from_scalar(c) }) }
+    }
+    found
+}
+
+/// The number of rows and columns of a square with `count` cells.
+fn side(count: u64, what: str) -> u64 fails { Unreadable } {
+    let n = count.isqrt()
+    reject_if(n * n != count, "Cannot infer $what from non-square length $count")?
+    reject_if(n == 0, "rows must be positive")?
+    n
+}
+
+/// The number of rows and columns of the boxes of a Sudoku with `count` cells.
+fn box_side(count: u64) -> u64 fails { Unreadable } {
+    reject_if(count == 0, "rows_in_box must be positive")?
+    let n = side(count, "Sudoku side length")?
+    let high = n.isqrt()
+    reject_if(high * high != n, "Cannot infer equal square Sudoku boxes from grid side $n")?
+    high
+}
+
+/// The cell that the `i`-th value of a text is for.
+fn Puzzle.nth(p: Puzzle, i: u64, by_columns: bool) -> u64 { if by_columns { i } else { p.cell(i) } }
+
+/// A puzzle of which the text gives the cells, and for a Futoshiki the signs between them.
+fn read_cells(family: Family, written: Vec<str>, by_columns: bool) -> Puzzle fails { Unreadable } {
+    let count = written.len()
+    let p = match family {
+        .Sudoku => { let high = box_side(count)?; sudoku(family, high, high) }
+        .Futoshiki => read_signs(written, by_columns)?
+        _ => {
+            let n = side(count, "Latin-square side length")?
+            match family {
+                .DiagonalLatinSquare => diagonal_latin_square(n)
+                .PandiagonalLatinSquare => pandiagonal_latin_square(n)
+                _ => latin_square(n)
+            }
+        }
+    }
+    for i in 0..p.rows * p.cols {
+        let value = value_of(written[i], p.values)?
+        if value > 0 { p.start.assign(p.nth(i, by_columns), value) }
+    }
+    p
+}
+
+/// The value that is written as `text`, 0 for an open cell: a number, or a letter for one from 10 on.
+fn value_of(text: str, most: u64) -> u64 fails { Unreadable } {
+    let number = std.bigint.BigInt.parse_radix(text, 10) ?? std.bigint.BigInt.parse_radix(text, 36) ?? { fail Unreadable { message: "Cannot parse grid value ${quoted(text)}" } }
+    let value = number.to_u64_checked() ?? most + 1
+    reject_if(value > most, "Grid value $number is outside 0..$most")?
+    value
+}
+
+/// A Futoshiki without its values. After them come the signs in the rows, row by row, and then those
+/// in the columns, column by column. A `<` stands before the larger cell, a `-` where there is no sign.
+fn read_signs(written: Vec<str>, by_columns: bool) -> Puzzle fails { Unreadable } {
+    let count = written.len()
+    let n: u64 = 1
+    while 3 * n * n - 2 * n < count { n += 1 }
+    reject_if(3 * n * n - 2 * n != count, "Cannot infer Futoshiki size from length $count; expected 3n²-2n")?
+    let p = futoshiki(n)
+    let signs = written.slice(n * n, count)
+    reject_if(by_columns && signs.any { sign => sign != "-" },
+        "row_wise=False is only supported for payloads without inequality symbols; transposing the inequality sections is not implemented")?
+    for i in 0..signs.len() {
+        let down = i >= n * (n - 1)
+        let line = i / (n - 1) % n
+        let first = i % (n - 1)
+        let (before, after) = if down { (p.cell(first * n + line), p.cell(first * n + line + n)) } else { (p.cell(line * n + first), p.cell(line * n + first + 1)) }
+        match signs[i] {
+            "<" => p.add_sign(before, after)
+            ">" => p.add_sign(after, before)
+            "-" => {}
+            sign => fail Unreadable { message: "Cannot parse inequality symbol ${quoted(sign)}" }
+        }
+    }
+    // Rare kinds of white space are read as values, but not where the cells end.
+    let cells = n * n
+    while trimmed(written[cells - 1]).is_empty() { cells -= 1 }
+    reject_if(cells < n * n, "Expected ${n * n} values, got $cells")?
+    p
+}

@@ -1,0 +1,104 @@
+/// What a puzzle demands of its cells.
+namespace gridsolver
+
+/// There is no solution from here on.
+@derive(Copy, Eq, Show)
+pub struct Contradiction {}
+
+@derive(Eq, Hash)
+pub enum Kind {
+    /// No value occurs twice.
+    AtMostOnce
+    /// Every value of the puzzle occurs.
+    AtLeastOnce
+    /// The values add up to the target; they may repeat.
+    Sum { target: i64 }
+    /// The values differ and add up to the target.
+    SumAtMostOnce { target: i64 }
+    /// Two cells whose difference is the target, whichever is larger.
+    Difference { target: i64 }
+    /// The values multiply to the target, which for a large cage has many digits.
+    Product { target: std.bigint.BigInt }
+    /// Two cells of which one is `target` times the other.
+    Quotient { target: i64 }
+    /// One cell is smaller than the other.
+    Less { smaller: u64, larger: u64 }
+    /// The origin differs from every other cell.
+    Unequal { origin: u64 }
+    /// The origin differs by at least 2 from every other cell.
+    ApartByTwo { origin: u64 }
+    /// The values are consecutive numbers in any order: a Str8ts street.
+    Street
+    /// Consecutive numbers are in neighbouring cells (`Puzzle.paths`).
+    Path
+    /// How many cells hold `value` is one of `allowed`.
+    Count { value: u64, allowed: Bits }
+    /// The cells that hold 2 are edges of one closed loop (`Puzzle.ends`).
+    Loop
+    /// The puzzle's data alone rules out every solution.
+    Unsatisfiable { reason: str }
+}
+
+@derive(Eq, Hash)
+pub struct Rule {
+    pub kind: Kind
+    /// All cells it speaks of.
+    pub cells: Bits
+}
+
+/// `value` is in one of `cells`.
+@derive(Eq, Hash)
+pub struct Guarantee {
+    pub value: u64
+    pub cells: Bits
+}
+
+/// What becomes of a rule after it has been applied.
+pub enum Effect {
+    Keep
+    /// Its cells satisfy it already.
+    Satisfied
+    /// Its guarantees say all it had to say.
+    Spent
+    /// Another rule says what is left of it.
+    Replaced { by: Rule }
+}
+
+/// A cell and other cells that must differ from it.
+pub fn Rule.unequal(origin: u64, others: Bits) -> Rule {
+    let cells = others.clone()
+    cells.insert(origin)
+    Rule { kind: .Unequal { origin }, cells }
+}
+
+/// Whether a new guarantee about its cells can tell it something.
+pub fn Rule.heeds_guarantees(r: Rule) -> bool {
+    r.kind is .AtMostOnce | .SumAtMostOnce { .. } | .Unequal { .. } | .ApartByTwo { .. }
+}
+
+/// Whether its cells hold different values.
+pub fn Rule.is_group(r: Rule) -> bool { r.kind is .AtMostOnce | .SumAtMostOnce { .. } }
+
+/// Takes from the candidates what the rule forbids. New guarantees go into `found`.
+pub fn Rule.apply(r: Rule, p: Puzzle, mut g: Grid, mut found: Vec<Guarantee>) -> Effect fails { Contradiction } {
+    match r.kind {
+        .AtMostOnce => apply_at_most_once(r.cells, mut g)?,
+        .AtLeastOnce => {
+            for value in 1..=p.values { found.push(Guarantee { value, cells: r.cells.clone() }) }
+            .Spent
+        },
+        .Sum { target } => apply_sum(r.cells, target, p, mut g)?,
+        .SumAtMostOnce { target } => apply_sum_at_most_once(r.cells, target, mut g, mut found)?,
+        .Difference { target } => apply_difference(r.cells, target, mut g)?,
+        .Product { target } => apply_product(r.cells, target, p, mut g)?,
+        .Quotient { target } => apply_quotient(r.cells, target, mut g)?,
+        .Less { smaller, larger } => apply_less(smaller, larger, p, mut g)?,
+        .Unequal { origin } => apply_unequal(r.cells, origin, mut g)?,
+        .ApartByTwo { origin } => apply_apart_by_two(r.cells, origin, mut g)?,
+        .Street => apply_street(r.cells, p, mut g)?,
+        .Path => apply_path(p, mut g)?,
+        .Count { value, allowed } => apply_count(r.cells, value, allowed, mut g)?,
+        .Loop => apply_loop(p, mut g)?,
+        .Unsatisfiable { .. } => refuse(r.cells, mut g)?,
+    }
+}

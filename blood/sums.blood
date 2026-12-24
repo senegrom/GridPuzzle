@@ -1,0 +1,122 @@
+/// Cells whose values add up, multiply, differ or divide to a target.
+namespace gridsolver
+
+/// What `cells` hold already, added up.
+fn Grid.sum_in(g: Grid, cells: Bits) -> i64 {
+    let sum: u64 = 0
+    for c in cells.items() { sum += g.known[c] }
+    sum.to_i64()
+}
+
+/// Nothing that `cells` could hold satisfies their rule, so none of them keeps a candidate.
+fn refuse(cells: Bits, mut g: Grid) -> Effect fails { Contradiction } {
+    for c in cells.items() { g.empty(c) }
+    fail Contradiction {}
+}
+
+/// Ends a rule that has at most one cell `open`: that cell must hold `rest`, what the others leave of the
+/// target. If no cell is open, they must leave exactly `nothing`.
+fn finish(cells: Bits, open: Bits, rest: i64, nothing: i64, mut g: Grid) -> Effect fails { Contradiction } {
+    if open.is_empty() { return if rest == nothing { .Satisfied } else { refuse(cells, mut g)? } }
+    let last = open.first()
+    g.keep(last, Bits.pick(g.candidates[last].last() + 1) { v => v.to_i64() == rest })?
+    .Satisfied
+}
+
+/// Values that add up to the target and may repeat. Whatever one cell holds, every other cell holds at
+/// least 1 and at most the highest value.
+fn apply_sum(cells: Bits, target: i64, p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
+    let open = g.open_in(cells)
+    let rest = target - g.sum_in(cells)
+    if open.len() <= 1 { return finish(cells, open, rest, 0, mut g)? }
+    let others = open.len().to_i64() - 1
+    let least = rest - others * p.values.to_i64()
+    let most = rest - others
+    let fitting = Bits.pick(p.values + 1) { v => least <= v.to_i64() && v.to_i64() <= most }
+    for c in open.items() { g.keep(c, fitting)? }
+    if open == cells { .Keep } else { .Replaced { by: Rule { kind: .Sum { target: rest }, cells: move open } } }
+}
+
+/// Values that multiply to the target. Every one of them divides it.
+fn apply_product(cells: Bits, target: std.bigint.BigInt, p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
+    let open = g.open_in(cells)
+    // What the values that are known leave of the target, 0 if one of them does not divide it.
+    let rest = target.clone()
+    for c in cells.items() { if g.known[c] > 0 { rest = divided(rest, g.known[c]) ?? std.bigint.BigInt.zero() } }
+    if open.len() <= 1 { return finish(cells, open, rest.to_i64_checked() ?? 0, 1, mut g)? }
+    if rest.is_zero() { return refuse(cells, mut g)? }
+    let divisors = Bits.pick(p.values + 1) { v => divided(rest, v) is .Some(_) }
+    for c in open.items() { g.restrict(c, divisors) }
+    for c in open.items() { if g.candidates[c].is_empty() { fail Contradiction {} } }
+    if open == cells { .Keep } else { .Replaced { by: Rule { kind: .Product { target: rest }, cells: move open } } }
+}
+
+/// `n / by`, if that is a whole number.
+fn divided(n: std.bigint.BigInt, by: u64) -> Option<std.bigint.BigInt> {
+    let (quotient, rest) = n.div_rem(std.bigint.BigInt.from_u64(by)) ?? { return .None }
+    if rest.is_zero() { .Some(quotient) } else { .None }
+}
+
+/// Two values of which one is `target` more than the other. If there are none, both open cells show it.
+fn apply_difference(cells: Bits, target: i64, mut g: Grid) -> Effect fails { Contradiction } {
+    let more = target.to_u64()
+    let open = g.open_in(cells)
+    apply_pair(cells, mut g) { v, w => v + more == w || w + more == v } catch { Contradiction { .. } => refuse(open, mut g)? }
+}
+
+/// Two values of which one is `target` times the other.
+fn apply_quotient(cells: Bits, target: i64, mut g: Grid) -> Effect fails { Contradiction } {
+    let times = target.to_u64()
+    apply_pair(cells, mut g) { v, w => v * times == w || w * times == v }?
+}
+
+/// Two cells, each of which needs a value that `fits` one of the other.
+fn apply_pair(cells: Bits, mut g: Grid, fits: |u64, u64| -> bool) -> Effect fails { Contradiction } {
+    // If one of the two is known, it is `b`.
+    let (a, b) = if g.known[cells.first()] > 0 { (cells.last(), cells.first()) } else { (cells.first(), cells.last()) }
+    if g.known[a] > 0 { return if fits(g.known[a], g.known[b]) { .Satisfied } else { refuse(cells, mut g)? } }
+    match_up(a, b, mut g, fits)?
+    if g.known[b] > 0 { return if g.candidates[a].len() == 1 { .Satisfied } else { .Keep } }
+    match_up(b, a, mut g, fits)?
+    .Keep
+}
+
+/// Leaves `cell` only the candidates that fit one of `other`.
+fn match_up(cell: u64, other: u64, mut g: Grid, fits: |u64, u64| -> bool) fails { Contradiction } {
+    let fitting = Bits.new()
+    for v in g.candidates[cell].items() {
+        for w in g.candidates[other].items() { if fits(v, w) { fitting.insert(v); break } }
+    }
+    g.keep(cell, fitting)?
+}
+
+/// Different values that add up to the target. Only few combinations do: two cells with the sum 4 hold 1 and
+/// 3. A cell keeps a value if the cells can share out one of the combinations so that this cell gets that
+/// value and every other cell gets one of its own candidates. What occurs in all combinations is guaranteed.
+fn apply_sum_at_most_once(cells: Bits, target: i64, mut g: Grid, mut found: Vec<Guarantee>) -> Effect fails { Contradiction } {
+    let (held, open) = settle_known(cells, mut g)?
+    let rest = target - g.sum_in(cells)
+    if open.len() <= 1 { return finish(cells, open, rest, 0, mut g)? }
+    let places = open.items()
+    let options = [g.candidates[c].clone() for c in places]
+    let ways = combinations(places.len(), rest, union_of(options))
+    if ways.is_empty() { return refuse(cells, mut g)? }
+    let some = union_of(ways)
+    for c in places { g.keep(c, some)? }
+    let all = ways[0].clone()
+    for way in ways { all.intersection_with(way) }
+
+    // A value that is guaranteed to some of the cells belongs to the combination, and to one of them.
+    for one in g.guarantees.items() {
+        if !one.cells.is_subset(open) { continue }
+        ways.retain { way => way.contains(one.value) }
+        for i in 0..places.len() { if !one.cells.contains(places[i]) { let _ = options[i].remove(one.value) } }
+    }
+    let shares = share_out(ways, options)
+    for i in 0..places.len() { g.keep(places[i], shares[i])? }
+    for v in all.items() {
+        let takers = [c for c in places if g.candidates[c].contains(v)]
+        found.push(Guarantee { value: v, cells: Bits.of(takers) })
+    }
+    if held.is_empty() { .Keep } else { .Replaced { by: Rule { kind: .SumAtMostOnce { target: rest }, cells: move open } } }
+}

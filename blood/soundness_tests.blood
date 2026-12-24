@@ -1,0 +1,135 @@
+/// Every kind of rule against all ways to fill a few cells: what it takes away or promises, and what becomes
+/// of it, has to agree with the ways that satisfy it.
+namespace gridsolver.soundness_tests
+
+/// All ways to give every cell one of its candidates.
+fn ways(g: gridsolver.Grid) -> Vec<Vec<u64>> {
+    let all: Vec<Vec<u64>> = [[]]
+    for options in g.candidates {
+        let longer: Vec<Vec<u64>> = []
+        for way in all {
+            for v in options.items() {
+                let next = way.clone()
+                next.push(v)
+                longer.push(move next)
+            }
+        }
+        all = move longer
+    }
+    all
+}
+
+fn keeps(g: gridsolver.Grid, way: Vec<u64>) -> bool {
+    g.guarantees.items().all { one => one.cells.items().any { c => way[c] == one.value } }
+}
+
+/// Applies `rule` to the state of `p`. If it is `exact`, a candidate stays only if a way has it.
+fn compare(p: gridsolver.Puzzle, rule: gridsolver.Rule, exact: bool) needs { std.test.Asserts } {
+    let good = ways(p.start).filter { way => rule.holds(p, way) && keeps(p.start, way) }
+    let g = p.start.clone()
+    let found: Vec<gridsolver.Guarantee> = []
+    let effect = gridsolver.rules_tests.turn(rule, p, mut g, mut found)
+    assert effect is .Some(_) || good.is_empty()
+    assert !exact || effect is .None || !good.is_empty()
+    let .Some(what) = effect else { return }
+    for c in rule.cells.items() {
+        let values = [way[c] for way in good]
+        let held = gridsolver.Bits.of(values)
+        assert held.is_subset(g.candidates[c])
+        assert !exact || held == g.candidates[c]
+    }
+    for one in found { assert good.all { way => one.cells.items().any { c => way[c] == one.value } } }
+    let left = ways(g)
+    match what {
+        .Keep => {},
+        .Satisfied => { assert left.all { way => rule.holds(p, way) } },
+        .Replaced { by } => { assert left.all { way => rule.holds(p, way) == by.holds(p, way) } },
+        .Spent => { assert left.all { way => rule.holds(p, way) == found.all { one => one.cells.items().any { c => way[c] == one.value } } } },
+    }
+}
+
+/// Gives each cell a known value now and then, and otherwise candidates, each value as often as not.
+fn scatter(mut p: gridsolver.Puzzle, mut rng: std.rand.Rng) {
+    for c in 0..p.start.known.len() {
+        let one = 1 + rng.below(p.values)
+        if rng.below(4) == 0 {
+            p.start.assign(c, one)
+        } else {
+            p.start.restrict(c, gridsolver.Bits.pick(p.values + 1) { v => v == one || (v > 0 && rng.below(2) == 0) })
+        }
+    }
+}
+
+/// A rule of kind number `which` with random details.
+fn some_kind(which: u64, cells: u64, values: u64, mut rng: std.rand.Rng) -> gridsolver.Kind {
+    let small = 1 + rng.below(4)
+    match which {
+        0 => .AtMostOnce,
+        1 => .AtLeastOnce,
+        2 => .Sum { target: (cells + rng.below(cells * values)).to_i64() },
+        3 => .SumAtMostOnce { target: (cells + rng.below(cells * values)).to_i64() },
+        4 => .Difference { target: small.to_i64() },
+        5 => .Product { target: std.bigint.BigInt.from_u64(small * (1 + rng.below(values)) * (1 + rng.below(values))) },
+        6 => .Quotient { target: small.to_i64() },
+        7 => .Less { smaller: 0, larger: 1 },
+        8 => .Unequal { origin: rng.below(cells) },
+        9 => .ApartByTwo { origin: rng.below(cells) },
+        10 => .Street,
+        11 => .Count { value: 1 + rng.below(values), allowed: gridsolver.Bits.pick(cells + 1) { n => n == small - 1 || rng.below(3) == 0 } },
+        _ => .Unsatisfiable { reason: "test" },
+    }
+}
+
+test "nothing that satisfies a rule is lost" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    for _ in 0..40 {
+        for which in 0..13 {
+            let two = which is 4 | 6 | 7
+            let values = 3 + rng.below(3)
+            let cells = if two { 2 } else { 2 + rng.below(3) }
+            if which == 10 && cells > values { continue }
+            let p = gridsolver.rules_tests.open_cells(cells, values)
+            scatter(mut p, mut rng)
+            let kind = some_kind(which, cells, values, mut rng)
+            let rule = gridsolver.Rule { kind: move kind, cells: gridsolver.Bits.range(0, cells) }
+            let exact = which is 3 | 4 | 6 | 7 | 10 | 11
+            if rule.heeds_guarantees() {
+                for _ in 0..rng.below(3) {
+                    let one = rng.below(cells)
+                    let among = gridsolver.Bits.pick(cells) { c => c == one || rng.below(2) == 0 }
+                    p.start.add_guarantee(gridsolver.Guarantee { value: 1 + rng.below(values), cells: move among })
+                    exact = false
+                }
+            }
+            compare(p, rule, exact)
+        }
+    }
+}
+
+test "no way of a path or a loop is lost" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let blocked = gridsolver.Bits.of([rng.below(3), 4, 6 + rng.below(3)])
+    let boards = [
+        gridsolver.path_puzzle(.Numbrix, 2, 3, gridsolver.Bits.new(), Vec.filled(6, 0)),
+        gridsolver.path_puzzle(.Hidato, 2, 3, gridsolver.Bits.new(), Vec.filled(6, 0)),
+        gridsolver.path_puzzle(.Hidato, 3, 3, blocked, Vec.filled(9, 0)),
+        gridsolver.slitherlink(2, 2, Vec.filled(4, .None)),
+    ]
+    for p in boards {
+        let all = gridsolver.search_tests.all(p, gridsolver.Options {})?
+        if all.is_empty() { continue }
+        for _ in 0..30 {
+            // The state leaves one solution possible, but for a cell now and then.
+            let truth = all[rng.below(all.len())]
+            let odd = rng.below(2 * truth.len())
+            let q = p.clone()
+            for c in 0..truth.len() {
+                let held = if c == odd { 1 + rng.below(p.values) } else { truth[c] }
+                let more = gridsolver.Bits.of([held, 1 + rng.below(p.values), 1 + rng.below(p.values)])
+                if rng.below(3) == 0 { q.start.assign(c, held) } else { q.start.restrict(c, more) }
+            }
+            let kind: gridsolver.Kind = if p.values == 2 { .Loop } else { .Path }
+            compare(q, gridsolver.Rule { kind: move kind, cells: gridsolver.Bits.range(0, truth.len()) }, false)
+        }
+    }
+}

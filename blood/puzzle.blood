@@ -1,0 +1,75 @@
+/// A puzzle, and the board it is printed on.
+namespace gridsolver
+
+/// Which techniques are worth their time.
+@derive(Copy, Eq)
+pub enum Profile {
+    /// All of them.
+    Full
+    /// Those that need no houses of a square board.
+    Generic
+    /// None: the rules and trying out.
+    RulesOnly
+}
+
+@derive(Copy, Eq)
+pub enum Family {
+    Sudoku, KillerSudoku, Futoshiki, Kenken, LatinSquare, DiagonalLatinSquare, PandiagonalLatinSquare,
+    Hidato, Numbrix, Kakuro, Slitherlink, Str8ts,
+}
+
+/// A puzzle to solve: what never changes, and the state to start from.
+pub struct Puzzle {
+    pub family: Family
+    /// The solver's grid. A board with blocked cells, and the edges of a Slitherlink, are one long row.
+    pub rows: u64
+    pub cols: u64
+    /// Cells hold 1 up to this.
+    pub values: u64
+    pub profile: Profile
+    /// The boxes of a Sudoku.
+    pub box_rows: u64
+    pub box_cols: u64
+    pub board: Board
+    /// Where the path of a Hidato or Numbrix can go.
+    pub paths: Paths
+    /// For every edge of a Slitherlink the two corners it joins.
+    pub ends: Vec<(u64, u64)>
+    /// For every corner of a Slitherlink the edges that meet there.
+    pub corners: Vec<Vec<u64>>
+    pub start: Grid
+}
+
+/// The board as it is printed. Its places count row by row.
+pub struct Board {
+    pub rows: u64
+    pub cols: u64
+    /// The place of every cell; none for the edges of a Slitherlink.
+    pub places: Vec<u64>
+    /// The black places of a Str8ts.
+    pub black: Bits
+    /// What is printed on a Slitherlink.
+    pub clues: Vec<Option<u64>>
+}
+
+/// How many rows and how many columns two places are apart.
+pub fn Board.distance(b: Board, one: u64, other: u64) -> (u64, u64) { (apart(one / b.cols, other / b.cols), apart(one % b.cols, other % b.cols)) }
+
+fn apart(a: u64, b: u64) -> u64 { std.num.max(a, b) - std.num.min(a, b) }
+
+/// A place as messages name it: `(row, column)`.
+pub fn Board.name(b: Board, place: u64) -> str { "(${place / b.cols}, ${place % b.cols})" }
+
+/// A puzzle without rules whose cells are at `places` of the printed board.
+fn blank(family: Family, rows: u64, cols: u64, values: u64, profile: Profile, move board: Board) -> Puzzle {
+    Puzzle { family, rows, cols, values, profile, box_rows: 0, box_cols: 0, board: move board, paths: Paths.none(), ends: [], corners: [], start: Grid.new(rows * cols, values) }
+}
+
+pub fn Family.name(f: Family) -> str {
+    match f {
+        .Sudoku => "Sudoku", .KillerSudoku => "KillerSudoku", .Futoshiki => "Futoshiki", .Kenken => "Kenken",
+        .LatinSquare => "LatinSquare", .DiagonalLatinSquare => "DiagonalLatinSquare",
+        .PandiagonalLatinSquare => "PandiagonalLatinSquare", .Hidato => "Hidato", .Numbrix => "Numbrix",
+        .Kakuro => "Kakuro", .Slitherlink => "Slitherlink", .Str8ts => "Str8ts",
+    }
+}

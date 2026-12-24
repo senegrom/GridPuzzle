@@ -1,0 +1,78 @@
+/// Cells that differ: whole groups, and pairs.
+namespace gridsolver
+
+/// Takes the values that some of `cells` hold from the candidates of the others. Returns those
+/// values and the cells still open.
+fn settle_known(cells: Bits, mut g: Grid) -> (Bits, Bits) fails { Contradiction } {
+    let open = g.open_in(cells)
+    let held = Bits.new()
+    for c in cells.difference(open).each() {
+        if held.contains(g.known[c]) {
+            g.empty(c)
+            fail Contradiction {}
+        }
+        held.insert(g.known[c])
+    }
+    for c in open.each() { let _ = g.remove_all(c, held)? }
+    (held, open)
+}
+
+/// Different values. One that is guaranteed to some of the open cells cannot be in the others.
+fn apply_at_most_once(cells: Bits, mut g: Grid) -> Effect fails { Contradiction } {
+    let (_, open) = settle_known(cells, mut g)?
+    if open.is_empty() { return .Satisfied }
+    for one in g.news_within(open) {
+        for c in open.difference(one.cells).items() { let _ = g.remove(c, one.value)? }
+    }
+    .Keep
+}
+
+/// The origin holds what none of the others holds, nor any that is guaranteed to be among them.
+fn apply_unequal(cells: Bits, origin: u64, mut g: Grid) -> Effect fails { Contradiction } {
+    let others = cells.clone()
+    let _ = others.remove(origin)
+    let own = g.known[origin]
+    if own > 0 { for c in others.each() { let _ = g.remove(c, own)? } }
+    for c in others.difference(g.open).each() { let _ = g.remove(origin, g.known[c])? }
+    for one in g.news_within(others) { let _ = g.remove(origin, one.value)? }
+    if g.open_in(cells).is_empty() { .Satisfied } else { .Keep }
+}
+
+/// The origin is at least 2 above or below every other cell. If one of the others holds a 5, it is not 4,
+/// 5 or 6. If the 5 may also be in the origin itself, it is not 4 or 6.
+fn apply_apart_by_two(cells: Bits, origin: u64, mut g: Grid) -> Effect fails { Contradiction } {
+    let others = cells.clone()
+    let _ = others.remove(origin)
+    let near = g.near(origin)?
+    for c in others.items() { let _ = g.remove_all(c, near)? }
+    for c in others.items() {
+        let near = g.near(c)?
+        let _ = g.remove_all(origin, near)?
+    }
+    for one in g.news_within(cells) {
+        let near = Bits.of([one.value - 1, one.value + 1])
+        if !one.cells.contains(origin) { near.insert(one.value) }
+        let _ = g.remove_all(origin, near)?
+    }
+    if g.open_in(cells).is_empty() { .Satisfied } else { .Keep }
+}
+
+/// The values that are less than 2 away from whatever `cell` holds: 3 to 5 if it is known to hold 4, 3 and 4 if
+/// it can hold only these, and 4 if it can hold 3 and 5.
+fn Grid.near(g: Grid, cell: u64) -> Bits fails { Contradiction } {
+    let options = g.candidates[cell]
+    if options.is_empty() { fail Contradiction {} }
+    // A single candidate has its say once the cell is known to hold it.
+    if options.len() == 1 && g.known[cell] == 0 { return Bits.new() }
+    Bits.range(options.last() - 1, options.first() + 2)
+}
+
+/// One cell stays below what the other can hold at most, and that one above what the first can hold at least.
+fn apply_less(smaller: u64, larger: u64, p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
+    let most = g.candidates[larger].last()
+    g.restrict(smaller, Bits.range(1, most))
+    let least = if g.candidates[smaller].is_empty() { p.values } else { g.candidates[smaller].first() }
+    g.restrict(larger, Bits.range(least + 1, p.values + 1))
+    if g.candidates[smaller].is_empty() || g.candidates[larger].is_empty() { fail Contradiction {} }
+    if g.known[smaller] > 0 && g.known[larger] > 0 { .Satisfied } else { .Keep }
+}

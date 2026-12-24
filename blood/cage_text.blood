@@ -1,0 +1,151 @@
+/// Reads the cages of Killer Sudokus and KenKens from text: a label for every cell, a colon, and then what
+/// the cells with each label come to, as in `aab:a5b2`, or `aab:a+5b*2` for a KenKen.
+namespace gridsolver
+
+fn read_cages(family: Family, text: str, layout: Layout) -> Puzzle fails { Unreadable } {
+    let .Ok(parts) = try text.split_once(":") else { fail Unreadable { message: "Puzzle string contains no : cage dictionary separator" } }
+    let labels = written(parts.before, layout.spaced)
+    let p = if family == .KillerSudoku { let high = box_side(labels.len())?; sudoku(family, high, high) } else { kenken(side(labels.len(), "KenKen side length")?) }
+    let cages: Map<str, Bits> = Map.new()
+    for i in 0..labels.len() {
+        let cage = cages.ensure(labels[i].clone(), Bits.new())
+        cages.with_value_mut(cage) { mut cells => cells.insert(p.nth(i, layout.by_columns)) }
+    }
+    let entries = std.text.join(words(parts.after), "")
+    check_labels(p, entries, cages)?
+    let kinds = read_kinds(p, entries, cages)?
+    kinds.sort_by_key { one => one.0 }
+    for (cage, kind) in kinds { p.start.add_rule(Rule { kind: kind.clone(), cells: cages.values_view()[cage].clone() }) }
+    p
+}
+
+/// Refuses labels without an entry, and entries without a sign. Nothing can be said about digits here, as they may
+/// also belong to a target.
+fn check_labels(p: Puzzle, entries: str, cages: Map<str, Bits>) fails { Unreadable } {
+    let killer = p.family == .KillerSudoku
+    for label in cages.keys_view() {
+        reject_if(!is_digits(label) && !entries.contains(label), "Missing ${if killer { "Killer Sudoku" } else { "KenKen" }} cage definition for ${quoted(label)}")?
+    }
+    if killer { return }
+    let written = [std.text.from_scalar(c) for c: u32 in entries.chars()]
+    written.push("")
+    for i in 0..written.len() - 1 {
+        if is_digits(written[i]) || !cages.contains(written[i]) { continue }
+        reject_if(!(written[i + 1] is "+" | "-" | "*" | "/" | ":"), "Not supported operator ${quoted(written[i + 1])}")?
+    }
+}
+
+/// An entry that has been read: where it starts, which cage it is about, and what that comes to.
+struct CageEntry { from: u64, cage: u64, kind: Kind }
+
+/// What each of the `cages` comes to according to the `entries`, one for each.
+///
+/// Nothing separates the entries, and a digit may be a label too: for the cages `a` and `1`, `a2112` says 2 and
+/// 12, or 21 and 2. A text that can be read in several ways is refused.
+fn read_kinds(p: Puzzle, entries: str, cages: Map<str, Bits>) -> Vec<(u64, Kind)> fails { Unreadable } {
+    let name = if p.family == .KillerSudoku { "KillerSudoku" } else { "KenKen" }
+    for label in cages.keys_view() { reject_if(label.char_count() != 1, "$name compact dictionaries require single-character labels")? }
+    let written = [c for c: u32 in entries.chars()]
+    let cage_at = [cages.index_of_str_opt(std.text.from_scalar(c)) for c in written]
+    // For every point of the text the sets of cages that may have been read before it, each with the entry that
+    // was read last, or none if there are several ways to read them.
+    let read: Vec<Map<Bits, Option<CageEntry>>> = Vec.filled(written.len() + 1, Map.new())
+    read[0].insert(Bits.new(), .None)
+    for at in 0..written.len() {
+        let .Some(cage) = cage_at[at] else { continue }
+        let earlier = read[at].keys()
+        earlier.retain { set => !set.contains(cage) }
+        if earlier.is_empty() { continue }
+        for (end, kind) in read_entry(p, written, cage_at, at, cages.values_view()[cage].len()) {
+            for set in earlier {
+                let now = set.union(Bits.of([cage]))
+                let last: Option<CageEntry> = if read[end].contains(now) { .None } else { .Some(CageEntry { from: at, cage, kind: kind.clone() }) }
+                read[end].insert(now, last)
+            }
+        }
+    }
+    // Go back from the end, where all cages have been read, entry by entry.
+    let set = Bits.range(0, cages.len())
+    let end = written.len()
+    reject_if(!read[end].contains(set), "$name string format invalid")?
+    let found: Vec<(u64, Kind)> = []
+    while end > 0 {
+        let .Some(.Some(last)) = read[end].lookup(set) else {
+            fail Unreadable { message: "$name dictionary is ambiguous; use load_with_dic() or non-numeric cage labels" }
+        }
+        found.push((last.cage, last.kind.clone()))
+        let _ = set.remove(last.cage)
+        end = last.from
+    }
+    found
+}
+
+/// Where the entry that starts at `at` may end, before a label or at the end of the text, and what it then says
+/// about its cage of `size` cells.
+fn read_entry(p: Puzzle, written: Vec<u32>, cage_at: Vec<Option<u64>>, at: u64, size: u64) -> Vec<(u64, Kind)> {
+    let found: Vec<(u64, Kind)> = []
+    let first = if p.family == .KillerSudoku { at + 1 } else { at + 2 }
+    let digits = ""
+    for i in first..written.len() {
+        if written[i] < '0' || written[i] > '9' { break }
+        std.text.push_char(mut digits, std.text.Char(written[i]))
+        if i + 1 < written.len() && cage_at[i + 1] is .None { continue }
+        if kind_of(p, size, written[first - 1], digits) is .Some(kind) { found.push((i + 1, kind.clone())) }
+    }
+    found
+}
+
+/// The rule for a cage of `size` cells, if its cells can come to the number in `digits`.
+fn kind_of(p: Puzzle, size: u64, sign: u32, digits: str) -> Option<Kind> {
+    let most = p.values
+    let target = std.bigint.BigInt.parse_radix(digits, 10) ?? { return .None }
+    // Nothing but a product comes to more.
+    let goal = target.to_i64_checked() ?? std.i64.MAX
+    let n = goal.to_u64()
+    let (possible, kind): (bool, Kind) = if p.family == .KillerSudoku {
+        // From the sum of the smallest values to that of the largest.
+        (size <= most && n >= size * (size + 1) / 2 && n <= size * (2 * most + 1 - size) / 2, .SumAtMostOnce { target: goal })
+    } else {
+        match sign {
+            '+' => (n >= size && n <= size * most, .Sum { target: goal })
+            '-' => (size == 2 && n < most, .Difference { target: goal })
+            '*' => (is_product(target, size, most), .Product { target })
+            '/' | ':' => (size == 2 && n >= 1 && n <= most, .Quotient { target: goal })
+            _ => return .None
+        }
+    }
+    if possible { .Some(kind) } else { .None }
+}
+
+/// Whether `count` numbers from 1 to `most` can multiply to `target`.
+fn is_product(target: std.bigint.BigInt, count: u64, most: u64) -> bool {
+    if target.is_zero() { return false }
+    // Taking out the largest numbers first nearly always takes the fewest. If something is left, it has a prime
+    // factor above `most`.
+    let rest = target.clone()
+    let taken: u64 = 0
+    let n = most
+    while n > 1 {
+        if divided(rest, n) is .Some(less) {
+            rest = less
+            taken += 1
+        } else {
+            n -= 1
+        }
+    }
+    if rest != std.bigint.BigInt.one() { return false }
+    if taken <= count { return true }
+    // But 216 is 8 x 3 x 3 x 3 and also 6 x 6 x 6. So follow every way: what can be left of the target after one
+    // number, then after two, and so on.
+    let left: Set<std.bigint.BigInt> = Set.new()
+    let _ = left.insert(target.clone())
+    let from: u64 = 0
+    for _ in 0..count {
+        let to = left.len()
+        for i in from..to {
+            for n in 2..=most { if divided(left.items_view()[i], n) is .Some(less) { let _ = left.insert(less) } }
+        }
+        from = to
+    }
+    left.contains(std.bigint.BigInt.one())
+}

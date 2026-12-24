@@ -1,0 +1,138 @@
+/// What cages, houses and groups say together: new rules rather than eliminations.
+namespace gridsolver
+
+/// Cells that add up to a target.
+@derive(Eq, Hash)
+pub struct Cage { pub cells: Bits, pub target: i64 }
+
+/// A cage of more cells has so many combinations that it would hardly ever help.
+const MOST_IN_CAGE: u64 = 8
+/// The rule of 45 takes up to so many houses together,
+const MOST_HOUSES: u64 = 3
+/// and is worth a new rule for so many cells.
+const MOST_LEFT: u64 = 4
+
+/// Gives every cell one rule that it differs from all the cells it shares a group with.
+fn unequal_pairs(mut g: Grid) {
+    let apart = Vec.filled(g.known.len(), Bits.new())
+    for group in g.groups() { if group.len() > 1 { for c in group.items() { apart[c].union_with(group) } } }
+    for r in g.rules.items() { if r.kind is .Unequal { origin } { apart[origin].union_with(r.cells) } }
+    let narrower = [n for n in g.rules.numbers() if g.rules.at(n).kind is .Unequal { origin } && g.rules.at(n).cells != apart[origin]]
+    for n in narrower { g.retire_rule(n) }
+    for origin in 0..apart.len() {
+        if !apart[origin].is_empty() { g.add_rule(Rule { kind: .Unequal { origin }, cells: apart[origin].clone() }) }
+    }
+}
+
+/// What the cells of a full house add up to: 45 on a 9 x 9 board.
+fn Puzzle.house_sum(p: Puzzle) -> i64 { (p.values * (p.values + 1) / 2).to_i64() }
+
+/// Two cages within one group are a cage together: in a row, a 3 and a 7 beside each other make a 10. And
+/// what a cage leaves of a full house is a cage: beside that 10 the other cells of the row add up to 35.
+fn cage_sums(p: Puzzle, mut g: Grid) {
+    let cages: Vec<Cage> = []
+    for r in g.rules.items() { if r.kind is .SumAtMostOnce { target } { cages.push(Cage { cells: r.cells.clone(), target }) } }
+    if cages.is_empty() { return }
+    let groups = [r.cells.clone() for r in g.rules.items() if r.kind is .AtMostOnce]
+    for group in groups {
+        let within = cages.filter { cage => cage.cells.is_subset(group) }
+        for i in 0..within.len() {
+            for j in i + 1..within.len() {
+                if !within[i].cells.is_disjoint(within[j].cells) { continue }
+                let both = within[i].cells.union(within[j].cells)
+                if both.len() > MOST_IN_CAGE || both == group { continue }
+                g.add_rule(Rule { kind: .SumAtMostOnce { target: within[i].target + within[j].target }, cells: move both })
+            }
+        }
+    }
+    for group in groups {
+        if group.len() != p.values { continue }
+        for cage in cages {
+            if !cage.cells.is_subset(group) { continue }
+            let rest = group.difference(cage.cells)
+            if rest.is_empty() || rest.len() > MOST_IN_CAGE { continue }
+            g.add_rule(Rule { kind: .SumAtMostOnce { target: p.house_sum() - cage.target }, cells: move rest })
+        }
+    }
+}
+
+/// The rule of 45. On a 9 x 9 board every house adds up to 45. Without the cages that lie within it, that
+/// gives the sum of the cells they leave, its innies. If more cages take up these cells and reach over the
+/// edge of the house, it gives the sum of their cells beyond the edge too, its outies. Two or three houses
+/// without a common cell are treated like one.
+fn house_sums(p: Puzzle, mut g: Grid) fails { Contradiction } {
+    let found: Set<Cage> = Set.new()
+    for r in g.rules.items() {
+        match r.kind {
+            .Sum { target } | .SumAtMostOnce { target } => { let _ = found.insert(Cage { cells: r.cells.clone(), target }) },
+            _ => {},
+        }
+    }
+    // Which sums follow depends on the cages alone.
+    if found.is_empty() || found == g.cages_seen { return }
+    // Small cages first, so that those of the puzzle come before those put together from them.
+    let cages = found.items()
+    cages.sort_by_key { cage => (cage.cells.len(), cage.cells.items()) }
+    g.cages_seen = move found
+    let loose = g.open_in(Bits.range(0, g.known.len()))
+    for cage in cages { loose.difference_with(cage.cells) }
+    let houses = g.houses(p)
+    houses.retain { h => g.rules.knows(Rule { kind: .AtLeastOnce, cells: h.clone() }) }
+    houses.sort_by_key { h => h.items() }
+
+    // Each area with the number of the first house that may still join it.
+    let areas: Vec<(Bits, u64)> = [(Bits.new(), 0)]
+    for count in 1..=MOST_HOUSES {
+        let larger: Vec<(Bits, u64)> = []
+        for (area, next) in areas {
+            for i in next..houses.len() {
+                if !area.is_disjoint(houses[i]) { continue }
+                let joined = area.union(houses[i])
+                // Cells in no cage are left over in any case.
+                if joined.intersection(loose).len() <= MOST_LEFT { larger.push((move joined, i + 1)) }
+            }
+        }
+        for (area, _) in larger { innies_and_outies(area, count.to_i64() * p.house_sum(), cages, houses, mut g)? }
+        areas = move larger
+    }
+}
+
+/// The rule of 45 for one area, whose cells add up to `total`.
+fn innies_and_outies(area: Bits, total: i64, cages: Vec<Cage>, houses: Vec<Bits>, mut g: Grid) fails { Contradiction } {
+    let covered = Bits.new()
+    let rest = total
+    for cage in cages {
+        if cage.cells.is_subset(area) && cage.cells.is_disjoint(covered) {
+            covered.union_with(cage.cells)
+            rest -= cage.target
+        }
+    }
+    let uncovered = area.difference(covered)
+    let innies = g.open_in(uncovered)
+    rest -= g.sum_in(uncovered)
+    add_sum(innies, rest, area, houses, mut g)?
+    if innies.is_empty() { return }
+
+    let over = Bits.new()
+    let more = -rest
+    for c in innies.items() {
+        if over.contains(c) { continue }
+        let next = cages.find { cage => cage.cells.contains(c) && cage.cells.is_disjoint(covered) && cage.cells.is_disjoint(over) }
+        let .Some(cage) = next else { return }
+        over.union_with(cage.cells)
+        more += cage.target
+    }
+    add_sum(g.open_in(over.difference(area)), more - g.sum_in(over), area, houses, mut g)?
+}
+
+/// Adds the rule that `cells` add up to `sum`, if they are few. A sum of no cells must be 0, or there is a
+/// contradiction in `area`.
+fn add_sum(cells: Bits, sum: i64, area: Bits, houses: Vec<Bits>, mut g: Grid) fails { Contradiction } {
+    if cells.is_empty() && sum != 0 {
+        g.empty(area.first())
+        fail Contradiction {}
+    }
+    if cells.is_empty() || cells.len() > MOST_LEFT { return }
+    let differ = houses.any { h => cells.is_subset(h) }
+    g.add_rule(Rule { kind: if differ { .SumAtMostOnce { target: sum } } else { .Sum { target: sum } }, cells: cells.clone() })
+}

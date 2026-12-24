@@ -1,0 +1,281 @@
+/// Sets of small numbers: cells, counted from 0, or values, counted from 1.
+namespace gridsolver
+
+/// Numbers below 128 sit in the set itself, so the sets of a 9 x 9 board need no memory of their own. As most sets are
+/// that small, the work on the words beyond stands apart from the functions that use it.
+@derive(Eq, Hash)
+pub struct Bits {
+    low: u64
+    high: u64
+    more: Vec<u64>  // the words from 128 on; the last one is never 0, so equal sets look equal
+}
+
+pub fn Bits.new() -> Bits { Bits { low: 0, high: 0, more: [] } }
+
+pub fn Bits.of(items: [u64]) -> Bits {
+    let s = Bits.new()
+    for i in items { s.insert(i) }
+    s
+}
+
+/// The numbers below `limit` that `choose` takes.
+pub fn Bits.pick(limit: u64, choose: |u64| -> bool) -> Bits {
+    let s = Bits.new()
+    for i in 0..limit { if choose(i) { s.insert(i) } }
+    s
+}
+
+/// The numbers from `from` up to but not including `to`.
+pub fn Bits.range(from: u64, to: u64) -> Bits {
+    let s = Bits.new()
+    for i in from..to { s.insert(i) }
+    s
+}
+
+@inline(always)
+pub fn Bits.contains(s: Bits, i: u64) -> bool { (s.word(i / 64) >> (i % 64)) & 1 == 1 }
+
+@inline
+pub fn Bits.insert(mut s: Bits, i: u64) {
+    if i < 64 { s.low |= 1u64 << i; return }
+    if i < 128 { s.high |= 1u64 << (i - 64); return }
+    let w = i / 64 - 2
+    if s.more.len() <= w { s.more.append_move(Vec.filled(w + 1 - s.more.len(), 0)) }
+    s.more[w] |= 1u64 << (i % 64)
+}
+
+/// Takes `i` out and says whether it was in.
+@inline
+pub fn Bits.remove(mut s: Bits, i: u64) -> bool {
+    if !s.contains(i) { return false }
+    if i < 64 { s.low ^= 1u64 << i; return true }
+    if i < 128 { s.high ^= 1u64 << (i - 64); return true }
+    s.more[i / 64 - 2] ^= 1u64 << (i % 64)
+    trim(mut s.more)
+    true
+}
+
+@inline(always)
+pub fn Bits.is_empty(s: Bits) -> bool { s.low | s.high == 0 && s.more.len() == 0 }
+
+@inline(always)
+pub fn Bits.len(s: Bits) -> u64 { s.low.popcount() + s.high.popcount() + if s.more.len() > 0 { ones(s.more) } else { 0 } }
+
+fn ones(more: Vec<u64>) -> u64 { more.fold(0u64) { n, word => n + word.popcount() } }
+
+/// The smallest number of a set that is not empty.
+pub fn Bits.first(s: Bits) -> u64 {
+    if s.low != 0 { return s.low.trailing_zeros() }
+    if s.high != 0 { return 64 + s.high.trailing_zeros() }
+    let w: u64 = 0
+    while s.more[w] == 0 { w += 1 }
+    128 + w * 64 + s.more[w].trailing_zeros()
+}
+
+/// The largest number, or 0 for an empty set.
+pub fn Bits.last(s: Bits) -> u64 {
+    let w = s.more.len()
+    if w > 0 { return 128 + w * 64 - 1 - s.more[w - 1].leading_zeros() }
+    if s.high != 0 { return 127 - s.high.leading_zeros() }
+    if s.low != 0 { 63 - s.low.leading_zeros() } else { 0 }
+}
+
+/// The smallest number that is in `other` too.
+pub fn Bits.first_common(s: Bits, other: Bits) -> Option<u64> {
+    if s.low & other.low != 0 { return .Some((s.low & other.low).trailing_zeros()) }
+    if s.high & other.high != 0 { return .Some(64 + (s.high & other.high).trailing_zeros()) }
+    for w in 0..std.num.min(s.more.len(), other.more.len()) {
+        let both = s.more[w] & other.more[w]
+        if both != 0 { return .Some(128 + w * 64 + both.trailing_zeros()) }
+    }
+    .None
+}
+
+/// The numbers in ascending order.
+pub fn Bits.items(s: Bits) -> Vec<u64> {
+    let found: Vec<u64> = Vec.with_capacity(s.len())
+    push_word(mut found, s.low, 0)
+    push_word(mut found, s.high, 64)
+    for w in 0..s.more.len() { push_word(mut found, s.more[w], 128 + w * 64) }
+    found
+}
+
+@inline
+fn push_word(mut found: Vec<u64>, word: u64, from: u64) {
+    let rest = word
+    while rest != 0 {
+        found.push(from + rest.trailing_zeros())
+        rest &= rest - 1
+    }
+}
+
+/// The numbers in ascending order, one by one: `for c in cells.each() { }` takes no memory, unlike a loop over [[Bits.items]].
+@inline
+pub fn Bits.each(s: Bits) -> Walk { Walk { set: s, at: 0, left: s.low } }
+
+/// A walk over the numbers of a set: the word it is at, and what is left of that.
+@derive(Copy)
+pub struct Walk { set: view Bits, at: u64, left: u64 }
+
+impl std.Iter<u64> for Walk {
+    @inline
+    fn next(mut s: Self) -> Option<u64> {
+        while s.left == 0 {
+            s.at += 1
+            if s.at >= 2 + s.set.more.len() { return .None }
+            s.left = s.set.word(s.at)
+        }
+        let number = s.at * 64 + s.left.trailing_zeros()
+        s.left &= s.left - 1
+        .Some(number)
+    }
+}
+
+/// Adds everything in `other`.
+@inline(always)
+pub fn Bits.union_with(mut s: Bits, other: Bits) {
+    s.low |= other.low
+    s.high |= other.high
+    if other.more.len() > 0 { add_words(mut s.more, other.more) }
+}
+
+/// Keeps only what is in `other` too.
+@inline(always)
+pub fn Bits.intersection_with(mut s: Bits, other: Bits) {
+    s.low &= other.low
+    s.high &= other.high
+    if s.more.len() > 0 { keep_words(mut s.more, other.more) }
+}
+
+/// Takes out everything in `other`.
+@inline(always)
+pub fn Bits.difference_with(mut s: Bits, other: Bits) {
+    s.low &= ~other.low
+    s.high &= ~other.high
+    if s.more.len() > 0 { drop_words(mut s.more, other.more) }
+}
+
+@inline(always)
+pub fn Bits.union(a: Bits, b: Bits) -> Bits {
+    let s = Bits { low: a.low | b.low, high: a.high | b.high, more: [] }
+    if a.more.len() + b.more.len() > 0 {
+        s.more = a.more.clone()
+        add_words(mut s.more, b.more)
+    }
+    s
+}
+
+@inline(always)
+pub fn Bits.intersection(a: Bits, b: Bits) -> Bits {
+    let s = Bits { low: a.low & b.low, high: a.high & b.high, more: [] }
+    if a.more.len() > 0 {
+        s.more = a.more.clone()
+        keep_words(mut s.more, b.more)
+    }
+    s
+}
+
+@inline(always)
+pub fn Bits.difference(a: Bits, b: Bits) -> Bits {
+    let s = Bits { low: a.low & ~b.low, high: a.high & ~b.high, more: [] }
+    if a.more.len() > 0 {
+        s.more = a.more.clone()
+        drop_words(mut s.more, b.more)
+    }
+    s
+}
+
+/// How many numbers of `s` are not in `other`.
+@inline(always)
+pub fn Bits.count_outside(s: Bits, other: Bits) -> u64 {
+    let n = (s.low & ~other.low).popcount() + (s.high & ~other.high).popcount()
+    if s.more.len() > 0 { for w in 0..s.more.len() { n += (s.more[w] & ~word_at(other.more, w)).popcount() } }
+    n
+}
+
+/// Whether everything in `s` is in `other` too.
+@inline(always)
+pub fn Bits.is_subset(s: Bits, other: Bits) -> bool {
+    (s.low & ~other.low) | (s.high & ~other.high) == 0 && (s.more.len() == 0 || words_within(s.more, other.more))
+}
+
+@inline(always)
+pub fn Bits.is_disjoint(s: Bits, other: Bits) -> bool {
+    (s.low & other.low) | (s.high & other.high) == 0 && (s.more.len() == 0 || words_apart(s.more, other.more))
+}
+
+// The same for the words beyond.
+
+fn add_words(mut a: Vec<u64>, b: Vec<u64>) {
+    for w in 0..b.len() { if w < a.len() { a[w] |= b[w] } else { a.push(b[w]) } }
+}
+
+fn keep_words(mut a: Vec<u64>, b: Vec<u64>) {
+    a.truncate(std.num.min(a.len(), b.len()))
+    for w in 0..a.len() { a[w] &= b[w] }
+    trim(mut a)
+}
+
+fn drop_words(mut a: Vec<u64>, b: Vec<u64>) {
+    for w in 0..std.num.min(a.len(), b.len()) { a[w] &= ~b[w] }
+    trim(mut a)
+}
+
+fn words_within(a: Vec<u64>, b: Vec<u64>) -> bool {
+    for w in 0..a.len() { if a[w] & ~word_at(b, w) != 0 { return false } }
+    true
+}
+
+fn words_apart(a: Vec<u64>, b: Vec<u64>) -> bool {
+    for w in 0..std.num.min(a.len(), b.len()) { if a[w] & b[w] != 0 { return false } }
+    true
+}
+
+@inline
+fn word_at(words: Vec<u64>, w: u64) -> u64 { if w < words.len() { words[w] } else { 0 } }
+
+/// Takes the empty words off the end.
+fn trim(mut words: Vec<u64>) {
+    let used = words.len()
+    while used > 0 && words[used - 1] == 0 { used -= 1 }
+    words.truncate(used)
+}
+
+/// The numbers that are one of `steps` above or below at least one number in `s`, and those for
+/// which this is true of at least two. The steps are from 1 to 63; what they take below 0 is lost.
+pub fn Bits.spread(s: Bits, steps: Vec<u64>) -> (Bits, Bits) {
+    let (low, low_twice) = spread_word(0, s.low, s.high, steps)
+    let (high, high_twice) = spread_word(s.low, s.high, s.word(2), steps)
+    let one = Bits { low, high, more: Vec.with_capacity(s.more.len()) }
+    let two = Bits { low: low_twice, high: high_twice, more: Vec.with_capacity(s.more.len()) }
+    for i in 2..s.more.len() + 3 {
+        let (word, twice) = spread_word(s.word(i - 1), s.word(i), s.word(i + 1), steps)
+        if i < s.more.len() + 2 || word != 0 {
+            one.more.push(word)
+            two.more.push(twice)
+        }
+    }
+    trim(mut one.more)
+    trim(mut two.more)
+    (one, two)
+}
+
+/// One word of [[Bits.spread]], which depends on the word at the same place and those next to it.
+@inline
+fn spread_word(before: u64, here: u64, after: u64, steps: Vec<u64>) -> (u64, u64) {
+    let one: u64 = 0
+    let two: u64 = 0
+    if before | here | after == 0 { return (0, 0) }
+    for by in steps {
+        for moved in [here << by | before >> (64 - by), here >> by | after << (64 - by)] {
+            two |= one & moved
+            one |= moved
+        }
+    }
+    (one, two)
+}
+
+/// The numbers from `64 * i` to `64 * i + 63` as bits.
+@inline(always)
+fn Bits.word(s: Bits, i: u64) -> u64 { if i == 0 { s.low } else if i == 1 { s.high } else { word_at(s.more, i - 2) } }
+

@@ -1,0 +1,149 @@
+/// Chains of links between cells.
+///
+/// A weak link joins two cells that must differ: if one holds a value, the other does not. A strong
+/// link joins the last two places for a value: if one does not hold it, the other does. A chain
+/// takes both kinds in turn. Say row 1 has room for a 5 only in A and B, row 7 only in C and D, and
+/// B sees C: if A does not hold the 5, B does, then C does not, and so D does.
+namespace gridsolver
+
+/// `cell` holds `value`, or does not, because of the step with the number `from`.
+@derive(Copy)
+struct ChainStep { cell: u64, value: u64, holds: bool, from: u64 }
+
+/// A W-wing. Two cells both hold X or Y, and a chain shows that if one holds X the other does not.
+/// So one of them holds Y: no cell that sees both does. If the chain leads back to the cell where
+/// it began, that cell cannot hold X.
+fn w_wing(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
+    let weak = g.weak_links()
+    let strong = g.strong_steps(p)
+    let alike: Map<Bits, Vec<u64>> = Map.new()
+    for (cell, held) in g.with_candidates(2) { alike.push_entry(held.clone(), cell) }
+    for (held, cells) in alike.into_entries() {
+        for start in cells {
+            for (x, y) in [(held.first(), held.last()), (held.last(), held.first())] {
+                let steps = follow_links(start, x, true, weak, strong)
+                for i in 1..steps.len() {
+                    let end = steps[i].cell
+                    if steps[i].holds || !cells.contains(end) { continue }
+                    if end == start {
+                        g.rule_out(x, Bits.of([start]), "LoopW", p, mut r) { _before => "$x removed from ${values(held)} w/ loop ${p.list(way_back(steps, i))} " }?
+                    }
+                    g.rule_out(y, weak[start].intersection(weak[end]), "WingW", p, mut r) { _before =>
+                        "$y removed from ${values(held)} w/ wing ${p.list(way_back(steps, i))}"
+                    }?
+                }
+            }
+        }
+    }
+}
+
+/// An X-chain follows one value. If the end of the chain holds it when the start does not, one of
+/// the two holds it: no cell that sees both does. If both are the same cell, that one holds it.
+fn x_chain(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
+    let weak = g.weak_links()
+    let strong = g.strong_steps(p)
+    for start in 0..g.known.len() {
+        for x in g.candidates[start].items() {
+            if strong[x][start].is_empty() { continue }
+            let steps = follow_links(start, x, false, weak, strong)
+            for i in 1..steps.len() {
+                let end = steps[i].cell
+                if !steps[i].holds { continue }
+                if end == start {
+                    if r.on() { r.deduce("LoopX", p.at(start), "all but $x removed from ${values(g.candidates[start])} w/ loop ${p.list(way_back(steps, i))}") }
+                    g.keep(start, Bits.of([x]))?
+                }
+                g.rule_out(x, weak[start].intersection(weak[end]), "ChainX", p, mut r) { before =>
+                    "$x removed from ${values(before)} w/ chain ${p.list(way_back(steps, i))}"
+                }?
+            }
+        }
+    }
+}
+
+/// An XY-chain is an X-chain that may change to another value on its way, in a cell with two
+/// candidates: if that does not hold the one, it holds the other.
+fn xy_chain(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
+    let strong = g.strong_steps(p)
+    for (cell, held) in g.with_candidates(2) {
+        let (x, y) = (held.first(), held.last())
+        strong[x][cell].push((y, cell))
+        strong[y][cell].push((x, cell))
+        strong[y][cell].sort()
+    }
+    // Chains neither lead through cells without strong links nor take anything from them.
+    let linked = Bits.new()
+    for by_cell in strong { for c in 0..by_cell.len() { if by_cell[c].len() > 0 { linked.insert(c) } } }
+    let weak = g.weak_links()
+    for others in mut weak { others.intersection_with(linked) }
+    for x in 1..=p.values {
+        for start in linked.items() {
+            if strong[x][start].is_empty() { continue }
+            let steps = follow_links(start, x, false, weak, strong)
+            for i in 1..steps.len() {
+                let end = steps[i].cell
+                // What a link straight from the start says is left to the rules.
+                if !steps[i].holds || steps[i].value != x || steps[steps[i].from].cell == start { continue }
+                if end == start {
+                    if r.on() { r.deduce("LoopXY", p.at(start), "all but $x removed from ${values(g.candidates[start])} w/ loop ${p.at(start)}") }
+                    g.keep(start, Bits.of([x]))?
+                }
+                g.rule_out(x, weak[start].intersection(weak[end]), "ChainXY", p, mut r) { before =>
+                    "$x removed from ${values(before)} w/ chain ${p.at(start)}..${p.at(end)}"
+                }?
+            }
+        }
+    }
+}
+
+/// For every value and cell, what holds by strong links if the cell does not hold the value: values
+/// with their cells, in ascending order.
+fn Grid.strong_steps(g: Grid, p: Puzzle) -> Vec<Vec<Vec<(u64, u64)>>> {
+    let next: Vec<Vec<Vec<(u64, u64)>>> = Vec.filled(p.values + 1, Vec.filled(g.known.len(), []))
+    for one in g.guarantees.items() {
+        if one.cells.len() == 2 {
+            let (v, a, b) = (one.value, one.cells.first(), one.cells.last())
+            next[v][a].push((v, b))
+            next[v][b].push((v, a))
+        }
+    }
+    for by_cell in mut next { for steps in mut by_cell { steps.sort() } }
+    next
+}
+
+/// All that follows if `start` holds `value`, or if it does not: step by step, nearest first.
+fn follow_links(start: u64, value: u64, holds: bool, weak: Vec<Bits>, strong: Vec<Vec<Vec<(u64, u64)>>>) -> Vec<ChainStep> {
+    // For every value, the cells found to hold it and those found not to.
+    let with = Vec.filled(strong.len(), Bits.new())
+    let without = Vec.filled(strong.len(), Bits.new())
+    if holds { with[value].insert(start) } else { without[value].insert(start) }
+    let steps: Vec<ChainStep> = [ChainStep { cell: start, value, holds, from: 0 }]
+    let i: u64 = 0
+    while i < steps.len() {
+        let here = steps[i]
+        if here.holds {
+            let next = weak[here.cell].difference(without[here.value])
+            without[here.value].union_with(next)
+            for c in next.items() { steps.push(ChainStep { cell: c, value: here.value, holds: false, from: i }) }
+        } else {
+            for (v, c) in strong[here.value][here.cell] {
+                if with[v].contains(c) { continue }
+                with[v].insert(c)
+                steps.push(ChainStep { cell: c, value: v, holds: true, from: i })
+            }
+        }
+        i += 1
+    }
+    steps
+}
+
+/// The cells of a chain, from that of step number `last` back to the start.
+fn way_back(steps: Vec<ChainStep>, last: u64) -> Vec<u64> {
+    let cells: Vec<u64> = [steps[last].cell]
+    let i = last
+    while i > 0 {
+        i = steps[i].from
+        cells.push(steps[i].cell)
+    }
+    cells
+}

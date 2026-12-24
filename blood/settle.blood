@@ -1,0 +1,137 @@
+/// Goes as far as rules and techniques lead, without trying out.
+namespace gridsolver
+
+/// What a solve carries along: how far it reports, what it counts.
+pub struct Run {
+    pub report: Report
+    pub stats: Stats
+    /// Within a branch of a forcing chain, which starts no further ones.
+    pub nested: bool
+    /// The report mentions techniques that take longer than so many nanoseconds.
+    pub patience: u64
+    /// Try only the techniques with these labels, all of them if there are none.
+    pub only: Vec<str>
+}
+
+pub fn Run.new(move report: Report) -> Run { Run { report: move report, stats: Stats.new(), nested: false, patience: 500_000_000, only: [] } }
+
+/// Applies rules and techniques until none finds anything. `steps` says where in the search this is.
+/// The guarantees that came before number `checked` need no search for hidden tuples among themselves.
+pub fn settle(p: Puzzle, mut g: Grid, steps: [u64], checked: u64, mut run: Run) -> Status {
+    run.report.say(EVERYTHING, "Solving rule-based")
+    run.report.show(EVERYTHING, p, g)
+    let seen = checked
+    let count: u64 = 0
+    let valid = true
+    while valid && !g.has_empty_cell() {
+        let before = g.changes
+        let hit: Option<str> = .None
+        valid = try { pass(p, mut g)?; true } catch { Contradiction { .. } => false }
+        if !valid { break }
+        if g.changes != before {
+            hit = .Some("basic")
+        } else if g.is_solved() {
+            break
+        } else {
+            valid = try { hit = one_technique(p, mut g, mut seen, mut run)?; true } catch { Contradiction { .. } => false }
+        }
+        let .Some(what) = hit else { break }
+        run.report.step(EVERYTHING, steps, "$count ($what)")
+        run.report.show(EVERYTHING, p, g)
+        count += 1
+    }
+    let status: Status = if valid { g.status() } else { .Invalid }
+    let name = match status { .Open => "NONE", .Solved => "SOLVED", .Invalid => "INVALID" }
+    run.report.say(EVERYTHING, "Done after $count steps: \tSolveStatus.$name")
+    run.report.show(EVERYTHING, p, g)
+    status
+}
+
+/// What the techniques share within a round. They all see the same state, for the first change ends the round.
+struct Round {
+    topology: Topology
+    /// What trials have come to.
+    ends: Ends
+    /// Naked tuples of fewer sets of candidates than this have been looked for in vain.
+    sets: u64
+    /// What several techniques need, once the first of them has asked for it: the almost locked sets, and for every
+    /// value the places that may be fixed if one looks at this value alone.
+    locked: Vec<AlmostLocked>
+    fixed: Vec<Bits>
+}
+
+fn Round.new(p: Puzzle, g: Grid) -> Round {
+    Round { topology: if p.profile == .Full { Topology.new(p, g) } else { Topology.none() }, ends: Ends.new(), sets: 1, locked: [], fixed: [] }
+}
+
+fn Round.find_locked(mut round: Round, g: Grid) { if round.locked.is_empty() { round.locked = almost_locked_sets(round.topology, g) } }
+
+fn Round.find_fixed(mut round: Round, p: Puzzle, g: Grid) { if round.fixed.is_empty() { round.fixed = fixed_places(p, g, round.topology) } }
+
+/// Tries the techniques in turn until one changes something, and returns its name.
+fn one_technique(p: Puzzle, mut g: Grid, mut checked: u64, mut run: Run) -> Option<str> fails { Contradiction } {
+    let (changes, before) = (g.changes, g.snapshot())
+    let round = Round.new(p, g)
+    for t in p.profile.techniques(run.nested) {
+        if run.only.len() > 0 && !run.only.contains(t.label()) { continue }
+        let started = std.perf.now_ns()
+        let failed = try { t.apply(p, mut g, mut round, mut checked, mut run)?; false } catch { Contradiction { .. } => true }
+        let took = std.perf.now_ns() - started
+        let changed = g.changes != changes
+        run.stats.count(t.label(), before, if failed { .None } else if changed { .Some(g.snapshot()) } else { .Some(before) }, took)
+        if took > run.patience { run.report.took("${t.label()} took ${took.to_f64() / 1e9}s.") }
+        if failed { fail Contradiction {} }
+        if changed {
+            settle_singles(mut g)?
+            return .Some(t.label())
+        }
+    }
+    .None
+}
+
+/// Whether the technique argues with one value alone.
+fn Technique.sees_one_value(t: Technique) -> bool { t is .LockedCandidate | .Skyscraper | .EmptyRectangle | .XChain | .Fish { .. } | .FinnedFish { .. } }
+
+fn Technique.apply(t: Technique, p: Puzzle, mut g: Grid, mut round: Round, mut checked: u64, mut run: Run) fails { Contradiction } {
+    if t.sees_one_value() {
+        round.find_fixed(p, g)
+        if round.fixed.all({ places => places.is_empty() }) { return }
+    }
+    match t {
+        .LockedCandidate => locked_candidate(p, mut g, round.topology, mut run.report)?,
+        .Skyscraper => skyscraper(p, mut g, round.topology, mut run.report)?,
+        .EmptyRectangle => empty_rectangle(p, mut g, round.topology, mut run.report)?,
+        .InequalityBounds => inequality_bounds(p, mut g, mut run.report)?,
+        .UnequalPairs => unequal_pairs(mut g),
+        .CageSums => cage_sums(p, mut g),
+        .HouseSums => house_sums(p, mut g)?,
+        .XyWing => xy_wing(p, mut g, mut run.report)?,
+        .XyzWing => xyz_wing(p, mut g, mut run.report)?,
+        .WWing => w_wing(p, mut g, mut run.report)?,
+        .XChain => x_chain(p, mut g, mut run.report)?,
+        .XyChain => xy_chain(p, mut g, mut run.report)?,
+        .AlsXz => {
+            round.find_locked(g)
+            als_xz(p, mut g, round.locked, mut run.report)?
+        },
+        .AlsXyWing => {
+            round.find_locked(g)
+            als_xy_wing(p, mut g, round.locked, mut run.report)?
+        },
+        .SueDeCoq => sue_de_coq(p, mut g, mut run.report)?,
+        .NakedTuples { most } => {
+            naked_tuples(p, mut g, round.sets, most, mut run.report)?
+            round.sets = most
+        },
+        .HiddenTuples { most } => {
+            hidden_tuples(p, mut g, most, checked, mut run.report)?
+            if most == 7 { checked = g.checked() }
+        },
+        .Fish { most } => fish(p, mut g, round.fixed, most, mut run.report)?,
+        .FinnedFish { most } => finned_fish(p, mut g, round.fixed, most, mut run.report)?,
+        .InferenceChain => inference_chain(p, mut g, round.topology, mut run.report)?,
+        .ForcingChain => forcing_chain(p, mut g, mut round.ends, mut run)?,
+        .Nishio => nishio(p, mut g, mut round.ends, mut run)?,
+        .ForcingNet => forcing_net(p, mut g, mut round.ends, mut run)?,
+    }
+}

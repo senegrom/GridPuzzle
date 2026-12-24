@@ -1,0 +1,90 @@
+/// The command line: what it answers with, and the exit status.
+namespace gridsolver.main_tests
+
+/// Runs the program with these arguments. Returns the exit status, then what it wrote as output and as errors.
+fn run(args: Vec<str>) -> (u8, str, str) needs { std.sys.Env, std.sys.Env.TestControl, std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl, std.tasks.Tasks } {
+    std.sys.Env.Test.clear_args()
+    for arg in args { std.sys.Env.Test.push_arg(arg) }
+    let (out, errors) = (std.sys.Stdio.Capture.stdout_text() ?? "", std.sys.Stdio.Capture.stderr_text() ?? "")
+    let status = gridsolver.main.start(true)
+    let (out_after, errors_after) = (std.sys.Stdio.Capture.stdout_text() ?? "", std.sys.Stdio.Capture.stderr_text() ?? "")
+    (status, out_after[out.len()..].clone(), errors_after[errors.len()..].clone())
+}
+
+test "the exit status says how it went" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.tasks.PoolTasks } {
+        std.sys.write_text("loop.txt", "a comment\n(solve 1 1 4)\n")?
+        let cases: Vec<(str, u8, str)> = [
+            ("--str LatinSquare::1...", 0, "Solution 0"),
+            ("--str LatinSquare::11..", 1, "No solution found."),
+            // No solution was asked for, so none is missing.
+            ("--str LatinSquare::11.. --max-solutions 0", 0, "Took"),
+            ("--str 1... --class latinsquare", 0, "Solution 0"),
+            // Of an option that is given twice the last one counts.
+            ("--str LatinSquare::11.. --max-solutions 0 --max-solutions 1", 1, "No solution found."),
+            ("--file loop.txt", 0, "+---+\n| 4 |\n+---+"),
+            ("--str 1...", 2, "(pass --class to parse bare value strings)"),
+            ("--str Sudoku::....", 2, "Cannot infer equal square Sudoku boxes from grid side 2"),
+            ("--str LatinSquare::1... --file loop.txt", 2, "cannot be used with"),
+            ("--example z", 2, "there is no example z"),
+            ("--file nothing.txt", 2, "cannot read nothing.txt"),
+            ("--example s --column-wise", 2, "--column-wise does not apply to --example input"),
+            ("--file loop.txt --space-separated", 2, "--space-separated does not apply to CSP-Rules input"),
+            ("--file loop.txt --class sudoku", 2, "--class only applies to --str input"),
+            ("--str LatinSquare::1... --max-solutions -2", 2, "--max-solutions must be -1 or more"),
+        ]
+        for (line, expected, said) in cases {
+            let (status, out, errors) = run(std.text.split(line, " "))
+            assert status == expected
+            assert (if status == 2 { errors } else { out }).contains(said)
+            assert (if status == 2 { out } else { errors }).is_empty()
+        }
+        let (status, _, errors) = run([])
+        assert status == 2 && errors.contains("give one puzzle")
+    }
+}
+
+/// What is told of a small puzzle with these options, but for the time it took.
+fn told(options: str) -> str needs { std.sys.Env, std.sys.Env.TestControl, std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl, std.tasks.Tasks } {
+    let (_, out, _) = run(std.text.split("--str LatinSquare::123...... $options", " "))
+    out.split("Took")[0].clone()
+}
+
+test "how much is told" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.tasks.PoolTasks } {
+        let solutions = told("--plain")
+        assert solutions.starts_with("Solution 0\nLatinSquare(3,3)\n┏━━━┓\n┃123┃\n┃231┃\n┃312┃\n┗━━━┛\n\nSolution 1\n")
+        // Levels below 0 count down from everything: -1000 is 1, -1001 is 0, and then there is silence.
+        assert told("--plain --detail 0") == solutions && told("--plain --detail -1001") == solutions
+        assert told("--detail -1002") == ""
+        let trials = told("--plain --detail 1")
+        assert trials.contains("Step [0] - Trial [1,0] == 2 with 0 previous solutions\n") && trials.contains("Step [1] - Trial [1,0] == 3 with 1 previous solutions\n")
+        assert told("--plain --detail -1000") == trials
+        let everything = told("--plain --verbose")
+        assert everything.len() > trials.len() && told("--plain --detail -1") == everything && told("--plain --detail 1000") == everything
+        // Only colours set the rest apart.
+        assert !everything.contains("\x1b") && told("--verbose").contains("\x1b[34mSolution 0\x1b[0m")
+    }
+}
+
+test "several branches at once" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.tasks.PoolTasks } {
+        assert told("--plain --processes 2") == "Parallel: 2 top-level branches on 2 processes\n${told("--plain")}"
+        assert told("--plain --processes 1") == told("--plain")
+    }
+}
+
+test "JSON is answered in JSON" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.tasks.PoolTasks } {
+        std.sys.write_text("p.json", "{\"type\":\"latinsquare\",\"rows\":1,\"cols\":1,\"cells\":[null]}")?
+        let (status, out, _) = run(["--json", "p.json"])
+        assert status == 0 && out.starts_with("{\"status\":\"unique\",\"solutions\":[{\"cells\":[1],\"edges\":[]}],")
+    }
+}
+
+test "output that cannot be written is a failure, not a puzzle without a solution" {
+    provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Full, std.tasks.PoolTasks } {
+        for arg in ["--str", "LatinSquare::1..."] { std.sys.Env.Test.push_arg(arg) }
+        assert gridsolver.main.start(false) == 3
+    }
+}

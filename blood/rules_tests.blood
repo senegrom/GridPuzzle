@@ -1,0 +1,209 @@
+/// Every kind of rule, on states small enough to check by eye.
+namespace gridsolver.rules_tests
+
+/// One row of cells for the values 1 to 9. Each is written as the candidates it has, `.` for all of them,
+/// `=5` if it is known to hold 5.
+fn row(text: str) -> gridsolver.Puzzle {
+    let words = std.text.split(text, " ")
+    let p = open_cells(words.len(), 9)
+    for c in 0..words.len() {
+        if words[c] == "." { continue }
+        let digits = gridsolver.Bits.pick(10) { v => words[c].contains("$v") }
+        if words[c].starts_with("=") { p.start.assign(c, digits.first()) } else { p.start.restrict(c, digits) }
+    }
+    p
+}
+
+/// A row of `count` cells that may hold everything, and no rules.
+fn open_cells(count: u64, values: u64) -> gridsolver.Puzzle {
+    let board = gridsolver.Board { rows: 1, cols: count, places: [], black: gridsolver.Bits.new(), clues: [] }
+    gridsolver.blank(.Sudoku, 1, count, values, .Full, move board)
+}
+
+/// The cells of a state in the same way, `-` for one without candidates.
+fn shown(p: gridsolver.Puzzle, g: gridsolver.Grid) -> str {
+    let words: Vec<str> = []
+    for c in 0..g.known.len() {
+        let options = g.candidates[c]
+        let digits = std.text.join(["$v" for v in options.items()], "")
+        words.push(if options.is_empty() { "-" } else if g.known[c] > 0 { "=$digits" } else if options.len() == p.values { "." } else { digits })
+    }
+    std.text.join(words, " ")
+}
+
+/// Lets a rule have its turn. Returns nothing if that shows a contradiction. New guarantees go into `found`.
+fn turn(rule: gridsolver.Rule, p: gridsolver.Puzzle, mut g: gridsolver.Grid, mut found: Vec<gridsolver.Guarantee>) -> Option<gridsolver.Effect> {
+    try { .Some(rule.apply(p, mut g, mut found)?) } catch { gridsolver.Contradiction { .. } => .None }
+}
+
+/// What a rule makes of a state, and what becomes of the rule.
+fn outcome(p: gridsolver.Puzzle, rule: gridsolver.Rule) -> str {
+    let g = p.start.clone()
+    let found: Vec<gridsolver.Guarantee> = []
+    let end = match turn(rule, p, mut g, mut found) {
+        .None => ", impossible",
+        .Some(.Keep) => "",
+        .Some(.Satisfied) => ", satisfied",
+        .Some(.Spent) => ", spent",
+        .Some(.Replaced { by }) => ", then ${gridsolver.readings.kind(by)} in ${gridsolver.readings.list(by.cells.items())}",
+    }
+    let promises = [", a ${one.value} in ${gridsolver.readings.list(one.cells.items())}" for one in found]
+    "${shown(p, g)}$end${std.text.join(promises, "")}"
+}
+
+/// The outcome of a rule about all cells of a row.
+fn after(kind: gridsolver.Kind, text: str) -> str { knowing(0, [0], kind, text) }
+
+/// The same if `value` is guaranteed to be in one of the cells `places`, unless it is 0.
+fn knowing(value: u64, places: Vec<u64>, kind: gridsolver.Kind, text: str) -> str {
+    let p = row(text)
+    if value > 0 { p.start.add_guarantee(gridsolver.Guarantee { value, cells: gridsolver.Bits.of(places) }) }
+    outcome(p, gridsolver.Rule { kind: kind.clone(), cells: gridsolver.Bits.range(0, p.cols) })
+}
+
+test "cells that all differ" {
+    assert after(.AtMostOnce, "=3 . 34") == "=3 12456789 4"
+    assert after(.AtMostOnce, "=3 =1 =2") == "=3 =1 =2, satisfied"
+    assert after(.AtMostOnce, "=3 =3 .") == "=3 - ., impossible"
+    assert after(.AtMostOnce, "=3 . 3") == "=3 12456789 -, impossible"
+    // A single candidate says nothing before the cell is known to hold it.
+    assert after(.AtMostOnce, "3 .") == "3 ."
+    // The 5 is in one of the first two cells, so it is not in the third.
+    assert knowing(5, [0, 1], .AtMostOnce, ". . .") == ". . 12346789"
+    assert after(.AtLeastOnce, ". .").starts_with(". ., spent, a 1 in 0,1, a 2 in 0,1, a 3 in 0,1")
+}
+
+test "one cell that differs from others" {
+    assert after(.Unequal { origin: 0 }, "=4 . .") == "=4 12356789 12356789"
+    assert after(.Unequal { origin: 0 }, ". =4 =4") == "12356789 =4 =4"
+    assert after(.Unequal { origin: 0 }, "=5 =4 =4") == "=5 =4 =4, satisfied"
+    assert after(.Unequal { origin: 0 }, "45 =4 =5") == "- =4 =5, impossible"
+    assert knowing(7, [1, 2], .Unequal { origin: 0 }, ". . .") == "12345689 . ."
+    // At least 2 apart: next to a 3 or 4 there is neither, next to a 3 or 5 there is no 4.
+    assert after(.ApartByTwo { origin: 0 }, "=4 . .") == "=4 126789 126789"
+    assert after(.ApartByTwo { origin: 1 }, ". 34") == "1256789 34"
+    assert after(.ApartByTwo { origin: 0 }, "35 .") == "35 12356789"
+    assert after(.ApartByTwo { origin: 0 }, "4 .") == "4 ."
+    assert after(.ApartByTwo { origin: 0 }, "=4 =6 =1") == "=4 =6 =1, satisfied"
+    assert knowing(7, [1, 2], .ApartByTwo { origin: 0 }, ". . .") == "123459 . ."
+    assert knowing(7, [0, 1], .ApartByTwo { origin: 0 }, ". .") == "1234579 ."
+}
+
+test "one cell below another" {
+    assert after(.Less { smaller: 0, larger: 1 }, ". .") == "12345678 23456789"
+    assert after(.Less { smaller: 1, larger: 0 }, "1236 567") == "6 5"
+    assert after(.Less { smaller: 0, larger: 1 }, "=3 =5") == "=3 =5, satisfied"
+    assert after(.Less { smaller: 0, larger: 1 }, "56 125") == "- -, impossible"
+}
+
+test "sums, whose values may repeat" {
+    assert after(.Sum { target: 3 }, ". .") == "12 12"
+    assert after(.Sum { target: 17 }, ". .") == "89 89"
+    assert after(.Sum { target: 9 }, "=5 . . .") == "=5 12 12 12, then Sum 4 in 1,2,3"
+    assert after(.Sum { target: 9 }, "=5 .") == "=5 4, satisfied"
+    assert after(.Sum { target: 9 }, "=5 =4") == "=5 =4, satisfied"
+    assert after(.Sum { target: 9 }, "=5 123") == "=5 -, impossible"
+    assert after(.Sum { target: 9 }, "=5 =5") == "- -, impossible"
+}
+
+test "sums of different values" {
+    assert after(.SumAtMostOnce { target: 4 }, ". .") == "13 13, a 1 in 0,1, a 3 in 0,1"
+    assert after(.SumAtMostOnce { target: 24 }, ". . .") == "789 789 789, a 7 in 0,1,2, a 8 in 0,1,2, a 9 in 0,1,2"
+    assert after(.SumAtMostOnce { target: 6 }, "=1 . .") == "=1 23 23, then SumAtMostOnce 5 in 1,2, a 2 in 1,2, a 3 in 1,2"
+    // 6 is 1 + 2 + 3, and the first two cells use up 1 and 2.
+    assert after(.SumAtMostOnce { target: 6 }, "12 12 .") == "12 12 3, a 1 in 0,1, a 2 in 0,1, a 3 in 2"
+    // Of 1 2 7, 1 3 6, 1 4 5 and 2 3 5 only one has the 7.
+    assert knowing(7, [0, 1], .SumAtMostOnce { target: 10 }, ". . .") == "127 127 12"
+    // The first cell has the 2 already, so that the others need not.
+    assert knowing(2, [0, 1], .SumAtMostOnce { target: 10 }, "=2 . .") == "=2 1357 1357, then SumAtMostOnce 8 in 1,2"
+    assert after(.SumAtMostOnce { target: 9 }, "=5 .") == "=5 4, satisfied"
+    assert after(.SumAtMostOnce { target: 10 }, "=5 .") == "=5 -, impossible"
+    assert after(.SumAtMostOnce { target: 18 }, ". .") == "- -, impossible"
+}
+
+test "differences, products and quotients" {
+    assert after(.Difference { target: 8 }, ". .") == "19 19"
+    assert after(.Difference { target: 2 }, "=3 .") == "=3 15"
+    assert after(.Difference { target: 5 }, ". =3") == "8 =3, satisfied"
+    assert after(.Difference { target: 5 }, "=3 =4") == "- -, impossible"
+    assert after(.Difference { target: 5 }, "12 34") == "- -, impossible"
+    assert after(.Quotient { target: 4 }, ". .") == "1248 1248"
+    assert after(.Quotient { target: 2 }, "=2 .") == "=2 14"
+    assert after(.Quotient { target: 2 }, "=6 .") == "=6 3, satisfied"
+    assert after(.Quotient { target: 2 }, ". 57") == "- 57, impossible"
+    assert after(.Product { target: std.bigint.BigInt.from_u64(35) }, ". .") == "157 157"
+    assert after(.Product { target: std.bigint.BigInt.from_u64(18) }, "=2 . .") == "=2 139 139, then Product 9 in 1,2"
+    assert after(.Product { target: std.bigint.BigInt.from_u64(35) }, "=5 .") == "=5 7, satisfied"
+    assert after(.Product { target: std.bigint.BigInt.from_u64(35) }, "=5 =7") == "=5 =7, satisfied"
+    assert after(.Product { target: std.bigint.BigInt.from_u64(35) }, "=2 . .") == "- - -, impossible"
+}
+
+test "streets" {
+    assert after(.Street, "=5 . .") == "=5 3467 3467"
+    // The numbers are 1 2 3 or 7 8 9.
+    assert after(.Street, "19 . .") == "19 2378 2378"
+    assert after(.Street, "=1 =3 =2") == "=1 =3 =2, satisfied"
+    assert after(.Street, "=1 =2 =4") == "=1 =2 =4, impossible"
+    assert after(.Street, "=1 =9 .") == "=1 =9 ., impossible"
+}
+
+test "how often a value occurs" {
+    let once: gridsolver.Kind = .Count { value: 2, allowed: gridsolver.Bits.of([1]) }
+    assert after(once, "12 12 12") == "12 12 12"
+    assert after(once, "=2 12 12") == "=2 1 1, satisfied"
+    assert after(once, "=1 12 =1") == "=1 2 =1, satisfied"
+    assert after(once, "=2 12 =2") == "=2 12 =2, impossible"
+    let never_or_twice: gridsolver.Kind = .Count { value: 2, allowed: gridsolver.Bits.of([0, 2]) }
+    assert after(never_or_twice, "=2 12 12") == "=2 12 12"
+    assert after(never_or_twice, "=2 12 =1") == "=2 2 =1, satisfied"
+    assert after(never_or_twice, "12 =1 =1") == "1 =1 =1, satisfied"
+    assert after(.Unsatisfiable { reason: "test" }, ". .") == "- -, impossible"
+}
+
+/// What the path rule makes of a board with these numbers, 0 for an open cell, once no other cell can hold them.
+fn path(family: gridsolver.Family, rows: u64, cols: u64, given: Vec<u64>) -> str {
+    let p = gridsolver.path_puzzle(family, rows, cols, gridsolver.Bits.new(), given)
+    let known = gridsolver.Bits.of(given)
+    for c in 0..given.len() { if given[c] == 0 { p.start.restrict(c, gridsolver.Bits.range(1, p.values + 1).difference(known)) } }
+    outcome(p, gridsolver.Rule { kind: .Path, cells: gridsolver.Bits.range(0, p.cols) })
+}
+
+test "a path" {
+    // In a row the path starts and ends at the ends, and with one end known all follows at once.
+    assert path(.Numbrix, 1, 5, [0, 0, 0, 0, 0]) == "15 234 234 234 15"
+    assert path(.Numbrix, 1, 5, [5, 0, 0, 0, 0]) == "=5 4 3 2 1"
+    assert path(.Hidato, 1, 4, [1, 0, 0, 0]) == "=1 2 3 4"
+    // From the 1 in the corner of a 3 x 3 Numbrix the even numbers are on the four edges, and what is four steps
+    // away holds at least 5.
+    assert path(.Numbrix, 3, 3, [1, 0, 0, 0, 0, 0, 0, 0, 0]) == "=1 2468 3579 2468 3579 468 3579 468 579"
+    assert path(.Numbrix, 2, 2, [1, 2, 4, 3]) == "=1 =2 =4 =3, satisfied"
+    // The 1 and the 2 are two steps apart. The 1 and the 4 are two steps apart as well, but one never gets
+    // from a cell to the next but one in three steps.
+    assert path(.Numbrix, 2, 2, [1, 0, 0, 2]) == "=1 34 34 =2, impossible"
+    assert path(.Numbrix, 2, 3, [1, 0, 4, 0, 0, 0]) == "=1 2356 =4 2356 2356 2356, impossible"
+    // With 1 and 4 in the left column of three, 2, 3 and 5 must all be in the two cells of the middle one.
+    assert path(.Hidato, 2, 3, [1, 0, 0, 4, 0, 0]) == "=1 2356 6 =4 2356 6, impossible"
+}
+
+/// What the loop rule makes of a Slitherlink without clues: 2 for edges that are drawn, 1 for those that are not.
+fn edges(rows: u64, cols: u64, given: Vec<u64>) -> str {
+    let p = gridsolver.slitherlink(rows, cols, Vec.filled(rows * cols, .None))
+    for e in 0..given.len() { if given[e] > 0 { p.start.assign(e, given[e]) } }
+    outcome(p, gridsolver.Rule { kind: .Loop, cells: gridsolver.Bits.range(0, p.cols) })
+}
+
+test "a loop" {
+    // Two squares side by side: edges 0 and 1 are above, 2 and 3 below, 4 to 6 stand beside and between them.
+    // Without edge 0 there is no loop around the left square.
+    assert edges(1, 2, [1, 0, 0, 0, 0, 0, 0]) == "=1 . 1 . 1 . ."
+    assert edges(1, 2, [2, 0, 2, 0, 2, 2, 0]) == "=2 1 =2 1 =2 =2 1, satisfied"
+    // In a row of three squares edges 0 to 2 are above, 3 to 5 below. Without edges 1 and 4 the loop has to go
+    // around the left square if edge 0 is part of it. It cannot go around the left and the right one.
+    assert edges(1, 3, [2, 1, 0, 0, 1, 0, 0, 0, 0, 0]) == "=2 =1 1 . =1 1 . . 1 1"
+    assert edges(1, 3, [2, 0, 2, 2, 0, 2, 2, 2, 2, 2]) == "=2 . =2 =2 . =2 =2 =2 =2 =2, impossible"
+    assert edges(1, 2, [1, 1, 0, 0, 0, 0, 0]) == "=1 =1 . . . . ., impossible"
+    // Edge 5 would close the loop around the left square, but edge 6 is drawn too.
+    assert edges(1, 2, [2, 0, 2, 0, 2, 0, 2]) == "=2 . =2 . =2 1 =2"
+    // Of three drawn edges none can meet in one corner.
+    assert edges(1, 2, [2, 2, 0, 0, 0, 2, 0]) == "=2 =2 . . . =2 ., impossible"
+}

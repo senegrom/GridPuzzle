@@ -1,0 +1,299 @@
+/// Reads the solve forms of CSP-Rules files, like `(solve Numbrix topological 2 4 1 . 4 .)`.
+///
+/// A `;` starts a comment, and so does a `#` at the start of a line. Neither these nor parentheses count
+/// within quotes.
+namespace gridsolver
+
+/// Whether a scan of a text is within quotes.
+@derive(Copy)
+struct Quotes { open: bool = false, escaped: bool = false }
+
+/// Moves on by `c` and says whether it belongs to a quoted string, whose quotes are part of it.
+fn Quotes.cover(mut q: Quotes, c: u32) -> bool {
+    if !q.open {
+        q.open = c == '"'
+        return q.open
+    }
+    if q.escaped { q.escaped = false } else if c == '\\' { q.escaped = true } else { q.open = c != '"' }
+    true
+}
+
+/// Whether the text is a CSP-Rules form, which fixes its own layout.
+///
+/// Its first line that says anything starts with a form, or there is one further on. Then there must be no `::`,
+/// as files with a `Class::` may go on to tell how they were solved.
+pub fn is_csp_rules(text: str) -> bool {
+    let bare = without_comments(text)
+    for line in lines(bare) {
+        let start = unmarked(line)
+        if start.is_empty() { continue }
+        if starts_form(start, 0) { return true }
+        break
+    }
+    !bare.contains("::") && find_form(bare) is .Some(_)
+}
+
+fn without_comments(text: str) -> str {
+    let bare = ""
+    let quotes = Quotes {}
+    let comment = false
+    let blank = true  // the line so far
+    for c: u32 in text.chars() {
+        if comment {
+            if c != '\n' && c != '\r' { continue }
+            comment = false
+        }
+        if quotes.cover(c) {
+            blank = false
+        } else if c == ';' || (c == '#' && blank) {
+            comment = true
+            continue
+        } else if c == '\n' || c == '\r' {
+            blank = true
+        } else if !is_blank(c) && c != 0xfeff {
+            blank = false
+        }
+        std.text.push_char(mut bare, std.text.Char(c))
+    }
+    bare
+}
+
+/// Whether a form starts at byte `at`: a parenthesis and the word "solve".
+fn starts_form(text: str, at: u64) -> bool {
+    if text.byte(at) != '(' { return false }
+    let end = at + 1
+    while end < text.len() {
+        let c = text.decode_char(end)
+        if c.c != '_' && !std.text.is_alphanumeric(c.c) { break }
+        end += c.len
+    }
+    std.text.eq_fold(text[at + 1..end], "solve")
+}
+
+/// The byte at which the first form starts.
+fn find_form(text: str) -> Option<u64> {
+    let quotes = Quotes {}
+    for (at, c) in text.char_indices() {
+        if !quotes.cover(c) && starts_form(text, at) { return .Some(at) }
+    }
+    .None
+}
+
+/// What the first form says, without the parentheses around it.
+fn form_words(text: str) -> Vec<str> fails { Unreadable } {
+    let bare = without_comments(text)
+    let from = find_form(bare) ?? { fail Unreadable { message: "CSP-Rules input contains no solve form" } }
+    let quotes = Quotes {}
+    let depth: u64 = 0
+    for (at, c) in bare[from..].char_indices() {
+        if quotes.cover(c) { continue }
+        if c == '(' { depth += 1 } else if c == ')' { depth -= 1 }
+        if depth == 0 { return tokens(bare[from + 1..from + at]) }
+    }
+    fail Unreadable { message: "CSP-Rules solve form is not closed" }
+}
+
+/// The words of a form: quoted strings, parentheses, slashes in ones and twos, and what is between these and white space.
+fn tokens(text: str) -> Vec<str> {
+    let found: Vec<str> = []
+    let at: u64 = 0
+    while at < text.len() {
+        let from = at
+        let c = text.decode_char(at)
+        at += c.len
+        if is_blank(c.c) { continue }
+        if c.c == '"' && end_of_string(text, at) is .Some(end) {
+            at = end
+        } else if c.c == '/' {
+            if text[at..].starts_with("/") { at += 1 }
+        } else if c.c != '(' && c.c != ')' {
+            while at < text.len() {
+                let next = text.decode_char(at)
+                if is_blank(next.c) || next.c == '(' || next.c == ')' || next.c == '/' { break }
+                at += next.len
+            }
+        }
+        found.push(text[from..at].clone())
+    }
+    found
+}
+
+/// Where the string ends that is open at byte `from`. No string goes on after a backslash at the end of a line.
+fn end_of_string(text: str, from: u64) -> Option<u64> {
+    let escaped = false
+    for at in from..text.len() {
+        let c = text.byte(at)
+        if escaped {
+            if c == '\n' { return .None }
+            escaped = false
+        } else if c == '"' {
+            return .Some(at + 1)
+        } else {
+            escaped = c == '\\'
+        }
+    }
+    .None
+}
+
+/// The puzzle of the first form in `text`.
+fn read_solve_form(text: str) -> Puzzle fails { Unreadable } {
+    let said = form_words(text)?
+    let command = said[0]
+    let rest: [str] = said[1..]
+    if command.eq_ignore_ascii_case("solve-tatham") { return read_tatham(rest)? }
+    reject_if(!command.eq_ignore_ascii_case("solve"), "Unsupported CSP-Rules command ${quoted(command)}")?
+    reject_if(rest.is_empty(), "Empty CSP-Rules solve form")?
+    if rest[0].eq_ignore_ascii_case("hidato") { return read_path(.Hidato, rest)? }
+    if rest[0].eq_ignore_ascii_case("numbrix") { return read_path(.Numbrix, rest)? }
+    if rest.any({ word => word == "//" }) { read_kakuro(rest)? } else { read_slitherlink(rest)? }
+}
+
+/// The number that `word` is. It may have any length, so that messages can repeat it.
+fn whole_number(word: str, what: str) -> std.bigint.BigInt fails { Unreadable } {
+    reject_if(!is_digits(word), "Expected $what, got ${quoted(word)}")?
+    std.bigint.BigInt.parse_radix(word, 10) ?? std.bigint.BigInt.zero()
+}
+
+/// `n`, or `most` if it is larger.
+fn at_most(n: std.bigint.BigInt, most: u64) -> u64 { std.num.min(n.to_u64_checked() ?? most, most) }
+
+/// `Hidato topological`, the side of the square board, how many places are not blocked, and the board: a number, `.` or `B`.
+fn read_path(family: Family, said: [str]) -> Puzzle fails { Unreadable } {
+    reject_if(said.len < 4, "Path solve form is missing its header")?
+    reject_if(!said[1].eq_ignore_ascii_case("topological"), "Only the CSP-Rules topological path model is supported")?
+    let side = whole_number(said[2], "path side length")?
+    let declared = whole_number(said[3], "playable-cell count")?
+    let board: [str] = said[4..]
+    let count = side.mul(side)
+    reject_if(count != std.bigint.BigInt.from_u64(board.len), "Expected $count path cells, got ${board.len}")?
+
+    let blocked = Bits.new()
+    let clues: Vec<std.bigint.BigInt> = []
+    for i in 0..board.len {
+        if board[i].eq_ignore_ascii_case("b") { blocked.insert(i) }
+        clues.push(if board[i] == "." || blocked.contains(i) { std.bigint.BigInt.zero() } else { whole_number(board[i], "path clue")? })
+    }
+    reject_if(board.len == 0, "Path board must not be empty")?
+    let cols = board.len.isqrt()
+    let seen: Map<std.bigint.BigInt, u64> = Map.new()
+    for i in 0..clues.len() {
+        if clues[i].is_zero() { continue }
+        if seen.lookup(clues[i]) is .Some(before) {
+            fail Unreadable { message: "Duplicate path clue ${clues[i]} at ${position(before, cols)} and ${position(i, cols)}" }
+        }
+        seen.insert(clues[i].clone(), i)
+    }
+    let open = board.len - blocked.len()
+    for i in 0..clues.len() {
+        reject_if(at_most(clues[i], open + 1) > open, "Path clue ${clues[i]} at ${position(i, cols)} exceeds the $open-cell path domain")?
+    }
+    reject_if(family == .Numbrix && !blocked.is_empty(), "Numbrix does not support blocked cells")?
+    reject_if(open == 0, "At least one playable path cell is required")?
+    reject_if(declared != std.bigint.BigInt.from_u64(open), "Header declares $declared playable cells, board contains $open")?
+    path_puzzle(family, cols, cols, blocked, [at_most(clue, open) for clue in clues])
+}
+
+/// The side of the square board and two sections, whose lines end in `/` and the last one in `//`: the rows, and then the
+/// columns, without the first ones, which are black. A number is the total of the white places after it, a `.` is a white
+/// place, a `B` a black one.
+fn read_kakuro(said: [str]) -> Puzzle fails { Unreadable } {
+    let size = whole_number(said[0], "Kakuro size")?
+    let sections: Vec<Vec<Vec<str>>> = []
+    let line: Vec<str> = []
+    let ended = true
+    for word in said[1..] {
+        if word != "/" && word != "//" {
+            line.push(word.clone())
+            continue
+        }
+        reject_if(size != std.bigint.BigInt.from_u64(line.len()), "Expected $size Kakuro tokens per row, got ${line.len()}")?
+        if ended { sections.push([]) }
+        sections[sections.len() - 1].push(std.mem.take(mut line))
+        ended = word == "//"
+    }
+    reject_if(!line.is_empty(), "Kakuro rows must end in / or //")?
+    reject_if(sections.len() != 2, "Kakuro input must contain horizontal and vertical sections")?
+    let n = sections[0][0].len()
+    reject_if(sections.any { section => section.len() + 1 != n }, "A size-$n Kakuro needs ${n.to_i64() - 1} rows in each section")?
+    for section in sections {
+        for line in section {
+            reject_if(!line.all { word => word == "." || word.eq_ignore_ascii_case("b") || is_digits(word) }, "Kakuro sections may contain only B, ., and integer clues")?
+        }
+    }
+
+    let white: Vec<Bits> = [Bits.new(), Bits.new()]
+    let runs: Vec<KakuroRun> = []
+    for s in 0..2 {
+        for l in 1..n {
+            let line = sections[s][l - 1]
+            let places = [if s == 0 { l * n + i } else { i * n + l } for i in 0..n]
+            for i in 0..n {
+                if line[i] == "." { white[s].insert(places[i]) }
+                if !is_digits(line[i]) { continue }
+                let target = whole_number(line[i], "")?
+                let end = i + 1
+                while end < n && line[end] == "." { end += 1 }
+                reject_if(end == i + 1, "${if s == 0 { "Horizontal" } else { "Vertical" }} Kakuro clue $target at ${position(places[i], n)} has no run")?
+                // No run comes to more than 45, so the exact number does not matter beyond that.
+                runs.push(KakuroRun { across: s == 0, target: at_most(target, 1_000_000_000_000), places: places.slice(i + 1, end) })
+            }
+        }
+    }
+    reject_if(white[0] != white[1], "Horizontal and vertical Kakuro sections disagree on white cells")?
+    let blocked = Bits.pick(n * n) { i => !white[0].contains(i) }
+    try { check_runs(runs, n * n, n, blocked)? } catch { Invalid { message } => fail Unreadable { message } }
+    kakuro(n, n, blocked, runs, Vec.filled(n * n, 0))
+}
+
+/// The numbers of rows and columns, and for every place its number or a `.`.
+fn read_slitherlink(said: [str]) -> Puzzle fails { Unreadable } {
+    reject_if(said.len < 2, "Slitherlink solve form is missing its dimensions")?
+    let rows = whole_number(said[0], "Slitherlink row count")?
+    let cols = whole_number(said[1], "Slitherlink column count")?
+    let board: [str] = said[2..]
+    let count = rows.mul(cols)
+    reject_if(count != std.bigint.BigInt.from_u64(board.len), "Expected $count Slitherlink clues, got ${board.len}")?
+    for word in board { if word != "." { let _ = whole_number(word, "Slitherlink clue")? } }
+    reject_if(board.len == 0, "Slitherlink clue grid must not be empty")?
+    let wide = at_most(cols, board.len)
+    let clues: Vec<Option<u64>> = []
+    for i in 0..board.len {
+        if board[i] == "." {
+            clues.push(.None)
+            continue
+        }
+        let clue = whole_number(board[i], "")?
+        reject_if(at_most(clue, 5) > 4, "Slitherlink clue $clue at ${position(i, wide)} is outside 0..4")?
+        clues.push(.Some(at_most(clue, 4)))
+    }
+    slitherlink(at_most(rows, board.len), wide, clues)
+}
+
+/// The numbers of rows and columns, and in quotes the clues row by row, as in Simon Tatham's Loopy: a number, or
+/// a letter for places without one: `a` for 1, `z` for 26, `A` for 27, `Z` for 52.
+fn read_tatham(said: [str]) -> Puzzle fails { Unreadable } {
+    reject_if(said.len != 3, "Tatham solve form requires rows, columns, and encoding")?
+    let rows = whole_number(said[0], "Tatham row count")?
+    let cols = whole_number(said[1], "Tatham column count")?
+    let .Ok(value) = try std.json.Value.parse(said[2]) else { fail Unreadable { message: "Malformed quoted Tatham encoding" } }
+    reject_if(rows.is_zero() || cols.is_zero(), "Tatham dimensions must be positive")?
+    let .Str(text) = value else { fail Unreadable { message: "Tatham encoding must be text" } }
+    let encoding = trimmed(text)
+    reject_if(encoding.is_empty(), "Tatham encoding must not be empty")?
+    let clues: Vec<Option<u64>> = []
+    for c: u32 in encoding.chars() {
+        if c >= '0' && c <= '4' {
+            clues.push(.Some((c - '0').to_u64()))
+            continue
+        }
+        let small = c >= 'a' && c <= 'z'
+        reject_if(!small && (c < 'A' || c > 'Z'), "Unsupported character ${quoted(std.text.from_scalar(c))} in Tatham encoding")?
+        for _ in 0..(if small { c - 'a' + 1 } else { c - 'A' + 27 }) { clues.push(.None) }
+    }
+    let count = rows.mul(cols)
+    reject_if(count != std.bigint.BigInt.from_u64(clues.len()), "Tatham encoding expands to ${clues.len()} clues, expected $count")?
+    slitherlink(at_most(rows, clues.len()), at_most(cols, clues.len()), clues)
+}
+
+/// A place as messages name it.
+fn position(place: u64, cols: u64) -> str { "(${place / cols}, ${place % cols})" }

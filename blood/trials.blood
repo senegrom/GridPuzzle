@@ -1,0 +1,222 @@
+/// Techniques that try a value out and see what follows.
+///
+/// What a trial comes to, if not to a contradiction, tells about other trials too. Say a cell holds 3 in the end. Then
+/// trying a 3 in this cell cannot lead to a contradiction either, and it leaves at least the candidates that are left
+/// here, for the rules never take away less when they start from less. So a round keeps the ends of its trials, and they
+/// spare most of the trials that come later.
+namespace gridsolver
+
+/// What a trial has come to: the values that cells hold, and the candidates.
+struct End { known: Vec<u64>, candidates: Vec<Bits> }
+
+/// The ends of the trials from one state of the grid.
+struct Ends {
+    /// The first ones, as many as [[KEPT_CELLS]] allows.
+    kept: Vec<End>
+    /// For every cell the values that it holds in some end, whether that is kept or not. Empty before the first.
+    values: Vec<Bits>
+}
+
+/// How many cells all ends that are kept may have together, some 5 MB.
+const KEPT_CELLS: u64 = 100_000
+
+fn Ends.new() -> Ends { Ends { kept: [], values: [] } }
+
+fn Ends.add(mut s: Ends, move end: End) {
+    let cells = end.known.len()
+    if s.values.is_empty() { s.values = Vec.filled(cells, Bits.new()) }
+    for c in 0..cells { if end.known[c] > 0 { s.values[c].insert(end.known[c]) } }
+    if s.kept.len() * cells < KEPT_CELLS { s.kept.push(move end) }
+}
+
+/// Whether some trial has come to an end in which `cell` holds `value`.
+fn Ends.allow(s: Ends, cell: u64, value: u64) -> bool { !s.values.is_empty() && s.values[cell].contains(value) }
+
+/// Ends a trial and returns what it has come to.
+fn Grid.end_trial(mut g: Grid, move trial: Grid) -> End {
+    let end = End { known: std.mem.take(mut trial.known), candidates: std.mem.take(mut trial.candidates) }
+    g.resume(move trial)
+    end
+}
+
+/// Takes out candidates from which the rules alone lead to a contradiction, all those of the first
+/// cell that has any.
+fn nishio(p: Puzzle, mut g: Grid, mut ends: Ends, mut run: Run) fails { Contradiction } {
+    if run.nested { return }
+    for c in 0..g.known.len() {
+        if g.known[c] > 0 || g.candidates[c].len() < 2 { continue }
+        let progress = false
+        for v in g.candidates[c].items() {
+            if ends.allow(c, v) { continue }
+            let trial = g.trial()
+            trial.assign(c, v)
+            let status = propagate(p, mut trial)
+            let end = g.end_trial(move trial)
+            if status != .Invalid {
+                ends.add(move end)
+                continue
+            }
+            if run.report.on() {
+                let why = if end.candidates.find_index({ options => options.is_empty() }) is .Some(e) { "empty candidates at ${p.at(e)}" } else { "invalid grid" }
+                run.report.deduce("Nishio", p.at(c), "$v removed ($why)")
+            }
+            let _ = g.remove(c, v)?
+            progress = true
+        }
+        if progress { return }
+    }
+}
+
+/// Tries every value of a cell, with all techniques that do not try values themselves. Values that
+/// lead to a contradiction are wrong, and what all values lead to is right.
+fn forcing_chain(p: Puzzle, mut g: Grid, mut ends: Ends, mut run: Run) fails { Contradiction } {
+    if run.nested { return }
+    for c in g.small_cells() {
+        let at = p.at(c)
+        let options = g.candidates[c].items()
+        let wrong = Bits.new()
+        let agreed = Consensus.new()
+        for v in options {
+            let trial = g.trial()
+            trial.assign(c, v)
+            run.nested = true
+            let status = settle(p, mut trial, [], 0, mut run)
+            run.nested = false
+            let end = g.end_trial(move trial)
+            if status == .Invalid { wrong.insert(v); continue }
+            agreed.observe(end)
+            ends.add(move end)
+        }
+        if agreed.branches == 0 {
+            g.empty(c)
+            fail Contradiction {}
+        }
+        if agreed.branches == 1 {
+            let left = g.candidates[c].difference(wrong)
+            run.report.deduce("ForcingChain", at, "${wrong.len()} of ${options.len()} branches contradict, forcing $at=${left.first()}")
+            g.keep(c, left)?
+            return
+        }
+        for v in wrong.each() {
+            run.report.deduce("ForcingChain", at, "$v contradicts, removed from $at")
+            let _ = g.remove(c, v)?
+        }
+        if !wrong.is_empty() || agreed.apply(p, mut g, Bits.of([c]), "ForcingChain", at, mut run.report)? { return }
+    }
+}
+
+/// How many cells a forcing net combines with each other, and how many pairs of them it tries.
+const NET_CELLS: u64 = 12
+const NET_PAIRS: u64 = 30
+
+/// Tries every pair of values of two cells. What all pairs lead to that do not contradict the rules
+/// is right, and a value that contradicts all values of the other cell is wrong.
+fn forcing_net(p: Puzzle, mut g: Grid, mut ends: Ends, mut run: Run) fails { Contradiction } {
+    if run.nested { return }
+    let cells = g.small_cells()
+    cells.truncate(NET_CELLS)
+    let tried: u64 = 0
+    for i in 0..cells.len() {
+        for j in i + 1..cells.len() {
+            tried += 1
+            if tried > NET_PAIRS || try_pair(p, mut g, cells[i], cells[j], mut ends, mut run.report)? { return }
+        }
+    }
+}
+
+/// Tries the values of two cells together and says whether that led to anything.
+fn try_pair(p: Puzzle, mut g: Grid, a: u64, b: u64, mut ends: Ends, mut r: Report) -> bool fails { Contradiction } {
+    // Mostly the ends of earlier trials show that nothing will come of it.
+    let shown = Consensus.new()
+    for end in ends.kept {
+        if end.known[a] == 0 || end.known[b] == 0 { continue }
+        shown.observe(end)
+        if shown.is_void(g) { return false }
+    }
+    let agreed = Consensus.new()
+    for v in g.candidates[a].items() {
+        for w in g.candidates[b].items() {
+            let trial = g.trial()
+            trial.assign(a, v)
+            trial.assign(b, w)
+            let status = propagate(p, mut trial)
+            let end = g.end_trial(move trial)
+            if status == .Invalid { continue }
+            agreed.observe(end)
+            shown.observe(end)
+            ends.add(move end)
+            if shown.is_void(g) { return false }
+        }
+    }
+    if agreed.branches == 0 {
+        g.empty(a)
+        fail Contradiction {}
+    }
+    let progress = agreed.apply(p, mut g, Bits.of([a, b]), "ForcingNet", "net ${p.at(a)}+${p.at(b)}", mut r)?
+    for (c, other) in [(a, b), (b, a)] {
+        for v in g.candidates[c].difference(agreed.candidates[c]).each() {
+            r.deduce("ForcingNet", p.at(c), "$v removed (contradicts with all values of ${p.at(other)})")
+            let _ = g.remove(c, v)?
+            progress = true
+        }
+    }
+    progress
+}
+
+/// The open cells with two to four candidates, those with the fewest first.
+fn Grid.small_cells(g: Grid) -> Vec<u64> {
+    let found = [c for c in 0..g.known.len() if g.known[c] == 0 && g.candidates[c].len() >= 2 && g.candidates[c].len() <= 4]
+    found.sort_by_key { c => g.candidates[c].len() }
+    found
+}
+
+/// What several branches, trials that did not end in a contradiction, have in common.
+struct Consensus {
+    branches: u64
+    /// The value each cell holds in all of them, or 0.
+    known: Vec<u64>
+    /// The candidates each cell has in any of them.
+    candidates: Vec<Bits>
+}
+
+fn Consensus.new() -> Consensus { Consensus { branches: 0, known: [], candidates: [] } }
+
+fn Consensus.observe(mut s: Consensus, end: End) {
+    s.branches += 1
+    if s.branches == 1 {
+        s.known = end.known.clone()
+        s.candidates = end.candidates.clone()
+        return
+    }
+    for c in 0..s.known.len() {
+        if s.known[c] != end.known[c] { s.known[c] = 0 }
+        s.candidates[c].union_with(end.candidates[c])
+    }
+}
+
+/// Whether nothing follows from the branches, whatever further ones there are: every candidate is left in one of them,
+/// and no cell holds the same value in all.
+fn Consensus.is_void(s: Consensus, g: Grid) -> bool {
+    for c in g.open.each() { if s.known[c] > 0 || !g.candidates[c].is_subset(s.candidates[c]) { return false } }
+    true
+}
+
+/// Applies it to all cells but the `tried` ones and says whether that changed anything.
+fn Consensus.apply(s: Consensus, p: Puzzle, mut g: Grid, tried: Bits, technique: str, source: str, mut r: Report) -> bool fails { Contradiction } {
+    let progress = false
+    for c in 0..s.known.len() {
+        if tried.contains(c) || g.known[c] > 0 || s.known[c] == 0 { continue }
+        r.deduce(technique, p.at(c), "all ${s.branches} branches force ${p.at(c)}=${s.known[c]} from $source")
+        g.keep(c, Bits.of([s.known[c]]))?
+        progress = true
+    }
+    for c in 0..s.known.len() {
+        if tried.contains(c) || g.known[c] > 0 || g.candidates[c].len() < 2 { continue }
+        for v in g.candidates[c].difference(s.candidates[c]).each() {
+            r.deduce(technique, p.at(c), "$v removed from ${p.at(c)} (all ${s.branches} branches from $source eliminate)")
+            let _ = g.remove(c, v)?
+            progress = true
+        }
+    }
+    progress
+}

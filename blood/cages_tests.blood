@@ -1,0 +1,158 @@
+/// What cages, houses and groups say together: single facts, and that all of it is true in every solution.
+namespace gridsolver.cages_tests
+
+/// A 4 x 4 Killer Sudoku with these cages: their cells, which count down the columns, and their sums.
+fn killer(cages: Vec<(Vec<u64>, i64)>) -> gridsolver.Puzzle {
+    let p = gridsolver.sudoku(.KillerSudoku, 2, 2)
+    for (cells, target) in cages { p.start.add_rule(gridsolver.Rule { kind: .SumAtMostOnce { target }, cells: gridsolver.Bits.of(cells) }) }
+    p
+}
+
+/// The rules that a step has added, in words.
+fn added(before: gridsolver.Grid, after: gridsolver.Grid) -> Vec<str> {
+    let old = before.rules.items()
+    ["${gridsolver.readings.kind(r)} in ${gridsolver.readings.list(r.cells.items())}" for r in after.rules.items() if !old.contains(r)]
+}
+
+test "each cell gets one rule about all cells it differs from" {
+    let p = gridsolver.sudoku(.Sudoku, 2, 2)
+    let g = p.start.clone()
+    // The first cell shares a column with cells 1 to 3, a row with 4, 8 and 12, and a box with 5 too. That it
+    // differs from the last cell is a rule of its own, until the new one says so too.
+    g.add_rule(gridsolver.Rule.unequal(0, gridsolver.Bits.of([15])))
+    gridsolver.unequal_pairs(mut g)
+    let news = added(p.start, g)
+    assert news.len() == 16
+    assert news[0] == "Unequal 0 in 0,1,2,3,4,5,8,12,15"
+}
+
+test "cages within a group make larger cages" {
+    // The first column holds a 3 in two cells and a 4 in another one. Together they are a 7, and beside each
+    // of them the column holds what it leaves of 10.
+    let p = killer([([0, 1], 3), ([2], 4)])
+    let g = p.start.clone()
+    gridsolver.cage_sums(p, mut g)
+    let news = added(p.start, g)
+    for sum in ["SumAtMostOnce 7 in 0,1,2", "SumAtMostOnce 7 in 2,3", "SumAtMostOnce 6 in 0,1,3"] { assert news.contains(sum) }
+    // The same goes for the box around the 3, and for the row and the box around the 4.
+    assert news.len() == 6 && news.contains("SumAtMostOnce 7 in 4,5")
+    // Cages that fill the column say nothing new together.
+    p = killer([([0, 1], 3), ([2, 3], 7)])
+    g = p.start.clone()
+    gridsolver.cage_sums(p, mut g)
+    assert !added(p.start, g).contains("SumAtMostOnce 10 in 0,1,2,3")
+}
+
+test "no cages of more than 8 cells" {
+    let p = gridsolver.sudoku(.KillerSudoku, 2, 5)
+    p.start.add_rule(gridsolver.Rule { kind: .SumAtMostOnce { target: 10 }, cells: gridsolver.Bits.range(0, 4) })
+    p.start.add_rule(gridsolver.Rule { kind: .SumAtMostOnce { target: 35 }, cells: gridsolver.Bits.range(4, 9) })
+    let g = p.start.clone()
+    gridsolver.cage_sums(p, mut g)
+    assert added(p.start, g) == ["SumAtMostOnce 45 in 4,5,6,7,8,9", "SumAtMostOnce 20 in 0,1,2,3,9"]
+}
+
+/// What the rule of 45, which is one of 10 on this board, adds to such cages, or nothing if they contradict it.
+fn leftovers(cages: Vec<(Vec<u64>, i64)>) -> Vec<str> {
+    let p = killer(cages)
+    let g = p.start.clone()
+    try { gridsolver.house_sums(p, mut g)?; added(p.start, g) } catch { gridsolver.Contradiction { .. } => [] }
+}
+
+test "what cages leave of a house, and where they reach beyond it" {
+    // Of the first column, cells 0 to 3, a cage takes all but cell 3. A cage of cell 3 and cell 7, which is in the
+    // next column, leaves 1 to that.
+    assert leftovers([([0, 1, 2], 6)]).contains("SumAtMostOnce 4 in 3")
+    assert leftovers([([0, 1, 2], 6), ([3, 7], 5)]).contains("SumAtMostOnce 1 in 7")
+    // Up to four cells are worth a rule. Small cages come first, so the one of cells 0 and 1 leaves two cells.
+    assert leftovers([([0, 1, 2], 6)]).contains("SumAtMostOnce 10 in 4,5,6,7")
+    assert leftovers([([0, 1, 2], 6), ([0, 1], 3)]).contains("SumAtMostOnce 7 in 2,3")
+    // Two columns together hold 20 and three hold 30. Cells 0 and 7 may both hold a 4.
+    assert leftovers([([0, 1, 4], 6), ([2, 3, 6, 7], 10)]).contains("SumAtMostOnce 4 in 5")
+    assert leftovers([([1, 2, 3], 6), ([4, 5, 6], 6)]).contains("Sum 8 in 0,7")
+    assert leftovers([([0, 1, 2, 3, 4, 5], 16), ([6, 7, 8, 9, 10], 11)]).contains("SumAtMostOnce 3 in 11")
+    assert leftovers([([0, 1, 4, 5], 10), ([2, 3, 6, 7], 11)]).is_empty()
+    // Four cells that differ are no house unless the puzzle has them hold every value.
+    assert !leftovers([([0, 1], 3), ([0, 1, 4, 8], 10)]).contains("SumAtMostOnce 7 in 4,8")
+}
+
+/// All 4 x 4 squares with different values in every row and column, and in every box too if there are `boxes`.
+fn squares(boxes: bool) -> Vec<Vec<u64>> {
+    let all: Vec<Vec<u64>> = [[]]
+    for c in 0u64..16 {
+        let longer: Vec<Vec<u64>> = []
+        for some in all {
+            for v in 1..=4 {
+                let free = for d in 0..c {
+                    if some[d] == v && (d / 4 == c / 4 || d % 4 == c % 4 || (boxes && d / 8 == c / 8 && d % 4 / 2 == c % 4 / 2)) { break false }
+                } else { true }
+                if free {
+                    let next = some.clone()
+                    next.push(v)
+                    longer.push(move next)
+                }
+            }
+        }
+        all = move longer
+    }
+    all
+}
+
+/// Whether `g` still has room for a solution, and all it demands is true there.
+fn agrees(p: gridsolver.Puzzle, g: gridsolver.Grid, solution: Vec<u64>) -> bool {
+    for c in 0..solution.len() { if !g.candidates[c].contains(solution[c]) { return false } }
+    g.rules.items().all { r => r.holds(p, solution) } && g.guarantees.items().all { one => one.cells.items().any { c => solution[c] == one.value } }
+}
+
+test "whatever follows is true in every solution" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    // The cages of a Killer Sudoku hold different values, those of a KenKen need not.
+    for killer in [true, false] {
+        let empty = if killer { gridsolver.sudoku(.KillerSudoku, 2, 2) } else { gridsolver.square(.Kenken, 4) }
+        let all = squares(killer)
+        assert all.len() == if killer { 288 } else { 576 }
+        for _ in 0..12 {
+            let p = empty.clone()
+            let truth = all[rng.below(all.len())]
+            let good = all.clone()
+            for cells in split(16, mut rng) {
+                let held = [truth[c] for c in cells]
+                let target = held.fold(0i64) { sum, v => sum + v.to_i64() }
+                let differ = gridsolver.Bits.of(held).len() == held.len()
+                if killer && !differ { continue }
+                let kind: gridsolver.Kind = if differ { .SumAtMostOnce { target } } else { .Sum { target } }
+                let cage = gridsolver.Rule { kind: move kind, cells: gridsolver.Bits.of(cells) }
+                good.retain { one => cage.holds(p, one) }
+                p.start.add_rule(move cage)
+            }
+            if rng.below(2) == 0 {
+                let c = rng.below(16)
+                p.start.assign(c, truth[c])
+                good.retain { one => one[c] == truth[c] }
+            }
+            let g = p.start.clone()
+            for _ in 0..8 {
+                match rng.below(4) {
+                    0 => gridsolver.unequal_pairs(mut g),
+                    1 => gridsolver.cage_sums(p, mut g),
+                    2 => gridsolver.house_sums(p, mut g)?,
+                    _ => gridsolver.pass(p, mut g)?,
+                }
+                assert good.all { one => agrees(p, g, one) }
+            }
+        }
+    }
+}
+
+/// Splits the first `count` numbers into groups of one to five.
+fn split(count: u64, mut rng: std.rand.Rng) -> Vec<Vec<u64>> {
+    let order = [i for i in 0..count]
+    rng.shuffle(mut order)
+    let groups: Vec<Vec<u64>> = []
+    while !order.is_empty() {
+        let size = std.num.min(1 + rng.below(5), order.len())
+        groups.push(order.slice(0, size))
+        order.drop_front(size)
+    }
+    groups
+}

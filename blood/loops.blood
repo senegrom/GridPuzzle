@@ -1,0 +1,140 @@
+/// Slitherlink: one closed loop along the edges of a board.
+namespace gridsolver
+
+/// What the edges in the loop hold.
+const DRAWN: u64 = 2
+
+/// How many of `cells` hold `value` is one of `allowed`. Of the edges around a 3 three are in the
+/// loop, and of the edges that meet in a corner none or two.
+fn apply_count(cells: Bits, value: u64, allowed: Bits, mut g: Grid) -> Effect fails { Contradiction } {
+    let sure: u64 = 0
+    let open: Vec<u64> = []
+    for c in cells.items() {
+        if g.candidates[c].is_empty() { fail Contradiction {} }
+        if !g.candidates[c].contains(value) { continue }
+        if g.candidates[c].len() == 1 { sure += 1 } else { open.push(c) }
+    }
+    let most = sure + open.len()
+    let counts = [n for n in allowed.items() if sure <= n && n <= most]
+    if counts.is_empty() { fail Contradiction {} }
+    let some_can = counts[counts.len() - 1] > sure
+    let some_need_not = counts[0] < most
+    if some_can && some_need_not { return .Keep }
+    for c in open { if some_can { g.restrict(c, Bits.of([value])) } else { let _ = g.remove(c, value)? } }
+    .Satisfied
+}
+
+/// The edges drawn so far are pieces of the loop. If one piece is closed it is the whole loop. If
+/// there are several, an edge between two corners of the same piece would close it too early. And an
+/// edge is of no use if no closed loop can pass through it and take in all that is drawn.
+fn apply_loop(p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
+    let drawn = Bits.new()
+    let open = Bits.new()
+    for e in 0..g.candidates.len() {
+        if g.candidates[e].is_empty() { fail Contradiction {} }
+        if !g.candidates[e].contains(DRAWN) { continue }
+        if g.candidates[e].len() == 1 { drawn.insert(e) } else { open.insert(e) }
+    }
+    let (piece, pieces, closed) = follow_pieces(p, drawn)?
+    if closed {
+        if pieces > 1 { fail Contradiction {} }
+        for e in open.items() { let _ = g.remove(e, DRAWN)? }
+        return .Satisfied
+    }
+    if pieces > 1 {
+        for e in open.items() {
+            let (a, b) = p.ends[e]
+            if piece[a] > 0 && piece[a] == piece[b] {
+                let _ = open.remove(e)
+                let _ = g.remove(e, DRAWN)?
+            }
+        }
+    }
+    let useful = loop_edges(p, drawn.union(open), drawn)
+    if useful.is_empty() { fail Contradiction {} }
+    for e in open.difference(useful).items() { let _ = g.remove(e, DRAWN)? }
+    .Keep
+}
+
+/// The number of the piece that each corner is on, from 1 and 0 for none, how many pieces there are,
+/// and whether one is closed.
+fn follow_pieces(p: Puzzle, drawn: Bits) -> (Vec<u64>, u64, bool) fails { Contradiction } {
+    let piece: Vec<u64> = Vec.filled(p.corners.len(), 0)
+    let pieces: u64 = 0
+    let closed = false
+    for start in drawn.items() {
+        if piece[p.ends[start].0] > 0 { continue }
+        pieces += 1
+        let round = true
+        let ahead: Vec<u64> = [p.ends[start].0]
+        while ahead.try_pop() is .Some(corner) {
+            piece[corner] = pieces
+            let meet: u64 = 0
+            for e in p.corners[corner] {
+                if !drawn.contains(e) { continue }
+                meet += 1
+                if piece[p.across(e, corner)] == 0 { ahead.push(p.across(e, corner)) }
+            }
+            if meet > 2 { fail Contradiction {} }
+            if meet == 1 { round = false }
+        }
+        if round { closed = true }
+    }
+    (piece, pieces, closed)
+}
+
+/// The corner at the other end of an edge.
+fn Puzzle.across(p: Puzzle, edge: u64, corner: u64) -> u64 {
+    let (a, b) = p.ends[edge]
+    if a == corner { b } else { a }
+}
+
+/// The edges that a closed loop of `possible` edges can pass through if it is to take in all of `drawn`.
+///
+/// Edges fall into blocks: two are in the same block if a loop can pass through both. So a loop
+/// stays within one block, and that must be one with more than one edge and with all of `drawn`.
+/// A walk that always goes on from the corner it came to last finds the blocks (Hopcroft and Tarjan).
+fn loop_edges(p: Puzzle, possible: Bits, drawn: Bits) -> Bits {
+    // The corners in the order the walk comes to them, when it comes to each, counted from 1, and by which edge.
+    let order: Vec<u64> = []
+    let came: Vec<u64> = Vec.filled(p.corners.len(), 0)
+    let by: Vec<Option<u64>> = Vec.filled(p.corners.len(), .None)
+    for start in 0..p.corners.len() {
+        if came[start] > 0 { continue }
+        let ahead: Vec<(u64, Option<u64>)> = [(start, .None)]
+        while ahead.try_pop() is .Some((corner, edge)) {
+            if came[corner] > 0 { continue }
+            order.push(corner)
+            came[corner] = order.len()
+            by[corner] = edge
+            for e in p.corners[corner] {
+                if possible.contains(e) && came[p.across(e, corner)] == 0 { ahead.push((p.across(e, corner), .Some(e))) }
+            }
+        }
+    }
+    // The earliest corner that edges lead back to from each corner or from beyond it.
+    let back = came.clone()
+    for i in 1..=order.len() {
+        let corner = order[order.len() - i]
+        for e in p.corners[corner] {
+            if !possible.contains(e) || by[corner] == .Some(e) { continue }
+            let next = p.across(e, corner)
+            back[corner] = std.num.min(back[corner], if by[next] == .Some(e) { back[next] } else { came[next] })
+        }
+    }
+    // The block of the edge that led to each corner, by the first corner in it. A block begins where
+    // nothing beyond the edge leads back past the corner that it comes from.
+    let block: Vec<u64> = Vec.filled(p.corners.len(), 0)
+    for corner in order {
+        let .Some(edge) = by[corner] else { continue }
+        let from = p.across(edge, corner)
+        block[corner] = if back[corner] >= came[from] { corner } else { block[from] }
+    }
+    // Every other edge leads back, so it is in the block of the edge that led to the later of its corners.
+    let block_of = [block[if came[a] > came[b] { a } else { b }] for (a, b) in p.ends]
+    let size: Vec<u64> = Vec.filled(p.corners.len(), 0)
+    let has: Vec<u64> = Vec.filled(p.corners.len(), 0)
+    for e in possible.items() { size[block_of[e]] += 1 }
+    for e in drawn.items() { has[block_of[e]] += 1 }
+    Bits.pick(p.ends.len()) { e => possible.contains(e) && size[block_of[e]] > 1 && has[block_of[e]] == drawn.len() }
+}

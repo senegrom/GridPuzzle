@@ -1,0 +1,86 @@
+/// Lines, words and quotes in the texts that puzzles are read from.
+namespace gridsolver
+
+const BYTE_ORDER_MARK: str = "\u{feff}"
+
+/// Whether `c` is white space, which the separators U+001C to U+001F are too.
+fn is_blank(c: u32) -> bool { std.text.is_whitespace(std.text.Char(c)) || (c >= 0x1c && c <= 0x1f) }
+
+/// `text` without the white space around it.
+fn trimmed(text: str) -> view str {
+    let from = text.len()
+    let to: u64 = 0
+    for (at, c) in text.char_indices() {
+        if is_blank(c) { continue }
+        from = std.num.min(from, at)
+        to = at + std.text.from_scalar(c).len()
+    }
+    text[std.num.min(from, to)..to]
+}
+
+/// The parts of `text` between the characters that `cuts` takes, but for empty ones.
+fn pieces(text: str, cuts: |u32| -> bool) -> Vec<str> {
+    let found: Vec<str> = []
+    let piece = ""
+    for c: u32 in text.chars() {
+        if !cuts(c) {
+            std.text.push_char(mut piece, std.text.Char(c))
+        } else if !piece.is_empty() {
+            found.push(std.mem.take(mut piece))
+        }
+    }
+    if !piece.is_empty() { found.push(move piece) }
+    found
+}
+
+/// What white space separates in `text`.
+fn words(text: str) -> Vec<str> { pieces(text) { c => is_blank(c) } }
+
+/// The lines of `text` that are not blank, without the white space around them.
+fn lines(text: str) -> Vec<str> {
+    let all = pieces(text) { c => (c >= '\n' && c <= '\r') || (c >= 0x1c && c <= 0x1e) || c == 0x85 || c == 0x2028 || c == 0x2029 }
+    [trimmed(line).to_owned() for line in all if !trimmed(line).is_empty()]
+}
+
+/// `text` in quotes for a message. Characters that do not show are written as escapes.
+fn quoted(text: str) -> str {
+    let quote: u32 = if text.contains("'") && !text.contains("\"") { '"' } else { '\'' }
+    let shown = std.text.from_scalar(quote)
+    for c: u32 in text.chars() {
+        if c == '\n' {
+            shown.push("\\n")
+        } else if c == '\r' {
+            shown.push("\\r")
+        } else if c == '\t' {
+            shown.push("\\t")
+        } else if is_hidden(c) {
+            shown.push(if c < 0x100 { "\\x" } else { "\\u" })
+            shown.push(std.text.fmt_hex_u64(c.to_u64(), if c < 0x100 { 2 } else { 4 }))
+        } else {
+            if c == quote || c == '\\' { shown.push("\\") }
+            std.text.push_char(mut shown, std.text.Char(c))
+        }
+    }
+    std.text.push_char(mut shown, std.text.Char(quote))
+    shown
+}
+
+/// Whether `c` cannot be seen and is no space: control characters, other white space, and marks that join words or
+/// turn their direction.
+fn is_hidden(c: u32) -> bool {
+    c < ' ' || (c >= 0x7f && c < 0xa0) || (c != ' ' && is_blank(c)) || c is 0xad | 0xfeff
+        || (c >= 0x200b && c <= 0x200f) || (c >= 0x202a && c <= 0x202e) || (c >= 0x2060 && c <= 0x206f)
+}
+
+/// `text` without the byte order marks at its start.
+fn unmarked(text: str) -> view str {
+    let from: u64 = 0
+    while text[from..].starts_with(BYTE_ORDER_MARK) { from += BYTE_ORDER_MARK.len() }
+    text[from..]
+}
+
+/// Whether `text` is a number without a sign.
+fn is_digits(text: str) -> bool {
+    for c: u32 in text.chars() { if c < '0' || c > '9' { return false } }
+    !text.is_empty()
+}

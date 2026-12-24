@@ -1,0 +1,110 @@
+/// Fish: N guarantees of a value that lie within N groups which hold it at most once.
+///
+/// Say 7 can only be in columns 2 and 5 of row 1, and likewise of row 4. Then these two rows use
+/// both columns up, and 7 is nowhere else in them. The cells of the guarantees are the fish, and
+/// the columns cover it. Boxes and cages can be covers too. Two rows and two columns are known
+/// as an X-Wing, three as a Swordfish, four as a Jellyfish.
+///
+/// A finned fish has one cover more than it has guarantees. Its covers have room for one value
+/// besides the fish, so only a cell that takes up two of them cannot hold it.
+namespace gridsolver
+
+/// Looks for fish of one size, for one value.
+struct Hunt {
+    /// How many guarantees make a fish, and how many covers it may have more than that.
+    size: u64
+    spare: u64
+    guarantees: Vec<Bits>
+    covers: Vec<Bits>
+    /// The guarantees within the covers picked last.
+    within: Vec<Bits>
+    /// Where the value can still be, and may be taken away.
+    places: Bits
+    found: Vec<Fish>
+}
+
+/// The covers picked so far.
+struct Net {
+    picked: Bits
+    /// The cells that are in more than 0, 1 and 2 of them.
+    covered: [Bits; 3]
+}
+
+struct Fish {
+    cells: Bits
+    /// The cells outside of it that lose the value, in the order of the covers they are in, and those inside of it.
+    lost: Vec<u64>
+    eaten: Bits
+}
+
+fn fish(p: Puzzle, mut g: Grid, fixed: Vec<Bits>, most: u64, mut r: Report) fails { Contradiction } { hunt(p, mut g, fixed, most, 0, "Fish", mut r)? }
+fn finned_fish(p: Puzzle, mut g: Grid, fixed: Vec<Bits>, most: u64, mut r: Report) fails { Contradiction } { hunt(p, mut g, fixed, most, 1, "FishFinned", mut r)? }
+
+/// Looks for fish of up to `most` guarantees, the large ones first, with `spare` more covers than that. They can only
+/// take a value from places that are `fixed`.
+fn hunt(p: Puzzle, mut g: Grid, fixed: Vec<Bits>, most: u64, spare: u64, name: str, mut r: Report) fails { Contradiction } {
+    let groups = g.groups()
+    let guarantees = g.guaranteed(p)
+    let size = std.num.min(most + 1, groups.fold(0) { longest, group => std.num.max(longest, group.len()) })
+    while size > 2 {
+        size -= 1
+        for v in 1..=p.values {
+            if fixed[v].is_empty() { continue }
+            let covers: Vec<Bits> = []
+            for group in groups {
+                if !covers.contains(group) && (guarantees[v].any { one => one.is_subset(group) }) { covers.push(group.clone()) }
+            }
+            let h = Hunt {
+                size, spare, guarantees: guarantees[v].clone(), covers, within: [],
+                places: fixed[v].intersection(g.places[v]), found: [],
+            }
+            h.cover(Net { picked: Bits.new(), covered: [Bits.new(), Bits.new(), Bits.new()] }, 0)
+            for one in h.found {
+                let set = p.set(one.cells)
+                for c in one.lost { g.rule_out(v, Bits.of([c]), "$name@$size", p, mut r) { before => "$v removed from ${values(before)} w/ fish-set $set" }? }
+                g.rule_out(v, one.eaten, "${name}Cannibal@$size", p, mut r) { before => "$v removed from ${values(before)} w/ fish-set $set" }?
+            }
+        }
+    }
+}
+
+/// Adds covers from number `from` on until there are enough for a fish.
+fn Hunt.cover(mut h: Hunt, net: Net, from: u64) {
+    if net.picked.len() == h.size + h.spare {
+        // Nothing is lost outside of this.
+        if net.covered[h.spare].is_disjoint(h.places) { return }
+        h.within.clear()
+        for one in h.guarantees { if one.is_subset(net.covered[0]) { h.within.push(one.clone()) } }
+        h.fill(net, Bits.new(), 0, h.size)
+        return
+    }
+    for i in from..h.covers.len() {
+        let more = net.clone()
+        more.picked.insert(i)
+        more.covered[2].union_with(net.covered[1].intersection(h.covers[i]))
+        more.covered[1].union_with(net.covered[0].intersection(h.covers[i]))
+        more.covered[0].union_with(h.covers[i])
+        h.cover(more, i + 1)
+    }
+}
+
+/// Adds `left` more of the guarantees, from number `from` on, that share no cell with `fish`.
+fn Hunt.fill(mut h: Hunt, net: Net, fish: Bits, from: u64, left: u64) {
+    if left > 0 {
+        for i in from..h.within.len() {
+            if h.within[i].is_disjoint(fish) { h.fill(net, fish.union(h.within[i]), i + 1, left - 1) }
+        }
+        return
+    }
+    let lost = net.covered[h.spare].difference(fish)
+    let eaten = net.covered[h.spare + 1].intersection(fish)
+    if lost.is_disjoint(h.places) && eaten.is_disjoint(h.places) { return }
+    lost.intersection_with(h.places)
+    eaten.intersection_with(h.places)
+    h.places.difference_with(lost)
+    h.places.difference_with(eaten)
+    let first = net.picked.items()
+    let order = lost.items()
+    order.sort_by_key { c => [i for i in first if h.covers[i].contains(c)].slice(0, h.spare + 1) }
+    h.found.push(Fish { cells: fish.clone(), lost: order, eaten })
+}

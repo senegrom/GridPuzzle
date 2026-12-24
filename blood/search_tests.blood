@@ -1,0 +1,68 @@
+/// Searching: how many solutions, in what order, with and without threads.
+namespace gridsolver.search_tests
+
+/// All solutions, or as many as the options ask for.
+fn all(p: gridsolver.Puzzle, options: gridsolver.Options) -> Vec<Vec<u64>> fails { gridsolver.Unsound } {
+    let run = gridsolver.Run.new(gridsolver.Report.quiet())
+    gridsolver.solve(p, options, mut run, { _text => () })?
+}
+
+/// Without any given value the number of solutions is the number of such squares, paths and loops. Many
+/// of them come up more than once in a search that asks where a value goes.
+test "every solution once, in ascending order" {
+    let open = Vec.filled(16, 0u64)
+    let nowhere = gridsolver.Bits.new()
+    let puzzles = [
+        // Latin squares of order 4, those with two complete diagonals, and Sudokus.
+        gridsolver.latin_square(4), gridsolver.diagonal_latin_square(4), gridsolver.sudoku(.Sudoku, 2, 2),
+        // A Str8ts without black places is a Latin square, here of order 3.
+        gridsolver.str8ts(3, nowhere, open),
+        // Paths through all of 3 x 3 places, and closed loops along 3 x 3 squares.
+        gridsolver.path_puzzle(.Numbrix, 3, 3, nowhere, open), gridsolver.path_puzzle(.Hidato, 3, 3, nowhere, open),
+        gridsolver.slitherlink(3, 3, Vec.filled(9, .None)),
+    ]
+    let counts: Vec<u64> = [576, 48, 288, 12, 40, 784, 213]
+    for i in 0..puzzles.len() {
+        puzzles[i].profile = .RulesOnly
+        let found = all(puzzles[i], gridsolver.Options {})?
+        assert found.len() == counts[i]
+        for k in 1..found.len() { assert found[k - 1] < found[k] }
+    }
+}
+
+test "a limit gives some of the solutions, always the same ones" {
+    let p = gridsolver.latin_square(3)
+    let found = all(p, gridsolver.Options {})?
+    for most in [0u64, 1, 5, 12, 13] {
+        let some = all(p, gridsolver.Options { most: .Some(most) })?
+        assert some.len() == std.num.min(most, 12) && some.all { one => found.contains(one) }
+        assert some == all(p, gridsolver.Options { most: .Some(most) })?
+    }
+}
+
+fn in_parallel(p: gridsolver.Puzzle, most: Option<u64>, workers: u64) -> Vec<Vec<u64>> needs { std.tasks.Tasks } fails { gridsolver.Unsound } {
+    let run = gridsolver.Run.new(gridsolver.Report.quiet())
+    let found = gridsolver.search_in_parallel(p, most, workers, mut run)
+    gridsolver.conclude(p, move found, most, mut run) { _text => () }?
+}
+
+test "threads and a quick search change nothing about the solutions" {
+    let p = gridsolver.sudoku(.Sudoku, 2, 2)
+    p.fill([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0])
+    let expected = all(p, gridsolver.Options {})?
+    assert expected.len() > 1
+    assert all(p, gridsolver.Options { quick_steps: 1000 })? == expected
+    assert all(p, gridsolver.Options { quick_steps: 1 })? == expected
+    provide { std.tasks.PoolTasks } {
+        assert in_parallel(p, .None, 3)? == expected && in_parallel(p, .None, 0)? == expected
+        let some = in_parallel(p, .Some(3), 2)?
+        assert some.len() == 3 && some.all { one => expected.contains(one) }
+        assert some == in_parallel(p, .Some(3), 5)?
+        assert in_parallel(p, .Some(0), 2)?.is_empty()
+    }
+}
+
+test "built-in puzzles have one solution" {
+    for name in ["a", "f", "m", "s"] { assert all(gridsolver.example(name).get()?, gridsolver.Options {})?.len() == 1 }
+    assert gridsolver.example("x") is .None
+}

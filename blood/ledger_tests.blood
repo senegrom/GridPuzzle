@@ -1,0 +1,49 @@
+/// The ledger against plain lists.
+namespace gridsolver.ledger_tests
+
+test "each thing comes once, and what is retired never comes back" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let ledger: gridsolver.Ledger<gridsolver.Guarantee> = gridsolver.Ledger.new()
+    let known: Vec<u64> = []
+    let in_force: Vec<u64> = []
+    for _ in 0..200u64 {
+        let value = rng.below(60)
+        if rng.below(3) > 0 {
+            assert ledger.add(one(value)) == !known.contains(value)
+            if !known.contains(value) { known.push(value); in_force.push(value) }
+        } else if known.len() > 0 {
+            let number = rng.below(known.len())
+            assert ledger.retire(number) == in_force.contains(known[number])
+            in_force.retain { v => v != known[number] }
+        }
+        assert ledger.known() == known.len() && ledger.len() == in_force.len()
+        assert ledger.retired() == known.len() - in_force.len()
+        assert ledger.knows(one(value)) == known.contains(value)
+        assert [g.value for g in ledger.items()] == in_force
+        assert [ledger.at(n).value for n in ledger.numbers()] == in_force
+        let from = rng.below(known.len() + 1)
+        assert [ledger.at(n).value for n in ledger.since(from)] == [v for v in in_force if known.slice(from, known.len()).contains(v)]
+    }
+}
+
+fn one(value: u64) -> gridsolver.Guarantee { gridsolver.Guarantee { value, cells: gridsolver.Bits.of([value, value + 1]) } }
+
+test "a trial leaves no trace" {
+    let g = gridsolver.latin_square(4).start.clone()
+    for value in 1..=4u64 { g.add_guarantee(one(value)) }
+    let (rules, guarantees, known) = (g.rules.len(), g.guarantees.len(), g.guarantees.known())
+    let trial = g.trial()
+    trial.assign(0, 1)
+    trial.add_guarantee(one(7))
+    trial.add_guarantee(one(2))
+    trial.retire_rule(3)
+    // A trial within the trial.
+    let deeper = trial.trial()
+    deeper.add_guarantee(one(8))
+    assert deeper.guarantees.known() == known + 2
+    trial.resume(move deeper)
+    assert trial.guarantees.known() == known + 1 && trial.rules.len() == rules - 1
+    g.resume(move trial)
+    assert g.rules.len() == rules && g.guarantees.len() == guarantees && g.guarantees.known() == known
+    assert g.known[0] == 0 && !g.guarantees.knows(one(7)) && g.guarantees.knows(one(2))
+}

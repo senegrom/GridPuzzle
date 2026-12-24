@@ -1,0 +1,139 @@
+/// The command line.
+namespace gridsolver.main
+
+@derive(cli.Command)
+@cli.Command(about: "Solves a grid puzzle", after_help: "Exit status: 0 when the puzzle has a solution, 1 when it has none, 2 when the input is wrong, 3 when the solver itself fails.")
+struct Arguments {
+    @cli.Command(exclusive: true)
+    source: Option<Source> = .None
+    @cli.Command(short: "c", alias: "class_", last_wins: true, value_name: "CLASS", help: "What bare values are: sudoku, killersudoku, futoshiki, kenken, latinsquare, diagonallatinsquare or pandiagonallatinsquare")
+    class: Option<str>
+    @cli.Command(help: "White space separates the values")
+    space_separated: bool
+    @cli.Command(help: "The values go down the columns")
+    column_wise: bool
+    @cli.Command(last_wins: true, value_name: "N", default: "-1", help: "Stop after so many solutions, -1 for never")
+    max_solutions: i64
+    @cli.Command(short: "p", last_wins: true, value_name: "N", default: "0", help: "Try so many branches at once (0 or 1: one after the other)")
+    processes: u64
+    @cli.Command(short: "d", last_wins: true, value_name: "N", default: "0", help: "How much to tell: 0 solutions, 1 deductions, more for trials that deep, -1 everything")
+    detail: i64
+    @cli.Command(short: "v", help: "Tell every step with its grid")
+    verbose: bool
+    @cli.Command(help: "Without colours")
+    plain: bool
+    @cli.Command(help: "Show what each technique achieved")
+    statistics: bool
+}
+
+/// Where the puzzle comes from.
+@derive(cli.Command)
+enum Source {
+    @cli.Command(flag: true, short: "s", value_name: "TEXT", help: "Puzzle text: Class::values, a CSP-Rules form, or bare values with --class")
+    Str { text: str }
+    @cli.Command(flag: true, short: "f", value_name: "FILE", help: "Puzzle file")
+    File { path: str }
+    @cli.Command(flag: true, short: "e", value_name: "NAME", help: "Built-in puzzle: a, b, c, d (Killer Sudokus), f (Futoshiki), m (Miracle Sudoku), s, t (Sudokus)")
+    Example { name: str }
+    @cli.Command(flag: true, value_name: "FILE", help: "Puzzle in the web app's JSON, answered in JSON; the other options do not matter")
+    Json { path: str }
+}
+
+pub fn main() -> u8 needs { std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    // This also switches colours on where a Windows console shows them only on request.
+    let in_colour = std.sys.ColorMode.Always.is_enabled(1)
+    provide { std.tasks.PoolTasks } { start(in_colour) }
+}
+
+/// Does what the command line says and returns the exit status: 0 when the puzzle has a solution, 1 when it
+/// has none, 2 when the input is wrong, and 3 when the solver itself fails. An answer in JSON is always 0,
+/// because it says itself how it went.
+fn start(in_colour: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } {
+    cli.run_as<Arguments>("gridsolver", "") { args =>
+        try { carry_out(args, in_colour && !args.plain)? } catch {
+            gridsolver.Unreadable { message } => give_up(2, message)
+            gridsolver.Unsound { message } => give_up(3, "the solver found a wrong solution: $message")
+            std.sys.IoError { .. } => give_up(3, "cannot write the output")
+        }
+    }
+}
+
+fn give_up(status: u8, why: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("gridsolver: error: $why")
+    status
+}
+
+/// Reads the puzzle, solves it, tells how, and returns the exit status.
+fn carry_out(args: Arguments, in_colour: bool) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks }
+    fails { gridsolver.Unreadable, gridsolver.Unsound, std.sys.IoError } {
+    refuse_if(args.max_solutions < -1, "--max-solutions must be -1 or more")?
+    let .Some(source) = args.source else { fail gridsolver.Unreadable { message: "give one puzzle: --str, --file, --example or --json" } }
+    refuse_ignored_options(args, source)?
+    let layout = gridsolver.Layout { by_columns: args.column_wise, spaced: args.space_separated }
+    let p = match source {
+        .Str { text } => read_text(text, args.class, layout)?
+        .File { path } => gridsolver.read_file(read(path)?, layout)?
+        .Example { name } => gridsolver.example(name) ?? { fail gridsolver.Unreadable { message: "there is no example $name" } }
+        .Json { path } => {
+            std.sys.Stdio.write_out("${gridsolver.answer(read(path)?)}\n")?
+            return 0
+        }
+    }
+
+    let most: Option<u64> = if args.max_solutions < 0 { .None } else { .Some(args.max_solutions.to_u64()) }
+    let run = gridsolver.Run.new(report(args, in_colour))
+    let started = std.perf.now_ns()
+    let found = if args.processes > 1 {
+        let all = gridsolver.search_in_parallel(p, most, args.processes, mut run)
+        gridsolver.conclude(p, move all, most, mut run) { text => std.sys.Stdio.write_out(text)? }?
+    } else {
+        gridsolver.solve(p, gridsolver.Options { most }, mut run) { text => std.sys.Stdio.write_out(text)? }?
+    }
+    if args.statistics { std.sys.Stdio.write_out("${run.stats.table()}\n")? }
+    std.sys.Stdio.write_out("Took ${std.text.fmt_f64_fixed((std.perf.now_ns() - started).to_f64() / 1e9, 4)}s to execute.\n")?
+    if found.is_empty() && args.max_solutions != 0 { 1 } else { 0 }
+}
+
+/// Refuses options that would change nothing about the puzzle. A CSP-Rules form fixes its own layout.
+fn refuse_ignored_options(args: Arguments, source: Source) needs { std.sys.Fs } fails { gridsolver.Unreadable } {
+    if args.column_wise || args.space_separated {
+        let fixed = match source {
+            .Str { text } => if args.class is .None && gridsolver.is_csp_rules(text) { "CSP-Rules" } else { "" }
+            .File { path } => if gridsolver.is_csp_rules(read(path)?) { "CSP-Rules" } else { "" }
+            .Example { .. } => "--example"
+            .Json { .. } => "--json"
+        }
+        refuse_if(fixed != "", "${if args.column_wise { "--column-wise" } else { "--space-separated" }} does not apply to $fixed input")?
+    }
+    refuse_if(args.class is .Some(_) && !(source is .Str { .. }), "--class only applies to --str input")?
+}
+
+fn refuse_if(wrong: bool, message: str) fails { gridsolver.Unreadable } {
+    if wrong { fail gridsolver.Unreadable { message: message.clone() } }
+}
+
+fn read(path: str) -> str needs { std.sys.Fs } fails { gridsolver.Unreadable } {
+    try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { .. } => fail gridsolver.Unreadable { message: "cannot read $path" },
+        std.Malformed { .. } => fail gridsolver.Unreadable { message: "$path is not text in UTF-8" },
+    }
+}
+
+fn read_text(text: str, class: Option<str>, layout: gridsolver.Layout) -> gridsolver.Puzzle fails { gridsolver.Unreadable } {
+    if class is .Some(name) { return gridsolver.read_values(text, name, layout)? }
+    try { gridsolver.read_puzzle(text, layout)? } catch {
+        gridsolver.Unreadable { message } => {
+            // Text that says itself what it is would only be misread with --class.
+            let hint = if text.contains("::") || gridsolver.is_csp_rules(text) { "" } else { " (pass --class to parse bare value strings)" }
+            fail gridsolver.Unreadable { message: "$message$hint" }
+        },
+    }
+}
+
+/// A report that tells as much as asked for. Levels below 0 count down from everything, which is -1, and
+/// end in silence.
+fn report(args: Arguments, in_colour: bool) -> gridsolver.Report {
+    let everything = gridsolver.EVERYTHING.to_i64()
+    let level = if args.verbose { everything } else if args.detail < 0 { everything + 1 + args.detail } else { args.detail }
+    if level < 0 { gridsolver.Report.quiet() } else { gridsolver.Report.new(level.to_u64(), in_colour) }
+}
