@@ -185,7 +185,7 @@ def _due_rules(grid: Grid) -> Iterator[tuple[Rule, list[Guarantee] | None]]:
     added = list(grid.guarantees) if everything else [
         guarantee for guarantee in dirty.rule_guarantees if guarantee in grid.guarantees
     ]
-    index, due = grid.take_due_rules()
+    index, due = grid.take_dirty_rules()
     stirred = due if everything else index.touching(known)
     hearing_all = index.watching_candidates | (0 if everything else index.among(new_rules))
     hearing_news = due & index.using_guarantees & ~hearing_all

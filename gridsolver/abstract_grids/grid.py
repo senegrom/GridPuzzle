@@ -21,7 +21,7 @@ from gridsolver.rules.rules import (
 )
 from gridsolver.rules.uneq import UneqRule
 from gridsolver.rules.unique import ElementsAtMostOnce
-from gridsolver.util import flatten, is_integer, iter_bits
+from gridsolver.util import flatten, is_integer
 
 
 class SolveStatus(Enum):
@@ -1061,12 +1061,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
             self._guarantee_cache[key] = value
             return value
 
-    def take_dirty_rules(self) -> tuple[Rule, ...]:
-        """The rules with pending work, which is consumed."""
-        index, due = self.take_due_rules()
-        return tuple(index.rules[number] for number in iter_bits(due))
-
-    def take_due_rules(self) -> tuple[RuleIndex, int]:
+    def take_dirty_rules(self) -> tuple[RuleIndex, int]:
         """Prepare selection before consuming work; failing hooks remain retryable."""
         dirty = self._trail_state.dirty
         if getattr(self, "_has_extension_rules", True):

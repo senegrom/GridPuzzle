@@ -50,13 +50,14 @@ Algorithmic `copy()` deliberately returns a plain set.
 ### Known values, rules, and guarantees
 
 Known assignments are journalled in `Grid.__setitem__`. Rule and guarantee
-changes already pass through four central methods, which journal additions and
+changes already pass through five central methods, which journal additions and
 deactivations:
 
 - `add_rule_checked`;
 - `deactivate_rule`;
 - `add_gtee_checked`;
-- `deactivate_gtee`.
+- `deactivate_gtee`;
+- `replace_gtees`, for many of both at once.
 
 Undo replays those entries in reverse and restores the exact active/inactive
 sets.

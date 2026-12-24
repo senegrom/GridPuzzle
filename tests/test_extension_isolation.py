@@ -44,6 +44,11 @@ def touch(grid):
     grid._sync_candidate_index()
 
 
+def take_rules(grid):
+    index, due = grid.take_dirty_rules()
+    return tuple(rule for number, rule in enumerate(index.rules) if due >> number & 1)
+
+
 def test_native_inequality_merging_still_combines_and_deduplicates():
     grid = Grid(1, 3, max_elem=3)
     first = UneqRule(grid, 0, (1,))
@@ -93,7 +98,7 @@ def test_selection_discards_incidental_changes_and_preserves_queue(incremental, 
             with pytest.raises(failure, match="selection hook"):
                 grid.take_dirty_rules()
         else:
-            assert grid.take_dirty_rules() == (rule,)
+            assert take_rules(grid) == (rule,)
     finally:
         control["armed"] = False
     assert state(grid) == before
@@ -103,7 +108,7 @@ def test_selection_discards_incidental_changes_and_preserves_queue(incremental, 
     assert [frame.token for frame in grid._trail_state.marks] == [outer]
     if failure:
         assert grid._trail_state.dirty == dirty
-        assert grid.take_dirty_rules() == (rule,)
+        assert take_rules(grid) == (rule,)
     grid.trail_undo(outer)
     assert grid._trail_state.dirty == dirty
 
@@ -135,13 +140,13 @@ def test_watcher_metadata_is_sandboxed_even_with_inherited_hash(failure):
             with pytest.raises(failure, match="metadata hook"):
                 grid.take_dirty_rules()
         else:
-            assert grid.take_dirty_rules() == (rule,)
+            assert take_rules(grid) == (rule,)
     finally:
         control["armed"] = False
     assert state(grid) == before
     assert not grid._trail_state.marks
     if failure:
-        assert grid.take_dirty_rules() == (rule,)
+        assert take_rules(grid) == (rule,)
 
 
 @pytest.mark.parametrize("incremental", (False, True))
@@ -313,7 +318,7 @@ def test_extension_selection_marker_survives_clone_and_pickle():
     source.add_rule_checked(_PickleHookRule(source, cells=(0, 1)))
     for copied in (source.deepcopy(), pickle.loads(pickle.dumps(source))):
         assert copied._has_extension_rules
-        assert len(copied.take_dirty_rules()) == 1
+        assert len(take_rules(copied)) == 1
 
 
 def test_malformed_rule_still_uses_the_validation_error_contract():
