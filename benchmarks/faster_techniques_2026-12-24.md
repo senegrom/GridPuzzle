@@ -86,11 +86,11 @@ the trials left out were also measured together: hard −27%, ordinary −26%.
 - Positions. The logs above end after 300 lines and try a technique only if the ones
   before it found nothing. So propagation, trials and every technique by itself were
   also run on positions of real boards after a few guesses and lost candidates: 4,320
-  of the final tree, about 30,000 along the way. Log, grid and the order of rules and
+  of the final tree, about 35,000 along the way. Log, grid and the order of rules and
   guarantees are the same. Every technique acts there but naked tuples of ten or more
   sets, which no puzzle needed, and Nishio, which acts in the logs.
-- Fish on 95,000 small random grids with irregular groups and outdated guarantees,
-  34,979 of them with a find: the same.
+- Fish on 115,000 small random grids with irregular groups and outdated guarantees,
+  42,262 of them with a find: the same.
 - The trees as they are, which walk hash sets, gave the same answers on all puzzles
   that the baseline finished, in the same number of search steps but for three, one or
   two apart: of equal chains, wings, fish and locked sets another one can come first.
