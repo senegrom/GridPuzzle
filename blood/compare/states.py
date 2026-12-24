@@ -18,11 +18,13 @@ import collections
 import concurrent.futures
 import itertools
 import json
+import math
 import os
 import random
 import subprocess
 import sys
 import tempfile
+import zlib
 
 sys.dont_write_bytecode = True
 a = argparse.ArgumentParser()
@@ -36,7 +38,7 @@ args = a.parse_args()
 sys.path.insert(0, args.copy)
 from gridsolver import web_api  # noqa: E402
 from gridsolver.abstract_grids.grid import Grid  # noqa: E402
-from gridsolver.rules import rules, straights, sumrules, uneq, unique  # noqa: E402
+from gridsolver.rules import cages, rules, straights, sumrules, uneq, unique  # noqa: E402
 from gridsolver.solver import propagation, rulehelpers, solve_guarantees  # noqa: E402
 
 rng = random.Random()
@@ -62,6 +64,8 @@ def rule(grid, r):
             return sumrules.ProdRule(grid, cells, n[0])
         case "Quotient":
             return sumrules.DivRule(grid, cells, n[0])
+        case "Cage":
+            return cages.CageRule(grid, cells, itertools.batched(n, len(cells)))
         case "Less":
             return uneq.IneqRule(grid, n[1], n[0])
         case "Unequal":
@@ -90,6 +94,8 @@ def kind(r):
             return f"Product {r.prod}"
         case "DivRule":
             return f"Quotient {r.div}"
+        case "CageRule":
+            return f"Cage {len(r.ways)} {zlib.crc32(';'.join(map(listed, r.ways)).encode()):08x}"
         case "IneqRule":
             return f"Less {r.lt_cell}<{r.gt_cell}"
         case "UneqRule":
@@ -327,6 +333,21 @@ def quotient():
     times = rng.randint(1, shape[2] // a)
     values = [a, a * times] if rng.random() < 0.5 else [a * times, a]
     return case(shape, dict(zip(cells, values)), [about("Quotient", cells, missed(times, 1))])
+
+
+def filling():
+    shape = board()
+    cells = places(shape, 6)
+    truth = anything(cells, shape[2])
+    most = rng.choice((1, 2, 5, 20, 100))
+    # Ways that have some values in common, and mostly the true one among them.
+    ways = {
+        tuple(v if rng.random() < 0.5 else rng.randint(1, shape[2]) for v in truth.values())
+        for _ in range(rng.randrange(most))
+    }
+    if rng.random() < 0.9:
+        ways.add(tuple(truth.values()))
+    return case(shape, truth, [about("Cage", cells, *itertools.chain(*sorted(ways)))])
 
 
 def less():
@@ -606,7 +627,7 @@ def runs():
     return {**made, "guarantees": []} if rng.random() < 0.7 else made
 
 
-def cages():
+def caged():
     """A square board with random cages, partly filled, and what cages and houses say together."""
     n = rng.choice((2, 3, 4, 4, 6, 6, 9, 9, 9, 12))
     high = max(h for h in range(1, n + 1) if n % h == 0 and h * h <= n)
@@ -652,6 +673,15 @@ def cages():
                 "target": max(1, target + rng.choice((-2, -1, 1, 2))) if rng.random() < wrong else target,
             }
         )
+        if not killer:  # another kind of arithmetic, if it is possible
+            held = sorted(answer[i] for i in area)
+            op = rng.choice("+*-/")
+            if op == "*":
+                found[-1].update(op=op, target=max(1, math.prod(held) + found[-1]["target"] - target))
+            if len(held) == 2 and op == "-":
+                found[-1].update(op=op, target=max(1, held[1] - held[0]))
+            if len(held) == 2 and op == "/" and held[1] % held[0] == 0:
+                found[-1].update(op=op, target=held[1] // held[0])
     payload = {
         "version": 1,
         "type": "killersudoku" if killer else "kenken",
@@ -677,6 +707,7 @@ GENERATORS = {
     "Difference": difference,
     "Product": product,
     "Quotient": quotient,
+    "Cage": filling,
     "Less": less,
     "Unequal": unequal,
     "ApartByTwo": apart_by_two,
@@ -687,7 +718,7 @@ GENERATORS = {
     "Unsatisfiable": unsatisfiable,
     "Mixed": mixed,
     "Runs": runs,
-    "Cages": cages,
+    "Cages": caged,
 }
 
 

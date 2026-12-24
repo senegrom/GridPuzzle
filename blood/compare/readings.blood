@@ -71,6 +71,11 @@ fn kind(rule: gridsolver.Rule) -> str {
         .Difference { target } => "Difference $target",
         .Product { target } => "Product $target",
         .Quotient { target } => "Quotient $target",
+        .Cage { ways } => {
+            let listed = std.text.join([list(way) for way in ways], ";")
+            let bytes: [u8] = listed
+            "Cage ${ways.len()} ${std.text.fmt_hex_u64(std.hash.crc32(bytes).to_u64(), 8)}"
+        },
         .Less { smaller, larger } => "Less $smaller<$larger",
         .Unequal { origin } => "Unequal $origin",
         .ApartByTwo { origin } => "ApartByTwo $origin",

@@ -21,6 +21,8 @@ pub enum Kind {
     Product { target: std.bigint.BigInt }
     /// Two cells of which one is `target` times the other.
     Quotient { target: i64 }
+    /// The cells hold the values of one of the `ways`, each cell its own.
+    Cage { ways: Vec<Vec<u64>> }
     /// One cell is smaller than the other.
     Less { smaller: u64, larger: u64 }
     /// The origin differs from every other cell.
@@ -92,6 +94,7 @@ pub fn Rule.apply(r: Rule, p: Puzzle, mut g: Grid, mut found: Vec<Guarantee>) ->
         .Difference { target } => apply_difference(r.cells, target, mut g)?,
         .Product { target } => apply_product(r.cells, target, p, mut g)?,
         .Quotient { target } => apply_quotient(r.cells, target, mut g)?,
+        .Cage { ways } => apply_cage(r.cells, ways, mut g, mut found)?,
         .Less { smaller, larger } => apply_less(smaller, larger, p, mut g)?,
         .Unequal { origin } => apply_unequal(r.cells, origin, mut g)?,
         .ApartByTwo { origin } => apply_apart_by_two(r.cells, origin, mut g)?,

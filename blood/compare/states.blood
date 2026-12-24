@@ -96,6 +96,7 @@ fn kind(r: RuleCase) -> gridsolver.Kind {
         "Difference" => .Difference { target: n[0].to_i64() },
         "Product" => .Product { target: std.bigint.BigInt.from_u64(n[0]) },
         "Quotient" => .Quotient { target: n[0].to_i64() },
+        "Cage" => .Cage { ways: [n.slice(i * r.cells.len(), (i + 1) * r.cells.len()) for i in 0..n.len() / r.cells.len()] },
         "Less" => .Less { smaller: n[0], larger: n[1] },
         "Unequal" => .Unequal { origin: n[0] },
         "ApartByTwo" => .ApartByTwo { origin: n[0] },

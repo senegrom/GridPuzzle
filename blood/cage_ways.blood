@@ -1,0 +1,84 @@
+/// KenKen: every way to fill a cage.
+namespace gridsolver
+
+/// A cage with more ways goes without the rule. Published cages have a few, the largest one seen 2,734. But a dozen cells to
+/// be added up on a large board would have millions.
+const MOST_WAYS: u64 = 3000
+
+/// A cage whose `cells` come to what `kind` says. In a KenKen the ways to fill it are a rule of their own.
+fn Puzzle.add_cage(mut p: Puzzle, kind: Kind, cells: Bits) {
+    p.start.add_rule(Rule { kind: kind.clone(), cells: cells.clone() })
+    if p.family != .Kenken { return }
+    if cage_ways(kind, cells.items(), p) is .Some(ways) { p.start.add_rule(Rule { kind: .Cage { ways }, cells: cells.clone() }) }
+}
+
+/// Every way to fill the cage, a value for each of its `cells` in turn, or nothing if there are too many.
+fn cage_ways(kind: Kind, cells: Vec<u64>, p: Puzzle) -> Option<Vec<Vec<u64>>> {
+    if kind is .Product { target } && target.bit_len() > 64 { return .None }
+    let ways: Vec<Vec<u64>> = [[]]
+    for i in 0..cells.len() {
+        // Cells of one row or column differ, in a cage as elsewhere.
+        let peers = [j for j in 0..i if cells[j] % p.rows == cells[i] % p.rows || cells[j] / p.rows == cells[i] / p.rows]
+        let longer: Vec<Vec<u64>> = []
+        for way in move ways {
+            for v in 1..=p.values {
+                if peers.any({ j => way[j] == v }) { continue }
+                way.push(v)
+                if in_reach(kind, way, cells.len() - i - 1, p.values) { longer.push(way.clone()) }
+                let _ = way.try_pop()
+            }
+            if longer.len() > MOST_WAYS { return .None }
+        }
+        ways = move longer
+    }
+    .Some(ways)
+}
+
+/// Whether `missing` more values from 1 to `most` can bring a cage that starts with `way` to what its rule says.
+fn in_reach(kind: Kind, way: Vec<u64>, missing: u64, most: u64) -> bool {
+    match kind {
+        .Sum { target } => {
+            let rest = target - total(way)
+            missing.to_i64() <= rest && rest <= (missing * most).to_i64()
+        },
+        .Product { target } => {
+            let rest = target.to_u64_wrapping()
+            for v in way {
+                if rest % v > 0 { return false }
+                rest /= v
+            }
+            // The rest is a product of the missing values.
+            for _ in 0..missing { rest = (rest + most - 1) / most }
+            rest <= 1
+        },
+        .Difference { target } => missing > 0 || apart(way[0], way[1]).to_i64() == target,
+        .Quotient { target } => missing > 0 || std.num.max(way[0], way[1]).to_i64() == std.num.min(way[0], way[1]).to_i64() * target,
+        _ => true,
+    }
+}
+
+/// The cells are filled in one of the `ways`. The arithmetic of a cage looks at one cell and the target; this rule also sees
+/// what the other cells can still be. If three cells multiply to 12 and two of them have only 3 and 4 left, the third is 1.
+fn apply_cage(cells: Bits, ways: Vec<Vec<u64>>, mut g: Grid, mut found: Vec<Guarantee>) -> Effect fails { Contradiction } {
+    let places = cells.items()
+    let used = Vec.filled(places.len(), Bits.new())
+    let always = Bits.new()
+    let left: u64 = 0
+    for way in ways {
+        let fits = for i in 0..places.len() { if !g.candidates[places[i]].contains(way[i]) { break false } } else { true }
+        if !fits { continue }
+        for i in 0..places.len() { used[i].insert(way[i]) }
+        let values = Bits.of(way)
+        if left == 0 { always = move values } else { always.intersection_with(values) }
+        left += 1
+    }
+    if left == 0 { fail Contradiction {} }
+    for i in 0..places.len() { g.restrict(places[i], used[i]) }
+    if left == 1 { return .Satisfied }
+    // What every way uses has its place in this cage.
+    for v in always.each() {
+        let takers = [c for c in places if g.candidates[c].contains(v)]
+        found.push(Guarantee { value: v, cells: Bits.of(takers) })
+    }
+    .Keep
+}

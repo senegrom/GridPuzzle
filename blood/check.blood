@@ -32,6 +32,7 @@ fn Rule.holds(r: Rule, p: Puzzle, known: [u64]) -> bool {
         .Difference { target } => (held[0].to_i64() - held[1].to_i64()).abs() == target,
         .Quotient { target } => held[0].to_i64() == held[1].to_i64() * target || held[1].to_i64() == held[0].to_i64() * target,
         .Product { target } => held.fold(std.bigint.BigInt.one()) { product, v => product.mul(std.bigint.BigInt.from_u64(v)) } == target,
+        .Cage { ways } => ways.contains(held),
         .Less { smaller, larger } => known[smaller] < known[larger],
         .Unequal { origin } => cells.all { c => c == origin || known[c] != known[origin] },
         .ApartByTwo { origin } => cells.all { c => c == origin || (known[c].to_i64() - known[origin].to_i64()).abs() >= 2 },

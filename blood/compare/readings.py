@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import zlib
 
 sys.dont_write_bytecode = True
 a = argparse.ArgumentParser()
@@ -123,6 +124,8 @@ def kind(rule):
             return f"Product {rule.prod}"
         case "DivRule":
             return f"Quotient {rule.div}"
+        case "CageRule":
+            return f"Cage {len(rule.ways)} {zlib.crc32(';'.join(map(listed, rule.ways)).encode()):08x}"
         case "IneqRule":
             return f"Less {rule.lt_cell}<{rule.gt_cell}"
         case "ConsecutiveAdjacencyRule":

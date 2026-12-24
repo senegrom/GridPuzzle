@@ -166,7 +166,7 @@ fn add_cages(mut p: Puzzle, cages: Vec<std.json.Value>) fails { Invalid } {
         let kind: Kind = if killer { .SumAtMostOnce { target } } else {
             match op { "+" => .Sum { target }, "-" => .Difference { target }, "*" => .Product { target: std.bigint.BigInt.from_i64(target) }, _ => .Quotient { target } }
         }
-        p.start.add_rule(Rule { kind: move kind, cells: move cells })
+        p.add_cage(kind, cells)
     }
     refuse_if(covered.len() != count, "Cages must cover every cell; ${count - covered.len()} cells need a cage")?
 }

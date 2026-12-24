@@ -1,0 +1,57 @@
+/// The ways to fill a KenKen cage, against trying everything, and the rule that keeps to them.
+namespace gridsolver.cage_ways_tests
+
+/// Every way to give `count` cells one of the values 1 to `most`.
+fn everything(count: u64, most: u64) -> Vec<Vec<u64>> { gridsolver.soundness_tests.ways(gridsolver.rules_tests.open_cells(count, most).start) }
+
+/// Whether cells of one row or column hold different values.
+fn differ(p: gridsolver.Puzzle, cells: Vec<u64>, way: Vec<u64>) -> bool {
+    for i in 0..cells.len() {
+        for j in 0..i { if way[i] == way[j] && (cells[i] % p.rows == cells[j] % p.rows || cells[i] / p.rows == cells[j] / p.rows) { return false } }
+    }
+    true
+}
+
+test "the listed ways are those of trying everything" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    for _ in 0..40u64 {
+        let p = gridsolver.kenken(2 + rng.below(4))
+        let one_kind = rng.below(4)
+        let size = if one_kind < 2 { 2 } else { 1 + rng.below(4) }
+        let cells = gridsolver.Bits.new()
+        while cells.len() < size { cells.insert(rng.below(p.rows * p.rows)) }
+        let possible = everything(cells.len(), p.values).filter { way => differ(p, cells.items(), way) }
+        // The target that a random way comes to.
+        let held = possible[rng.below(possible.len())]
+        let kind: gridsolver.Kind = match one_kind {
+            0 => .Difference { target: gridsolver.apart(held[0], held[1]).to_i64() },
+            1 => .Quotient { target: (std.num.max(held[0], held[1]) / std.num.min(held[0], held[1])).to_i64() },
+            2 => .Sum { target: gridsolver.total(held) },
+            _ => .Product { target: std.bigint.BigInt.from_u64(held.fold(1u64) { product, v => product * v }) },
+        }
+        // The rule looks at the whole row that `way` stands for.
+        let row = gridsolver.Rule { kind: kind.clone(), cells: gridsolver.Bits.range(0, cells.len()) }
+        assert gridsolver.cage_ways(kind, cells.items(), p) == .Some(possible.filter { way => row.holds(p, way) })
+    }
+}
+
+test "a cage with very many ways keeps to its arithmetic" {
+    // The nine cells of a row can add up to 45 in 362,880 ways.
+    let p = gridsolver.kenken(9)
+    let row = gridsolver.Bits.pick(81) { c => c % 9 == 0 }
+    let before = p.start.rules.len()
+    p.add_cage(.Sum { target: 45 }, row)
+    assert p.start.rules.len() == before + 1
+    p.add_cage(.Sum { target: 3 }, gridsolver.Bits.of([1, 2]))
+    assert p.start.rules.len() == before + 3
+}
+
+test "a cage sees what its other cells can be" {
+    let ways: gridsolver.Kind = .Cage { ways: [[3, 4, 1], [4, 3, 1], [2, 3, 2], [3, 2, 2], [2, 6, 1], [6, 2, 1]] }
+    assert gridsolver.rules_tests.after(ways, ". . .") == "2346 2346 12"
+    // Two ways are left, and what both have is guaranteed.
+    assert gridsolver.rules_tests.after(ways, "34 34 .") == "34 34 1, a 1 in 2, a 3 in 0,1, a 4 in 0,1"
+    assert gridsolver.rules_tests.after(ways, ". . 2") == "23 23 2, a 2 in 0,1,2, a 3 in 0,1"
+    assert gridsolver.rules_tests.after(ways, "=6 . .") == "=6 2 1, satisfied"
+    assert gridsolver.rules_tests.after(ways, "6 6 .") == "6 6 ., impossible"
+}
