@@ -9,8 +9,10 @@ Decision: **accept**. Every deduction, its order and its log line stay as they w
 
 The faster search for naked tuples measured here is not in the repository: on the same day
 one matching per group took its place (`exact_rules_2026-12-24.md`). The other changes went on
-top of that. There they take all 2,771 puzzles from 55.1 to 34.6 s and 200 ordinary ones to
-61% of their time, with the same steps and answers.
+top of that. There they take all 2,771 puzzles from 55.1 to 34.6 s, with the same steps and
+answers. The last nineteen of them, puzzle by puzzle against the version without them: every
+eighth puzzle but Slitherlink the app's way 2.36 to 1.17 s (333, least of three rounds), 67
+puzzles with all techniques from the start 3.66 to 2.27 s (least of two).
 
 ## Whole solves
 
