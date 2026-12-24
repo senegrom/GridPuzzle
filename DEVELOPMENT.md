@@ -17,7 +17,8 @@ solve(grid)
     → AtomicSolver.solve_atomic()             # constraint propagation loop
       → _update_step()                        # rules + guarantees to a fixpoint
       → _solve_power_actions()                # profile-selected deductions
-    → if NONE: MRV backtracking over the values of a cell or the places of a value
+    → if NONE: MRV backtracking over the values of a cell or the places of a value,
+       first where contradictions came up or guesses failed,
        using nested trail_mark()/trail_undo() scopes
 ```
 
@@ -82,12 +83,12 @@ Hidato supplies orthogonal plus diagonal adjacency and permits blocked cells. Nu
 
 **Pandiagonal Latin squares** up to 13 x 13 have a `PlacementsRule`. The cells of one value are a solution of the queens problem on a torus, and there are few of these: 4,524 for 13 x 13, 88 for 11 x 11, none where 2 or 3 divides the size. The rule keeps those that still fit and takes the value from the cells none of them uses. For 17 x 17 there are 140,692, too many to list.
 
-**Slitherlink** uses:
+**Slitherlink** has one rule, `BoardLoopRule` (`gridsolver/rules/loop.py`), for clues, corners and the loop together. The loop has an inside and an outside, and it uses a line exactly when the areas beside the line are on different sides. The rule keeps groups of areas whose sides are known relative to each other; the space around the board is one of the areas. It adds what each clue and each crossing says about the areas around it until nothing new follows, and reads the lines off. This way a deduction passes through places where no line is known yet, which rules that count lines cannot do. Two things remain:
 
-- `AllowedValueCountRule` for face clues and vertex degrees `{0, 2}`;
-- `SingleLoopRule` for one non-empty connected cycle.
+- while the loop has several pieces, a line that would close one of them is off;
+- the inside hangs together, so every line of the loop touches the same part of the areas that are not known to be outside; the lines beyond that part are off. Without this a board cut in two by a wall of zeros was searched to the end.
 
-`SingleLoopRule` rejects premature closed components, disconnected selected components, selected bridges, and selected edges that cannot lie in one viable cyclic block. It removes graph bridges and edges outside every cyclic block that could contain all currently selected edges. Every graph deduction is checked against exhaustive small-board edge-subset oracles.
+`tests/test_loop_rule.py` holds every deduction to a list of all loops of small boards. `AllowedValueCountRule` and `SingleLoopRule` in `gridsolver/rules/topology.py`, which modelled Slitherlink until December 2026, are used by no grid class now.
 
 ### File loading
 
@@ -109,6 +110,9 @@ Never detect format from a `.clp` suffix, and never search the complete text whe
 
 **Speculative work uses reversible trails.**
 Candidate sets are `TrailedSet` objects that snapshot once per nested frame. Known assignments, rule/guarantee transitions, parent cache dictionaries, and fish dirty fingerprints are restored by `trail_undo()`. The event-driven propagation queue is part of the same frame state, so sibling branches cannot inherit consumed or branch-only work. Every speculative scope must undo in `finally`. See `TRAIL_DESIGN.md` for the invariants and test coverage.
+
+**The search guesses where contradictions came up.**
+A rule that finds a contradiction can name the cells where it shows: `InvalidGrid(cells=...)`. `apply_rules` counts them per cell in `Grid.trouble`, undoing a trial keeps the count, and `get_smallest_candidate_set_gt1` prefers the highest count among cells with equally few candidates. A search that keeps failing for one reason so turns to that reason: the 112 Slitherlinks of a collection take 3,358 steps with the count, and seven of them do not end within 3,000 steps each without it. Counting the guessed cell instead of the cells of the contradiction took three times as many steps. Only `BoardLoopRule` names cells; a Slitherlink starts with the number of clues beside each line. The count chooses the order of the guesses and nothing else. It must be the same on every run, because a capped answer depends on it, so a grid does not count once it holds an extension rule with its own hash: such a hash can put the rules in another order on every run, and so change which rule meets a contradiction first.
 
 **Basic propagation is event-driven.**
 Candidate and known-value changes mark their cells dirty. Cached watcher maps then revisit only rules and guarantees touching those cells; newly registered rules and guarantees are queued explicitly. Guarantee additions also wake only guarantee-consuming rules that can contain them. The first pass after a clone still schedules every live constraint, and structural changes invalidate the watcher maps.

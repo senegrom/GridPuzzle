@@ -40,7 +40,7 @@ These families use compact keyed variables so blocked cells and graph edges are 
 - **Hidato** places every value exactly once on the active cells. Consecutive values may touch orthogonally or diagonally, and blocked cells are supported. One value-presence guarantee per path value is available immediately when the grid is constructed.
 - **Numbrix** uses the same consecutive-value path model but permits orthogonal movement only and has no blocked cells. It uses the same pre-seeded presence guarantees.
 - **Kakuro** models every maximal horizontal and vertical run with the existing sum-plus-all-different rule. Every white cell must belong to exactly one run of each orientation.
-- **Slitherlink** models horizontal and vertical edges as binary variables. Face clues constrain selected-edge counts, every vertex has degree zero or two, and selected edges must form one non-empty connected cycle.
+- **Slitherlink** models horizontal and vertical edges as binary variables. One rule knows the clues and the loop together: an edge belongs to the loop exactly when the cells beside it lie on different sides of it.
 
 _Str8ts_ (`gridsolver/grid_classes/str8ts.py`) is the twelfth family: white cells form horizontal and vertical streets that each hold a consecutive set in any order, and every number, including a clue printed on a black cell, is unique in its row and column. It is reached through the phone app and the browser data contract (`gridsolver/web_api.py`) on square boards up to 9×9; there is no `--class` value or example corpus for it, and it runs the `RULES_ONLY` profile.
 
@@ -90,7 +90,7 @@ The measured defaults are FULL for the original dense-grid families, GENERIC for
 - **Layered consecutive-path support** — removes Hidato/Numbrix candidates that cannot lie on any adjacency-supported path between fixed or endpoint value layers
 - **Graph-distance and parity bounds** — fixed path clues restrict reachable values; orthogonal Numbrix additionally uses bipartite parity
 - **All-different matching** (Régin) — a Hidato/Numbrix value stays at a cell only if some perfect matching of values to cells uses that pair, which catches regions of free cells the remaining values cannot fill exactly
-- **Possible-cycle analysis** — Slitherlink removes graph bridges and edges outside every viable cyclic block, rejects disconnected selected components, and prevents premature subloops
+- **Inside and outside of a loop** — Slitherlink tracks which cells must lie on the same side of the loop or on different ones, combines what clues and crossings say about them, and keeps the loop from closing too early or falling into two
 
 #### Last resort
 - **Backtracking** over the values of the cell with the fewest candidates, or over the places of a value if there are fewer, first where earlier guesses have failed
@@ -160,8 +160,11 @@ One special cell must differ by at least 2 from all other rule cells.
 #### `ConsecutiveAdjacencyRule`
 Every consecutive value pair must occupy adjacent cells in a supplied symmetric topology. Hidato and Numbrix share this rule and differ only in the topology supplied by their grid class.
 
+#### `BoardLoopRule`
+The edges of a rectangular board form exactly one loop, which uses each clue's number of edges around its cell, as in Slitherlink.
+
 #### `AllowedValueCountRule`
-Restricts how many cells in a collection may contain a distinguished value. Slitherlink uses exact clue counts and allowed vertex degrees `{0, 2}`.
+Restricts how many cells in a collection may contain a distinguished value.
 
 #### `SingleLoopRule`
 Requires selected graph edges to form exactly one non-empty simple cycle and performs safe bridge, component, and cyclic-block pruning before the graph is fully decided.
