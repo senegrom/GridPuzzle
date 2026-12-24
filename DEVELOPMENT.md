@@ -119,7 +119,10 @@ Candidate sets are `TrailedSet` objects that snapshot once per nested frame. Kno
 A rule that finds a contradiction can name the cells where it shows: `InvalidGrid(cells=...)`. `apply_rules` counts them per cell in `Grid.trouble`, undoing a trial keeps the count, and `get_smallest_candidate_set_gt1` prefers the highest count among cells with equally few candidates. A search that keeps failing for one reason so turns to that reason: the 112 Slitherlinks of a collection take 3,358 steps with the count, and seven of them do not end within 3,000 steps each without it. Counting the guessed cell instead of the cells of the contradiction took three times as many steps. Only `BoardLoopRule` names cells; a Slitherlink starts with the number of clues beside each line. The count chooses the order of the guesses and nothing else. It must be the same on every run, because a capped answer depends on it, so a grid does not count once it holds an extension rule with its own hash: such a hash can put the rules in another order on every run, and so change which rule meets a contradiction first.
 
 **Basic propagation is event-driven.**
-Candidate and known-value changes mark their cells dirty. Cached watcher maps then revisit only rules and guarantees touching those cells; newly registered rules and guarantees are queued explicitly. Guarantee additions also wake only guarantee-consuming rules that can contain them. The first pass after a clone still schedules every live constraint, and structural changes invalidate the watcher maps.
+Candidate and known-value changes mark their cells dirty. An index of the live rules by cell and a scan of the live guarantees then find what touches those cells; newly registered rules and guarantees are queued explicitly. Guarantee additions also wake only guarantee-consuming rules that can contain them. The first pass after a clone still schedules every live constraint, and structural changes invalidate the index.
+
+**Rules that only pass things on are skipped without news.**
+At-most-once and inequality rules turn known values and guarantees into eliminations and never look at the other candidates; they declare `watches_candidates = False`. After its first turn such a rule gets only the guarantees that came since and whose cells it all contains, and it has no turn at all without one of those or a newly known cell. Which rules are due, and in what order, is unchanged: a guarantee that one rule adds still reaches the later ones of the same pass. The flag is not inherited, so a subclass that looks at candidates gets every turn. For the same reason guarantees are compared with each other only when one of the two is new.
 
 **The advanced power actions share one candidate topology snapshot.**
 At a stalled `FULL` state, full houses, peer bitmasks, and per-value candidate locations are built once at the top of the power-action pass and consumed by locked candidate, skyscraper, empty rectangle, ALS-XZ, ALS-XY-Wing (via the derived ALS analysis), and AIC. Any action hit ends that pass, so a changed state always rebuilds the snapshot and no consumer ever observes stale bitsets.
@@ -351,11 +354,11 @@ Custom `UneqRule` subclasses are never deactivated by native inequality-union
 simplification: a native union preserves only inequality, not subclass semantics.
 Only exact native rules participate in the replacement optimization.
 
-Dirty-rule selection prepares its complete tuple before consuming pending work.
-For extension rules, membership/hash/equality and watcher metadata run inside a
-rollback scope over the original active set and pending queue. Selection failures
-are included in the propagation retry guard. Checked registration maintains an
-extension marker so native selection does not pay for a sandbox.
+Dirty-rule selection prepares its complete result before consuming pending work.
+For extension rules, watcher metadata is read inside a rollback scope over the
+original active set and pending queue; hashes and equality are not used. Selection
+failures are included in the propagation retry guard. Checked registration maintains
+an extension marker so native selection does not pay for a sandbox.
 
 Public solve and validation capture their validation plan before search and before
 any extension metadata can change the original puzzle. A context-local registry

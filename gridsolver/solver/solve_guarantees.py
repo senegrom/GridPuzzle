@@ -60,8 +60,7 @@ def update_from_guarantee(grid: Grid, gt: Guarantee) -> None:
         grid[eligible[0]] = val
         grid.deactivate_gtee(gt)
     elif len(eligible) != len(cells):
-        grid.deactivate_gtee(gt)
-        grid.add_gtee_checked(Guarantee(val, frozenset(eligible), grid.rows, grid.cols))
+        grid.narrow_gtee(gt, eligible)
 
 
 def _remove_hidden_tuples_inner(cands: Tuple[Set[int]], c: CoordToString, length,

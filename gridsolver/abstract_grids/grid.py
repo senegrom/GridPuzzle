@@ -2,14 +2,14 @@ from array import array
 from collections.abc import Callable, Iterable, Iterator, MutableMapping, MutableSequence, MutableSet
 from contextlib import contextmanager
 from enum import Enum
-from functools import partial
+from functools import cache, partial
 from numbers import Integral
 from typing import Any, TypeVar, overload
 
 from gridsolver.abstract_grids.extension_scope import _WORKER_SERIALIZATION, sandbox_sources
 from gridsolver.abstract_grids.gridsize_container import GridSizeContainer
 from gridsolver.abstract_grids.immutable_grid import ImmutableGrid
-from gridsolver.abstract_grids.rule_container import RuleContainer
+from gridsolver.abstract_grids.rule_container import RuleContainer, RuleIndex
 from gridsolver.abstract_grids.trail import CandidateView, TrailFrame, TrailState, TrailedSet
 from gridsolver.rules.rules import (
     Guarantee,
@@ -19,7 +19,7 @@ from gridsolver.rules.rules import (
 )
 from gridsolver.rules.uneq import UneqRule
 from gridsolver.rules.unique import ElementsAtMostOnce
-from gridsolver.util import flatten, is_integer
+from gridsolver.util import flatten, is_integer, iter_bits
 
 
 class SolveStatus(Enum):
@@ -149,9 +149,9 @@ def _is_canonical_guarantee(guarantee: object, grid: "Grid") -> bool:
     )
 
 
-def _trusted_rule_set_methods(rule: Rule) -> bool:
+@cache
+def _trusted_rule_set_methods(rule_type: type[Rule]) -> bool:
     """Return whether set collision handling is owned by GridPuzzle code."""
-    rule_type = type(rule)
     methods = (
         rule_type.__hash__,
         rule_type.__eq__,
@@ -769,14 +769,14 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
             and type(rules) in (tuple, list, set, frozenset)
             and all(
                 type(rule).__module__.startswith("gridsolver.rules.")
-                and _trusted_rule_set_methods(rule)
+                and _trusted_rule_set_methods(type(rule))
                 for rule in rules
             )
             and (
                 deactivate is None
                 or (
                     type(deactivate).__module__.startswith("gridsolver.rules.")
-                    and _trusted_rule_set_methods(deactivate)
+                    and _trusted_rule_set_methods(type(deactivate))
                 )
             )
         )
@@ -806,7 +806,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
                     committed_inactive.add(deactivate)
                     committed_dirty.discard(deactivate)
                 contains_untrusted = any(
-                    not _trusted_rule_set_methods(rule) for rule in additions
+                    not _trusted_rule_set_methods(type(rule)) for rule in additions
                 )
             if not additions and deactivate is None:
                 return
@@ -938,13 +938,15 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
     def _normalize_guarantees(
         self,
         guarantees: Iterable[Guarantee],
+        trusted: bool = False,
     ) -> tuple[Guarantee, ...]:
         """Materialise and validate one complete guarantee batch.
 
         Keep the historical one-argument ``_normalize_guarantee`` extension
         hook intact: every item passes through that virtual method exactly
         once, while callers can still stage a generator before mutating the
-        live guarantee sets.
+        live guarantee sets. Built-in rules and the solver itself make only
+        valid ones, and say so with ``trusted``.
         """
         # Canonical built-in batches cannot invoke extension code. Keep the
         # common propagation path free of extra trail and cache snapshots.
@@ -954,7 +956,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
             and type(guarantees) in (tuple, list, set, frozenset)
         ):
             guarantees = tuple(guarantees)
-            if all(_is_canonical_guarantee(item, self) for item in guarantees):
+            if trusted or all(_is_canonical_guarantee(item, self) for item in guarantees):
                 return guarantees
 
         with self._extension_sandbox():
@@ -1005,6 +1007,12 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
     def add_gtee_checked(self, guarantee: Guarantee) -> None:
         self.add_gtees_checked((guarantee,))
 
+    def narrow_gtee(self, guarantee: Guarantee, cells: Iterable[int]) -> None:
+        """Replace a live guarantee by one of some of its cells."""
+        self.deactivate_gtee(guarantee)
+        narrowed = Guarantee(guarantee.val, frozenset(cells), self.rows, self.cols)
+        self._add_normalized_gtees(self._normalize_guarantees((narrowed,), trusted=True))
+
     def deactivate_gtee(self, guarantee: Guarantee) -> None:
         self.guarantees.remove(guarantee)
         self.guarantees_ia.add(guarantee)
@@ -1042,16 +1050,21 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
             return value
 
     def take_dirty_rules(self) -> tuple[Rule, ...]:
+        """The rules with pending work, which is consumed."""
+        index, due = self.take_due_rules()
+        return tuple(index.rules[number] for number in iter_bits(due))
+
+    def take_due_rules(self) -> tuple[RuleIndex, int]:
         """Prepare selection before consuming work; failing hooks remain retryable."""
-        rules = self.rules
         dirty = self._trail_state.dirty
         if getattr(self, "_has_extension_rules", True):
             # Select from the saved live sets/queue, not incidental hook edits.
             # Membership, watcher metadata, and equality all run in the scope.
+            rules = self.rules
             with self._extension_sandbox():
-                pending = self._select_dirty_rules(rules, dirty)
+                index, due = self._select_dirty_rules(rules, dirty)
         else:
-            pending = self._select_dirty_rules(rules, dirty)
+            index, due = self._select_dirty_rules(self.rules, dirty)
         # Rollback can replace the dirty-state object. Consume the restored
         # queue only after every extension-controlled operation has succeeded.
         dirty = self._trail_state.dirty
@@ -1059,44 +1072,21 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         dirty.rules.clear()
         dirty.rule_cells.clear()
         dirty.rule_guarantees.clear()
-        return pending
+        return index, due
 
-    def _select_dirty_rules(self, rules: set[Rule], dirty) -> tuple[Rule, ...]:
+    def _select_dirty_rules(self, rules: set[Rule], dirty) -> tuple[RuleIndex, int]:
         """Build the complete pending selection without consuming its inputs."""
+        index = self.cached_rule_struct(
+            "propagation_rules_by_cell",
+            lambda: RuleIndex.build(rules, self.len),
+        )
         if dirty.all_rules:
-            selected = set(rules)
-        else:
-            selected = dirty.rules & rules
-            # Presence families often share one cell set across the whole
-            # value domain: look at each set once.
-            guarantee_cells = {
-                min(cells)
-                for cells in {guarantee.cells for guarantee in dirty.rule_guarantees}
-            }
-            if dirty.rule_cells or guarantee_cells:
-                def build_rule_watchers() -> tuple[tuple[Rule, ...], ...]:
-                    watchers: list[list[Rule]] = [
-                        [] for _ in range(self.len)
-                    ]
-                    for rule in rules:
-                        for cell in rule.cells:
-                            watchers[cell].append(rule)
-                    return tuple(tuple(items) for items in watchers)
-
-                by_cell = self.cached_rule_struct(
-                    "propagation_rules_by_cell",
-                    build_rule_watchers,
-                )
-                for cell in dirty.rule_cells:
-                    selected.update(by_cell[cell])
-                for cell in guarantee_cells:
-                    selected.update(
-                        rule
-                        for rule in by_cell[cell]
-                        if rule.uses_guarantees
-                    )
-
-        return tuple(rule for rule in rules if rule in selected)
+            return index, (1 << len(index.rules)) - 1
+        # Presence families often share one cell set across the whole value
+        # domain: look at each set once.
+        first_cells = map(min, {guarantee.cells for guarantee in dirty.rule_guarantees})
+        due = index.touching(dirty.rule_cells) | index.touching(first_cells) & index.using_guarantees
+        return index, due | index.among(dirty.rules)
 
     def take_dirty_guarantees(self) -> tuple[Guarantee, ...]:
         """Consume live guarantees affected by candidate or known changes."""
