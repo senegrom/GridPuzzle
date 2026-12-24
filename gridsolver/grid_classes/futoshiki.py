@@ -1,4 +1,5 @@
 from collections.abc import Iterable, Sequence
+from itertools import pairwise
 
 from gridsolver.abstract_grids.grid import (
     _load_preprocess_str,
@@ -7,6 +8,7 @@ from gridsolver.abstract_grids.grid import (
 )
 from gridsolver.abstract_grids.pretty_print import PrettyPrintArgs
 from gridsolver.abstract_grids.unique_square_grid import UniqueSquareGrid
+from gridsolver.rules.lines import LineRule
 from gridsolver.rules.uneq import IneqRule
 from gridsolver.util import flatten
 
@@ -47,6 +49,20 @@ class Futoshiki(UniqueSquareGrid):
                 )
             kwargs_list.append({"gt_cell": gt, "lt_cell": lt})
         self.ext_rules(IneqRule, kwargs_list, None)
+        self._add_line_rules()
+
+    def _add_line_rules(self) -> None:
+        """Let one rule see all cells and signs of a row or column."""
+        n = self.rows
+        if n > 9:  # an empty line of 16 cells would take half a million steps
+            return
+        rising = {(rule.lt_cell, rule.gt_cell) for rule in self.get_rules_of_type(IneqRule)}
+        rows = [range(row, n * n, n) for row in range(n)]
+        cols = [range(n * col, n * (col + 1)) for col in range(n)]
+        for line in rows + cols:
+            signs = [(pair in rising) - (pair[::-1] in rising) for pair in pairwise(line)]
+            if any(signs):
+                self.add_rule_checked(LineRule(self, line, signs))
 
     def load(
         self,
@@ -126,3 +142,4 @@ class Futoshiki(UniqueSquareGrid):
 
         super().load(grid_values, row_wise=row_wise, space_sep=False)
         self.add_rules_checked(new_rules)
+        self._add_line_rules()
