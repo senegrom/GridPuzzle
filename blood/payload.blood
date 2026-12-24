@@ -9,9 +9,14 @@ namespace gridsolver
 pub struct Invalid { pub message: str }
 
 fn family_named(name: str) -> Option<Family> {
-    let all: Vec<Family> = [.Sudoku, .KillerSudoku, .Futoshiki, .Kenken, .LatinSquare, .DiagonalLatinSquare, .PandiagonalLatinSquare,
-        .Hidato, .Numbrix, .Kakuro, .Slitherlink, .Str8ts]
-    all.find { f => std.text.ascii_lower_str(f.name()) == name }
+    let family: Family = match name {
+        "sudoku" => .Sudoku, "killersudoku" => .KillerSudoku, "futoshiki" => .Futoshiki, "kenken" => .Kenken,
+        "latinsquare" => .LatinSquare, "diagonallatinsquare" => .DiagonalLatinSquare,
+        "pandiagonallatinsquare" => .PandiagonalLatinSquare, "hidato" => .Hidato, "numbrix" => .Numbrix,
+        "kakuro" => .Kakuro, "slitherlink" => .Slitherlink, "str8ts" => .Str8ts,
+        _ => return .None,
+    }
+    .Some(family)
 }
 
 /// The value of a field, `.None` when it is missing.
