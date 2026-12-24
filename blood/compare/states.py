@@ -38,7 +38,7 @@ args = a.parse_args()
 sys.path.insert(0, args.copy)
 from gridsolver import web_api  # noqa: E402
 from gridsolver.abstract_grids.grid import Grid  # noqa: E402
-from gridsolver.rules import cages, rules, straights, sumrules, uneq, unique  # noqa: E402
+from gridsolver.rules import cages, lines, rules, straights, sumrules, uneq, unique  # noqa: E402
 from gridsolver.solver import propagation, rulehelpers, solve_guarantees  # noqa: E402
 
 rng = random.Random()
@@ -68,6 +68,8 @@ def rule(grid, r):
             return cages.CageRule(grid, cells, itertools.batched(n, len(cells)))
         case "Less":
             return uneq.IneqRule(grid, n[1], n[0])
+        case "Line":
+            return lines.LineRule(grid, cells, [sign - 1 for sign in n])
         case "Unequal":
             return uneq.UneqRule(grid, n[0], [c for c in cells if c != n[0]])
         case "ApartByTwo":
@@ -98,6 +100,8 @@ def kind(r):
             return f"Cage {len(r.ways)} {zlib.crc32(';'.join(map(listed, r.ways)).encode()):08x}"
         case "IneqRule":
             return f"Less {r.lt_cell}<{r.gt_cell}"
+        case "LineRule":
+            return f"Line {listed(r.signs)}"
         case "UneqRule":
             return f"Unequal {r.origin_cell}"
         case "DiffGe2Rule":
@@ -356,6 +360,19 @@ def less():
     a, b = sorted(rng.sample(range(1, shape[2] + 1), 2))
     rng.shuffle(cells)
     return case(shape, dict(zip(cells, (a, b))), [about("Less", cells, *cells)])
+
+
+def line():
+    n = rng.choice((1, 2, 3, 4, 5, 5, 6, 7, 8, 9))
+    shape = rng.choice(((n, n, n), (1, rng.randint(n, 40), n)))
+    cells = places(shape, n, n)
+    truth = different(cells, n)
+    held = list(truth.values())
+    signs = [
+        1 if rng.random() < 0.5 else 0 if rng.random() < 0.1 else 2 if a < b else 0
+        for a, b in itertools.pairwise(held)
+    ]
+    return case(shape, truth, [about("Line", cells, *signs)])
 
 
 def unequal():
@@ -709,6 +726,7 @@ GENERATORS = {
     "Quotient": quotient,
     "Cage": filling,
     "Less": less,
+    "Line": line,
     "Unequal": unequal,
     "ApartByTwo": apart_by_two,
     "Street": street,

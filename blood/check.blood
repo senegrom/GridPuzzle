@@ -34,6 +34,7 @@ fn Rule.holds(r: Rule, p: Puzzle, known: [u64]) -> bool {
         .Product { target } => held.fold(std.bigint.BigInt.one()) { product, v => product.mul(std.bigint.BigInt.from_u64(v)) } == target,
         .Cage { ways } => ways.contains(held),
         .Less { smaller, larger } => known[smaller] < known[larger],
+        .Line { signs } => different.len() == held.len() && [i for i in 1..held.len()].all { i => (held[i].to_i64() - held[i - 1].to_i64()) * signs[i - 1] >= 0 },
         .Unequal { origin } => cells.all { c => c == origin || known[c] != known[origin] },
         .ApartByTwo { origin } => cells.all { c => c == origin || (known[c].to_i64() - known[origin].to_i64()).abs() >= 2 },
         .Street => different.len() == held.len() && different.last() - different.first() == held.len() - 1,

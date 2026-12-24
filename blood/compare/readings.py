@@ -128,6 +128,8 @@ def kind(rule):
             return f"Cage {len(rule.ways)} {zlib.crc32(';'.join(map(listed, rule.ways)).encode()):08x}"
         case "IneqRule":
             return f"Less {rule.lt_cell}<{rule.gt_cell}"
+        case "LineRule":
+            return f"Line {listed(rule.signs)}"
         case "ConsecutiveAdjacencyRule":
             return "Path"
         case "BoardLoopRule":

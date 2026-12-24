@@ -98,6 +98,7 @@ fn kind(r: RuleCase) -> gridsolver.Kind {
         "Quotient" => .Quotient { target: n[0].to_i64() },
         "Cage" => .Cage { ways: [n.slice(i * r.cells.len(), (i + 1) * r.cells.len()) for i in 0..n.len() / r.cells.len()] },
         "Less" => .Less { smaller: n[0], larger: n[1] },
+        "Line" => .Line { signs: [sign.to_i64() - 1 for sign in n] },
         "Unequal" => .Unequal { origin: n[0] },
         "ApartByTwo" => .ApartByTwo { origin: n[0] },
         "Street" => .Street,

@@ -134,7 +134,10 @@ pub fn from_json(p: std.json.Value) -> Puzzle fails { Invalid } {
                 _ => square(family, rows)
             }
             if family == .KillerSudoku || family == .Kenken { add_cages(mut puzzle, cages)? }
-            if family == .Futoshiki { add_signs(mut puzzle, signs)? }
+            if family == .Futoshiki {
+                let pairs = pairs_of(signs, puzzle)?
+                puzzle.add_signs(pairs)
+            }
             puzzle.fill(given)
             puzzle
         }
@@ -189,7 +192,8 @@ fn connected(area: Bits, cols: u64) -> bool {
     reached == area
 }
 
-fn add_signs(mut p: Puzzle, signs: Vec<std.json.Value>) fails { Invalid } {
+/// The cells that a Futoshiki's signs speak of, the smaller one of each pair first.
+fn pairs_of(signs: Vec<std.json.Value>, p: Puzzle) -> Vec<(u64, u64)> fails { Invalid } {
     let last = p.rows * p.cols - 1
     let pairs: Vec<(u64, u64)> = []
     for sign in signs {
@@ -201,13 +205,8 @@ fn add_signs(mut p: Puzzle, signs: Vec<std.json.Value>) fails { Invalid } {
         let (low, high) = (std.num.min(less, greater), std.num.max(less, greater))
         let beside = high == low + p.cols || (high == low + 1 && high % p.cols > 0)
         refuse_if(!beside, "Futoshiki inequality cells ${p.board.name(less)} and ${p.board.name(greater)} must be orthogonally adjacent")?
-        p.add_sign(p.cell(less), p.cell(greater))
     }
-}
-
-/// One cell of a Futoshiki is smaller than the one beside it.
-pub fn Puzzle.add_sign(mut p: Puzzle, smaller: u64, larger: u64) {
-    p.start.add_rule(Rule { kind: .Less { smaller, larger }, cells: Bits.of([smaller, larger]) })
+    [(p.cell(less), p.cell(greater)) for (less, greater) in pairs]
 }
 
 /// The runs that a Kakuro's clues speak of.

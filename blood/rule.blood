@@ -25,6 +25,8 @@ pub enum Kind {
     Cage { ways: Vec<Vec<u64>> }
     /// One cell is smaller than the other.
     Less { smaller: u64, larger: u64 }
+    /// The values of a row or column differ, and rise from a cell to the next where `signs` has a 1 and fall where it has a -1.
+    Line { signs: Vec<i64> }
     /// The origin differs from every other cell.
     Unequal { origin: u64 }
     /// The origin differs by at least 2 from every other cell.
@@ -96,6 +98,7 @@ pub fn Rule.apply(r: Rule, p: Puzzle, mut g: Grid, mut found: Vec<Guarantee>) ->
         .Quotient { target } => apply_quotient(r.cells, target, mut g)?,
         .Cage { ways } => apply_cage(r.cells, ways, mut g, mut found)?,
         .Less { smaller, larger } => apply_less(smaller, larger, p, mut g)?,
+        .Line { signs } => apply_line(r.cells, signs, mut g)?,
         .Unequal { origin } => apply_unequal(r.cells, origin, mut g)?,
         .ApartByTwo { origin } => apply_apart_by_two(r.cells, origin, mut g)?,
         .Street => apply_street(r.cells, p, mut g)?,

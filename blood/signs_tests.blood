@@ -1,0 +1,25 @@
+/// Rows and columns of a Futoshiki with their signs.
+namespace gridsolver.signs_tests
+
+test "different values below one cell" {
+    // The second cell is above the first and the third, which differ.
+    let signs: gridsolver.Kind = .Line { signs: [1, -1, 0, 0, 0, 0, 0, 0] }
+    assert gridsolver.rules_tests.after(signs, "24 . 24 . . . . . .") == "24 56789 24 1356789 1356789 1356789 1356789 1356789 1356789"
+}
+
+/// The rules about whole lines, in words.
+fn lines(p: gridsolver.Puzzle) -> Vec<str> {
+    ["${gridsolver.readings.kind(r)} in ${gridsolver.readings.list(r.cells.items())}" for r in p.start.rules.items() if r.kind is .Line { .. }]
+}
+
+test "each line with a sign has its rule" {
+    // Cells count down the columns: 0, 4, 8 and 12 are the first row.
+    let p = gridsolver.futoshiki(4)
+    p.add_signs([(0, 4), (8, 4), (15, 14), (5, 6), (6, 5)])
+    // Two signs against each other cancel out. The board has no solution, as each of them says.
+    assert lines(p) == ["Line 1,-1,0 in 0,4,8,12", "Line 0,0,-1 in 12,13,14,15"]
+    // Lines of more than nine cells would take too long.
+    let large = gridsolver.futoshiki(10)
+    large.add_signs([(0, 1)])
+    assert lines(large).is_empty()
+}

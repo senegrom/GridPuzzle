@@ -77,6 +77,7 @@ fn kind(rule: gridsolver.Rule) -> str {
             "Cage ${ways.len()} ${std.text.fmt_hex_u64(std.hash.crc32(bytes).to_u64(), 8)}"
         },
         .Less { smaller, larger } => "Less $smaller<$larger",
+        .Line { signs } => "Line ${std.text.join(["$sign" for sign in signs], ",")}",
         .Unequal { origin } => "Unequal $origin",
         .ApartByTwo { origin } => "ApartByTwo $origin",
         .Street => "Street",

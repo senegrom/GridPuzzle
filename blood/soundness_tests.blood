@@ -76,6 +76,7 @@ fn some_kind(which: u64, cells: u64, values: u64, mut rng: std.rand.Rng) -> grid
         9 => .ApartByTwo { origin: rng.below(cells) },
         10 => .Street,
         11 => .Cage { ways: [[1 + rng.below(values) for _ in 0..cells] for _ in 0..small] },
+        12 => .Line { signs: [rng.below(3).to_i64() - 1 for _ in 1..cells] },
         _ => .Unsatisfiable { reason: "test" },
     }
 }
@@ -83,16 +84,16 @@ fn some_kind(which: u64, cells: u64, values: u64, mut rng: std.rand.Rng) -> grid
 test "nothing that satisfies a rule is lost" (seed: u64) {
     let rng = std.rand.seeded(seed)
     for _ in 0..40 {
-        for which in 0..13 {
+        for which in 0..14 {
             let two = which is 4 | 6 | 7
             let values = 3 + rng.below(3)
-            let cells = if two { 2 } else { 2 + rng.below(3) }
+            let cells = if two { 2 } else if which == 12 { values } else { 2 + rng.below(3) }
             if which == 10 && cells > values { continue }
             let p = gridsolver.rules_tests.open_cells(cells, values)
             scatter(mut p, mut rng)
             let kind = some_kind(which, cells, values, mut rng)
             let rule = gridsolver.Rule { kind: move kind, cells: gridsolver.Bits.range(0, cells) }
-            let exact = which is 3 | 4 | 6 | 7 | 10 | 11
+            let exact = which is 3 | 4 | 6 | 7 | 10 | 11 | 12
             if rule.heeds_guarantees() {
                 for _ in 0..rng.below(3) {
                     let one = rng.below(cells)
