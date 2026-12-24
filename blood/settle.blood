@@ -75,7 +75,7 @@ fn one_technique(p: Puzzle, mut g: Grid, trial: bool, mut checked: u64, mut run:
         let failed = try { t.apply(p, mut g, mut round, mut checked, mut run)?; false } catch { Contradiction { .. } => true }
         let took = std.perf.now_ns() - started
         let changed = g.changes != changes
-        run.stats.count(t.label(), before, if failed { .None } else if changed { .Some(g.snapshot()) } else { .Some(before) }, took)
+        run.stats.count(t, before, if failed { .None } else if changed { .Some(g.snapshot()) } else { .Some(before) }, took)
         if took > run.patience { run.report.took("${t.label()} took ${took.to_f64() / 1e9}s.") }
         if failed { fail Contradiction {} }
         if changed {
