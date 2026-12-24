@@ -19,7 +19,6 @@ class PropagationDirtyState:
     rule_guarantees: list[Any] = field(default_factory=list)
     all_rules: bool = True
     all_guarantees: bool = True
-    guarantee_relations: bool = True
 
     def copy(self) -> "PropagationDirtyState":
         return type(self)(
@@ -30,7 +29,6 @@ class PropagationDirtyState:
             rule_guarantees=self.rule_guarantees.copy(),
             all_rules=self.all_rules,
             all_guarantees=self.all_guarantees,
-            guarantee_relations=self.guarantee_relations,
         )
 
     def mark_cell(self, cell: int) -> None:

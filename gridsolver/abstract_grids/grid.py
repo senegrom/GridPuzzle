@@ -992,7 +992,6 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         dirty = self._trail_state.dirty
         dirty.guarantees.update(additions)
         dirty.rule_guarantees.extend(additions)
-        dirty.guarantee_relations = True
         if self._trail_state.active:
             self._trail_state.entries.extend(
                 ("gt+", guarantee) for guarantee in additions
@@ -1106,76 +1105,18 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         """Consume live guarantees affected by candidate or known changes."""
         dirty = self._trail_state.dirty
         if dirty.all_guarantees:
-            selected = set(self.guarantees)
+            pending = tuple(self.guarantees)
         else:
-            selected = dirty.guarantees & self.guarantees
-            if dirty.guarantee_cells:
-                def build_guarantee_watchers() -> tuple[
-                    tuple[tuple[Guarantee, ...], ...],
-                    tuple[tuple[int, ...], ...],
-                ]:
-                    # Pack guarantees that share a cell set into one family.
-                    # A global N-value path family then stores O(N) watcher
-                    # references rather than O(N²), and multiple dirty cells
-                    # select that family only once.
-                    grouped: dict[frozenset[int], list[Guarantee]] = {}
-                    for guarantee in self.guarantees:
-                        grouped.setdefault(guarantee.cells, []).append(
-                            guarantee
-                        )
-
-                    ordered = sorted(
-                        grouped.items(),
-                        key=lambda item: (
-                            len(item[0]),
-                            tuple(sorted(item[0])),
-                        ),
-                    )
-                    groups = tuple(
-                        tuple(
-                            sorted(
-                                guarantees,
-                                key=lambda guarantee: guarantee.val,
-                            )
-                        )
-                        for _cells, guarantees in ordered
-                    )
-                    watchers: list[list[int]] = [
-                        [] for _ in range(self.len)
-                    ]
-                    for group_index, (cells, _guarantees) in enumerate(ordered):
-                        for cell in cells:
-                            watchers[cell].append(group_index)
-                    return groups, tuple(
-                        tuple(group_indexes)
-                        for group_indexes in watchers
-                    )
-
-                groups, by_cell = self.cached_guarantee_struct(
-                    "propagation_guarantee_watchers",
-                    build_guarantee_watchers,
-                )
-                selected_groups: set[int] = set()
-                for cell in dirty.guarantee_cells:
-                    selected_groups.update(by_cell[cell])
-                for group_index in selected_groups:
-                    selected.update(groups[group_index])
-
+            cells, new = dirty.guarantee_cells, dirty.guarantees
+            pending = tuple(
+                guarantee
+                for guarantee in self.guarantees
+                if not cells.isdisjoint(guarantee.cells) or guarantee in new
+            )
         dirty.all_guarantees = False
-        dirty.guarantees.clear()
-        dirty.guarantee_cells.clear()
-        return tuple(
-            guarantee
-            for guarantee in self.guarantees
-            if guarantee in selected
-        )
-
-    def take_dirty_guarantee_relations(self) -> bool:
-        """Return whether guarantee subset relationships need recomputing."""
-        dirty = self._trail_state.dirty
-        result = dirty.guarantee_relations
-        dirty.guarantee_relations = False
-        return result
+        dirty.guarantees = set()
+        dirty.guarantee_cells = set()
+        return pending
 
     def _load_preprocess_sequence(
         self,

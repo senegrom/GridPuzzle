@@ -6,82 +6,62 @@ from gridsolver.solver.logger import CoordToString
 from gridsolver.solver.solver_log import lg as _lg
 
 
-def _guarantees_by_value(grid: Grid) -> dict[int, tuple[Guarantee, ...]]:
-    """Return live guarantees grouped and size-sorted for filtering."""
-    grouped: dict[int, list[Guarantee]] = {}
-    for guarantee in grid.guarantees:
-        grouped.setdefault(guarantee.val, []).append(guarantee)
-    return {
-        value: tuple(
-            sorted(
-                per_value,
-                key=lambda guarantee: len(guarantee.cells),
-            )
-        )
-        for value, per_value in grouped.items()
-    }
-
-
 # noinspection PyProtectedMember
 def filter_guarantees(grid: Grid) -> None:
+    dirty = grid._trail_state.dirty
+    new = set(grid.guarantees) if dirty.all_guarantees else dirty.guarantees
     pending = grid.take_dirty_guarantees()
-
-    if grid.take_dirty_guarantee_relations():
-        grouped = grid.cached_guarantee_struct(
-            "filter_guarantees_by_value",
-            lambda: _guarantees_by_value(grid),
-        )
-        to_deactivate: set[Guarantee] = set()
-        for per_value in grouped.values():
-            if len(per_value) < 2:
-                continue
-            for index, smaller in enumerate(per_value):
-                for larger in per_value[index + 1:]:
-                    if smaller.cells <= larger.cells:
-                        to_deactivate.add(larger)
-
-        for guarantee in to_deactivate:
-            if guarantee in grid.guarantees:
-                grid.deactivate_gtee(guarantee)
+    if new:
+        for guarantee in _superfluous(grid.guarantees, new):
+            grid.deactivate_gtee(guarantee)
 
     for guarantee in pending:
         if guarantee in grid.guarantees:
             update_from_guarantee(grid, guarantee)
 
 
+def _superfluous(guarantees: set[Guarantee], new: set[Guarantee]) -> set[Guarantee]:
+    """Those that one with fewer cells implies. The others have been compared before the ``new`` ones came."""
+    groups: dict[int, list[Guarantee]] = {guarantee.val: [] for guarantee in new}
+    for guarantee in guarantees:
+        if guarantee.val in groups:
+            groups[guarantee.val].append(guarantee)
+
+    found: set[Guarantee] = set()
+    for group in groups.values():
+        if len({len(guarantee.cells) for guarantee in group}) < 2:
+            continue
+        for one in group:
+            if one in new:
+                for other in group:
+                    if other.cells < one.cells:
+                        found.add(one)
+                    elif one.cells < other.cells:
+                        found.add(other)
+    return found
+
+
 # noinspection PyProtectedMember
 def update_from_guarantee(grid: Grid, gt: Guarantee) -> None:
-    """Apply one live guarantee with a single pass over its cells."""
+    """Apply one live guarantee."""
     cands = grid._candidates
     known = grid._known
-    eligible: list[int] = []
-
-    for cell in gt.cells:
-        if gt.val == known[cell]:
-            grid.deactivate_gtee(gt)
-            return
-        if known[cell] == 0 and gt.val in cands[cell]:
-            eligible.append(cell)
-
-    if not eligible:
-        cands[next(iter(gt.cells))].clear()
-        raise InvalidGrid()
-
-    if len(eligible) == 1:
-        grid[eligible[0]] = gt.val
+    val, cells = gt.val, gt.cells
+    if val in [known[cell] for cell in cells]:
         grid.deactivate_gtee(gt)
         return
 
-    if len(eligible) != len(gt.cells):
+    eligible = [cell for cell in cells if val in cands[cell]]
+    if not eligible:
+        cands[next(iter(cells))].clear()
+        raise InvalidGrid()
+
+    if len(eligible) == 1:
+        grid[eligible[0]] = val
         grid.deactivate_gtee(gt)
-        grid.add_gtee_checked(
-            Guarantee(
-                val=gt.val,
-                cells=frozenset(eligible),
-                rows=grid.rows,
-                cols=grid.cols,
-            )
-        )
+    elif len(eligible) != len(cells):
+        grid.deactivate_gtee(gt)
+        grid.add_gtee_checked(Guarantee(val, frozenset(eligible), grid.rows, grid.cols))
 
 
 def _remove_hidden_tuples_inner(cands: Tuple[Set[int]], c: CoordToString, length,

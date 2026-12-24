@@ -260,7 +260,7 @@ def test_rule_emitted_guarantees_are_normalized_once_via_legacy_hook():
     assert len(grid.guarantees) == grid.max_elem
 
 
-def test_shared_cell_guarantees_use_one_packed_watcher_family():
+def test_a_change_wakes_every_guarantee_of_its_cell():
     grid = Grid(2)
     guarantees = value_presence_guarantees(
         range(grid.len),
@@ -273,13 +273,7 @@ def test_shared_cell_guarantees_use_one_packed_watcher_family():
     assert set(grid.take_dirty_guarantees()) == set(guarantees)
     grid._candidates[0].discard(grid.max_elem)
     assert set(grid.take_dirty_guarantees()) == set(guarantees)
-
-    groups, by_cell = grid._guarantee_cache[
-        "propagation_guarantee_watchers"
-    ]
-    assert len(groups) == 1
-    assert set(groups[0]) == set(guarantees)
-    assert all(cell_watchers == (0,) for cell_watchers in by_cell)
+    assert not grid.take_dirty_guarantees()
 
 
 class _CountingValues:
