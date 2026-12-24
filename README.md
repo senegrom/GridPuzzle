@@ -21,7 +21,7 @@ The same solver runs in the browser as an installable, camera-first web app at h
 
 ## The same solver in Blood
 
-[blood/](blood/README.md) has this solver a second time, complete with its techniques, steps and command line, in [Blood](https://blood-lang.org), a compiled language. It is about 80 times as fast and logs the same steps in the same words. The app's solver in `engine/` is a third, small one without techniques.
+[blood/](blood/README.md) has this solver a second time, complete with its techniques, steps and command line, in [Blood](https://blood-lang.org), a compiled language. It is about 40 times as fast and logs the same steps in the same words. The app's solver in `engine/` is a third, small one without techniques.
 
 ## Puzzle types
 

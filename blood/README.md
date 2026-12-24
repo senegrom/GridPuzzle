@@ -1,7 +1,7 @@
 # The solver in Blood
 
 The complete Python solver of [`gridsolver/`](../gridsolver), written in [Blood](https://blood-lang.org) (0.0.21): the same
-rules and techniques, tried in the same order and logged in the same words, about 80 times as fast. The phone app has a solver
+rules and techniques, tried in the same order and logged in the same words, about 40 times as fast. The phone app has a solver
 of its own, in [`engine/`](../engine/README.md): smaller, and without the techniques.
 
 ## Use
@@ -77,11 +77,11 @@ The original walks hash sets, so which of several equal deductions it tells firs
 of it that walks them in a fixed order, the same as here. Logs are compared with this copy, answers with the original.
 
 Last run on 24 December 2026, without any difference but those listed below: the complete logs of 2,771 real puzzles and of
-2,018 with clues missed or misread, up to 1,000 lines each or as far as Python came in 6 seconds; 35,000 logs of single
-techniques and of boards with every grid; 8,000 answers, 560 command lines, 112,000 states and 72,000 texts.
+2,018 with clues missed or misread, up to 1,000 lines each or as far as Python came in 6 seconds; the logs of 328 puzzles
+with every grid; single techniques tried 5,800 times; 9,800 answers, 670 command lines, 121,000 states and 52,000 texts.
 
-For 293 puzzles of all kinds but Slitherlink the original needs 5.7 seconds and this solver 0.07, or 0.06 when it is built
-with `--lto thin`. On boards of 25 x 25 it held at most 111 MB.
+For 306 puzzles of all kinds the original needs 4.3 seconds and this solver 0.1. Of the real puzzles none takes it longer than
+0.07 seconds, and of those with mistakes none longer than 0.7. On boards of 25 x 25 it held at most 125 MB.
 
 ## What differs
 
@@ -99,3 +99,5 @@ In corners:
 - Rare invisible characters stand in messages as they are; Python writes them as escapes.
 - `(solve 99999999999 0)` is refused. The original builds that many empty rows until the memory is full.
 - Totals of a Kakuro above 10^12 count as 10^12. No run comes to more than 45.
+- A KenKen cage whose product is 2^64 or more goes without the list of the ways to fill it. On a 9 x 9 board no
+  cage of fewer than 21 cells comes to that.

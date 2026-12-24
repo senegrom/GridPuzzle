@@ -20,6 +20,8 @@ theirs = subprocess.Popen(
     stdout=subprocess.PIPE,
     encoding="utf-8",
 )
+# Windows does not find a program by a relative path with forward slashes.
+exe = pathlib.Path(exe).resolve()
 ours = subprocess.run([exe, puzzles, *options], stdout=subprocess.PIPE, encoding="utf-8").stdout.splitlines()
 kinds = {
     c["name"]: c["payload"]["type"] for c in json.loads(pathlib.Path(puzzles).read_text(encoding="utf-8"))

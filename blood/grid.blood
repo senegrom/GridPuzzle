@@ -124,7 +124,8 @@ pub fn Grid.keep(mut g: Grid, cell: u64, values: Bits) fails { Contradiction } {
 /// Leaves `cell` without candidates, which shows where a contradiction is.
 pub fn Grid.empty(mut g: Grid, cell: u64) { g.restrict(cell, Bits.new()) }
 
-/// Fails because of a contradiction that shows at `cells`.
+/// Fails because of a contradiction that shows at `cells`. Only for a rule that is alone: where there are several, it is
+/// chance which of them meets a contradiction first.
 fn Grid.blame(mut g: Grid, cells: [u64]) fails { Contradiction } {
     for c in cells { g.trouble[c] += 1 }
     fail Contradiction {}

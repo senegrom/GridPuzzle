@@ -64,8 +64,8 @@ fn is_one_loop(p: Puzzle, known: [u64]) -> bool {
     let (rows, cols) = (p.board.rows, p.board.cols)
     for i in 0..p.board.clues.len() {
         let .Some(count) = p.board.clues[i] else { continue }
-        let left = (rows + 1) * cols + i + i / cols
-        let around: Vec<u64> = [i, i + cols, left, left + 1]
+        let upright = (rows + 1) * cols + i + i / cols
+        let around: Vec<u64> = [i, i + cols, upright, upright + 1]
         if around.count({ e => known[e] == DRAWN }) != count { return false }
     }
     // Follow the line from one of its edges until it is back.
