@@ -455,7 +455,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         result._struct_cache = {}
         result._rule_cache = {}
         result._guarantee_cache = {}
-        result.trouble = self.trouble.copy()
+        result.trouble = getattr(self, "trouble", [0] * self.len).copy()
         self._copy_extra_state_to(result)
         return result
 
