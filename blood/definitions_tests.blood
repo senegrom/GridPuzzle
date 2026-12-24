@@ -165,13 +165,24 @@ fn random_rules(mut rng: std.rand.Rng) -> (gridsolver.Puzzle, gridsolver.Grid) {
         let (v, w) = (solution[a], solution[b])
         let (more, less) = (std.num.max(v, w), std.num.min(v, w))
         let larger = if v > w { a } else { b }
-        let kind: gridsolver.Kind = match rng.below(8) {
+        let kind: gridsolver.Kind = match rng.below(10) {
             0 => .Difference { target: more - less },
             1 if more % less == 0 => .Quotient { target: more / less },
             2 if v != w => .Less { smaller: a + b - larger, larger },
             3 if v != w => .Unequal { origin: a },
             4 if more - less > 1 => .ApartByTwo { origin: a },
             5 if v != w => .SumAtMostOnce { target: v + w },
+            6 => {
+                let ways: Vec<Vec<u64>> = [[solution[c].to_u64() for c in cells.items()]]
+                for _ in 0..rng.below(4) { ways.push([1 + rng.below(5), 1 + rng.below(5)]) }
+                .Cage { ways }
+            },
+            7 => {
+                // The row of the first cell, with some of its signs.
+                cells = gridsolver.Bits.pick(25) { c => c % 5 == a % 5 }
+                let row = [solution[c] for c in cells.items()]
+                .Line { signs: [if rng.below(2) == 0 { 0 } else if row[i] > row[i - 1] { 1 } else { -1 } for i in 1..5u64] }
+            },
             _ => { cells.insert(rng.below(25)); .Sum { target: cells.items().fold(0i64) { sum, c => sum + solution[c] } } },
         }
         p.start.add_rule(gridsolver.Rule { kind, cells })

@@ -28,8 +28,8 @@ pub struct Grid {
     sought: Vec<u64>
     /// The cages the rule of 45 was last worked out for.
     pub cages_seen: Set<Cage>
-    /// For every cell how often a contradiction showed there. The search guesses first where it is most likely to
-    /// fail. What a trial has counted remains.
+    /// For every cell how often a contradiction showed there or a guess failed. The search guesses first where it is most
+    /// likely to fail. What a trial has counted remains.
     pub trouble: Vec<u64>
     /// How often anything has changed.
     pub changes: u64

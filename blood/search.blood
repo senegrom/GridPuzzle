@@ -113,6 +113,7 @@ fn search(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, most: Option<u64>, checke
             let rest: Option<u64> = if most is .Some(n) { .Some(n - found.len()) } else { .None }
             let .Some(more) = search(p, mut trial, mut steps, rest, seen, mut left, mut run, tell)? else { return .None }
             g.resume(move trial)
+            if more.is_empty() { g.trouble[cell] += 1 }
             steps[depth - 1] += 1
             add_new(mut found, move more, trials.slice(0, i))
             if enough(most, found.len()) {
@@ -125,26 +126,33 @@ fn search(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, most: Option<u64>, checke
     .Some(found)
 }
 
-/// What to try: the values of the cell with the fewest, or the cells of a guarantee with fewer yet.
-/// Those may all come true at once, which `overlap` allows.
+/// What to try: the values of the cell with the fewest, or the cells of a guarantee with fewer yet. A solution may have the
+/// value in several of these, unless they are in one group, and then it comes up several times. `overlap` allows that.
 fn branches(p: Puzzle, g: Grid, overlap: bool) -> (Vec<(u64, u64)>, bool) {
     let cell = tightest(p, g)
     let options = g.candidates[cell].items()
-    let least: Option<Guarantee> = .None
-    if overlap {
-        for one in g.guarantees.items() {
-            if one.cells.len() < options.len() && (if least is .Some(best) { comes_before(one, best) } else { true }) { least = .Some(one.to_owned()) }
-        }
+    if narrowest(g) is .Some(one) && one.cells.len() < options.len() && (overlap || g.groups().any({ group => one.cells.is_subset(group) })) {
+        return ([(c, one.value) for c in one.cells.items()], true)
     }
-    if least is .Some(one) { return ([(c, one.value) for c in one.cells.items()], true) }
     ([(cell, v) for v in options], false)
 }
 
-/// Fewer cells first, then smaller values, then earlier cells.
-fn comes_before(a: Guarantee, b: Guarantee) -> bool {
-    if a.cells.len() != b.cells.len() { return a.cells.len() < b.cells.len() }
-    if a.value != b.value { return a.value < b.value }
-    a.cells.items() < b.cells.items()
+/// The guarantee with the fewest cells. Among those the one whose cells have the most candidates to lose, then the one with
+/// the smallest value and the earliest cells.
+fn narrowest(g: Grid) -> Option<view Guarantee> {
+    let all = g.guarantees.items()
+    let fewest = all.fold(std.u64.MAX) { fewest, one => std.num.min(fewest, one.cells.len()) }
+    let best: Option<(u64, u64)> = .None
+    for i in 0..all.len() {
+        if all[i].cells.len() > fewest { continue }
+        let loss: u64 = 0
+        for c in all[i].cells.each() { loss += g.candidates[c].len() }
+        let better = if best is .Some((most, j)) {
+            loss > most || (loss == most && (all[i].value, all[i].cells.items()) < (all[j].value, all[j].cells.items()))
+        } else { true }
+        if better { best = .Some((loss, i)) }
+    }
+    if best is .Some((_, i)) { .Some(all[i]) } else { .None }
 }
 
 /// An open cell with the fewest candidates; among those one where most contradictions showed, and then the one whose
