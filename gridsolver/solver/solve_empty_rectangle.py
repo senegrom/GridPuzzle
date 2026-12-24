@@ -46,11 +46,19 @@ def empty_rectangle(
         tuple[int, int, tuple[int, ...]],
     ] = {}
 
-    for box_index, box_mask in enumerate(topology.house_masks):
+    # The cells at which a strong pair of each value starts.
+    pair_masks = [0] * (grid.max_elem + 1)
+    for value, masks in enumerate(guarantee_masks):
+        for guarantee_mask in masks:
+            if guarantee_mask.bit_count() == 2:
+                pair_masks[value] |= guarantee_mask
+
+    for box_mask in topology.house_masks:
         for value in range(1, grid.max_elem + 1):
             value_locations = topology.candidate_masks[value]
             box_values = box_mask & value_locations
-            if box_values.bit_count() < 3:
+            starts = pair_masks[value] & ~box_mask
+            if not starts or box_values.bit_count() < 3:
                 continue
             if not any(
                 guarantee_mask & ~box_mask == 0
@@ -58,25 +66,17 @@ def empty_rectangle(
             ):
                 continue
 
-            touching = [
-                index
-                for index, house_mask in enumerate(topology.house_masks)
-                if index != box_index and house_mask & box_values
-            ]
+            touching = [house_mask for house_mask in topology.house_masks if house_mask & box_values]
             box_cells = tuple(iter_cells(box_values))
-            for row_index in touching:
-                row_mask = topology.house_masks[row_index]
+            for row_mask in touching:
                 rest = box_values & ~row_mask
-                if not rest or rest == box_values:
+                if not rest or not row_mask & starts:
                     continue
-                for col_index in touching:
-                    if col_index == row_index:
-                        continue
-                    col_mask = topology.house_masks[col_index]
-                    if rest & ~col_mask:
+                for col_mask in touching:
+                    if rest & ~col_mask or col_mask == box_mask:
                         continue
 
-                    for first in iter_cells(row_mask & ~box_mask):
+                    for first in iter_cells(row_mask & starts):
                         for second in semi_strong[value][first]:
                             second_bit = 1 << second
                             if second_bit & box_mask:
