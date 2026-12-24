@@ -7,16 +7,27 @@ forcing-chain guard is context-local; XY-chain pruning survives ruleless
 guarantee links.
 """
 
+import random
 from contextvars import Context
 
+import pytest
+
 from gridsolver.abstract_grids.grid import Grid, SolveStatus
+from gridsolver.examples.catalog import get_example
 from gridsolver.grid_classes.sudoku import Sudoku
-from gridsolver.rules.rules import Guarantee, InvalidGrid, Rule
+from gridsolver.rules.rules import Guarantee, InvalidGrid, Rule, RuleAlwaysSatisfied
+from gridsolver.rules.sumrules import SumAndElementsAtMostOnce
 from gridsolver.rules.uneq import UneqRule
 from gridsolver.rules.unique import ElementsAtMostOnce
 from gridsolver.solver import solve_forcing_chain as forcing_chain_module, solve_guarantees as guarantee_module
 from gridsolver.solver.atomic_solver import AtomicSolver
-from gridsolver.solver.propagation import apply_rules, propagate_basic, relevant_guarantees
+from gridsolver.solver.propagation import (
+    apply_rules,
+    propagate_basic,
+    propagate_once,
+    propagation_snapshot,
+    relevant_guarantees,
+)
 from gridsolver.solver.rulehelpers import rulehelper_atmostonce
 from gridsolver.solver.solve_nishio import nishio
 
@@ -128,6 +139,85 @@ def test_candidate_changes_only_wake_guarantees_watching_that_cell(monkeypatch):
     guarantee_module.filter_guarantees(grid)
 
     assert calls == [first]
+
+
+@pytest.mark.parametrize("rule_class", (ElementsAtMostOnce, UneqRule))
+def test_a_lost_candidate_is_no_news_to_rules_about_differing_cells(rule_class):
+    assert not rule_class.watches_candidates
+    dice = random.Random(3)
+    for _ in range(300):
+        cells = range(5)
+        rule = UneqRule(Grid(1, 5), 0, cells[1:]) if rule_class is UneqRule else ElementsAtMostOnce(Grid(1, 5), cells)
+        candidates = tuple(set(dice.sample(range(1, 6), dice.randint(1, 5))) for _ in cells)
+        known = [min(possible) if len(possible) == 1 and dice.random() < .7 else 0 for possible in candidates]
+        guarantees = [
+            Guarantee(dice.randint(1, 5), frozenset(dice.sample(cells, dice.randint(2, 4))), 1, 5)
+            for _ in range(dice.randint(0, 3))
+        ]
+        try:
+            rule.apply(known, candidates, guarantees)
+            for possible in candidates:
+                if len(possible) > 1:
+                    possible.discard(dice.randint(1, 5))
+            before = [possible.copy() for possible in candidates]
+            rule.apply(known, candidates, guarantees)
+        except (InvalidGrid, RuleAlwaysSatisfied):
+            continue
+        assert list(candidates) == before
+
+
+def test_subclasses_watch_candidates_unless_they_say_otherwise():
+    class Subclass(UneqRule):
+        pass
+
+    assert Subclass.watches_candidates
+    assert SumAndElementsAtMostOnce.watches_candidates
+
+
+def test_a_new_rule_sees_everything_at_its_first_turn():
+    grid = Grid(1, 4, max_elem=4)
+    grid.add_gtee_checked(Guarantee(2, frozenset({1, 2}), 1, 4))
+    grid[3] = 1
+    propagate_basic(grid)
+
+    grid.add_rule_checked(UneqRule(grid, 0, [1, 2, 3]))
+    propagate_once(grid)
+
+    assert grid._candidates[0] == {3, 4}
+
+
+@pytest.mark.parametrize("name", ("t", "b", "f", "m"))
+def test_skipped_turns_change_no_pass(name, monkeypatch):
+    """Each pass leaves the same state as one in which every due rule sees every guarantee."""
+    start = get_example(name).deepcopy()
+    AtomicSolver(start, [], set())._update_step()
+    rulehelper_atmostonce(start)
+
+    def guess_and_propagate():
+        dice = random.Random(5)
+        states = []
+        for _ in range(12):
+            grid = start.deepcopy()
+            while True:
+                before = propagation_snapshot(grid)
+                try:
+                    propagate_once(grid)
+                except InvalidGrid:
+                    states.append(tuple(map(frozenset, grid._candidates)))
+                    break
+                states.append((grid.known, tuple(map(frozenset, grid._candidates)), frozenset(grid.rules), frozenset(grid.guarantees)))
+                if propagation_snapshot(grid) == before:
+                    unknown = [cell for cell in range(grid.len) if len(grid._candidates[cell]) > 1]
+                    if not unknown:
+                        break
+                    cell = dice.choice(unknown)
+                    grid[cell] = dice.choice(sorted(grid._candidates[cell]))
+        return states
+
+    states = guess_and_propagate()
+    monkeypatch.setattr(ElementsAtMostOnce, "watches_candidates", True)
+    monkeypatch.setattr(UneqRule, "watches_candidates", True)
+    assert guess_and_propagate() == states
 
 
 class _PeelOneCandidatePerPass(Rule):

@@ -5,8 +5,8 @@ from collections.abc import Iterable, Iterator, MutableSequence
 from numbers import Integral
 
 from gridsolver.abstract_grids.gridsize_container import GridSizeContainer
+from gridsolver.rules.matching import tight_groups
 from gridsolver.rules.rules import Guarantee, InvalidGrid, Rule, RuleAlwaysSatisfied
-from gridsolver.rules.sumrules import _tarjan_scc
 from gridsolver.util import iter_bits
 
 
@@ -267,91 +267,23 @@ class ConsecutiveAdjacencyRule(Rule):
         candidates: tuple[set[int], ...],
         positions: list[int],
     ) -> None:
-        """Regin's filter for the bijection between the N values and N cells.
+        """Keep a value only at the cells where the others still fit around it.
 
-        The path places every value exactly once, so a value may stay at a
-        cell only if some perfect matching of values to cells uses that pair.
-        With one perfect matching in hand, an unused pair (v, c) belongs to
-        another one exactly when v and the value matched to c lie in the same
-        strongly connected component of "v can take the cell matched to w".
-        This catches pigeonhole dead ends, such as more values confined to a
-        few cells than those cells can hold, that the layered walks ignore.
+        The path places every value exactly once. This catches pigeonhole dead
+        ends, such as more values confined to a few cells than those cells can
+        hold, that the layered walks ignore.
         """
-        maximum = self._max_elem
-        match_cell = [-1] * (maximum + 1)  # value -> cell
-        match_value: dict[int, int] = {}  # cell -> value
-        matched = 0
-        for value in range(1, maximum + 1):
-            free = positions[value] & ~matched
-            if free:
-                cell = (free & -free).bit_length() - 1
-                match_cell[value] = cell
-                match_value[cell] = value
-            else:
-                cell = self._augment(value, positions, match_cell, match_value, matched)
-                if cell < 0:
-                    raise InvalidGrid()  # Hall violation: no perfect matching
-            matched |= 1 << cell
-
-        # Node v: value v. Edge v -> w: v may take the cell matched to w.
-        successors: list[list[int]] = [[]]
-        for value in range(1, maximum + 1):
-            others = positions[value] & ~(1 << match_cell[value])
-            successors.append([match_value[cell] for cell in iter_bits(others)])
-        component = _tarjan_scc(successors)
-
-        # The cells whose matched values share a component with v are exactly
-        # the cells v may keep (its own matched cell included).
-        component_cells: dict[int, int] = {}
-        for value in range(1, maximum + 1):
-            key = component[value]
-            component_cells[key] = component_cells.get(key, 0) | 1 << match_cell[value]
-        for value in range(1, maximum + 1):
-            removed = positions[value] & ~component_cells[component[value]]
-            if removed:
-                self._discard(candidates, removed, value)
-                positions[value] &= ~removed
-
-    @staticmethod
-    def _augment(
-        start: int,
-        positions: list[int],
-        match_cell: list[int],
-        match_value: dict[int, int],
-        matched: int,
-    ) -> int:
-        """Give unmatched ``start`` a cell along a shortest alternating path.
-
-        Every value on the path moves to the cell it reached, and ``start``
-        takes the first one. Returns the free cell that became occupied, or
-        -1 if no alternating path reaches a free cell.
-        """
-        reached_from: dict[int, int] = {}  # cell -> value that reached it
-        visited = 0
-        frontier = [start]
-        while frontier:
-            following: list[int] = []
-            for value in frontier:
-                reach = positions[value] & ~visited
-                if not reach:
-                    continue
-                visited |= reach
-                free = reach & ~matched
-                if free:
-                    occupied = cell = (free & -free).bit_length() - 1
-                    while True:
-                        previous = match_cell[value]
-                        match_cell[value] = cell
-                        match_value[cell] = value
-                        if value == start:
-                            return occupied
-                        cell = previous
-                        value = reached_from[cell]
-                for cell in iter_bits(reach):
-                    reached_from[cell] = value
-                    following.append(match_value[cell])
-            frontier = following
-        return -1
+        groups = tight_groups(positions[1:self._max_elem + 1])
+        if groups is None:
+            raise InvalidGrid()
+        lost = 0
+        for items, taken in groups:
+            for item in items:
+                removed = positions[item + 1] & lost
+                if removed:
+                    self._discard(candidates, removed, item + 1)
+                    positions[item + 1] &= ~removed
+            lost |= taken
 
     def _prune_layered_intervals(
         self,

@@ -5,7 +5,7 @@ from numbers import Integral
 
 from gridsolver.abstract_grids.grid import Grid, TechniqueProfile
 from gridsolver.grid_classes.compact_grid import CompactGrid, _rectangular_rows
-from gridsolver.rules.topology import AllowedValueCountRule, SingleLoopRule
+from gridsolver.rules.loop import BoardLoopRule
 
 
 type EdgeKey = tuple[str, int, int]
@@ -92,52 +92,15 @@ class Slitherlink(CompactGrid):
         self.clues = normalized_clues
         self.edge_endpoints = tuple(endpoints)
 
-        rules: list[AllowedValueCountRule | SingleLoopRule] = []
-        for row in range(board_rows):
-            for col in range(board_cols):
-                clue = self.clues[row][col]
-                if clue is None:
-                    continue
-                face_edges = (
-                    self.compact_cell(("H", row, col)),
-                    self.compact_cell(("H", row + 1, col)),
-                    self.compact_cell(("V", row, col)),
-                    self.compact_cell(("V", row, col + 1)),
-                )
-                rules.append(
-                    AllowedValueCountRule(
-                        self,
-                        cells=face_edges,
-                        value=self.ON,
-                        allowed_counts=(clue,),
-                    )
-                )
+        def has_clue(row: int, col: int) -> bool:
+            return 0 <= row < board_rows and 0 <= col < board_cols and self.clues[row][col] is not None
 
-        incident: dict[int, list[int]] = {
-            vertex: []
-            for vertex in range((board_rows + 1) * (board_cols + 1))
-        }
-        for cell, (first, second) in enumerate(self.edge_endpoints):
-            incident[first].append(cell)
-            incident[second].append(cell)
-        for edges in incident.values():
-            rules.append(
-                AllowedValueCountRule(
-                    self,
-                    cells=edges,
-                    value=self.ON,
-                    allowed_counts=(0, 2),
-                )
-            )
-        rules.append(
-            SingleLoopRule(
-                self,
-                cells=range(self.len),
-                endpoints=self.edge_endpoints,
-                selected_value=self.ON,
-            )
-        )
-        self.add_rules_checked(rules)
+        # Guesses start beside clues.
+        self.trouble = [
+            has_clue(row, col) + (has_clue(row - 1, col) if kind == "H" else has_clue(row, col - 1))
+            for kind, row, col in edge_keys
+        ]
+        self.add_rules_checked([BoardLoopRule(self, self.clues)])
 
     def _copy_extra_state_to(self, result: Grid) -> None:
         super()._copy_extra_state_to(result)

@@ -61,6 +61,14 @@ deactivations:
 Undo replays those entries in reverse and restores the exact active/inactive
 sets.
 
+### What a rollback keeps
+
+`Grid.trouble`, the count of contradictions per cell that orders the guesses
+(`DEVELOPMENT.md`), is not journalled: what a failed trial showed is there for
+the next one. It is no part of the puzzle's state, and grid equality leaves it
+out. A clone gets its own copy, so every process-pool task starts from the
+counts of the root, whichever worker runs it.
+
 ### Structural caches
 
 A branch never clears a cache object owned by its parent frame. Structural

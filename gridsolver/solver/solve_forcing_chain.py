@@ -38,9 +38,6 @@ def _propagate_with_techniques(grid: Grid) -> SolveStatus:
 # noinspection PyProtectedMember
 def forcing_chain(grid: Grid) -> None:
     """Apply deductions shared by every valid value of a small cell."""
-    if _in_forcing_chain:
-        return
-
     candidates = grid._candidates
     known = grid._known
     coord = CoordToString(grid.rows)

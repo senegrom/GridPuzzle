@@ -40,10 +40,11 @@ Both are recorded in `benchmarks/solver_memory_pruning_2026-09-23.md`.
   technique value across grid families; a future signal must measure
   downstream value, such as whether a hit concludes a forcing-chain branch.
   `tests/technique_stats_harness.py` collects the per-technique statistics.
-- **Depth-gated technique tiers**: 86x on blank-4x4 enumeration at gate 0, but
-  an opt-in with no adoption path, removed on 2026-08-14 (the "depth gate" row
-  of `benchmarks/README.md`). Any depth-based gating needs broad corpus
-  evidence first, since the partial-corpus win above inverted at scale.
+- **Depth-gated technique tiers as an option**: 86x on blank-4x4 enumeration at
+  gate 0, but nobody would have set it; removed on 2026-08-14 (the "depth gate"
+  row of `benchmarks/README.md`). Since 2026-12-24 one gate is built in: the
+  techniques that try values themselves stop at the first guess
+  (`benchmarks/exact_rules_2026-12-24.md`).
 - **Pruned recursion in fish enumeration**: equivalent, but 12% slower than
   the per-value dirty-fingerprint memo the fish rules use.
 - **Mutating the worker root inside a guarded trail scope** instead of one

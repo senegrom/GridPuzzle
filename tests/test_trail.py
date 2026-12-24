@@ -452,7 +452,6 @@ def test_propagation_dirty_state_is_restored_with_trail_frame():
     grid = Grid(2)
     grid.take_dirty_rules()
     grid.take_dirty_guarantees()
-    grid.take_dirty_guarantee_relations()
     parent = grid._trail_state.dirty.copy()
 
     mark = grid.trail_mark()
@@ -467,17 +466,15 @@ def test_propagation_dirty_state_is_restored_with_trail_frame():
     assert restored.guarantee_cells == parent.guarantee_cells
     assert restored.rules == parent.rules
     assert restored.guarantees == parent.guarantees
-    assert restored.guarantee_rule_cells == parent.guarantee_rule_cells
+    assert restored.rule_guarantees == parent.rule_guarantees
     assert restored.all_rules == parent.all_rules
     assert restored.all_guarantees == parent.all_guarantees
-    assert restored.guarantee_relations == parent.guarantee_relations
 
 
 def test_pickled_candidates_retain_their_dirty_watcher_cells():
     restored = pickle.loads(pickle.dumps(Grid(2)))
     restored.take_dirty_rules()
     restored.take_dirty_guarantees()
-    restored.take_dirty_guarantee_relations()
 
     restored._candidates[2].discard(1)
 

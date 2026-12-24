@@ -93,10 +93,10 @@ def solve(
     subsets of the same solution space.
 
     With ``quick_steps`` above 0 the grid is first searched by the puzzle's
-    rules alone (``TechniqueProfile.RULES_ONLY``), for at most that many search
-    steps. A search that ends within them is the answer, as complete and as
-    checked as any other; otherwise the grid's own techniques start over. It
-    pays where a puzzle has several solutions, which the techniques cannot
+    rules and naked tuples alone (``TechniqueProfile.TUPLES``), for at most that
+    many search steps. A search that ends within them is the answer, as complete
+    and as checked as any other; otherwise the grid's own techniques start over.
+    It pays where a puzzle has several solutions, which the techniques cannot
     decide between, however long they look. A capped subset can then be
     another one, still the same on every run.
     """
@@ -121,10 +121,10 @@ def _solve_validated(
 
 
 def _solve_quickly(grid: Grid, max_sols: int, max_steps: int) -> set[ImmutableGrid] | None:
-    """Search by the rules alone; None when ``max_steps`` end before the search does."""
+    """Search by rules and naked tuples; None when ``max_steps`` end before the search does."""
     with sandbox_sources():
         working_grid = grid.deepcopy()
-    working_grid.technique_profile = TechniqueProfile.RULES_ONLY
+    working_grid.technique_profile = TechniqueProfile.TUPLES
     return _solve_full(working_grid, [], max_sols, set(), max_steps)
 
 
@@ -220,12 +220,15 @@ def _atomic_pass_or_branches(
     # At-least-once guarantee branches overlap when the value can occur in
     # several cells at once: one solution then satisfies multiple branches.
     # A positive cap threads per-branch remainders, which duplicate solutions
-    # silently consume, so capped searches must use disjoint cell-value
-    # branches (same cell, different values) instead.
+    # silently consume, so capped searches must use disjoint branches: a
+    # guarantee within a group whose cells all differ, or else one cell.
     if (
-        allow_overlapping_guarantee_branches
-        and guarantee is not None
+        guarantee is not None
         and len(guarantee.cells) < len(values)
+        and (
+            allow_overlapping_guarantee_branches
+            or any(guarantee.cells <= group for group in grid.unique_rule_cells)
+        )
     ):
         return None, [
             (cell, guarantee.val) for cell in sorted(guarantee.cells)
@@ -363,6 +366,8 @@ def _solve_branch(
 
             steps[depth - 1] += 1
             solutions.update(branch_solutions)
+            if not branch_solutions:
+                grid.trouble[cell] += 1
 
             if 0 < max_sols <= len(solutions):
                 _lg.logs(

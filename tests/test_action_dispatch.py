@@ -1,7 +1,10 @@
 import ast
 from pathlib import Path
 
-from gridsolver.abstract_grids.grid import Grid
+import pytest
+
+from gridsolver.abstract_grids.grid import Grid, TechniqueProfile
+from gridsolver.solver import solve_forcing_chain
 from gridsolver.solver.atomic_solver import AtomicSolver
 
 
@@ -32,3 +35,24 @@ def test_action_dispatch_forwards_positional_arguments():
 
     assert solver._act("test", action, 1, "two") == "test"
     assert seen == [(1, "two")]
+
+
+@pytest.mark.parametrize("profile", (TechniqueProfile.FULL, TechniqueProfile.GENERIC))
+def test_a_trial_tries_no_further_values(monkeypatch, profile):
+    monkeypatch.setattr(AtomicSolver, "_act", lambda self, label, *_: label)
+    grid = Grid(2)
+    grid.technique_profile = profile
+
+    def actions(steps):
+        return list(AtomicSolver(grid, steps, set())._solve_power_actions())
+
+    before_any_guess, below_a_guess = actions([3]), actions([3, 1])
+    token = solve_forcing_chain._in_forcing_chain.set(True)
+    try:
+        in_a_forcing_chain = actions([])
+    finally:
+        solve_forcing_chain._in_forcing_chain.reset(token)
+
+    left_out = {"forcing_chain", "nishio", "forcing_net", "hidden_tuples", "fish3", "finned-fish2", "fish", "finned-fish"}
+    assert {"forcing_chain", "nishio", "forcing_net"} <= set(before_any_guess)
+    assert below_a_guess == in_a_forcing_chain == [label for label in before_any_guess if label not in left_out]

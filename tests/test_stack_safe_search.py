@@ -33,7 +33,7 @@ def test_large_slitherlink_search_returns_one_connected_cycle():
     solutions = solver.solve(grid, max_sols=1, log_level=solver.QUIET)
 
     assert len(solutions) == 1
-    # Check the actual edge geometry independently of SingleLoopRule.
+    # Check the actual edge geometry independently of BoardLoopRule.
     neighbors = {}
     for axis, row, col in grid.selected_edges(next(iter(solutions))):
         first = (row, col)
