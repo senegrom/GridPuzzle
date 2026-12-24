@@ -11,6 +11,7 @@ from gridsolver.rules.rules import InvalidGrid
 from gridsolver.solver.candidate_topology import CandidateTopology, iter_cells
 from gridsolver.solver.logger import CoordToString
 from gridsolver.solver.solver_log import lg as _lg
+from gridsolver.util import iter_bits
 
 # The cells as a bitset, and the value.
 type Node = tuple[int, int]
@@ -118,10 +119,9 @@ def _weak_links(
         rest = losing[index] & singles[value]
         found = []
         if cells.bit_count() == 1:
-            for house in topology.house_masks:
-                if house & cells:
-                    found += iter_cells(rest & house)
-                    rest &= ~house
+            for house in topology.cell_houses[cells.bit_length() - 1]:
+                found += iter_cells(rest & house)
+                rest &= ~house
         found += iter_cells(rest)
         numbers = [number[1 << cell, value] for cell in found]
         if cells.bit_count() == 1:
@@ -147,18 +147,6 @@ def _first_start(
     from all of them go on at once: each node has two bitsets of starts, those
     whose chains find it true and those whose chains find it false.
     """
-    # Which starts lose their value in a cell where this node does too.
-    seeing: dict[tuple[int, int], int] = {}
-    for index, (_, value) in enumerate(nodes):
-        for cell in iter_cells(losing[index]):
-            seeing[cell, value] = seeing.get((cell, value), 0) | 1 << index
-    meeting = []
-    for index, (_, value) in enumerate(nodes):
-        starts = 0
-        for cell in iter_cells(losing[index]):
-            starts |= seeing[cell, value]
-        meeting.append(starts & ~(1 << index))
-
     false = [1 << index for index in range(len(nodes))]
     true = _spread(strong, false, [0] * len(nodes))
     # The rules know what a single link means.
@@ -167,10 +155,18 @@ def _first_start(
         false = _spread(weak, true, false)
         true = _spread(strong, false, true)
 
-    starts = 0
-    for found, single, useful in zip(true, at_once, meeting):
-        starts |= found & ~single & useful
-    return next(iter_cells(starts), None)
+    starts_about: dict[int, int] = {}
+    for index, (_, value) in enumerate(nodes):
+        starts_about[value] = starts_about.get(value, 0) | 1 << index
+    first = len(nodes)
+    for index, (_, value) in enumerate(nodes):
+        # A chain can be read from both ends: look from the later one.
+        starts = true[index] & ~at_once[index] & starts_about[value]
+        for start in iter_bits(starts & (1 << min(first, index)) - 1):
+            if losing[start] & losing[index]:
+                first = start
+                break
+    return first if first < len(nodes) else None
 
 
 def _spread(links: list[list[int]], source: list[int], reached: list[int]) -> list[int]:

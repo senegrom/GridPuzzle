@@ -6,14 +6,18 @@ from gridsolver.solver.solver_log import lg as _lg
 
 
 # noinspection PyProtectedMember
-def nishio(grid: Grid) -> None:
-    """Eliminate candidates whose basic-propagation branch contradicts."""
+def nishio(grid: Grid, min_candidates: int = 2) -> None:
+    """Eliminate candidates whose basic-propagation branch contradicts.
+
+    A forcing chain tried in vain has shown that none does in small cells, so
+    the solver asks only for cells with ``min_candidates`` or more after it.
+    """
     candidates = grid._candidates
     known = grid._known
     coord = CoordToString(grid.rows)
 
     for cell in range(grid.len):
-        if known[cell] > 0 or len(candidates[cell]) <= 1:
+        if known[cell] > 0 or len(candidates[cell]) < min_candidates:
             continue
 
         made_progress = False

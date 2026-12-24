@@ -27,6 +27,8 @@ class OrderedSet(MutableSet):
     def remove(self, item): del self.items[item]
     def update(self, items):
         for item in items: self.add(item)
+    def difference_update(self, items):
+        for item in items: self.discard(item)
     def copy(self): return OrderedSet(self.items)
 
 
@@ -90,8 +92,6 @@ EDITS = {
     "solver/solve_guarantees.py": [
         ("cands[next(iter(cells))].clear()", "cands[min(cells)].clear()"),
         ('for values {values}"', 'for values {listed(values)}"'),
-        ("            cands[union_cells.pop()].clear()\n", "            cands[min(union_cells)].clear()\n"),
-        ("            for cell in union_cells:\n", "            for cell in sorted(union_cells):\n"),
         ("vs {values} w/ tuple", "vs {listed(values)} w/ tuple"),
         (
             "from gridsolver.solver.logger import CoordToString\n",
@@ -123,12 +123,12 @@ EDITS = {
         ),
     ],
     "solver/solve_wing.py": [
-        ("for l1 in links1[c][i]:", "for l1 in sorted(links1[c][i]):"),
-        ("for l2 in links2[c][i]:", "for l2 in sorted(links2[c][i]):"),
         ("for x in seeing_both:", "for x in sorted(seeing_both):"),
         ("for l1 in a_cells:", "for l1 in sorted(a_cells):"),
         ("for l2 in b_cells:", "for l2 in sorted(b_cells):"),
         ("for x in seeing_three:", "for x in sorted(seeing_three):"),
+        ("for l1 in first:", "for l1 in sorted(first):"),
+        ("for l2 in second:", "for l2 in sorted(second):"),
     ],
     "solver/solve_chain.py": [
         (
@@ -136,60 +136,30 @@ EDITS = {
             "from gridsolver.solver.logger import CoordToString, listed\n",
         ),
         (
-            "{key: set() for key in {frozenset(cd) for _, cd in cells2}}",
-            "{key: set() for key in dict.fromkeys(frozenset(cd) for _, cd in cells2)}",
-        ),
-        ("key_l = list(key)", "key_l = sorted(key)"),
-        (
-            "        for cell in cells:\n            for i, val",
-            "        for cell in sorted(cells):\n            for i, val",
-        ),
-        (
             "                    for nb in joint_nb:\n                        if other_val",
             "                    for nb in sorted(joint_nb):\n                        if other_val",
         ),
         ('f"{val} removed from {set(key)} w/ loop', 'f"{val} removed from {listed(key)} w/ loop'),
-        ('f"{other_val} removed from {set(key)} w/ wing', 'f"{other_val} removed from {listed(key)} w/ wing'),
-        ("        todo_weak = deque(wl[cell])\n", "        todo_weak = deque(sorted(wl[cell]))\n"),
-        ("        todo_strong = deque(sl[cell])\n", "        todo_strong = deque(sorted(sl[cell]))\n"),
-        ("for nb in sl[active] - visited_strong:", "for nb in sorted(sl[active] - visited_strong):"),
-        ("for nb in wl[active] - visited_weak:", "for nb in sorted(wl[active] - visited_weak):"),
         ("for val in cd.copy():", "for val in sorted(cd):"),
-        (
-            'f"all but {val} removed from {set(cd)} w/ loop {cs(chain)}"',
-            'f"all but {val} removed from {listed(cd)} w/ loop {cs(chain)}"',
-        ),
-        (
-            "                for nb in joint_nb:\n                    if val in cands[nb]:\n                        if _lg.on:",
-            "                for nb in sorted(joint_nb):\n                    if val in cands[nb]:\n                        if _lg.on:",
-        ),
-        ("{val} removed from {set(cands[nb])} w/ chain", "{val} removed from {listed(cands[nb])} w/ chain"),
         (
             'f"all but {val} removed from {set(cd)} w/ loop {cs(start_cell)}"',
             'f"all but {val} removed from {listed(cd)} w/ loop {cs(start_cell)}"',
         ),
+        ("            for other in links[claim]:", "            for other in sorted(links[claim]):"),
+        ('f"{other_val} removed from {set(key)} "', 'f"{other_val} removed from {listed(key)} "'),
         (
-            "                for nb in joint_nb:\n                    if val in cands[nb]:\n                        _lg.on and",
-            "                for nb in sorted(joint_nb):\n                    if val in cands[nb]:\n                        _lg.on and",
+            "[nb for nb in wl[cell] if val in cands[nb]]",
+            "[nb for nb in sorted(wl[cell]) if val in cands[nb]]",
         ),
-        ("for val, nb in sl[num][active]:", "for val, nb in sorted(sl[num][active]):"),
+        ('f"all but {val} removed from {set(cd)} "', 'f"all but {val} removed from {listed(cd)} "'),
+        ('f"{val} removed from {set(cands[nb])} "', 'f"{val} removed from {listed(cands[nb])} "'),
         (
-            "            for nb in wl[active]:\n                if nb in visited_weak[num]:",
-            "            for nb in sorted(wl[active]):\n                if nb in visited_weak[num]:",
+            "            for nb in joint_nb:\n                if val in cands[nb]:",
+            "            for nb in sorted(joint_nb):\n                if val in cands[nb]:",
         ),
-    ],
-    "solver/solve_als.py": [
-        ("frozenset(cands[cell]) for cell in house\n", "frozenset(cands[cell]) for cell in sorted(house)\n"),
-    ],
-    "solver/solve_sue_de_coq.py": [
-        ("for cell in box - intersection if", "for cell in sorted(box - intersection) if"),
-        ("for cell in line - intersection if", "for cell in sorted(line - intersection) if"),
-        ("for val in box_als_vals:", "for val in sorted(box_als_vals):"),
-        ("for val in line_als_vals:", "for val in sorted(line_als_vals):"),
     ],
     "solver/solve_fish.py": [
         ("        for cell in group:\n", "        for cell in sorted(group):\n"),
-        ("    for cell in all_gts:\n", "    for cell in sorted(all_gts):\n"),
     ],
     "solver/rulehelpers.py": [
         (
@@ -203,6 +173,16 @@ EDITS = {
     ],
     "rules/sumrules.py": [
         (") for i in intersect]", ") for i in sorted(intersect)]"),
+    ],
+    "rules/topology.py": [
+        (
+            "        for cell in cells:\n            candidates[cell].discard(self.selected_value)",
+            "        for cell in sorted(cells):\n            candidates[cell].discard(self.selected_value)",
+        ),
+        (
+            "            for cell in possible - selected:\n",
+            "            for cell in sorted(possible - selected):\n",
+        ),
     ],
 }
 

@@ -59,6 +59,10 @@ def forcing_net(grid: Grid) -> None:
                         consensus.observe(grid)
                 finally:
                     grid.trail_undo(mark)
+                if consensus.is_void(grid):
+                    break
+            if consensus.is_void(grid):
+                continue
 
             if not valid_pairs:
                 candidates[cell_a].clear()

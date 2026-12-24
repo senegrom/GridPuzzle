@@ -44,6 +44,11 @@ def touch(grid):
     grid._sync_candidate_index()
 
 
+def take_rules(grid):
+    index, due = grid.take_dirty_rules()
+    return tuple(rule for number, rule in enumerate(index.rules) if due >> number & 1)
+
+
 def test_native_inequality_merging_still_combines_and_deduplicates():
     grid = Grid(1, 3, max_elem=3)
     first = UneqRule(grid, 0, (1,))
@@ -62,17 +67,18 @@ def test_native_inequality_merging_still_combines_and_deduplicates():
 
 @pytest.mark.parametrize("incremental", (False, True))
 @pytest.mark.parametrize("failure", (None, RuntimeError, KeyboardInterrupt))
-def test_hash_selection_discards_incidental_changes_and_preserves_queue(incremental, failure):
+def test_selection_discards_incidental_changes_and_preserves_queue(incremental, failure):
     grid = Grid(1, 2, max_elem=2)
     control = {"armed": False}
 
     class Hook(Rule):
-        def __hash__(self):
+        @property
+        def uses_guarantees(self):
             if control["armed"]:
                 touch(grid)
                 if failure:
                     raise failure("selection hook")
-            return super().__hash__()
+            return False
 
         def apply(self, known, candidates, guarantees=None):
             return False, None, None
@@ -92,7 +98,7 @@ def test_hash_selection_discards_incidental_changes_and_preserves_queue(incremen
             with pytest.raises(failure, match="selection hook"):
                 grid.take_dirty_rules()
         else:
-            assert grid.take_dirty_rules() == (rule,)
+            assert take_rules(grid) == (rule,)
     finally:
         control["armed"] = False
     assert state(grid) == before
@@ -102,7 +108,7 @@ def test_hash_selection_discards_incidental_changes_and_preserves_queue(incremen
     assert [frame.token for frame in grid._trail_state.marks] == [outer]
     if failure:
         assert grid._trail_state.dirty == dirty
-        assert grid.take_dirty_rules() == (rule,)
+        assert take_rules(grid) == (rule,)
     grid.trail_undo(outer)
     assert grid._trail_state.dirty == dirty
 
@@ -134,46 +140,42 @@ def test_watcher_metadata_is_sandboxed_even_with_inherited_hash(failure):
             with pytest.raises(failure, match="metadata hook"):
                 grid.take_dirty_rules()
         else:
-            assert grid.take_dirty_rules() == (rule,)
+            assert take_rules(grid) == (rule,)
     finally:
         control["armed"] = False
     assert state(grid) == before
     assert not grid._trail_state.marks
     if failure:
-        assert grid.take_dirty_rules() == (rule,)
+        assert take_rules(grid) == (rule,)
 
 
-@pytest.mark.parametrize("failure", (RuntimeError, KeyboardInterrupt))
-def test_equality_selection_failure_does_not_consume_work(failure):
+@pytest.mark.parametrize("incremental", (False, True))
+def test_selection_calls_no_hash_or_equality_hook(incremental):
     grid = Grid(1, 2, max_elem=2)
     control = {"armed": False}
     seen = []
 
     class Hook(Rule):
         def __hash__(self):
+            assert not control["armed"]
             return 1
 
         def __eq__(self, other):
-            if control["armed"] and self is not other:
-                touch(grid)
-                raise failure("equality hook")
+            assert not control["armed"] or self is other
             return self is other
 
         def apply(self, known, candidates, guarantees=None):
             seen.append(self.cells)
             return False, None, None
 
+    if incremental:
+        grid.take_dirty_rules()
     grid.add_rules_checked((Hook(grid, cells=(0,)), Hook(grid, cells=(1,))))
-    before = state(grid)
     control["armed"] = True
     try:
-        with pytest.raises(failure, match="equality hook"):
-            apply_rules(grid)
+        apply_rules(grid)
     finally:
         control["armed"] = False
-    assert state(grid) == before
-    assert grid._trail_state.dirty.all_rules
-    apply_rules(grid)
     assert sorted(seen) == [(0,), (1,)]
 
 
@@ -316,7 +318,7 @@ def test_extension_selection_marker_survives_clone_and_pickle():
     source.add_rule_checked(_PickleHookRule(source, cells=(0, 1)))
     for copied in (source.deepcopy(), pickle.loads(pickle.dumps(source))):
         assert copied._has_extension_rules
-        assert len(copied.take_dirty_rules()) == 1
+        assert len(take_rules(copied)) == 1
 
 
 def test_malformed_rule_still_uses_the_validation_error_contract():
@@ -394,21 +396,22 @@ def test_dirty_rule_selection_failure_preserves_pending_work(error_type):
     armed = [False]
     applied = []
 
-    class TemporaryHashFailure(Rule):
-        def __hash__(self):
+    class TemporaryFailure(Rule):
+        @property
+        def uses_guarantees(self):
             if armed[0]:
-                raise error_type("temporary hash failure")
-            return super().__hash__()
+                raise error_type("temporary failure")
+            return False
 
         def apply(self, known, candidates, guarantees=None):
             applied.append(True)
             candidates[0].intersection_update({2})
             return False, None, None
 
-    grid.add_rule_checked(TemporaryHashFailure(grid, cells=(0,)))
+    grid.add_rule_checked(TemporaryFailure(grid, cells=(0,)))
     armed[0] = True
     try:
-        with pytest.raises(error_type, match="temporary hash failure"):
+        with pytest.raises(error_type, match="temporary failure"):
             apply_rules(grid)
     finally:
         armed[0] = False
@@ -423,17 +426,18 @@ def test_selection_hook_mutations_are_rolled_back(error_type):
     grid = Grid(1, 1, max_elem=2)
     armed = [False]
 
-    class MutatingHash(Rule):
-        def __hash__(self):
+    class MutatingMetadata(Rule):
+        @property
+        def uses_guarantees(self):
             if armed[0]:
                 grid.get_candidates(0).discard(2)
                 raise error_type("selection interrupted")
-            return super().__hash__()
+            return False
 
         def apply(self, known, candidates, guarantees=None):
             return False, None, None
 
-    grid.add_rule_checked(MutatingHash(grid, cells=(0,)))
+    grid.add_rule_checked(MutatingMetadata(grid, cells=(0,)))
     before = grid.get_candidates(0).copy()
     armed[0] = True
     try:

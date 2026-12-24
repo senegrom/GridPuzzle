@@ -5,7 +5,6 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from itertools import chain, islice
 from math import prod
-from numbers import Integral
 
 from gridsolver.abstract_grids.extension_scope import protect_source, sandbox_sources
 from gridsolver.abstract_grids.grid import Grid
@@ -26,6 +25,7 @@ from gridsolver.rules.sumrules import (
 )
 from gridsolver.rules.uneq import DiffGe2Rule, IneqRule, UneqRule
 from gridsolver.rules.unique import ElementsAtLeastOnce, ElementsAtMostOnce
+from gridsolver.util import is_integer
 
 
 class InvalidSolutionError(RuntimeError):
@@ -65,20 +65,11 @@ def _canonical_guarantee(
         raise TypeError(
             f"Expected Guarantee output, got {type(guarantee).__name__}"
         )
-    if isinstance(guarantee.val, bool) or not isinstance(
-        guarantee.val,
-        Integral,
-    ):
+    if not is_integer(guarantee.val):
         raise TypeError("Guarantee values must be integers")
-    if isinstance(guarantee.rows, bool) or not isinstance(
-        guarantee.rows,
-        Integral,
-    ):
+    if not is_integer(guarantee.rows):
         raise TypeError("Guarantee rows must be an integer")
-    if isinstance(guarantee.cols, bool) or not isinstance(
-        guarantee.cols,
-        Integral,
-    ):
+    if not is_integer(guarantee.cols):
         raise TypeError("Guarantee cols must be an integer")
 
     value = int(guarantee.val)
@@ -181,7 +172,7 @@ def _validate_rule_metadata(rule: object, plan: _ValidationPlan) -> Rule:
 
     normalized: list[int] = []
     for raw_cell in cells:
-        if isinstance(raw_cell, bool) or not isinstance(raw_cell, Integral):
+        if not is_integer(raw_cell):
             raise TypeError("Rule cells must be integers")
         cell = int(raw_cell)
         if not 0 <= cell < plan.length:
@@ -230,10 +221,7 @@ def _fallback_state_is_compatible(
         if selected not in possible:
             return False
         for candidate in possible:
-            if isinstance(candidate, bool) or not isinstance(
-                candidate,
-                Integral,
-            ):
+            if not is_integer(candidate):
                 raise TypeError(
                     f"Custom rule produced a non-integer candidate at cell {cell}"
                 )

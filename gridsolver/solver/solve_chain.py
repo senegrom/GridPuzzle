@@ -1,6 +1,11 @@
-import itertools
-from collections import deque
-from typing import List, FrozenSet, Dict, Set, Union, Tuple, Optional, Iterable
+"""Chains of links between claims that a cell holds a value.
+
+A weak link joins two cells that must differ: if one holds the value, the
+other does not. A strong link joins the last two places of a value, or the
+two values of a cell: if one claim is false, the other is true.
+"""
+from collections.abc import Hashable
+from typing import Any
 
 from gridsolver.abstract_grids.grid import Grid
 from gridsolver.rules.rules import InvalidGrid
@@ -8,144 +13,118 @@ from gridsolver.solver.logger import CoordToString
 from gridsolver.solver.solver_log import lg as _lg
 
 
+def _follow[Claim: Hashable](
+    start: Claim,
+    holds: bool,
+    strong: Any,
+    weak: Any,
+) -> tuple[dict[Claim, Claim | None], dict[Claim, Claim | None]]:
+    """All that follows link by link if ``start`` holds, or if it does not.
+
+    ``strong`` and ``weak`` give the claims linked to one. Returns those that
+    hold and those that do not, the nearest first, each with the claim it
+    follows from.
+    """
+    true: dict[Claim, Claim | None] = {}
+    false: dict[Claim, Claim | None] = {}
+    (true if holds else false)[start] = None
+    edge = [start]
+    while edge:
+        links, found = (weak, false) if holds else (strong, true)
+        holds = not holds
+        reached = []
+        for claim in edge:
+            for other in links[claim]:
+                if other not in found:
+                    found[other] = claim
+                    reached.append(other)
+        edge = reached
+    return true, false
+
+
+def _way_back(end: int, holds: bool, true: dict, false: dict) -> list[int]:
+    """The chain from its end to its start."""
+    way = []
+    while end is not None:
+        way.append(end)
+        end = (true if holds else false)[end]
+        holds = not holds
+    return way
+
+
 # noinspection PyProtectedMember
 def w_wing(grid: Grid) -> None:
     cands = grid._candidates
-    cells2 = grid.get_cells_with_candidate_length(2)
-    if not cells2:
-        return
     cs = CoordToString(grid.rows)
-
-    c2_dic: Dict[FrozenSet[int], Set[int]] = {key: set() for key in {frozenset(cd) for _, cd in cells2}}
-
-    for cell, cd in cells2:
-        c2_dic[frozenset(cd)].add(cell)
     sl = grid.semi_strong_links
     wl = grid.weak_links
-    if not any(lk for lk in wl):
+    if not any(wl):
         return
 
-    for key, cells in c2_dic.items():
-        key_l = list(key)
-        if len(key_l) != 2:
-            raise RuntimeError(
-                "Bivalue candidate group did not contain two values"
-            )
+    alike: dict[frozenset[int], list[int]] = {}
+    for cell, cd in grid.get_cells_with_candidate_length(2):
+        alike.setdefault(frozenset(cd), []).append(cell)
 
+    for key, cells in alike.items():
         # every cell starts a chain: the wing case is symmetric in the pair so
         # one direction would suffice, but the LoopW elimination is per-start
         # and would silently miss skipped cells (and singleton groups entirely)
         for cell in cells:
-            for i, val in enumerate(key_l):
-                other_val = key_l[1 - i]
-                les, strg_dic, weak_dic = _find_link_ends(cell, cells, sl[val], wl, True)
-                for le in les:
+            for val, other_val in (sorted(key), sorted(key, reverse=True)):
+                true, false = _follow(cell, True, sl[val], wl)
+                for le in false:
+                    if le not in cells:
+                        continue
                     if le == cell and val in cands[cell]:
-                        if _lg.on:
-                            chain = _compute_chain(le, weak_dic, strg_dic, True)
-                            _lg.logr("LoopW",
-                                     f"{val} removed from {set(key)} w/ loop {cs(chain)} ", cs(cell))
+                        _lg.on and _lg.logr("LoopW",
+                                 f"{val} removed from {set(key)} w/ loop {cs(_way_back(le, False, true, false))} ",
+                                 cs(cell))
                         cands[cell].discard(val)
                         if not cands[cell]:
                             raise InvalidGrid()
                     joint_nb = wl[cell] & wl[le]
                     for nb in joint_nb:
                         if other_val in cands[nb]:
-                            if _lg.on:
-                                chain = _compute_chain(le, weak_dic, strg_dic, True)
-                                _lg.logr("WingW",
-                                         f"{other_val} removed from {set(key)} w/ wing {cs(chain)}", cs(nb))
+                            _lg.on and _lg.logr("WingW",
+                                     f"{other_val} removed from {set(key)} "
+                                     f"w/ wing {cs(_way_back(le, False, true, false))}",
+                                     cs(nb))
                             cands[nb].remove(other_val)
                             if not cands[nb]:
                                 raise InvalidGrid()
 
 
-def _find_link_ends(cell: int, end_cells: Union[None, Set[int], FrozenSet[int]], sl: List[Set[int]],
-                    wl: List[Set[int]],
-                    start_weak=True) \
-        -> Tuple[List[int], Dict, Dict]:
-    if start_weak:
-        visited_weak_dic = dict.fromkeys(wl[cell], cell)
-        visited_weak = set(wl[cell])
-        visited_strong_dic = {cell: None}
-        visited_strong = {cell}
-        todo_weak = deque(wl[cell])
-        todo_strong = deque()
-    else:
-        visited_strong_dic = dict.fromkeys(sl[cell], cell)
-        visited_strong = set(sl[cell])
-        visited_weak_dic = {cell: None}
-        visited_weak = {cell}
-        todo_strong = deque(sl[cell])
-        todo_weak = deque()
-    results = []
-
-    while todo_weak or todo_strong:
-        if todo_weak:
-            active = todo_weak.popleft()
-            if start_weak and (end_cells is None or active in end_cells):
-                results.append(active)
-            for nb in sl[active] - visited_strong:
-                visited_strong.add(nb)
-                visited_strong_dic[nb] = active
-                todo_strong.append(nb)
-        if todo_strong:
-            active = todo_strong.popleft()
-            if not start_weak and (end_cells is None or active in end_cells):
-                results.append(active)
-            for nb in wl[active] - visited_weak:
-                visited_weak.add(nb)
-                visited_weak_dic[nb] = active
-                todo_weak.append(nb)
-
-    return results, visited_strong_dic, visited_weak_dic
-
-
-def _compute_chain(end: int, visited_weak_dic: Dict, visited_strong_dic: Dict, start_weak: bool):
-    it = itertools.cycle([visited_strong_dic, visited_weak_dic])
-    if start_weak:
-        next(it)
-
-    result = [end]
-
-    for dic in it:
-        end = dic[end]
-        if end is not None:
-            result.append(end)
-        else:
-            break
-
-    return result
-
-
+# noinspection PyProtectedMember
 def x_chain(grid: Grid) -> None:
     cands = grid._candidates
     cs = CoordToString(grid.rows)
 
     sl = grid.semi_strong_links
     wl = grid.weak_links
-    if not any(lk for lk in wl):
+    if not any(wl):
         return
 
     for cell, cd in enumerate(cands):
         for val in cd.copy():
-            les, strg_dic, weak_dic = _find_link_ends(cell, None, sl[val], wl, False)
-            for le in les:
+            if not sl[val][cell]:
+                continue
+            near = [nb for nb in wl[cell] if val in cands[nb]]
+            true, false = _follow(cell, False, sl[val], wl)
+            for le in true:
                 if le == cell:
-                    if _lg.on:
-                        chain = _compute_chain(le, weak_dic, strg_dic, False)
-                        _lg.logr("LoopX",
-                                 f"all but {val} removed from {set(cd)} w/ loop {cs(chain)}", cs(cell))
+                    _lg.on and _lg.logr("LoopX",
+                             f"all but {val} removed from {set(cd)} "
+                             f"w/ loop {cs(_way_back(le, True, true, false))}",
+                             cs(cell))
                     cd.intersection_update((val,))
                     if not cd:
                         raise InvalidGrid()
-                joint_nb = wl[cell] & wl[le]
-                for nb in joint_nb:
-                    if val in cands[nb]:
-                        if _lg.on:
-                            chain = _compute_chain(le, weak_dic, strg_dic, False)
-                            _lg.logr("ChainX",
-                                     f"{val} removed from {set(cands[nb])} w/ chain {cs(chain)}", cs(nb))
+                for nb in near:
+                    if nb in wl[le] and val in cands[nb]:
+                        _lg.on and _lg.logr("ChainX",
+                                 f"{val} removed from {set(cands[nb])} "
+                                 f"w/ chain {cs(_way_back(le, True, true, false))}",
+                                 cs(nb))
                         cands[nb].remove(val)
                         if not cands[nb]:
                             raise InvalidGrid()
@@ -153,108 +132,54 @@ def x_chain(grid: Grid) -> None:
 
 # noinspection PyProtectedMember
 def xy_chain(grid: Grid) -> None:
+    """X-chains that may change the value in a cell with two candidates."""
     cands = grid._candidates
     cs = CoordToString(grid.rows)
+    linked = grid.weak_links
 
-    sl = grid.semi_strong_links_all
-    wl = [lk.copy() for lk in grid.weak_links]  # pruned in place below; the property is cached
+    # Claims are (value, cell). A cell without weak links ends every chain.
+    strong: dict[tuple[int, int], set[tuple[int, int]]] = {}
 
-    for links in sl.values():
-        for link in links:
-            # materialise before mutating: a generator over `link` would raise
-            # RuntimeError as soon as difference_update removes a member
-            link.difference_update([(val_x, cell) for val_x, cell in link if not wl[cell]])
-    del links
+    def add_link(first: tuple[int, int], second: tuple[int, int]) -> None:
+        if linked[first[1]] and linked[second[1]]:
+            strong.setdefault(first, set()).add(second)
+            strong.setdefault(second, set()).add(first)
 
-    # dead cells (no semi-strong link for any value) are the same for every
-    # weak-link set; computing them per link was ~9% of chain-heavy solves
-    dead_cells = [cell for cell in range(grid.len)
-                  if not any(sl[val][cell] for val in range(1, grid.max_elem + 1))]
-    for link in wl:
-        link.difference_update(dead_cells)
-    del link
+    for val, cells, *_ in grid.guarantees:
+        if len(cells) == 2:
+            first, second = cells
+            add_link((val, first), (val, second))
+    for cell, cd in grid.get_cells_with_candidate_length(2):
+        first, second = cd
+        add_link((first, cell), (second, cell))
 
-    if not any(lk for lk in wl):
-        return
+    # Chains neither pass through cells without strong links nor change them.
+    live = {cell for _, cell in strong}
+    wl = [neighbours & live for neighbours in linked]
+    weak = {(val, cell): [(val, nb) for nb in wl[cell] if (val, nb) in strong] for val, cell in strong}
+    valid_cells = {cell for cell in live if len(cands[cell]) > 1}
 
-    valid_cells = [(cell, cts) for cell, cts in enumerate(cands) if len(cts) > 1]
-    valid_cells_set = {cell for cell, cd in valid_cells}
-
-    for val in range(1, grid.max_elem + 1):
-        sl_val = sl[val]
-        for start_cell, cd in valid_cells:
-            if not sl_val[start_cell]:
+    for start in sorted(strong):
+        val, start_cell = start
+        if start_cell not in valid_cells:
+            continue
+        true, _ = _follow(start, False, strong, weak)
+        cd = cands[start_cell]
+        for (num, le), source in true.items():
+            # length 1 not interesting
+            if num != val or le not in valid_cells or source[1] == start_cell:
                 continue
-
-            les, strg_dic, weak_dic = _find_link_ends_with_num(start_cell=start_cell, end_cells=valid_cells_set,
-                                                               start_weak=False, end_weak=False,
-                                                               start_num=val, end_nums=val, sl=sl,
-                                                               wl=wl,
-                                                               max_elem=grid.max_elem)
-            for _, le in les:
-                if le == start_cell:
-                    _lg.on and _lg.logr("LoopXY",
-                             f"all but {val} removed from {set(cd)} w/ loop {cs(start_cell)}", cs(start_cell))
-                    cd.intersection_update((val,))
-                    if not cd:
+            if le == start_cell:
+                _lg.on and _lg.logr("LoopXY",
+                         f"all but {val} removed from {set(cd)} w/ loop {cs(start_cell)}", cs(start_cell))
+                cd.intersection_update((val,))
+                if not cd:
+                    raise InvalidGrid()
+            joint_nb = wl[start_cell] & wl[le]
+            for nb in joint_nb:
+                if val in cands[nb]:
+                    _lg.on and _lg.logr("ChainXY",
+                             f"{val} removed from {cands[nb]} w/ chain {cs(start_cell)}..{cs(le)}", cs(nb))
+                    cands[nb].remove(val)
+                    if not cands[nb]:
                         raise InvalidGrid()
-                joint_nb = wl[start_cell] & wl[le]
-                for nb in joint_nb:
-                    if val in cands[nb]:
-                        _lg.on and _lg.logr("ChainXY",
-                                 f"{val} removed from {cands[nb]} w/ chain {cs(start_cell)}..{cs(le)}", cs(nb))
-                        cands[nb].remove(val)
-                        if not cands[nb]:
-                            raise InvalidGrid()
-
-
-def _find_link_ends_with_num(start_cell: int, end_cells: Union[None, Set[int], FrozenSet[int]],
-                             start_num: int, end_nums: Union[None, int, Set[int], FrozenSet[int]],
-                             sl: Dict[int, List[Set[Tuple[int, int]]]], wl: List[Set[int]], max_elem: int,
-                             start_weak=False, end_weak=False) \
-        -> Tuple[List[Tuple[int, int]], Dict, Dict]:
-    visited_weak_dic: Dict[int, Dict[int, Optional[int]]] = {val: {} for val in range(1, max_elem + 1)}
-    visited_strong_dic: Dict[int, Dict[int, Optional[int]]] = {val: {} for val in range(1, max_elem + 1)}
-    visited_weak: Dict[int, Set[int]] = {val: set() for val in range(1, max_elem + 1)}
-    visited_strong: Dict[int, Set[int]] = {val: set() for val in range(1, max_elem + 1)}
-
-    if start_weak:
-        visited_strong_dic[start_num][start_cell] = None
-        visited_strong[start_num].add(start_cell)
-        todo_weak = deque()
-        todo_strong = deque([(start_num, start_cell)])
-    else:
-        visited_weak_dic[start_num][start_cell] = None
-        visited_weak[start_num].add(start_cell)
-        todo_strong = deque()
-        todo_weak = deque([(start_num, start_cell)])
-    results: List[Tuple[int, int]] = []
-
-    while todo_weak or todo_strong:
-        if todo_weak:
-            num, active = todo_weak.popleft()
-            if end_weak and (end_cells is None or active in end_cells) and \
-                    (end_nums is None or num == end_nums or (isinstance(end_nums, Iterable) and num in end_nums)) \
-                    and visited_weak_dic[num][active] != start_cell:  # length 1 not interesting
-                results.append((num, active))
-            for val, nb in sl[num][active]:
-                if nb in visited_strong[val]:
-                    continue
-
-                visited_strong[val].add(nb)
-                visited_strong_dic[val][nb] = active
-                todo_strong.append((val, nb))
-        if todo_strong:
-            num, active = todo_strong.popleft()
-            if not end_weak and (end_cells is None or active in end_cells) and \
-                    (end_nums is None or num == end_nums or (isinstance(end_nums, Iterable) and num in end_nums)) \
-                    and visited_strong_dic[num][active] != start_cell:  # length 1 not interesting
-                results.append((num, active))
-            for nb in wl[active]:
-                if nb in visited_weak[num]:
-                    continue
-                visited_weak[num].add(nb)
-                visited_weak_dic[num][nb] = active
-                todo_weak.append((num, nb))
-
-    return results, visited_strong_dic, visited_weak_dic

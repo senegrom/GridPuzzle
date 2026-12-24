@@ -15,27 +15,32 @@ def xy_wing(grid: Grid) -> None:
         return
 
     cs = CoordToString(grid.rows)
-    cd2_cells = grid.get_cells_with_candidate_length(2)
+    pairs = {c: frozenset(cd) for c, cd in grid.get_cells_with_candidate_length(2)}
 
-    links1 = {c: {i: {c2 for c2, cd2 in cd2_cells if cd2 == {min(cd), i} and c2 in wl[c]} for i in
-                  range(1, grid.max_elem + 1)} for c, cd in cd2_cells}
-    links2 = {c: {i: {c2 for c2, cd2 in cd2_cells if cd2 == {max(cd), i} and c2 in wl[c]} for i in
-                  range(1, grid.max_elem + 1)} for c, cd in cd2_cells}
+    # A hinge xy with a pincer xi and another one yi: per i the pincers.
+    wings = []
+    for c, cd in pairs.items():
+        with_first: dict[int, set[int]] = {}
+        with_second: dict[int, set[int]] = {}
+        for pincer in wl[c] & pairs.keys():
+            if len(shared := cd & pairs[pincer]) == 1:
+                pincers = with_first if min(cd) in shared else with_second
+                pincers.setdefault(next(iter(pairs[pincer] - shared)), set()).add(pincer)
+        wings += [(c, i, with_first[i], with_second[i]) for i in sorted(with_first.keys() & with_second.keys())]
 
-    for c, _ in cd2_cells:
-        for i in range(1, grid.max_elem + 1):
-            for l1 in links1[c][i]:
-                for l2 in links2[c][i]:
-                    seeing_both = wl[l1] & wl[l2] - {c}
-                    for x in seeing_both:
-                        cdt = grid._candidates[x]
-                        if i in cdt:
-                            _lg.on and _lg.logr("WingXY",
-                                     f"{i} removed from {cdt} w/ " +
-                                     f"{cs(c)}, pincers {cs(l1)}, {cs(l2)}", cs(x))
-                            cdt.remove(i)
-                            if not cdt:
-                                raise InvalidGrid()
+    for c, i, first, second in wings:
+        for l1 in first:
+            for l2 in second:
+                seeing_both = wl[l1] & wl[l2] - {c}
+                for x in seeing_both:
+                    cdt = grid._candidates[x]
+                    if i in cdt:
+                        _lg.on and _lg.logr("WingXY",
+                                 f"{i} removed from {cdt} w/ " +
+                                 f"{cs(c)}, pincers {cs(l1)}, {cs(l2)}", cs(x))
+                        cdt.remove(i)
+                        if not cdt:
+                            raise InvalidGrid()
 
 
 def xyz_wing(grid: Grid) -> None:

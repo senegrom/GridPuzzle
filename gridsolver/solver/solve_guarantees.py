@@ -1,23 +1,47 @@
-from typing import List, Optional, Set, Tuple
+from collections.abc import Iterable, Iterator
 
 from gridsolver.abstract_grids.grid import Grid
 from gridsolver.rules.rules import InvalidGrid, Guarantee
+from gridsolver.solver.candidate_topology import cells_mask
 from gridsolver.solver.logger import CoordToString
 from gridsolver.solver.solver_log import lg as _lg
+from gridsolver.util import iter_bits
 
 
 # noinspection PyProtectedMember
 def filter_guarantees(grid: Grid) -> None:
+    """Follow every guarantee that a change may affect.
+
+    One that is met or implied by another retires, and one with some cells
+    left for its value is replaced by a guarantee for these.
+    """
+    known, cands = grid._known, grid._candidates
     dirty = grid._trail_state.dirty
     new = set(grid.guarantees) if dirty.all_guarantees else dirty.guarantees
     pending = grid.take_dirty_guarantees()
-    if new:
-        for guarantee in _superfluous(grid.guarantees, new):
-            grid.deactivate_gtee(guarantee)
-
-    for guarantee in pending:
-        if guarantee in grid.guarantees:
-            update_from_guarantee(grid, guarantee)
+    superfluous = _superfluous(grid.guarantees, new) if new else ()
+    # Those that retire, each with the one that takes its place.
+    changes: list[tuple[Guarantee, Guarantee | None]] = [(guarantee, None) for guarantee in superfluous]
+    try:
+        for guarantee in pending:
+            val, cells, rows, cols = guarantee
+            if guarantee in superfluous:
+                continue
+            if val in [known[cell] for cell in cells]:
+                changes.append((guarantee, None))
+                continue
+            eligible = [cell for cell in cells if val in cands[cell]]
+            if not eligible:
+                cands[next(iter(cells))].clear()
+                raise InvalidGrid()
+            if len(eligible) == 1:
+                grid[eligible[0]] = val
+                changes.append((guarantee, None))
+            elif len(eligible) != len(cells):
+                changes.append((guarantee, Guarantee(val, frozenset(eligible), rows, cols)))
+    finally:
+        # A contradiction also leaves what has been found so far.
+        grid.replace_gtees(changes)
 
 
 def _superfluous(guarantees: set[Guarantee], new: set[Guarantee]) -> set[Guarantee]:
@@ -41,97 +65,71 @@ def _superfluous(guarantees: set[Guarantee], new: set[Guarantee]) -> set[Guarant
     return found
 
 
+type _Offer = tuple[int, int]  # the cells of a guarantee and its value, as bitsets
+
+
+def _hidden_tuples(
+    offers: list[_Offer],
+    size: int,
+    first: list[_Offer] | None = None,
+    cells: int = 0,
+    values: int = 0,
+) -> Iterator[_Offer]:
+    """The unions of ``size`` offers for different values that have at most ``size`` cells.
+
+    With ``first``, each has one of those as its first. A union with fewer
+    cells than values comes as soon as it is found, complete or not.
+    """
+    for index, (more_cells, value) in enumerate(offers if first is None else first, 1):
+        union, chosen = cells | more_cells, values | value
+        count = chosen.bit_count()
+        if count == size or union.bit_count() < count:
+            yield union, chosen
+            continue
+        rest = [
+            offer for offer in (offers[index:] if first is None else offers)
+            if not offer[1] & chosen and (offer[0] | union).bit_count() <= size
+        ]
+        if rest:
+            yield from _hidden_tuples(rest, size, None, union, chosen)
+
+
 # noinspection PyProtectedMember
-def update_from_guarantee(grid: Grid, gt: Guarantee) -> None:
-    """Apply one live guarantee."""
+def remove_hidden_tuples(
+    grid: Grid,
+    max_ht: int,
+    candidate_gts: list[Guarantee] | None,
+    min_ht: int = 2,
+) -> None:
+    """Look for ``max_ht`` down to ``min_ht`` values that share as many cells.
+
+    With ``candidate_gts``, only for those with one of these guarantees.
+    """
     cands = grid._candidates
-    known = grid._known
-    val, cells = gt.val, gt.cells
-    if val in [known[cell] for cell in cells]:
-        grid.deactivate_gtee(gt)
-        return
+    c = CoordToString(grid.rows)
 
-    eligible = [cell for cell in cells if val in cands[cell]]
-    if not eligible:
-        cands[next(iter(cells))].clear()
-        raise InvalidGrid()
+    def offers(guarantees: Iterable[Guarantee]) -> list[_Offer]:
+        return [(cells_mask(gt.cells), 1 << gt.val) for gt in guarantees if len(gt.cells) <= max_ht]
 
-    if len(eligible) == 1:
-        grid[eligible[0]] = val
-        grid.deactivate_gtee(gt)
-    elif len(eligible) != len(cells):
-        grid.deactivate_gtee(gt)
-        grid.add_gtee_checked(Guarantee(val, frozenset(eligible), grid.rows, grid.cols))
-
-
-def _remove_hidden_tuples_inner(cands: Tuple[Set[int]], c: CoordToString, length,
-                                depth: int,
-                                remaining_cdts: List[Guarantee],
-                                values: Set, prev_union: List[Optional[Set]],
-                                candidates_for_round: Optional[List[Guarantee]] = None):
-    for i, gt in enumerate(candidates_for_round if candidates_for_round is not None else remaining_cdts):
-        union_cells = prev_union[depth - 1] | gt.cells if depth else set(gt.cells)
-        values.add(gt.val)
-        len_union = len(union_cells)
-        len_values = len(values)
-        if len_union > length:
-            raise RuntimeError("Should not happen")
-        if len_union < len_values:
-            _lg.on and _lg.logr(f"HiddenTuple@{length}",
-                     f"Invalid: {len_union} < {len_values} for values {values}",
-                     c(union_cells))
-            cands[union_cells.pop()].clear()
-            raise InvalidGrid
-        if depth == length - 1:
-            for cell in union_cells:
+    everything = offers(grid.guarantees)
+    news = None if candidate_gts is None else offers(candidate_gts)
+    for size in range(min(max_ht, grid.max_elem - 1), min_ht - 1, -1):
+        everything = [offer for offer in everything if offer[0].bit_count() <= size]
+        if news is not None:
+            news = [offer for offer in news if offer[0].bit_count() <= size]
+        for tuple_cells, tuple_values in _hidden_tuples(everything, size, news):
+            cells, values = frozenset(iter_bits(tuple_cells)), set(iter_bits(tuple_values))
+            if len(cells) < len(values):
+                _lg.on and _lg.logr(f"HiddenTuple@{size}",
+                         f"Invalid: {len(cells)} < {len(values)} for values {values}",
+                         c(cells))
+                cands[min(cells)].clear()
+                raise InvalidGrid()
+            for cell in iter_bits(tuple_cells):
                 if not cands[cell] <= values:
-                    _lg.on and _lg.logr(f"HiddenTuple@{length}",
-                             f"{cands[cell]} vs {values} w/ tuple cells {c(union_cells)}",
+                    _lg.on and _lg.logr(f"HiddenTuple@{size}",
+                             f"{cands[cell]} vs {values} w/ tuple cells {c(cells)}",
                              c(cell))
                     cands[cell].intersection_update(values)
                     if not cands[cell]:
-                        raise InvalidGrid
-        else:
-            prev_union[depth] = union_cells
-            max_new_cells = length - len_union
-            if candidates_for_round is not None:
-                new_remaining_cdts = [gt2 for gt2 in remaining_cdts if
-                                      gt2.val not in values and
-                                      len(gt2.cells - union_cells) <= max_new_cells]
-            else:
-                new_remaining_cdts = [gt2 for gt2 in remaining_cdts[i + 1:] if
-                                      gt2.val not in values and
-                                      len(gt2.cells - union_cells) <= max_new_cells]
-            if new_remaining_cdts:
-                _remove_hidden_tuples_inner(cands, c, length, depth + 1,
-                                            new_remaining_cdts,
-                                            values, prev_union)
-        values.remove(gt.val)
-
-
-# noinspection PyProtectedMember
-def remove_hidden_tuples(grid: Grid, max_ht, candidate_gts: Optional[List[Guarantee]]) -> None:
-    range_start = min(max_ht, grid.max_elem - 1)
-    c = CoordToString(grid.rows)
-    if candidate_gts is None:
-        candidates = grid.get_guarantees_shorter_than(range_start)
-        for i in range(range_start, 1, -1):
-            if not candidates:
-                break
-            _remove_hidden_tuples_inner(grid._candidates, c, i, 0, candidates, set(), [None] * i)
-            if i > 2:
-                candidates = [gt for gt in candidates if len(gt.cells) <= i - 1]
-        return
-
-    candidates_for_1st = [gt for gt in candidate_gts if len(gt.cells) <= range_start]
-    if not candidates_for_1st:
-        return
-    candidates_for_2nd = grid.get_guarantees_shorter_than(range_start)
-    for i in range(range_start, 1, -1):
-        if not candidates_for_1st or not candidates_for_2nd:
-            break
-        _remove_hidden_tuples_inner(grid._candidates, c, i, 0, candidates_for_2nd, set(), [None] * i,
-                                    candidates_for_1st)
-        if i > 2:
-            candidates_for_1st = [gt for gt in candidates_for_1st if len(gt.cells) <= i - 1]
-            candidates_for_2nd = [gt for gt in candidates_for_2nd if len(gt.cells) <= i - 1]
+                        raise InvalidGrid()

@@ -1,3 +1,4 @@
+import itertools
 from array import ArrayType
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
@@ -6,6 +7,7 @@ from gridsolver.abstract_grids.grid import Grid, SolveStatus
 from gridsolver.rules.rules import Guarantee, InvalidGrid, Rule, RuleAlwaysSatisfied
 from gridsolver.solver.solve_guarantees import filter_guarantees
 from gridsolver.solver.solver_log import lg as _lg
+from gridsolver.util import iter_bits
 
 
 type PropagationSnapshot = tuple[bytes, int, int, int]
@@ -36,6 +38,15 @@ class BranchConsensus:
             ):
                 seen.update(possible)
         self.branch_count += 1
+
+    def is_void(self, grid: Grid) -> bool:
+        """Whether nothing follows for ``grid``, whatever further branches come."""
+        if self.branch_count == 0:
+            return False
+        return all(
+            grid._known[cell] or not known and grid._candidates[cell] <= seen
+            for cell, (known, seen) in enumerate(zip(self.common_known, self.candidate_union))
+        )
 
     def forced_value(self, cell: int) -> int:
         if self.branch_count == 0:
@@ -116,7 +127,7 @@ def propagation_snapshot(grid: Grid) -> PropagationSnapshot:
     """Return the complete monotone state used for fixpoint detection."""
     return (
         bytes(grid._known),
-        sum(len(candidates) for candidates in grid._candidates),
+        sum(map(len, grid._candidates)),
         len(grid.rules) + len(grid.guarantees),
         len(grid.rules_ia) + len(grid.guarantees_ia),
     )
@@ -165,30 +176,44 @@ def _due_rules(grid: Grid) -> Iterator[tuple[Rule, list[Guarantee] | None]]:
     """Each due rule at its turn, with the guarantees that are news to it; None stands for all.
 
     A rule that does not watch candidates has passed on what it knew at its
-    last turn. Without news, a known cell or a guarantee, its turn is skipped.
+    last turn. It is skipped unless one of its cells became known or a
+    guarantee came whose cells it all contains.
     """
     dirty = grid._trail_state.dirty
-    everything, first_turn = dirty.all_rules, dirty.rules.copy()
-    known = {cell for cell in dirty.rule_cells if grid._known[cell]}
-    news: dict[int, list[Guarantee]] = {}
-    for guarantee in dirty.rule_guarantees:
-        if guarantee in grid.guarantees:
-            news.setdefault(min(guarantee.cells), []).append(guarantee)
+    everything, new_rules = dirty.all_rules, dirty.rules.copy()
+    known = [cell for cell in dirty.rule_cells if grid._known[cell]]
+    added = list(grid.guarantees) if everything else [
+        guarantee for guarantee in dirty.rule_guarantees if guarantee in grid.guarantees
+    ]
+    index, due = grid.take_dirty_rules()
+    stirred = due if everything else index.touching(known)
+    hearing_all = index.watching_candidates | (0 if everything else index.among(new_rules))
+    hearing_news = due & index.using_guarantees & ~hearing_all
 
-    for rule in grid.take_dirty_rules():
-        # Where a rule of this pass has added guarantees, the later ones look
-        # at all of them.
-        if (
-            everything
-            or rule.watches_candidates
-            or grid._trail_state.dirty.rule_guarantees
-            or first_turn and rule in first_turn
-        ):
-            yield rule, None
-            continue
-        guarantees = [guarantee for cell in rule.cells if cell in news for guarantee in news[cell]]
-        if guarantees or not known.isdisjoint(rule.cells):
-            yield rule, guarantees
+    # Per rule its news by first cell, then as they came: the order in which
+    # relevant_guarantees lists all of them.
+    news: dict[int, list[tuple[int, int, Guarantee]]] = {}
+    containing: dict[frozenset[int], int] = {}
+    serial = itertools.count()
+    taken = 0
+    for number in iter_bits(due):
+        for guarantee in added:
+            cells = guarantee.cells
+            if cells not in containing:
+                containing[cells] = index.containing(cells) & hearing_news
+            if containing[cells]:
+                entry = min(cells), next(serial), guarantee
+                for hearing in iter_bits(containing[cells]):
+                    news.setdefault(hearing, []).append(entry)
+        if hearing_all >> number & 1:
+            yield index.rules[number], None
+        elif number in news:
+            yield index.rules[number], [guarantee for _, _, guarantee in sorted(news[number])]
+        elif stirred >> number & 1:
+            yield index.rules[number], []
+        # What this rule has added is news to the next ones.
+        added = grid._trail_state.dirty.rule_guarantees[taken:]
+        taken += len(added)
 
 
 def update_known_from_candidates(
@@ -326,14 +351,15 @@ def apply_rules(grid: Grid) -> None:
                         known, candidates, relevant_guarantees(grid, rule) if news is None else news,
                     )
                 except RuleAlwaysSatisfied:
-                    refresh, new_rules, new_guarantees = True, (), None
+                    # Known cells keep just their value: nothing to refresh.
+                    refresh, new_rules, new_guarantees = False, (), None
                 prepared_rules = (
                     None if new_rules is None
                     else tuple(grid._validate_rule(item)[0] for item in new_rules)
                 )
                 prepared_guarantees = (
                     None if new_guarantees is None
-                    else grid._normalize_guarantees(new_guarantees)
+                    else grid._normalize_guarantees(new_guarantees, trusted=True)
                 )
                 extension_state = None
 

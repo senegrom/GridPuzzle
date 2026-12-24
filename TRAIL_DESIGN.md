@@ -50,13 +50,14 @@ Algorithmic `copy()` deliberately returns a plain set.
 ### Known values, rules, and guarantees
 
 Known assignments are journalled in `Grid.__setitem__`. Rule and guarantee
-changes already pass through four central methods, which journal additions and
+changes already pass through five central methods, which journal additions and
 deactivations:
 
 - `add_rule_checked`;
 - `deactivate_rule`;
 - `add_gtee_checked`;
-- `deactivate_gtee`.
+- `deactivate_gtee`;
+- `replace_gtees`, for many of both at once.
 
 Undo replays those entries in reverse and restores the exact active/inactive
 sets.
@@ -80,10 +81,12 @@ cache follows the same rule.
 
 Every candidate set knows its cell index. An actual candidate mutation, or a
 new known assignment, marks that cell for both rule and guarantee propagation.
-Rule and guarantee additions queue the new object directly. Cached per-cell
-watcher maps expand cell events into only the live constraints that can observe
-them; guarantee additions separately wake guarantee-consuming rules through a
-minimum-cell superset index.
+Rule and guarantee additions queue the new object directly. A cached index of the
+rules by cell (`RuleIndex`, bitsets over the live rules) and a scan of the live
+guarantees expand cell events into only the constraints that can observe them;
+guarantee additions separately wake guarantee-consuming rules that contain their
+first cell. The guarantees that came since the rules last had their turn are kept
+in order, also those gone again, because they decide which rules are due.
 
 New grids and explicit clones begin with full-pass flags set, ensuring every
 constraint is applied once before incremental selection begins. A trail frame

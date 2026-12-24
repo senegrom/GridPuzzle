@@ -18,6 +18,18 @@ def cells_mask(cells: Iterable[int]) -> int:
 iter_cells = iter_bits
 
 
+def guarantee_masks(grid: Grid) -> tuple[tuple[int, ...], ...]:
+    """For each value the cells of its live guarantees; index zero is unused."""
+
+    def build() -> tuple[tuple[int, ...], ...]:
+        masks: list[list[int]] = [[] for _ in range(grid.max_elem + 1)]
+        for guarantee in grid.guarantees:
+            masks[guarantee.val].append(cells_mask(guarantee.cells))
+        return tuple(map(tuple, masks))
+
+    return grid.cached_guarantee_struct("guarantee_masks_by_value", build)
+
+
 @dataclass(slots=True)
 class CandidateTopology:
     """Immutable candidate and visibility bitsets for one stalled state.
@@ -32,6 +44,8 @@ class CandidateTopology:
     grid: Grid
     houses: tuple[frozenset[int], ...]
     house_masks: tuple[int, ...]
+    # The masks of each cell's houses, in the order of ``house_masks``.
+    cell_houses: tuple[tuple[int, ...], ...]
     house_peer_masks: tuple[int, ...]
     peer_masks: tuple[int, ...]
     candidate_masks: tuple[int, ...]
@@ -67,6 +81,13 @@ class CandidateTopology:
 
             return tuple(house_peers), tuple(peers)
 
+        cell_houses = grid.cached_rule_struct(
+            "houses_by_cell",
+            lambda: tuple(
+                tuple(mask for mask in house_masks if mask >> cell & 1)
+                for cell in range(grid.len)
+            ),
+        )
         house_peer_masks, peer_masks = grid.cached_rule_struct(
             "candidate_peer_masks_v3",
             build_peer_masks,
@@ -92,6 +113,7 @@ class CandidateTopology:
             grid=grid,
             houses=houses,
             house_masks=house_masks,
+            cell_houses=cell_houses,
             house_peer_masks=house_peer_masks,
             peer_masks=peer_masks,
             candidate_masks=per_value,

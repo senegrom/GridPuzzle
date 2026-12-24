@@ -1,7 +1,6 @@
 import zlib
 from array import ArrayType, array
 from collections.abc import Collection, Iterator, Sequence
-from numbers import Integral
 from typing import overload
 
 from gridsolver.abstract_grids.gridsize_container import GridSizeContainer
@@ -9,6 +8,7 @@ from gridsolver.abstract_grids.pretty_print import PrettyPrintArgs, pretty_print
 from gridsolver.abstract_grids.rule_container import RuleContainer
 from gridsolver.rules.rules import IdxTypeSlice, Rule
 from gridsolver.rules.uneq import IneqRule
+from gridsolver.util import is_integer
 
 
 class ImmutableGrid(GridSizeContainer, Sequence[int]):
@@ -30,7 +30,7 @@ class ImmutableGrid(GridSizeContainer, Sequence[int]):
 
         normalized: list[int] = []
         for value in values:
-            if isinstance(value, bool) or not isinstance(value, Integral):
+            if not is_integer(value):
                 raise TypeError(f"Grid values must be integers, got {value!r}")
             value = int(value)
             if value < 0:
@@ -78,28 +78,28 @@ class ImmutableGrid(GridSizeContainer, Sequence[int]):
         return tuple(self._known)
 
     def _get_index_from_key(self, key: IdxTypeSlice) -> int | slice:
-        if isinstance(key, bool):
-            raise TypeError("Boolean grid indexes are not supported")
-        if isinstance(key, Integral):
+        if is_integer(key):
             index = int(key)
             if not 0 <= index < self.len:
                 raise IndexError(
                     f"Grid index {index} is outside 0..{self.len - 1}"
                 )
             return index
+        if isinstance(key, bool):
+            raise TypeError("Boolean grid indexes are not supported")
         if isinstance(key, slice):
             return key
         if isinstance(key, (str, bytes, bytearray)) or not isinstance(key, Sequence):
             raise TypeError(f"Index {key!r} must be integral or an integral tuple")
 
-        if len(key) == 1 and isinstance(key[0], Integral) and not isinstance(key[0], bool):
+        if len(key) == 1 and is_integer(key[0]):
             index = int(key[0])
             if not 0 <= index < self.len:
                 raise IndexError(
                     f"Grid index {index} is outside 0..{self.len - 1}"
                 )
             return index
-        if len(key) == 2 and all(isinstance(value, Integral) and not isinstance(value, bool) for value in key):
+        if len(key) == 2 and all(map(is_integer, key)):
             row, col = map(int, key)
             if not 0 <= row < self.rows or not 0 <= col < self.cols:
                 raise IndexError(

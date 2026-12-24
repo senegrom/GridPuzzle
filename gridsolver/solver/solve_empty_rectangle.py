@@ -2,7 +2,7 @@ from gridsolver.abstract_grids.grid import Grid
 from gridsolver.rules.rules import InvalidGrid
 from gridsolver.solver.candidate_topology import (
     CandidateTopology,
-    cells_mask,
+    guarantee_masks,
     iter_cells,
 )
 from gridsolver.solver.logger import CoordToString
@@ -29,18 +29,7 @@ def empty_rectangle(
     c = CoordToString(grid.rows)
     semi_strong = grid.semi_strong_links
 
-    def build_guarantee_masks() -> tuple[tuple[int, ...], ...]:
-        masks: list[list[int]] = [
-            [] for _ in range(grid.max_elem + 1)
-        ]
-        for guarantee in grid.guarantees:
-            masks[guarantee.val].append(cells_mask(guarantee.cells))
-        return tuple(tuple(items) for items in masks)
-
-    guarantee_masks = grid.cached_guarantee_struct(
-        "guarantee_masks_by_value",
-        build_guarantee_masks,
-    )
+    masks_by_value = guarantee_masks(grid)
     eliminations: dict[
         tuple[int, int],
         tuple[int, int, tuple[int, ...]],
@@ -48,7 +37,7 @@ def empty_rectangle(
 
     # The cells at which a strong pair of each value starts.
     pair_masks = [0] * (grid.max_elem + 1)
-    for value, masks in enumerate(guarantee_masks):
+    for value, masks in enumerate(masks_by_value):
         for guarantee_mask in masks:
             if guarantee_mask.bit_count() == 2:
                 pair_masks[value] |= guarantee_mask
@@ -60,39 +49,39 @@ def empty_rectangle(
             starts = pair_masks[value] & ~box_mask
             if not starts or box_values.bit_count() < 3:
                 continue
-            if not any(
+            touching = [house_mask for house_mask in topology.house_masks if house_mask & box_values]
+            crosses = [
+                (row_mask, col_mask)
+                for row_mask in touching
+                if row_mask & starts and (rest := box_values & ~row_mask)
+                for col_mask in touching
+                if not rest & ~col_mask and col_mask != box_mask
+            ]
+            if not crosses or not any(
                 guarantee_mask & ~box_mask == 0
-                for guarantee_mask in guarantee_masks[value]
+                for guarantee_mask in masks_by_value[value]
             ):
                 continue
 
-            touching = [house_mask for house_mask in topology.house_masks if house_mask & box_values]
             box_cells = tuple(iter_cells(box_values))
-            for row_mask in touching:
-                rest = box_values & ~row_mask
-                if not rest or not row_mask & starts:
-                    continue
-                for col_mask in touching:
-                    if rest & ~col_mask or col_mask == box_mask:
-                        continue
-
-                    for first in iter_cells(row_mask & starts):
-                        for second in semi_strong[value][first]:
-                            second_bit = 1 << second
-                            if second_bit & box_mask:
-                                continue
-                            targets = (
-                                col_mask
-                                & ~box_mask
-                                & value_locations
-                                & topology.house_peer_masks[second]
-                                & ~second_bit
+            for row_mask, col_mask in crosses:
+                for first in iter_cells(row_mask & starts):
+                    for second in semi_strong[value][first]:
+                        second_bit = 1 << second
+                        if second_bit & box_mask:
+                            continue
+                        targets = (
+                            col_mask
+                            & ~box_mask
+                            & value_locations
+                            & topology.house_peer_masks[second]
+                            & ~second_bit
+                        )
+                        for cell in iter_cells(targets):
+                            eliminations.setdefault(
+                                (cell, value),
+                                (first, second, box_cells),
                             )
-                            for cell in iter_cells(targets):
-                                eliminations.setdefault(
-                                    (cell, value),
-                                    (first, second, box_cells),
-                                )
 
     for (cell, value), (first, second, box_cells) in eliminations.items():
         possible = cands[cell]

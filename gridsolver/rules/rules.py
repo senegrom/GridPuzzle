@@ -1,4 +1,3 @@
-import numbers
 import zlib
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, MutableSequence, Sequence
@@ -69,7 +68,7 @@ def validated_guarantee_cells(raw_cell_container, cell_count: int) -> frozenset[
 
     cells: set[int] = set()
     for raw_cell in raw_cells:
-        if isinstance(raw_cell, bool) or not isinstance(raw_cell, numbers.Integral):
+        if not util.is_integer(raw_cell):
             raise TypeError("Guarantee cells must be integers")
         cell = int(raw_cell)
         if not 0 <= cell < cell_count:
@@ -196,9 +195,9 @@ class Rule(ABC):
 
         cell_count = self._rows * self._cols
         normalized: list[int] = []
-        if isinstance(first, numbers.Integral) and not isinstance(first, bool):
+        if util.is_integer(first):
             for position, raw_cell in enumerate(raw_cells):
-                if isinstance(raw_cell, bool) or not isinstance(raw_cell, numbers.Integral):
+                if not util.is_integer(raw_cell):
                     raise TypeError("Rule cells must not mix integer and coordinate forms")
                 cell = int(raw_cell)
                 if not 0 <= cell < cell_count:
@@ -215,10 +214,7 @@ class Rule(ABC):
                     isinstance(coordinate, (str, bytes, bytearray))
                     or not isinstance(coordinate, Sequence)
                     or len(coordinate) != 2
-                    or any(
-                        isinstance(value, bool) or not isinstance(value, numbers.Integral)
-                        for value in coordinate
-                    )
+                    or not all(map(util.is_integer, coordinate))
                 ):
                     raise TypeError(f"Invalid rule coordinate {coordinate!r}")
                 row, col = map(int, coordinate)

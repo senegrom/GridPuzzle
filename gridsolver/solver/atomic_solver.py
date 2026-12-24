@@ -22,7 +22,7 @@ from gridsolver.solver.solve_als import ALSAnalysis, als_xy_wing, als_xz
 from gridsolver.solver.solve_chain import w_wing, x_chain, xy_chain
 from gridsolver.solver.solve_empty_rectangle import empty_rectangle
 from gridsolver.solver.solve_fish import finned_fish, fish
-from gridsolver.solver.solve_forcing_chain import forcing_chain
+from gridsolver.solver.solve_forcing_chain import MAX_FORCING_CHAIN_CANDIDATES, forcing_chain
 from gridsolver.solver.solve_forcing_net import forcing_net
 from gridsolver.solver.solve_guarantees import filter_guarantees, remove_hidden_tuples
 from gridsolver.solver.solve_ineq_bounds import ineq_bounds
@@ -260,7 +260,7 @@ class AtomicSolver:
             raise
         return label
 
-    def _hidden_tuples(self, n: int) -> None:
+    def _hidden_tuples(self, n: int, smallest: int = 2) -> None:
         if self.hidden_pair_checked_gts:
             remove_hidden_tuples(
                 self.grid,
@@ -270,12 +270,13 @@ class AtomicSolver:
                     for guarantee in self.grid.guarantees
                     if guarantee not in self.hidden_pair_checked_gts
                 ],
+                smallest,
             )
         else:
-            remove_hidden_tuples(self.grid, n, None)
+            remove_hidden_tuples(self.grid, n, None, smallest)
 
     def _hidden_tuples_max(self) -> None:
-        self._hidden_tuples(_MAX_HIDDEN_TUPLE)
+        self._hidden_tuples(_MAX_HIDDEN_TUPLE, 5)
         self.hidden_pair_checked_gts = set(self.grid.guarantees)
 
     @property
@@ -288,7 +289,12 @@ class AtomicSolver:
         return bool(_solve_fc._in_forcing_chain) or len(self.upsteps) > 1
 
     def _generic_power_actions(self) -> Iterator[str]:
-        """Run deductions that depend only on declared rules and guarantees."""
+        """Run deductions that depend only on declared rules and guarantees.
+
+        All of a pass see the same state, so later calls for tuples start at
+        the sizes that earlier ones have tried in vain, and Nishio leaves out
+        the cells of the forcing chain. The same holds for the full profile.
+        """
         grid = self.grid
         in_trial = self._in_trial
 
@@ -312,10 +318,10 @@ class AtomicSolver:
         if not in_trial:
             yield self._act("forcing_chain", forcing_chain, grid)
         yield self._act("hidden_tuples3", self._hidden_tuples, 3)
-        yield self._act("hidden_tuples4", self._hidden_tuples, 4)
+        yield self._act("hidden_tuples4", self._hidden_tuples, 4, 4)
         if not in_trial:
             yield self._act("hidden_tuples", self._hidden_tuples_max)
-            yield self._act("nishio", nishio, grid)
+            yield self._act("nishio", nishio, grid, MAX_FORCING_CHAIN_CANDIDATES + 1)
             yield self._act("forcing_net", forcing_net, grid)
 
     def _solve_power_actions(self) -> Iterator[str]:
@@ -383,7 +389,7 @@ class AtomicSolver:
             yield self._act("forcing_chain", forcing_chain, grid)
         yield self._act("hidden_tuples3", self._hidden_tuples, 3)
         yield self._act("fish2", fish, grid, 2)
-        yield self._act("hidden_tuples4", self._hidden_tuples, 4)
+        yield self._act("hidden_tuples4", self._hidden_tuples, 4, 4)
         if not in_trial:
             yield self._act("fish3", fish, grid, 3)
             yield self._act("finned-fish2", finned_fish, grid, 2)
@@ -395,7 +401,7 @@ class AtomicSolver:
             topology,
         )
         if not in_trial:
-            yield self._act("nishio", nishio, grid)
+            yield self._act("nishio", nishio, grid, MAX_FORCING_CHAIN_CANDIDATES + 1)
             yield self._act("fish", fish, grid, _MAX_FISH)
             yield self._act(
                 "finned-fish",

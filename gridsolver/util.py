@@ -4,9 +4,15 @@ from numbers import Integral
 from typing import TypeVar
 
 
+def is_integer(value: object) -> bool:
+    """Whether ``value`` is an integral number, which a bool is not here."""
+    # Nearly every value is a plain int, and the abstract class check is slow.
+    return type(value) is int or isinstance(value, Integral) and not isinstance(value, bool)
+
+
 def positive_int(name: str, value: object) -> int:
     """``value`` as an int; bools, non-integers and values below one raise."""
-    if isinstance(value, bool) or not isinstance(value, Integral):
+    if not is_integer(value):
         raise TypeError(f"{name} must be an integer")
     value = int(value)
     if value <= 0:

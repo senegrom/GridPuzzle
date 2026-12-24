@@ -26,7 +26,10 @@ Both are recorded in `benchmarks/solver_memory_pruning_2026-09-23.md`.
   almost every combination of guarantees is disjoint and coverable, so the
   pattern space stays about C(houses, f). What remains would need a choice:
   textbook bases (changes behaviour) or incremental re-examination of changed
-  patterns (exact, with per-pattern bookkeeping). The fish semantics are in
+  patterns (exact, with per-pattern bookkeeping). Since December 2026 the
+  enumeration is left out instead where it cannot find anything, which two
+  exact tests show for most states (`_open_pairs` and `_every_place_fits`,
+  `benchmarks/faster_techniques_2026-12-24.md`). The fish semantics are in
   `gridsolver/solver/solve_fish.py`; the equivalence harness and the write-up
   were removed on 2026-09-25 and remain in git history
   (`tests/fish_rewrite_harness.py`, `FISH_REWRITE.md`).

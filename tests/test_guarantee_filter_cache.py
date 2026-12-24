@@ -5,28 +5,24 @@ import pytest
 from gridsolver.abstract_grids.grid import Grid
 from gridsolver.rules.rules import Guarantee, InvalidGrid
 from gridsolver.solver import solve_guarantees
-from gridsolver.solver.solve_guarantees import (
-    filter_guarantees,
-    update_from_guarantee,
-)
+from gridsolver.solver.solve_guarantees import filter_guarantees
 
 
 def test_the_filter_retires_what_a_guarantee_of_fewer_cells_implies(monkeypatch):
-    grid = Grid(2)
-    larger = Guarantee(1, frozenset({0, 1, 2}), 2, 2)
-    smaller = Guarantee(1, frozenset({0, 1}), 2, 2)
+    grid = Grid(2, 3)
+    larger = Guarantee(1, frozenset({0, 1, 2, 3}), 2, 3)
+    smaller = Guarantee(1, frozenset({0, 1, 2}), 2, 3)
     grid.add_gtees_checked((larger, smaller))
     filter_guarantees(grid)
     assert grid.guarantees == {smaller}
 
     # One that comes later is implied by an old one, and implies another.
-    superset = Guarantee(1, frozenset({0, 1, 3}), 2, 2)
-    subset = Guarantee(1, frozenset({1}), 2, 2)
+    superset = Guarantee(1, frozenset({0, 1, 2, 4}), 2, 3)
+    subset = Guarantee(1, frozenset({1, 2}), 2, 3)
     grid.add_gtee_checked(superset)
     filter_guarantees(grid)
     assert superset in grid.guarantees_ia
     grid.add_gtee_checked(subset)
-    monkeypatch.setattr(solve_guarantees, "update_from_guarantee", lambda grid, guarantee: None)
     filter_guarantees(grid)
     assert grid.guarantees == {subset}
 
@@ -64,7 +60,7 @@ def test_guarantee_update_shrinks_to_eligible_cells():
     grid.add_gtee_checked(guarantee)
     grid._candidates[0].discard(1)
 
-    update_from_guarantee(grid, guarantee)
+    filter_guarantees(grid)
 
     assert guarantee in grid.guarantees_ia
     assert Guarantee(1, frozenset({1, 2}), 2, 2) in grid.guarantees
@@ -77,11 +73,28 @@ def test_guarantee_update_assigns_the_only_eligible_cell():
     grid[0] = 2
     grid._candidates[1].discard(1)
 
-    update_from_guarantee(grid, guarantee)
+    filter_guarantees(grid)
 
     assert grid[2] == 1
     assert grid.get_candidates(2) == {1}
     assert guarantee in grid.guarantees_ia
+
+
+def test_a_contradiction_keeps_what_was_found_before_it():
+    grid = Grid(2)
+    met = Guarantee(1, frozenset({0, 1}), 2, 2)
+    impossible = Guarantee(2, frozenset({2, 3}), 2, 2)
+    grid.add_gtees_checked((met, impossible))
+    grid[0] = 1
+    for cell in (2, 3):
+        grid._candidates[cell].discard(2)
+
+    with pytest.raises(InvalidGrid):
+        filter_guarantees(grid)
+
+    # Which of the two comes first depends on their hashes.
+    assert impossible in grid.guarantees
+    assert grid.guarantees | grid.guarantees_ia == {met, impossible}
 
 
 def test_guarantee_update_rejects_no_eligible_cell():
@@ -92,6 +105,6 @@ def test_guarantee_update_rejects_no_eligible_cell():
     grid._candidates[1].discard(1)
 
     with pytest.raises(InvalidGrid):
-        update_from_guarantee(grid, guarantee)
+        filter_guarantees(grid)
 
     assert not grid.is_valid

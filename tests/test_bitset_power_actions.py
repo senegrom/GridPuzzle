@@ -114,7 +114,10 @@ def _legacy_empty_rectangle(grid: Sudoku) -> None:
     candidates = grid._candidates
     known = grid._known
     semi_strong = grid.semi_strong_links
-    guarantees = grid.guarantee_cells_by_value
+    guarantees = {
+        value: [guarantee.cells for guarantee in grid.guarantees if guarantee.val == value]
+        for value in range(1, grid.max_elem + 1)
+    }
     houses_by_cell = cell_houses(grid, houses)
 
     for box in houses:
