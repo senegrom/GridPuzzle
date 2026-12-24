@@ -15,7 +15,8 @@ fn naked_tuples(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
         for i in 0..tuples.len() {
             for item in tuples[i].items.each() {
                 let c = open[item]
-                let lost = before[c].intersection(taken)
+                // An earlier group may have taken some already.
+                let lost = g.candidates[c].intersection(taken)
                 if lost.is_empty() { continue }
                 for j in 0..i {
                     let own = tuples[j].places

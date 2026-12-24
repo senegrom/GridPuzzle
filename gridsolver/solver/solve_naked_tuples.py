@@ -27,19 +27,19 @@ def remove_naked_tuples(grid: Grid) -> None:
         taken = 0
         for index, (members, values) in enumerate(tuples):
             for member in members:
-                lost = masks[unknown[member]] & taken
-                if not lost:
+                if not masks[unknown[member]] & taken:
                     continue
                 possible = cands[unknown[member]]
+                lost = possible.intersection(iter_bits(taken))  # an earlier group may have taken some
                 for others, theirs in tuples[:index] if _lg.on else ():
-                    if lost & theirs:
+                    if gone := lost.intersection(iter_bits(theirs)):
                         _lg.logr(
                             f"NakedTuple@{len(others)}",
                             f"{set(iter_bits(theirs))} in {c([unknown[other] for other in others])} - "
-                            f"removed {set(iter_bits(lost & theirs))} from {set(possible)}",
+                            f"removed {set(gone)} from {set(possible)}",
                             c(unknown[member]),
                         )
-                possible.difference_update(tuple(iter_bits(lost)))
+                possible.difference_update(lost)
                 if not possible:
                     raise InvalidGrid()
             taken |= values

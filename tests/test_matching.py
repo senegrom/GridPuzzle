@@ -1,6 +1,8 @@
 """Items that each need a place of their own, and the naked tuples found that way."""
 import logging
 import random
+import re
+from ast import literal_eval
 from itertools import permutations
 
 import pytest
@@ -99,3 +101,21 @@ def test_the_log_names_the_tuple(caplog):
         remove_naked_tuples(grid)
     [line] = [record.getMessage() for record in caplog.records if "NakedTuple" in record.getMessage()]
     assert "NakedTuple@2 - (0, 2): {1, 2} in [(0, 0), (0, 1)] - removed {1, 2} from {1, 2, 3, 4}" in line
+
+
+def test_the_log_tells_only_what_a_cell_still_had(caplog):
+    caplog.set_level(logging.DEBUG, logger="gridsolver")
+    # The middle cell is in two groups, and the pairs of both hold a 2.
+    grid = Grid(1, 5, max_elem=5)
+    for cells in ((0, 1, 2), (2, 3, 4)):
+        grid.add_rule_checked(ElementsAtMostOnce(grid, cells))
+    for possible, wanted in zip(grid._candidates, ({1, 2}, {1, 2}, {1, 2, 3}, {2, 4}, {2, 4})):
+        possible.intersection_update(wanted)
+    with solver._lg.solve_context(-1):
+        remove_naked_tuples(grid)
+    told = [
+        tuple(map(literal_eval, re.search(r"removed ({.*?}) from ({.*?})", record.getMessage()).groups()))
+        for record in caplog.records if "NakedTuple" in record.getMessage()
+    ]
+    assert all(gone <= possible for gone, possible in told)
+    assert sorted(value for gone, _ in told for value in gone) == [1, 2]

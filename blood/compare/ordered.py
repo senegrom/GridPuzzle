@@ -110,10 +110,7 @@ EDITS = {
             "from gridsolver.solver.logger import CoordToString, listed\n",
         ),
         ('f"{set(iter_bits(theirs))} in', 'f"{listed(iter_bits(theirs))} in'),
-        (
-            "removed {set(iter_bits(lost & theirs))} from {set(possible)}",
-            "removed {listed(iter_bits(lost & theirs))} from {listed(possible)}",
-        ),
+        ("removed {set(gone)} from {set(possible)}", "removed {listed(gone)} from {listed(possible)}"),
     ],
     "solver/solve_empty_rectangle.py": [
         ("for second in semi_strong[value][first]:", "for second in sorted(semi_strong[value][first]):"),
