@@ -52,10 +52,10 @@ class BoardLoopRule(Rule):
     areas beside the line are on different sides. So the rule keeps groups of
     areas whose sides are known relative to each other, adds what clues and
     crossings say about them until nothing new follows, and reads the lines off.
-    What remains is to keep the loop from closing too early.
+    What remains is to keep the loop from closing too early, and in one piece.
     """
 
-    __slots__ = ("clues", "_areas", "_ends", "_places", "_places_at")
+    __slots__ = ("clues", "_areas", "_beside", "_ends", "_places", "_places_at")
 
     def __init__(self, gsz: GridSizeContainer, clues: Sequence[Sequence[int | None]]) -> None:
         self.clues = tuple(map(tuple, clues))
@@ -78,6 +78,11 @@ class BoardLoopRule(Rule):
             *((area(row - 1, col), area(row, col)) for row, col in horizontal),
             *((area(row, col - 1), area(row, col)) for row, col in vertical),
         )
+        beside: list[list[int]] = [[] for _ in range(outside + 1)]
+        for first, second in self._areas:
+            beside[first].append(second)
+            beside[second].append(first)
+        self._beside = tuple(map(tuple, beside))
         self._ends = (
             *(((row, col), (row, col + 1)) for row, col in horizontal),
             *(((row, col), (row + 1, col)) for row, col in vertical),
@@ -125,24 +130,28 @@ class BoardLoopRule(Rule):
             elif len(candidates[line]) > 1:
                 candidates[line].discard(2 - across)
 
+        used = [line for line in self.cells if 1 not in candidates[line]]
         partner: dict[int, int] = {}   # the other end of the path that ends here
-        paths = closed = 0
-        for line, (first, second) in enumerate(self._ends):
-            if 1 in candidates[line]:
-                continue
+        pieces = closed = 0
+        for line in used:
+            first, second = self._ends[line]
             start, end = partner.get(first, first), partner.get(second, second)
             if start == second:
                 closed += 1
-                paths -= 1
             else:
-                paths += 1 - (first in partner) - (second in partner)
+                pieces += 1 - (first in partner) - (second in partner)
                 partner[start], partner[end] = end, start
-        if closed + paths > 1 and closed or not undecided and closed != 1:
-            raise InvalidGrid()
         if not undecided:
+            if closed != 1:
+                raise InvalidGrid()
             raise RuleAlwaysSatisfied()
+        if used:
+            inside = self._may_be_inside(side, used[0])
+            for line, areas in enumerate(self._areas):
+                if inside.isdisjoint(areas):
+                    candidates[line].discard(2)   # nothing is left if another piece of the loop is there
         for line, (first, second) in enumerate(self._ends):
-            if len(candidates[line]) > 1 and (closed or paths > 1 and partner.get(first) == second):
+            if len(candidates[line]) > 1 and (closed or pieces > 1 and partner.get(first) == second):
                 candidates[line].discard(2)
         return False, None, None
 
@@ -181,6 +190,18 @@ class BoardLoopRule(Rule):
             if news is None or not all(join(around[i], around[j], across) for i, j, across in news):
                 raise InvalidGrid(cells=lines)
         return side
+
+    def _may_be_inside(self, side: list[int], line: int) -> set[int]:
+        """The areas that can be inside if the loop uses the line, since the inside hangs together."""
+        outside = side[-1]
+        waiting = [area for area in self._areas[line] if side[area] != outside]
+        reached = set(waiting)
+        while waiting:
+            for area in self._beside[waiting.pop()]:
+                if area not in reached and side[area] != outside:
+                    reached.add(area)
+                    waiting.append(area)
+        return reached
 
     def __hash__(self) -> int:
         return hash((super().__hash__(), self.clues))
