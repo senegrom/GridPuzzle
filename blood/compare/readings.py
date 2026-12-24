@@ -129,6 +129,8 @@ def kind(rule):
             return "Path"
         case "BoardLoopRule":
             return "Loop"
+        case "PlacementsRule":
+            return f"Placements {listed(map(len, rule.placements))}"
         case "UnsatisfiableRule":
             return f"Unsatisfiable: {rule.reason}"
 

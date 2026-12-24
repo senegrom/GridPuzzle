@@ -1,0 +1,62 @@
+/// Pandiagonal squares: the few ways to place one value on the whole board.
+///
+/// Every row and column and every diagonal, continued at the opposite side, has each value once. So the cells of a
+/// value are placed like queens on a board whose edges are glued together. There are only 28 such placements on 7 x 7
+/// cells, 88 on 11 x 11 and 4,524 on 13 x 13, and none if 2 or 3 divides the number of rows.
+namespace gridsolver
+
+/// For every cell of a board of `n` x `n` cells the placements that use it, which are numbered from 0, and how many
+/// placements there are.
+fn list_placements(n: u64) -> (Vec<Bits>, u64) {
+    let using = Vec.filled(n * n, Bits.new())
+    let count: u64 = 0
+    place_rows(n, [0], mut using, mut count)
+    (using, count)
+}
+
+/// Completes a placement of which `cols` has the columns, one for every row so far, in every way.
+fn place_rows(n: u64, cols: Vec<u64>, mut using: Vec<Bits>, mut count: u64) {
+    let row = cols.len()
+    if row == n {
+        // The first row has its cell in the first column. The other placements are this one moved sideways.
+        for by in 0..n {
+            for r in 0..n { using[(cols[r] + by) % n * n + r].insert(count) }
+            count += 1
+        }
+        return
+    }
+    for col in 0..n {
+        let free = for r in 0..row {
+            if col == cols[r] || (col + row) % n == (cols[r] + r) % n || (col + r) % n == (cols[r] + row) % n { break false }
+        } else { true }
+        if !free { continue }
+        let longer = cols.clone()
+        longer.push(col)
+        place_rows(n, longer, mut using, mut count)
+    }
+}
+
+/// Those of `some` placements that use no cell except where `may` allows it.
+fn Puzzle.fitting(p: Puzzle, some: Bits, may: |u64| -> bool) -> Bits {
+    let fitting = some.clone()
+    for c in 0..p.placements.len() { if !may(c) { fitting.difference_with(p.placements[c]) } }
+    fitting
+}
+
+/// Every value stands on the cells of one of its placements, of which `left` has those left for each value. The rules of
+/// rows, columns and diagonals look at one line at a time: a value can have a cell in each of them and still no place on
+/// the board as a whole.
+fn apply_placements(cells: Bits, left: Vec<Bits>, p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
+    let now: Vec<Bits> = []
+    for v in 1..=p.values {
+        let fitting = p.fitting(left[v - 1]) { c => g.candidates[c].contains(v) }
+        if fitting.is_empty() { fail Contradiction {} }
+        for c in cells.each() {
+            if !g.candidates[c].contains(v) || !p.placements[c].is_disjoint(fitting) { continue }
+            let _ = g.remove(c, v)?
+        }
+        now.push(move fitting)
+    }
+    if now.all({ some => some.len() == 1 }) { return .Satisfied }
+    if now == left { .Keep } else { .Replaced { by: Rule { kind: .Placements { left: move now }, cells: cells.clone() } } }
+}

@@ -15,14 +15,22 @@ fn choices(from: u64, limit: u64, count: u64) -> Vec<Vec<u64>> {
     found
 }
 
-/// Latin squares, a Sudoku and a pandiagonal square of 4 or 5 values.
+/// Latin squares, a Sudoku and a square with all its diagonals, of 4 or 5 values.
 fn small_board(mut rng: std.rand.Rng) -> gridsolver.Puzzle {
     match rng.below(4) {
         0 => gridsolver.latin_square(4),
         1 => gridsolver.latin_square(5),
         2 => gridsolver.sudoku(.Sudoku, 2, 2),
-        _ => gridsolver.pandiagonal_latin_square(5),
+        _ => with_diagonals(),
     }
+}
+
+/// A pandiagonal square that knows its lines alone, like any other puzzle with many groups.
+fn with_diagonals() -> gridsolver.Puzzle {
+    let p = gridsolver.pandiagonal_latin_square(5)
+    p.profile = .Full
+    for n in p.start.rules.numbers().to_vec() { if p.start.rules.at(n).kind is .Placements { .. } { p.start.retire_rule(n) } }
+    p
 }
 
 /// `p` without some of its candidates, as far as the rules lead from there, and with something left to find. One time in four

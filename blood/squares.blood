@@ -29,13 +29,23 @@ pub fn diagonal_latin_square(n: u64) -> Puzzle {
     p
 }
 
+/// For so many rows the placements of a value are few enough to list. For 17 rows there are 140,692.
+const MOST_PANDIAGONAL: u64 = 13
+
 /// All its diagonals, continued at the opposite side, hold every value once too.
 pub fn pandiagonal_latin_square(n: u64) -> Puzzle {
     let p = square(.PandiagonalLatinSquare, n)
+    // Fish and the like look for what the placements of a value say already.
+    p.profile = .Generic
     let lines: Vec<Bits> = []
     for i in 0..n { lines.push(Bits.pick(n * n) { c => (c / n + i) % n == c % n }) }
     for i in 0..n { lines.push(Bits.pick(n * n) { c => c % n == n - 1 - (c / n + i) % n }) }
     p.add_houses(lines)
+    if n <= MOST_PANDIAGONAL {
+        let (using, count) = list_placements(n)
+        p.placements = move using
+        p.start.add_rule(Rule { kind: .Placements { left: Vec.filled(n, Bits.range(0, count)) }, cells: Bits.range(0, n * n) })
+    }
     p
 }
 

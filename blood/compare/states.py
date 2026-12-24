@@ -102,6 +102,8 @@ def kind(r):
             return "Path"
         case "BoardLoopRule":
             return "Loop"
+        case "PlacementsRule":
+            return f"Placements {listed(map(len, r.placements))}"
         case "UnsatisfiableRule":
             return f"Unsatisfiable: {r.reason}"
 
@@ -427,6 +429,33 @@ def loop():
     }
 
 
+def placements():
+    """A pandiagonal square that some solution fits, but for a few accidents, and with room for more."""
+    n = rng.choice((5, 5, 7, 7, 7, 11))
+    step = rng.choice([k for k in range(2, n - 1) if (k - 1) % n and (k + 1) % n])
+    names = rng.sample(range(1, n + 1), n)
+    truth = {c: names[(step * (c % n) + c // n) % n] for c in range(n * n)}
+    made = case((n, n, n), truth, [], damage=0.2)
+    for _ in range(rng.randrange(4)):  # the places of other values, all of a placement at once
+        value, start = rng.randint(1, n), rng.randrange(n)
+        for r in range(n):
+            made["candidates"][r + n * ((start + step * r) % n)] = sorted(
+                {value, *made["candidates"][r + n * ((start + step * r) % n)]}
+            )
+    made["candidates"] = [[v] if v else some for v, some in zip(made["known"], made["candidates"])]
+    return {
+        **made,
+        "board": {
+            "version": 1,
+            "type": "pandiagonallatinsquare",
+            "rows": n,
+            "cols": n,
+            "cells": [None] * (n * n),
+        },
+        "only": rng.choice(("Placements", "")),
+    }
+
+
 def path():
     """The cells of a board that a random path visits, most with what the path has there among their candidates."""
     diagonal, big = rng.random() < 0.5, rng.random() < 0.04
@@ -654,6 +683,7 @@ GENERATORS = {
     "Street": street,
     "Path": path,
     "Loop": loop,
+    "Placements": placements,
     "Unsatisfiable": unsatisfiable,
     "Mixed": mixed,
     "Runs": runs,

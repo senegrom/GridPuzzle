@@ -24,7 +24,7 @@ test "every place that is not fixed is in some placements and not in others" (se
         let p = match rng.below(4) {
             0 => gridsolver.latin_square(5),
             1 => gridsolver.sudoku(.Sudoku, 2, 2),
-            2 => gridsolver.pandiagonal_latin_square(5),
+            2 => gridsolver.definitions_tests.with_diagonals(),
             _ => gridsolver.sudoku(.Sudoku, 2, 3),
         }
         let g = gridsolver.definitions_tests.random_state(p, mut rng)

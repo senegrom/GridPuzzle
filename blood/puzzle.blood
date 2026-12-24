@@ -35,6 +35,8 @@ pub struct Puzzle {
     pub paths: Paths
     /// Where the loop of a Slitherlink can go.
     pub edges: Edges
+    /// For every cell of a pandiagonal square which of the ways to place a value on the board use it.
+    pub placements: Vec<Bits>
     pub start: Grid
 }
 
@@ -60,7 +62,7 @@ pub fn Board.name(b: Board, place: u64) -> str { "(${place / b.cols}, ${place % 
 
 /// A puzzle without rules whose cells are at `places` of the printed board.
 fn blank(family: Family, rows: u64, cols: u64, values: u64, profile: Profile, move board: Board) -> Puzzle {
-    Puzzle { family, rows, cols, values, profile, box_rows: 0, box_cols: 0, board: move board, paths: Paths.none(), edges: Edges.none(), start: Grid.new(rows * cols, values) }
+    Puzzle { family, rows, cols, values, profile, box_rows: 0, box_cols: 0, board: move board, paths: Paths.none(), edges: Edges.none(), placements: [], start: Grid.new(rows * cols, values) }
 }
 
 pub fn Family.name(f: Family) -> str {
