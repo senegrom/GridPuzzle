@@ -7,6 +7,11 @@ the processor's cycles.
 
 Decision: **accept**. Every deduction, its order and its log line stay as they were.
 
+The faster search for naked tuples measured here is not in the repository: on the same day
+one matching per group took its place (`exact_rules_2026-12-24.md`). The other changes went on
+top of that. There they take all 2,771 puzzles from 55.1 to 34.6 s and 200 ordinary ones to
+61% of their time, with the same steps and answers.
+
 ## Whole solves
 
 2,771 puzzles, 2,535 of the scanner's corpus and 236 of `Examples/`, solved through

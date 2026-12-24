@@ -6,12 +6,9 @@ everything, in the order of the enumeration, which decides what is logged.
 import random
 from itertools import combinations
 
-from gridsolver.abstract_grids.grid import Grid
-from gridsolver.rules.unique import ElementsAtMostOnce
 from gridsolver.solver.solve_als import iter_als
 from gridsolver.solver.solve_chain import _follow, _way_back
 from gridsolver.solver.solve_guarantees import _hidden_tuples
-from gridsolver.solver.solve_naked_tuples import _joined_sets, remove_naked_tuples
 
 
 def _bits(dice: random.Random, width: int, most: int) -> int:
@@ -23,41 +20,6 @@ def _union(masks) -> int:
     for mask in masks:
         union |= mask
     return union
-
-
-def test_joined_sets_are_all_choices_with_enough_cells():
-    dice = random.Random(1)
-    found = 0
-    for _ in range(300):
-        sets = [(values, dice.choice((1, 1, 1, 2, 3))) for values in {_bits(dice, 9, 4) for _ in range(dice.randint(1, 8))}]
-        size = dice.randint(1, len(sets))
-        most = sum(sorted((cells for _, cells in sets), reverse=True)[:size])
-        expected = [
-            (union, count)
-            for chosen in combinations(sets, size)
-            if (union := _union(values for values, _ in chosen)).bit_count() <= (count := sum(cells for _, cells in chosen))
-        ]
-        assert list(_joined_sets(sets, size, most)) == expected
-        found += len(expected)
-    assert found > 100
-
-
-def test_a_naked_tuple_makes_room_for_smaller_ones_in_later_groups():
-    """A caller that starts at five sets still finds the pair which that tuple leaves behind."""
-    ring = [{1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 1}]    # five cells for five values
-    grid = Grid(1, 9, max_elem=9)
-    groups = [frozenset(range(7)), frozenset((5, 7, 8))]
-    grid.add_rules_checked([ElementsAtMostOnce(grid, cells) for cells in groups])
-    for cell, possible in enumerate([*ring, {1, 6, 7}, {6, 7, 8, 9}, {6, 7}, {6, 7, 8}]):
-        grid._candidates[cell].intersection_update(possible)
-    grid._rule_cache["unique_rule_cells"] = groups     # in this order
-
-    remove_naked_tuples(grid, 5)
-    assert grid._candidates[5] == {1, 6, 7}            # nothing for fewer sets
-
-    remove_naked_tuples(grid, 10, 5)
-    assert grid._candidates[5] == {6, 7}
-    assert grid._candidates[8] == {8}
 
 
 def test_hidden_tuples_are_all_choices_of_values_with_few_enough_cells():
