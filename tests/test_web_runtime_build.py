@@ -17,9 +17,7 @@ def test_runtime_urls_and_worker_are_immutable(build, tmp_path):
     build_web.write_web_sources(tmp_path, build)
     worker = (tmp_path / f"solver-worker.{build}.js").read_text(encoding="utf-8")
     assert not (tmp_path / "solver-worker.js").exists(), "no unversioned worker alias"
-    assert f'./vendor/{build}/pyodide/pyodide.mjs' in worker
-    assert f'./vendor/{build}/pyodide/' in worker
-    assert f'solver.{build}.zip' in worker
+    assert f'./solver.{build}.wasm' in worker
     assert f'./solver-worker.{build}.js' in (tmp_path / "app.js").read_text(encoding="utf-8")
     preview = (tmp_path / "live-solver.js").read_text(encoding="utf-8")
     assert f'./solver-worker.{build}.js' in preview
@@ -28,21 +26,19 @@ def test_runtime_urls_and_worker_are_immutable(build, tmp_path):
     for name in ["tesseract", "tesseract-core", "tessdata"]:
         assert f'./vendor/{build}/{name}/' in ocr
     for script in tmp_path.glob("*.js"):
-        assert './vendor/pyodide/' not in script.read_text(encoding="utf-8")
+        assert './vendor/tess' not in script.read_text(encoding="utf-8")
         assert '__BUILD_ID__' not in script.read_text(encoding="utf-8")
 
 
 # The upstream layout of each pinned package, as far as the build reads it:
-# Pyodide and the English model ship no licence file (the build vendors
-# theirs), Pyodide ships a classic-script pyodide.js nothing requests, and
-# tesseract.js-core ships bare .wasm files; the build must skip both.
+# the English model ships no licence file (the build vendors one), and
+# tesseract.js-core ships bare .wasm files, which the build must skip.
 PACKAGE_PATHS = {
-    "pyodide": ["pyodide.mjs", "pyodide.js", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json", "package.json"],
     "tesseract.js": ["dist/tesseract.min.js", "dist/worker.min.js", "dist/tesseract.min.js.LICENSE.txt", "dist/worker.min.js.LICENSE.txt", "LICENSE.md", "package.json"],
     "tesseract.js-core": ["tesseract-core-lstm.wasm", "tesseract-core-lstm.wasm.js", "tesseract-core-simd-lstm.wasm", "tesseract-core-simd-lstm.wasm.js", "LICENSE", "package.json"],
     "@tesseract.js-data/eng": ["4.0.0_best_int/eng.traineddata.gz", "package.json"],
 }
-LICENCES = {"pyodide": "MPL-2.0", "tesseract.js": "Apache-2.0", "tesseract.js-core": "Apache-2.0", "@tesseract.js-data/eng": "MIT"}
+LICENCES = {"tesseract.js": "Apache-2.0", "tesseract.js-core": "Apache-2.0", "@tesseract.js-data/eng": "MIT"}
 
 
 def fake_packages(paths=PACKAGE_PATHS):
@@ -103,18 +99,13 @@ def test_the_pinned_tarball_is_unpacked(packed, tmp_path, monkeypatch):
 
 def test_manifest_contains_the_complete_versioned_runtime(monkeypatch, tmp_path):
     build = "111111111111"
-    package_paths = PACKAGE_PATHS
     fake_build(monkeypatch, tmp_path, build)
     manifest = json.loads((tmp_path / "assets.json").read_text(encoding="utf-8"))
     paths = {asset["path"] for asset in manifest["assets"]}
     assert manifest["build"] == build
     assert f"solver-worker.{build}.js" in paths
-    for file in package_paths["pyodide"]:
-        if file not in ("package.json", "pyodide.js"):
-            assert f"vendor/{build}/pyodide/{file}" in paths
-    # The solver worker imports pyodide.mjs; the classic script only cost
-    # every offline install 19 KB.
-    assert f"vendor/{build}/pyodide/pyodide.js" not in paths
+    assert f"solver.{build}.wasm" in paths
+    assert (tmp_path / f"solver.{build}.wasm").read_bytes() == (build_web.ROOT / "engine/solver.wasm").read_bytes()
     for path in paths:
         if path.startswith("vendor/"):
             assert path.startswith(f"vendor/{build}/")
@@ -147,7 +138,7 @@ def test_any_change_of_what_the_app_ships_changes_its_content_digest(monkeypatch
     assert build_web.content_digest(out, build) == first
     files = [path for path in sorted(out.rglob("*")) if path.is_file()]
     names = {path.relative_to(out).as_posix() for path in files}
-    assert {"sw.js", "index.html", f"solver.{build}.zip", f"vendor/{build}/pyodide/pyodide.asm.wasm", "THIRD_PARTY_NOTICES.txt", ".nojekyll"} <= names
+    assert {"sw.js", "index.html", f"solver.{build}.wasm", f"vendor/{build}/tesseract/worker.min.js", "THIRD_PARTY_NOTICES.txt", ".nojekyll"} <= names
     for path in files:
         data = path.read_bytes()
         path.write_bytes(data + b"x")
@@ -179,8 +170,9 @@ def test_every_package_ships_its_licence_and_no_unused_core(monkeypatch, tmp_pat
     fake_build(monkeypatch, tmp_path, build)
     paths = {asset["path"] for asset in json.loads((tmp_path / "assets.json").read_text(encoding="utf-8"))["assets"]}
     expected = {
-        "licenses/pyodide-LICENSE",
-        "licenses/pyodide-CPython-LICENSE",
+        "licenses/blood-LICENSE",
+        "licenses/blood-THIRD-PARTY-NOTICES",
+        "licenses/blood-UNICODE-LICENSE.txt",
         "licenses/tesseract.js-LICENSE.md",
         "licenses/tesseract.js-core-LICENSE",
         "licenses/tesseract.js-data_eng-LICENSE",
@@ -188,12 +180,9 @@ def test_every_package_ships_its_licence_and_no_unused_core(monkeypatch, tmp_pat
         f"vendor/{build}/tesseract/worker.min.js.LICENSE.txt",
     }
     assert expected <= paths
-    # The libraries statically linked into the two WebAssembly runtimes, and
-    # the Emscripten runtime inside both, ship their own texts.
-    vendored = {f"licenses/pyodide-{name}" for name in (
-        "CPython-Doc-license.rst", "HACL-LICENSE", "libffi-LICENSE", "xz-COPYING", "zstd-LICENSE",
-        "zlib-LICENSE", "bzip2-LICENSE", "emscripten-LICENSE", "musl-COPYRIGHT")}
-    vendored |= {f"licenses/tesseract.js-core-{name}" for name in (
+    # The libraries statically linked into the Tesseract cores, and the
+    # Emscripten runtime inside them, ship their own texts.
+    vendored = {f"licenses/tesseract.js-core-{name}" for name in (
         "leptonica-license.txt", "libjpeg-README", "libpng-LICENSE", "libtiff-COPYRIGHT", "giflib-COPYING",
         "libwebp-COPYING", "libwebp-PATENTS", "openlibm-LICENSE", "zlib-README",
         "emscripten-LICENSE", "musl-COPYRIGHT")}
@@ -205,6 +194,7 @@ def test_every_package_ships_its_licence_and_no_unused_core(monkeypatch, tmp_pat
     notices = (tmp_path / "THIRD_PARTY_NOTICES.txt").read_text(encoding="utf-8")
     for name, licence in LICENCES.items():
         assert f"{name} " in notices and licence in notices
+    assert re.search(r"^blood \d+\.\d+\.\d+: MIT; ", notices, re.M)
     for path in expected | vendored:
         assert f"  {path}" in notices
     # libjpeg's licence requires this sentence wherever only executable code ships.
@@ -212,17 +202,17 @@ def test_every_package_ships_its_licence_and_no_unused_core(monkeypatch, tmp_pat
 
 
 def test_two_licence_texts_with_one_published_name_stop_the_build(monkeypatch, tmp_path):
-    # The model's LICENSE would land on the name Pyodide's own LICENSE uses.
+    # The model's LICENSE would land on the name Blood's own LICENSE uses.
     licences = dict(build_web.EXTRA_LICENCES)
-    licences["pyodide"] = (*licences["pyodide"], "tesseract.js-data-eng/LICENSE")
+    licences["blood"] = (*licences["blood"], "tesseract.js-data-eng/LICENSE")
     monkeypatch.setattr(build_web, "EXTRA_LICENCES", licences)
-    with pytest.raises(ValueError, match="would both be published as licenses/pyodide-LICENSE"):
+    with pytest.raises(ValueError, match="would both be published as licenses/blood-LICENSE"):
         fake_build(monkeypatch, tmp_path)
 
 
 def test_a_package_without_any_licence_stops_the_build(monkeypatch, tmp_path):
     monkeypatch.setattr(build_web, "EXTRA_LICENCES", {})
-    with pytest.raises(FileNotFoundError, match="pyodide ships no licence file"):
+    with pytest.raises(FileNotFoundError, match="blood ships no licence file"):
         fake_build(monkeypatch, tmp_path)
 
 
@@ -247,17 +237,11 @@ def test_vendored_licence_texts_are_the_expected_licences():
         for relatives in build_web.EXTRA_LICENCES.values()
         for relative in relatives
     }
-    assert texts["pyodide/LICENSE"].startswith("Mozilla Public License Version 2.0")
-    assert "PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2" in texts["pyodide/CPython-LICENSE"]
+    assert texts["blood/LICENSE"].startswith("MIT License")
     assert "Apache License" in texts["tesseract.js-data-eng/LICENSE"][:200]
     markers = {
-        "pyodide/CPython-Doc-license.rst": "Licenses and Acknowledgements for Incorporated Software",
-        "pyodide/HACL-LICENSE": "HACL* Contributors",
-        "pyodide/libffi-LICENSE": "libffi",
-        "pyodide/xz-COPYING": "liblzma is in the public domain",
-        "pyodide/zstd-LICENSE": "BSD License",
-        "pyodide/zlib-LICENSE": "Jean-loup Gailly and Mark Adler",
-        "pyodide/bzip2-LICENSE": "Julian Seward",
+        "blood/THIRD-PARTY-NOTICES": "Copyright © 2005-2020 Rich Felker",
+        "blood/UNICODE-LICENSE.txt": "UNICODE LICENSE V3",
         "emscripten/emscripten-LICENSE": "Emscripten",
         "emscripten/musl-COPYRIGHT": "musl",
         "tesseract.js-core/leptonica-license.txt": "Leptonica",
@@ -283,29 +267,6 @@ def test_core_files_select_only_the_two_lstm_loaders(tmp_path):
     (tmp_path / "tesseract-core-simd-lstm.wasm.js").unlink()
     with pytest.raises(FileNotFoundError):
         build_web.core_files(tmp_path)
-
-
-def test_solver_archive_holds_the_solver_but_not_the_command_line(monkeypatch, tmp_path):
-    import zipfile
-
-    build = "111111111111"
-    fake_build(monkeypatch, tmp_path, build)
-    names = set(zipfile.ZipFile(tmp_path / f"solver.{build}.zip").namelist())
-    assert "gridsolver/web_api.py" in names and "LICENSE" in names
-    assert "gridsolver/solver/solver.py" in names
-    assert "gridsolver/cli.py" not in names
-    assert not any(name.startswith("gridsolver/examples/") for name in names)
-
-
-def test_solver_archive_is_reproducible(monkeypatch, tmp_path):
-    build = "111111111111"
-    archives = []
-    for attempt in ("one", "two"):
-        out = tmp_path / attempt
-        out.mkdir()
-        fake_build(monkeypatch, out, build)
-        archives.append((out / f"solver.{build}.zip").read_bytes())
-    assert archives[0] == archives[1], "identical sources must produce an identical solver archive"
 
 
 @pytest.mark.parametrize(

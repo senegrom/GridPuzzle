@@ -1,6 +1,6 @@
 /* A page left on the previous build after a deploy, with the real service
    worker, OCR and update banner. GitHub Pages replaces the whole site, so
-   build X's versioned URLs (vendor/X/, solver.X.zip, solver-worker.X.js)
+   build X's versioned URLs (vendor/X/, solver.X.wasm, solver-worker.X.js)
    return 404 after the next deploy, while worker X keeps serving page X until
    the user chooses "Update app & reload" (web/README.md, "Offline
    behaviour"). The server here serves the built site as X, then as a later
@@ -22,7 +22,7 @@ const SITE = path.resolve("_site");
 const PHOTO = path.resolve("Examples/BrowserScanner/Newspaper/2026-09-07-sudoku.webp");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript",
   ".json": "application/json", ".wasm": "application/wasm", ".css": "text/css", ".svg": "image/svg+xml",
-  ".png": "image/png", ".webmanifest": "application/manifest+json", ".zip": "application/zip",
+  ".png": "image/png", ".webmanifest": "application/manifest+json",
   ".gz": "application/gzip", ".txt": "text/plain; charset=utf-8" };
 // What build_web.py stamps with the build: text outside vendor/.
 const STAMPED = new Set([".html", ".js", ".css", ".svg", ".webmanifest", ".json", ".txt"]);
@@ -40,9 +40,9 @@ function origin() {
     const { build, changed } = deployed;
     if (build === X) return file(rel);
     if (rel === "assets.json") return manifest;
-    if (rel.startsWith(`vendor/${X}/`) || rel === `solver.${X}.zip` || rel === `solver-worker.${X}.js`) return null;
+    if (rel.startsWith(`vendor/${X}/`) || rel === `solver.${X}.wasm` || rel === `solver-worker.${X}.js`) return null;
     const source = rel.startsWith(`vendor/${build}/`) ? `vendor/${X}/${rel.slice(`vendor/${build}/`.length)}`
-      : rel === `solver.${build}.zip` ? `solver.${X}.zip` : rel === `solver-worker.${build}.js` ? `solver-worker.${X}.js` : rel;
+      : rel === `solver.${build}.wasm` ? `solver.${X}.wasm` : rel === `solver-worker.${build}.js` ? `solver-worker.${X}.js` : rel;
     let data = file(source);
     if (!data) return null;
     if (!source.startsWith("vendor/") && STAMPED.has(path.extname(rel))) data = Buffer.from(data.toString("utf8").split(X).join(build));

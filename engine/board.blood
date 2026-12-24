@@ -1,0 +1,253 @@
+/// Puzzles whose cells each hold one value from 1 to `values`, put as rules for the solver.
+/// For each cell and each value it may hold there is one literal: "this cell holds this value".
+namespace gridpuzzle
+
+const NEVER: u32 = std.u32.MAX
+
+pub struct Board {
+    sat: gridpuzzle.sat.Sat
+    cells: u64
+    values: u64
+    /// The literal for cell `c` holding `v` is at `c * values + v - 1`, or NEVER if it cannot.
+    literals: Vec<u32>
+    /// How much cage arithmetic the board has taken so far, and whether that is past what is
+    /// sensible to work out.
+    work: u64
+    too_large: bool
+}
+
+/// A board whose cell `c` may hold `v` where `may(c, v)` is true.
+pub fn Board.new(cells: u64, values: u64, may: (u64, u64) -> bool) -> Board {
+    let b = Board { sat: gridpuzzle.sat.Sat.new(), cells, values, literals: Vec.with_capacity(cells * values), work: 0, too_large: false }
+    for c in 0..cells {
+        let options: Vec<u32> = []
+        for v in 1..=values {
+            if may(c, v) {
+                let l = b.sat.variable(true)
+                options.push(l)
+                b.literals.push(l)
+            } else {
+                b.literals.push(NEVER)
+            }
+        }
+        b.sat.any(options)
+        b.sat.at_most_one(options)
+        // Cells with few options are the best ones to try first.
+        for l in options { b.sat.prefer(l, 1.0 / options.len().to_f64()) }
+    }
+    b
+}
+
+@inline
+fn Board.literal(b: Board, c: u64, v: u64) -> u32 { b.literals[c * b.values + v - 1] }
+
+/// The literals of those `cells` that may hold `v`.
+fn Board.holding(b: Board, cells: [u64], v: u64) -> Vec<u32> {
+    [b.literal(c, v) for c in cells if b.literal(c, v) != NEVER]
+}
+
+/// No two of `cells` hold the same value. As many cells as values hold each value once.
+pub fn Board.distinct(mut b: Board, cells: [u64]) {
+    for v in 1..=b.values {
+        let places = b.holding(cells, v)
+        b.sat.at_most_one(places)
+        if cells.len() == b.values { b.sat.any(places) }
+    }
+}
+
+/// The values of cells `x` and `y` satisfy `fits`.
+pub fn Board.pair(mut b: Board, x: u64, y: u64, fits: (u64, u64) -> bool) {
+    for v in 1..=b.values {
+        let forward: Vec<u32> = []
+        let backward: Vec<u32> = []
+        for w in 1..=b.values {
+            if fits(v, w) && b.literal(y, w) != NEVER { forward.push(b.literal(y, w)) }
+            if fits(w, v) && b.literal(x, w) != NEVER { backward.push(b.literal(x, w)) }
+        }
+        if b.literal(x, v) != NEVER {
+            forward.push(b.literal(x, v) ^ 1)
+            b.sat.any(forward)
+        }
+        if b.literal(y, v) != NEVER {
+            backward.push(b.literal(y, v) ^ 1)
+            b.sat.any(backward)
+        }
+    }
+}
+
+@derive(Copy, Eq)
+pub enum Operation { Add, Multiply }
+
+/// `cells` of a square board add up, or multiply, to `target`. Values may repeat, though not
+/// within a row or a column.
+pub fn Board.total(mut b: Board, cells: [u64], target: u64, by: Operation) {
+    if cells.len() == 2 {
+        b.pair(cells[0], cells[1], { v, w => (if by == .Add { v + w } else { v * w }) == target })
+        return
+    }
+    let n = b.values
+    let rows = [[c for c in cells if c / n == i] for i in 0..n if cells.any({ c => c / n == i })]
+    let cols = [[c for c in cells if c % n == i] for i in 0..n if cells.any({ c => c % n == i })]
+    b.total_of_groups(if rows.len() <= cols.len() { rows } else { cols }, target, by)
+}
+
+/// `cells` hold different values that add up to `target`.
+pub fn Board.distinct_total(mut b: Board, cells: [u64], target: u64) {
+    if cells.len() == 2 {
+        b.pair(cells[0], cells[1], { v, w => v != w && v + w == target })
+        return
+    }
+    b.distinct(cells)
+    b.total_of_groups([cells.to_vec()], target, .Add)
+}
+
+/// The cells of all groups come to `target`. Those of one group hold different values, so which
+/// values it uses decides what it adds: count the cells, and add up the values used.
+fn Board.total_of_groups(mut b: Board, groups: Vec<Vec<u64>>, target: u64, by: Operation) {
+    let steps: Vec<Step> = []
+    let count: u64 = 0
+    for cells in groups {
+        count += cells.len()
+        if cells.len() == 1 {
+            let choices = [Choice { literal: b.literal(cells[0], v), amount: ONE_MORE + v } for v in 1..=b.values if b.literal(cells[0], v) != NEVER]
+            steps.push(Step { choices, counted: .Some(count) })
+            continue
+        }
+        for v in 1..=b.values {
+            let places = b.holding(cells, v)
+            let used = b.sat.variable(false)
+            for l in places { b.sat.any([l ^ 1, used]) }
+            places.push(used ^ 1)
+            b.sat.any(places)
+            steps.push(Step {
+                choices: [Choice { literal: used, amount: ONE_MORE + v }, Choice { literal: used ^ 1, amount: 0 }],
+                counted: if v == b.values { .Some(count) } else { .None },
+            })
+        }
+    }
+    b.running_total(steps, count * ONE_MORE + target, by)
+}
+
+/// Kept above any total, so that one number counts the cells and adds them up.
+const ONE_MORE: u64 = 1 << 40
+
+/// One way to take a step of a running total: `literal` says it is chosen, `amount` what it adds.
+@derive(Copy)
+struct Choice { literal: u32, amount: u64 }
+
+/// Exactly one of `choices` is taken. `counted` is how many cells have been counted by then, where
+/// that is certain.
+struct Step { choices: Vec<Choice>, counted: Option<u64> }
+
+/// Taking one choice of every step, in turn, ends at exactly `target`. There is one literal for
+/// each total that can be reached after a step and can still end at the target.
+fn Board.running_total(mut b: Board, steps: Vec<Step>, target: u64, by: Operation) {
+    let reach: Vec<Vec<u64>> = [[if by == .Add { 0 } else { 1 }]]
+    for step in steps {
+        let next: Set<u64> = Set.new()
+        for t in reach[reach.len() - 1] {
+            for o in step.choices {
+                if after(t, o.amount, target, by) is .Some(n) && n / ONE_MORE == (step.counted ?? n / ONE_MORE) { let _ = next.insert(n) }
+            }
+        }
+        b.work += next.len() * step.choices.len()
+        if b.work > 2_000_000 {
+            b.too_large = true
+            return
+        }
+        reach.push(next.items_view().to_vec())
+    }
+    if !reach[steps.len()].contains(target) {
+        b.sat.any([])
+        return
+    }
+    let goal = b.sat.variable(true)
+    b.sat.any([goal])
+    let after_step: Map<u64, u32> = Map.new()
+    after_step.insert(target, goal)
+    let i = steps.len()
+    while i > 0 {
+        i -= 1
+        let choices = steps[i].choices
+        let before: Map<u64, u32> = Map.new()
+        for t in reach[i] {
+            let leads_on = choices.any { o => after(t, o.amount, target, by) is .Some(n) && after_step.contains(n) }
+            if leads_on { before.insert(t, b.sat.variable(false)) }
+        }
+        let totals: Vec<u32> = before.values()
+        b.sat.any(totals)
+        b.sat.at_most_one(totals)
+        for t in before.keys_view() {
+            let here = before.lookup(t) ?? NEVER
+            for o in choices {
+                let there: Option<u32> = if after(t, o.amount, target, by) is .Some(n) { after_step.lookup(n) } else { .None }
+                if there is .Some(l) { b.sat.any([here ^ 1, o.literal ^ 1, l]) } else { b.sat.any([here ^ 1, o.literal ^ 1]) }
+            }
+        }
+        for n in after_step.keys_view() {
+            let there = after_step.lookup(n) ?? NEVER
+            for o in choices {
+                let from: Option<u32> = if back(n, o.amount, by) is .Some(t) { before.lookup(t) } else { .None }
+                if from is .Some(l) { b.sat.any([there ^ 1, o.literal ^ 1, l]) } else { b.sat.any([there ^ 1, o.literal ^ 1]) }
+            }
+        }
+        after_step = move before
+    }
+}
+
+/// The count and total after one more step, unless it can no longer end at `target`.
+fn after(total: u64, amount: u64, target: u64, by: Operation) -> Option<u64> {
+    if by == .Add || amount == 0 { return if total + amount <= target { .Some(total + amount) } else { .None } }
+    // Every product on the way divides the target, so none of them can overflow.
+    let (product, factor, goal) = (total % ONE_MORE, amount % ONE_MORE, target % ONE_MORE)
+    if goal % product == 0 && (goal / product) % factor == 0 { .Some(total - product + ONE_MORE + product * factor) } else { .None }
+}
+
+fn back(total: u64, amount: u64, by: Operation) -> Option<u64> {
+    if by == .Add || amount == 0 { return if total >= amount { .Some(total - amount) } else { .None } }
+    let (product, factor) = (total % ONE_MORE, amount % ONE_MORE)
+    if total >= ONE_MORE && product % factor == 0 { .Some(total - ONE_MORE - product + product / factor) } else { .None }
+}
+
+/// `cells` hold consecutive values, in any order. That they differ comes from [[Board.distinct]].
+pub fn Board.street(mut b: Board, cells: [u64]) {
+    let length = cells.len()
+    let starts: Vec<u32> = []
+    for low in 1..=(b.values - length + 1) {
+        let from_low = b.sat.variable(false)
+        starts.push(from_low)
+        for v in 1..=b.values {
+            let places = b.holding(cells, v)
+            if v >= low && v < low + length {
+                places.push(from_low ^ 1)
+                b.sat.any(places)
+            } else {
+                for l in places { b.sat.any([from_low ^ 1, l ^ 1]) }
+            }
+        }
+    }
+    b.sat.any(starts)
+    b.sat.at_most_one(starts)
+}
+
+/// Up to `most` different ways to fill the board, each as the value of every cell.
+pub fn Board.solutions(mut b: Board, most: u64) -> Vec<Vec<u64>> {
+    let found: Vec<Vec<u64>> = []
+    while found.len() < most && b.sat.solve() {
+        let filled: Vec<u64> = []
+        let other: Vec<u32> = []
+        for c in 0..b.cells {
+            for v in 1..=b.values {
+                let l = b.literal(c, v)
+                if l != NEVER && b.sat.holds(l) {
+                    filled.push(v)
+                    other.push(l ^ 1)
+                    break
+                }
+            }
+        }
+        found.push(move filled)
+        b.sat.any(other)
+    }
+    found
+}

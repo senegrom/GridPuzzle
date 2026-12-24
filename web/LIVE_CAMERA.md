@@ -32,7 +32,7 @@ not on screen, and the canvas's accessible label names the
 outline and the counts, and says when the outline is catching up with the
 camera. Before, the canvas covered the video with snapshots of it, 3 to 8 new
 pictures a second, which looked like a slideshow. The camera stays open while
-recognition and the local Python solver work in the background; the preview
+recognition and the local solver work in the background; the preview
 needs no second board or confirmation dialog. **Read stable camera frames
 automatically** can pause recognition; it never presses the shutter.
 
@@ -210,7 +210,7 @@ The camera waits for stable detections and reads the sharper sampled frame.
 One recognition job and one preview solve run at a time, and a sampled frame is
 released as soon as recognition has used it. Recognition has a 90-second
 deadline, after which the camera can retry; the preview solver has a 90-second
-runtime-loading deadline and an 8-second search budget, while the full editor
+loading deadline and an 8-second search budget, while the full editor
 keeps its longer configurable budgets. Detection, recognition, tracking and
 solving run in workers. Closing the camera, backgrounding the page, changing
 settings or losing the stream cancels the matching work, and frames that are
@@ -261,8 +261,8 @@ reading; Review captured clues then takes it to the board under review, where
 nothing is solved and Editing is still set to Play (but for a Slitherlink,
 which cannot be played: the board sets Editing back to Clues for one, however
 it arrives). In one thing Play is not as without automatic solving: the page
-keeps its Python interpreter while the camera is open, so that Check and Hint
-after the camera do not wait for Python again ([Warm workers](#warm-workers)).
+keeps its solver while the camera is open, so that Check and Hint after the
+camera do not wait for it again ([Warm workers](#warm-workers)).
 The camera reads Play with its settings at each call, as it does automatic
 solving, and keeps it out of the reading's identity; the camera's panel is
 modal, so Editing does not change while it is open. The camera's aiming line
@@ -350,7 +350,7 @@ reading, so the still stays on screen until live frames can replace it. The
 camera then scans from nothing: the same puzzle still in view is detected,
 read and frozen again after about the usual time to a solution. The reading is
 not kept, because a kept reading would freeze again on the next verified
-frame; the warm OCR engine, the geometry worker and an idle Python interpreter
+frame; the warm OCR engine, the geometry worker and an idle solver
 are. If playback is refused, interrupted (WebKit rejects play() while a call
 holds the media session) or stays silent for eight seconds, the frozen view
 stays and **Start preview** retries; on a phone held upright it takes a line of
@@ -382,30 +382,22 @@ from scratch.
 
 ### Warm workers
 
-The page runs one Python interpreter. With automatic solving on, opening the
-camera hands the page's idle or warming interpreter to the previews (otherwise
-the previews load their own when the camera opens), and closing the camera
-hands it back unless a preview search is running, which only termination can
-stop. Solve after live scanning therefore starts without downloading and
-starting Python again. Without automatic solving the camera takes no
-interpreter and warms none, and the page's is released while the camera is
-open. While Editing is set to Play the camera takes none and warms none
-either, but the page keeps its own, alive, whatever the automatic-solving box
-says (the owner's choice of November 2026; until then it was released there
-too): Check and Hint are what a player asks for next, and the first of them
-after the camera then does not wait for Python to start again (2.2 to 3.1 s
-before, 20 to 105 ms now, for the first Hint in Chromium on a desktop,
-measured in the review of the change; a phone was not measured). The price is
-the interpreter's memory while the camera reads: one interpreter, as the
-previews hold one where they solve (some 155 MB more of the page's own memory
-while the camera reads and 135 MB more once it has closed, in the same
-review's headless Chromium). One case is not kept: opening the camera stops a
-task that is running, as any Stop does, and a stop ends the interpreter with
-the task, whether it was the interpreter's own search or a Read or a grid
-detection beside an idle interpreter (only a photograph still being opened
-leaves it). The page then has none until it is asked again, and the first
-Hint starts Python as it did before (measured with a grid detection running
-at the tap, on master's page as well). The preview
+The page runs one solver worker. With automatic solving on, opening the camera
+hands the page's idle or warming worker to the previews (otherwise the previews
+start their own when the camera opens), and closing the camera hands it back
+unless a preview search is running, which only termination can stop. Without
+automatic solving the camera takes no solver and warms none, and the page's is
+released while the camera is open. While Editing is set to Play the camera
+takes none and warms none either, but the page keeps its own, alive, whatever
+the automatic-solving box says (the owner's choice of November 2026; until then
+it was released there too): Check and Hint are what a player asks for next. One
+case is not kept: opening the camera stops a task that is running, as any Stop
+does, and a stop ends the worker with the task, whether it was the worker's own
+search or a Read or a grid detection beside an idle worker (only a photograph
+still being opened leaves it). The page then has none until it is asked again.
+Until December 2026 the worker ran the Python solver, whose start took 2 to 3
+seconds and whose memory was some 150 MB, which is what this care was for; the
+WebAssembly solver starts within some 20 ms (Chromium on a desktop). The preview
 runtime is warmed once per camera session and reloaded in the background after
 a search budget had to terminate it. Realignment cancels an active search but
 keeps an idle or warming worker; the first frame and settings changes do not
@@ -1063,7 +1055,7 @@ clues alone, and until December 2026 they took the place of the full re-reads,
 so a clue misread with confidence, or missed, stayed as it was for as long as
 the page was held. A re-read that gives the same clues is not searched for a
 solution again; a search that ran out of its eight seconds gets one more try,
-and one that failed (Python did not load, its worker crashed) found out nothing
+and one that failed (the solver did not load, its worker crashed) found out nothing
 and is made again. A sharpness gain, over the sharpest frame read so far, of
 both 30 percent and 40 points may retry after one second instead, since
 improved focus is new recognition evidence; small focus fluctuations do not
@@ -1602,7 +1594,7 @@ Unit tests (`node --test web/tests/*.test.js`):
 Browser suites, in Chromium and WebKit (where each runs is in `TESTING.md`):
 
 - `live_camera_regressions.cjs` gives a real canvas-backed MediaStream to the
-  production camera with Tesseract, Pyodide and real IndexedDB: the video and
+  production camera with Tesseract, the solver and real IndexedDB: the video and
   the canvas over it sharing one box on a phone, a tablet and a desktop
   screen, with touches reaching the canvas, not the video; automatic
   solving without closing the camera, with no camera frame drawn on the canvas

@@ -1,4 +1,4 @@
-/* Real DOM, session and Pyodide regressions. Scanner outputs are deterministic. */
+/* Real DOM, session and solver regressions. Scanner outputs are deterministic. */
 const assert = require("node:assert/strict");
 const { serve, engines, main } = require("./harness.cjs");
 const { READ_LIMIT, readWithin } = require("./watch.cjs");

@@ -6,7 +6,8 @@ const CONTENT=PREFIX+"content-v1";
 const url=path=>new URL(path,self.registration.scope).href;
 const scopeURL=new URL(self.registration.scope);
 const RETAINED=url(".retained-solvers.json");
-const isSolver=asset=>/^solver\.[a-f0-9]{12}\.zip$/.test(asset.path);
+// Builds before the WebAssembly solver ship a .zip of Python modules; tabs may still run one.
+const isSolver=asset=>/^solver\.[a-f0-9]{12}\.(?:wasm|zip)$/.test(asset.path);
 // tesseract.js 6.0.1 loads one of the two LSTM cores per device
 // (src/worker-script/browser/getCore.js): the SIMD build where
 // wasm-feature-detect's simd() probe below validates, the plain build
@@ -205,7 +206,7 @@ async function relocated(asset,signal){
 }
 function assetBuild(key){
   const path=key.slice(self.registration.scope.length);
-  return path.match(/^(?:solver\.|solver-worker\.)([a-f0-9]{12})\.(?:zip|js)$/)?.[1]
+  return path.match(/^(?:solver\.|solver-worker\.)([a-f0-9]{12})\.(?:wasm|zip|js)$/)?.[1]
     ||path.match(/^vendor\/([a-f0-9]{12})\//)?.[1];
 }
 async function historicalAsset(key,clientId){
@@ -257,7 +258,10 @@ async function preserveActiveSolvers(){
   // An existing worker may still route through its previous controller.
   // Keep that controller's manifest while its archive has live owners too.
   const retainedPaths=new Set(retained.map(asset=>asset.path));
-  for(const key of previous)if(!retainedPaths.has(`solver.${key.slice((PREFIX+"meta:").length)}.zip`))await caches.delete(key);
+  for(const key of previous){
+    const name=`solver.${key.slice((PREFIX+"meta:").length)}.`;
+    if(!retainedPaths.has(name+"wasm")&&!retainedPaths.has(name+"zip"))await caches.delete(key);
+  }
   const assets=[];
   for(const asset of retained)assets.push(...await buildAssets(assetBuild(url(asset.path))));
   return assets;
@@ -271,9 +275,9 @@ self.addEventListener("install",event=>event.waitUntil((async()=>{
     if(!response.ok)throw diagnostic("Could not load the offline manifest.");
     const assets=validateManifest(await phase(()=>response.clone().json()));
     const cache=await phase(()=>contentCache());
-    // Install the complete Python runtime before this build can control tabs.
+    // Install the complete solver before this build can control tabs.
     // Content addressing reuses identical bytes without dropping verification.
-    const shell=assets.filter(a=>/^vendor\/[a-f0-9]{12}\/pyodide\//.test(a.path)||a.path.startsWith("icons/")||(!a.path.includes("/")&&!a.path.endsWith(".zip"))||(a.path.startsWith("solver.")&&a.path.endsWith(".zip")));
+    const shell=assets.filter(a=>a.path.startsWith("icons/")||!a.path.includes("/"));
     for(const asset of shell)await phase(()=>verifiedAsset(cache,asset,{verifyStored:true,signal}));
     const meta=await phase(()=>caches.open(META));
     // Publish the manifest last. A failed or timed-out phase must not proceed

@@ -374,6 +374,8 @@ _SAMPLE_PATHS = (
     "corpus/benchmark.cjs",
     "corpus/build_corpus.py",
     "gridsolver/solver/solver.py",
+    "engine/sat.blood",
+    "engine/solver.wasm",
     "tests/test_basic.py",
     "tests/test_data/sudoku2x2.pzl",
     "pyproject.toml",
@@ -612,7 +614,7 @@ def test_every_change_that_runs_scanner_quality_runs_the_deployment_gate():
 # (external_replay hands its scanner a solver that throws), and a failed
 # warm-up of the app's solver stays in its worker. Every change to these
 # runs the deployment gate, which builds the same site and solves.
-_SCANNER_QUALITY_UNUSED = ("gridsolver/**", "LICENSE", "third_party/licenses/**")
+_SCANNER_QUALITY_UNUSED = ("engine/**", "LICENSE", "third_party/licenses/**")
 
 
 def test_scanner_quality_runs_on_what_its_suites_read():

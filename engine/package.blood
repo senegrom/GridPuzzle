@@ -1,0 +1,5 @@
+Package {
+    name: "gridpuzzle"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["solve_json"] }
+}

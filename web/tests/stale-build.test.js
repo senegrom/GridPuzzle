@@ -25,8 +25,7 @@ function deploys() {
   const files = (build) => ({
     "index.html": `page ${build}`,
     "ocr-host-worker.js": `importScripts("./${OCR(build)}")`,
-    [`solver.${build}.zip`]: "solver bytes",
-    [`vendor/${build}/pyodide/pyodide.mjs`]: "pyodide module",
+    [`solver.${build}.wasm`]: "solver bytes",
     [MODEL(build)]: "model bytes",
     [OCR(build)]: `tesseract.js ${runtimes[build]}`,
   });

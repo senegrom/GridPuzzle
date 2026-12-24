@@ -596,8 +596,8 @@ _PARTITION_MASKS = _PartitionMaskCache(max_bytes=8 << 20, max_entry_bytes=2 << 2
 def release_partition_caches() -> None:
     """Drop the process-wide partition cache.
 
-    Long-lived interpreters that solve one puzzle after another (the browser
-    worker reuses one Pyodide interpreter) call this after each solve. Rules
+    Long-lived interpreters that solve one puzzle after another
+    (gridsolver/web_api.py) call this after each solve. Rules
     still alive keep their own partitions, so this never changes a result.
     """
     _PARTITION_MASKS.clear()

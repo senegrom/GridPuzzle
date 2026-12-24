@@ -1181,9 +1181,9 @@ function ownWorker(w) {
   };
   return w;
 }
-// Load Python while the user is still looking at the puzzle, so the first
-// Solve, Check or Hint does not wait for the runtime. A warm-up failure only
-// means the next request loads the runtime itself.
+// Load the solver while the user is still looking at the puzzle, so the first
+// Solve, Check or Hint does not wait for it. A warm-up failure only means the
+// next request loads the solver itself.
 function warmSolver() {
   try {
     if (!worker) ensureWorker().postMessage({ type: "warm" });
@@ -1250,7 +1250,7 @@ function runSolver(onResult, { silent = false, onCancel = () => {} } = {}) {
       silent ? "Checking your answers…" : "Starting the on-device solver…",
       state.solverWarm
         ? "The solver runtime is already loaded."
-        : "The first load downloads Python.",
+        : "The first load downloads the solver.",
     );
     w.postMessage({ id, puzzle: clone(state.puzzle) });
   } catch (error) {
@@ -1537,10 +1537,10 @@ $("apply-json").onclick = () => {
 
 const { stopCamera, taskStopped, boardLoaded } = setupPhotoFlow({
   savePicture: setupCaptureGallery($),
-  // The page runs one Python interpreter. The camera's previews take over
-  // an idle or warming one when they will solve; without automatic solving
-  // it is released. While Editing is set to Play the camera asks for neither
-  // and the interpreter stays here, alive (photo-flow.js openCamera).
+  // The page runs one solver worker. The camera's previews take over an idle
+  // or warming one when they will solve; without automatic solving it is
+  // released. While Editing is set to Play the camera asks for neither and
+  // the worker stays here, alive (photo-flow.js openCamera).
   releaseSolver: (handOff) => {
     const w = worker;
     worker = null;
@@ -1549,8 +1549,8 @@ const { stopCamera, taskStopped, boardLoaded } = setupPhotoFlow({
     w?.terminate();
     return null;
   },
-  // Closing the camera hands its idle interpreter back, so Solve after live
-  // scanning does not download and start Python again.
+  // Closing the camera hands its idle worker back, so Solve after live
+  // scanning does not start another.
   adoptSolver: (w) => {
     if (worker) {
       w.terminate();
