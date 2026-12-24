@@ -81,6 +81,7 @@ def value_presence_guarantees(
 class ElementsAtMostOnce(Rule):
     __slots__ = ()
     uses_guarantees = True  # _update_from_guarantees (and SaEAMO's cage filter)
+    watches_candidates = False
 
     def __init__(
         self,

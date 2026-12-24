@@ -991,13 +991,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         self.guarantees.update(additions)
         dirty = self._trail_state.dirty
         dirty.guarantees.update(additions)
-        # Presence families often share one cell set across the whole value
-        # domain.  Wake guarantee-consuming rules once per distinct set rather
-        # than rescanning the same cells once per value.
-        unique_cell_sets = {guarantee.cells for guarantee in additions}
-        dirty.guarantee_rule_cells.update(
-            min(cells) for cells in unique_cell_sets
-        )
+        dirty.rule_guarantees.extend(additions)
         dirty.guarantee_relations = True
         if self._trail_state.active:
             self._trail_state.entries.extend(
@@ -1068,7 +1062,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         dirty.all_rules = False
         dirty.rules.clear()
         dirty.rule_cells.clear()
-        dirty.guarantee_rule_cells.clear()
+        dirty.rule_guarantees.clear()
         return pending
 
     def _select_dirty_rules(self, rules: set[Rule], dirty) -> tuple[Rule, ...]:
@@ -1077,8 +1071,13 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
             selected = set(rules)
         else:
             selected = dirty.rules & rules
-            watched_cells = dirty.rule_cells | dirty.guarantee_rule_cells
-            if watched_cells:
+            # Presence families often share one cell set across the whole
+            # value domain: look at each set once.
+            guarantee_cells = {
+                min(cells)
+                for cells in {guarantee.cells for guarantee in dirty.rule_guarantees}
+            }
+            if dirty.rule_cells or guarantee_cells:
                 def build_rule_watchers() -> tuple[tuple[Rule, ...], ...]:
                     watchers: list[list[Rule]] = [
                         [] for _ in range(self.len)
@@ -1094,7 +1093,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
                 )
                 for cell in dirty.rule_cells:
                     selected.update(by_cell[cell])
-                for cell in dirty.guarantee_rule_cells:
+                for cell in guarantee_cells:
                     selected.update(
                         rule
                         for rule in by_cell[cell]

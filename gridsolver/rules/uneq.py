@@ -98,6 +98,7 @@ class SingleRelationRule(Rule, ABC):
 class UneqRule(SingleRelationRule):
     __slots__ = ()
     uses_guarantees = True
+    watches_candidates = False
 
     def apply(
         self,
@@ -105,40 +106,27 @@ class UneqRule(SingleRelationRule):
         candidates: tuple[set[int], ...],
         guarantees: Iterable[Guarantee] | None = None,
     ) -> tuple[bool, None, None]:
-        guarantees = () if guarantees is None else guarantees
         origin_known = known[self.origin_cell]
+        origin_candidates = candidates[self.origin_cell]
+        related_known = {known[cell] for cell in self.rel_cells}
 
         if origin_known > 0:
-            for possible in (candidates[cell] for cell in self.rel_cells):
-                possible.discard(origin_known)
+            for cell in self.rel_cells:
+                possible = candidates[cell]
+                if origin_known in possible:
+                    possible.discard(origin_known)
                 if not possible:
                     raise InvalidGrid()
 
-        origin_candidates = candidates[self.origin_cell]
-        removed_values: set[int] = set()
-        for related_known in (known[cell] for cell in self.rel_cells):
-            if related_known > 0 and related_known not in removed_values:
-                origin_candidates.discard(related_known)
-                removed_values.add(related_known)
-                if not origin_candidates:
-                    raise InvalidGrid()
+        if not origin_candidates.isdisjoint(related_known):
+            origin_candidates -= related_known
+        for guarantee in guarantees or ():
+            if guarantee.val in origin_candidates and guarantee.cells <= self.rel_cells:
+                origin_candidates.discard(guarantee.val)
+        if not origin_candidates:
+            raise InvalidGrid()
 
-        interesting_guarantees = (
-            guarantee
-            for guarantee in guarantees
-            if guarantee.val not in removed_values
-            and guarantee.val in origin_candidates
-            and self.rel_cells >= guarantee.cells
-        )
-        for guarantee in interesting_guarantees:
-            origin_candidates.discard(guarantee.val)
-            removed_values.add(guarantee.val)
-            if not origin_candidates:
-                raise InvalidGrid()
-
-        if origin_known > 0 and all(
-            0 < known[cell] != origin_known for cell in self.rel_cells
-        ):
+        if origin_known > 0 and related_known.isdisjoint((0, origin_known)):
             raise RuleAlwaysSatisfied()
         return False, None, None
 

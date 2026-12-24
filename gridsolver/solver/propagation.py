@@ -1,5 +1,5 @@
 from array import ArrayType
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 
 from gridsolver.abstract_grids.grid import Grid, SolveStatus
@@ -159,6 +159,38 @@ def relevant_guarantees(grid: Grid, rule: Rule) -> Iterable[Guarantee]:
         for guarantee in index.get(cell, ())
     ]
 
+
+# noinspection PyProtectedMember
+def _due_rules(grid: Grid) -> Iterator[tuple[Rule, list[Guarantee] | None]]:
+    """Each due rule at its turn, with the guarantees that are news to it; None stands for all.
+
+    A rule that does not watch candidates has passed on what it knew at its
+    last turn. Without news, a known cell or a guarantee, its turn is skipped.
+    """
+    dirty = grid._trail_state.dirty
+    everything, first_turn = dirty.all_rules, dirty.rules.copy()
+    known = {cell for cell in dirty.rule_cells if grid._known[cell]}
+    news: dict[int, list[Guarantee]] = {}
+    for guarantee in dirty.rule_guarantees:
+        if guarantee in grid.guarantees:
+            news.setdefault(min(guarantee.cells), []).append(guarantee)
+
+    for rule in grid.take_dirty_rules():
+        # Where a rule of this pass has added guarantees, the later ones look
+        # at all of them.
+        if (
+            everything
+            or rule.watches_candidates
+            or grid._trail_state.dirty.rule_guarantees
+            or first_turn and rule in first_turn
+        ):
+            yield rule, None
+            continue
+        guarantees = [guarantee for cell in rule.cells if cell in news for guarantee in news[cell]]
+        if guarantees or not known.isdisjoint(rule.cells):
+            yield rule, guarantees
+
+
 def update_known_from_candidates(
     setitem: Callable[[int, int], None],
     candidates: tuple[set[int], ...],
@@ -271,7 +303,7 @@ def apply_rules(grid: Grid) -> None:
     candidates = grid._candidates
 
     try:
-        for rule in grid.take_dirty_rules():
+        for rule, news in _due_rules(grid):
             if type(rule)._is_extension:
                 rule_known = list(known)
                 rule_candidates = tuple(set(values) for values in candidates)
@@ -291,7 +323,7 @@ def apply_rules(grid: Grid) -> None:
                 # pay for detached state and the sandbox preparation helper.
                 try:
                     refresh, new_rules, new_guarantees = rule.apply(
-                        known, candidates, relevant_guarantees(grid, rule),
+                        known, candidates, relevant_guarantees(grid, rule) if news is None else news,
                     )
                 except RuleAlwaysSatisfied:
                     refresh, new_rules, new_guarantees = True, (), None
