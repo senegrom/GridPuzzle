@@ -411,8 +411,8 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
                 TrailedSet(values, journal, cell=cell)
                 for cell, values in enumerate(self._candidates)
             )
-            for cache in ("_struct_cache", "_rule_cache", "_guarantee_cache"):
-                dictionary[cache] = {}
+            for name in ("_struct_cache", "_rule_cache", "_guarantee_cache"):
+                dictionary[name] = {}
             for memo in ("_fish_value_memo", "_house_sums_memo"):
                 dictionary.pop(memo, None)
         if dictionary and dictionary.get("_extension_sources"):
@@ -1071,7 +1071,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         dirty = self._trail_state.dirty
         if getattr(self, "_has_extension_rules", True):
             # Select from the saved live sets/queue, not incidental hook edits.
-            # Membership, watcher metadata, and equality all run in the scope.
+            # The metadata that the index reads runs in the scope.
             rules = self.rules
             with self._extension_sandbox():
                 index, due = self._select_dirty_rules(rules, dirty)

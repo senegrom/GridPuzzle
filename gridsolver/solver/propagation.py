@@ -190,7 +190,8 @@ def _due_rules(grid: Grid) -> Iterator[tuple[Rule, list[Guarantee] | None]]:
     hearing_all = index.watching_candidates | (0 if everything else index.among(new_rules))
     hearing_news = due & index.using_guarantees & ~hearing_all
 
-    # Per rule its news in the order of an index by first cells.
+    # Per rule its news by first cell, then as they came: the order in which
+    # relevant_guarantees lists all of them.
     news: dict[int, list[tuple[int, int, Guarantee]]] = {}
     containing: dict[frozenset[int], int] = {}
     serial = itertools.count()

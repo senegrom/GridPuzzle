@@ -127,6 +127,9 @@ At-most-once and inequality rules turn known values and guarantees into eliminat
 **The advanced power actions share one candidate topology snapshot.**
 At a stalled `FULL` state, full houses, peer bitmasks, and per-value candidate locations are built once at the top of the power-action pass and consumed by locked candidate, skyscraper, empty rectangle, ALS-XZ, ALS-XY-Wing (via the derived ALS analysis), and AIC. Any action hit ends that pass, so a changed state always rebuilds the snapshot and no consumer ever observes stale bitsets.
 
+**A pass does not try again what has just found nothing.**
+For the same reason later techniques of a pass rely on the earlier ones: the calls for more naked or hidden tuples start at the sizes not tried yet, and Nishio leaves out the small cells, whose values have all survived a forcing chain. Whoever changes the order in `AtomicSolver` has to check these starting points. Fish have their own memory, a fingerprint of the guarantees and covers per value.
+
 Per-value candidate locations come from a lazy dirty-cell index. The index is absent until a real topology consumer first requests it. Once active, candidate mutations mark only their cell; the next topology request updates masks for the changed cells and coalesces repeated mutations. A speculative branch copies the derived index only on its first synchronization, while trail rollback restores the exact parent references and dirty state. Explicit grid clones start with the index inactive because it is derived data.
 
 **Rules are immutable and shared across explicit clones.**

@@ -289,7 +289,12 @@ class AtomicSolver:
         return bool(_solve_fc._in_forcing_chain) or len(self.upsteps) > 1
 
     def _generic_power_actions(self) -> Iterator[str]:
-        """Run deductions that depend only on declared rules and guarantees."""
+        """Run deductions that depend only on declared rules and guarantees.
+
+        All of a pass see the same state, so later calls for tuples start at
+        the sizes that earlier ones have tried in vain, and Nishio leaves out
+        the cells of the forcing chain. The same holds for the full profile.
+        """
         grid = self.grid
         in_trial = self._in_trial
 
