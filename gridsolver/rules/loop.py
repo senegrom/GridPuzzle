@@ -131,7 +131,7 @@ class BoardLoopRule(Rule):
                 candidates[line].discard(2 - across)
 
         used = [line for line in self.cells if 1 not in candidates[line]]
-        partner: dict[int, int] = {}   # the other end of the path that ends here
+        partner: dict[tuple[int, int], tuple[int, int]] = {}   # the other end of the piece that ends here
         pieces = closed = 0
         for line in used:
             first, second = self._ends[line]
@@ -149,7 +149,7 @@ class BoardLoopRule(Rule):
             inside = self._may_be_inside(side, used[0])
             for line, areas in enumerate(self._areas):
                 if inside.isdisjoint(areas):
-                    candidates[line].discard(2)   # nothing is left if another piece of the loop is there
+                    candidates[line].discard(2)   # leaves nothing to a used line: there is no loop
         for line, (first, second) in enumerate(self._ends):
             if len(candidates[line]) > 1 and (closed or pieces > 1 and partner.get(first) == second):
                 candidates[line].discard(2)
