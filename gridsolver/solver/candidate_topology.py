@@ -44,6 +44,8 @@ class CandidateTopology:
     grid: Grid
     houses: tuple[frozenset[int], ...]
     house_masks: tuple[int, ...]
+    # The masks of each cell's houses, in the order of ``house_masks``.
+    cell_houses: tuple[tuple[int, ...], ...]
     house_peer_masks: tuple[int, ...]
     peer_masks: tuple[int, ...]
     candidate_masks: tuple[int, ...]
@@ -79,6 +81,13 @@ class CandidateTopology:
 
             return tuple(house_peers), tuple(peers)
 
+        cell_houses = grid.cached_rule_struct(
+            "houses_by_cell",
+            lambda: tuple(
+                tuple(mask for mask in house_masks if mask >> cell & 1)
+                for cell in range(grid.len)
+            ),
+        )
         house_peer_masks, peer_masks = grid.cached_rule_struct(
             "candidate_peer_masks_v3",
             build_peer_masks,
@@ -104,6 +113,7 @@ class CandidateTopology:
             grid=grid,
             houses=houses,
             house_masks=house_masks,
+            cell_houses=cell_houses,
             house_peer_masks=house_peer_masks,
             peer_masks=peer_masks,
             candidate_masks=per_value,
