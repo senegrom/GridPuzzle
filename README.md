@@ -55,9 +55,10 @@ Each grid declares a technique profile:
 
 - **FULL** runs the complete Sudoku/Latin-house hierarchy.
 - **GENERIC** retains rule helpers, tuple reasoning, forcing chains, Nishio, forcing nets, and backtracking, but excludes geometry-specific Sudoku patterns.
+- **TUPLES** adds naked subsets to the rules and leaves the rest to branching. No grid declares it: `solve(quick_steps=...)` searches that way first.
 - **RULES_ONLY** relies on the puzzle rules and ordinary branching, avoiding generic techniques whose measured cost exceeds their benefit for that model.
 
-The measured defaults are FULL for the original dense-grid families, GENERIC for Kakuro, and RULES_ONLY for Hidato, Numbrix, and Slitherlink.
+The measured defaults are FULL for the original dense-grid families, GENERIC for Kakuro and pandiagonal Latin squares, and RULES_ONLY for Hidato, Numbrix, and Slitherlink.
 
 #### Basic
 - **Naked Singles / Hidden Singles** — cells with one candidate, or digits with one possible cell in a house
@@ -67,7 +68,7 @@ The measured defaults are FULL for the original dense-grid families, GENERIC for
 - **Rule of 45 / Innies** (cage puzzles) — disjoint cages inside a house, row band, or column stack force the sum of leftover cells
 
 #### Intermediate
-- **Naked / Hidden Subsets** — pairs, triples, and quads of candidates locked to cells
+- **Naked / Hidden Subsets** — any number of candidates locked to as many cells, found by one matching per group
 - **XY-Wing / XYZ-Wing / W-Wing** — three-cell patterns eliminating shared candidates
 - **X-Chain / XY-Chain** — alternating strong/weak-link chains for a single or multiple digits
 - **ALS-XZ / ALS-XY-Wing** (Almost Locked Sets) — N cells with N+1 candidates, restricted common digits; the wing variant chains two ALSs through a hinge ALS
@@ -79,6 +80,11 @@ The measured defaults are FULL for the original dense-grid families, GENERIC for
 - **Nishio** — place a candidate, propagate, and check for contradiction via the guarantee system
 - **Forcing Chain** — test each value of a small cell using the full constraint engine; contradictory values are eliminated and deductions common to every surviving branch are applied
 - **Forcing Net** — test all value combinations of two cells simultaneously for common deductions
+
+#### Rules that see a whole line, cage or value
+- **Futoshiki lines** — a value stays only where some way to fill the row or column fits its signs and has different values
+- **KenKen cages** — every way to fill a cage is listed; a value stays while one of them uses it
+- **Placements in pandiagonal Latin squares** — the cells of one value are one of a few patterns, 4,524 on 13x13
 
 #### Graph-specific propagation
 - **Layered consecutive-path support** — removes Hidato/Numbrix candidates that cannot lie on any adjacency-supported path between fixed or endpoint value layers

@@ -33,6 +33,7 @@ class TechniqueProfile(Enum):
 
     FULL = "full"
     GENERIC = "generic"
+    TUPLES = "tuples"
     RULES_ONLY = "rules_only"
 
 

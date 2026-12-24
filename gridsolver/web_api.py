@@ -32,7 +32,7 @@ TYPES = (
 )
 _ALLOWED = {'version', 'type', 'rows', 'cols', 'boxRows', 'boxCols',
             'cells', 'cages', 'inequalities', 'clues', 'black'}
-# How far the puzzle's rules alone may search before the solver's techniques
+# How far the rules and naked tuples alone may search before the other techniques
 # start. A reading that missed one clue usually leaves several solutions. The
 # techniques cannot choose between them, and tried it for half a minute and
 # more, where the rules find two within a few steps (DEVELOPMENT.md, "The

@@ -10,6 +10,7 @@ from numbers import Integral
 from typing import Tuple, Set, Sequence, List, Iterable, MutableSequence, Iterator, Optional, FrozenSet
 
 from gridsolver.abstract_grids.gridsize_container import GridSizeContainer
+from gridsolver.rules.matching import tight_groups
 from gridsolver.rules.rules import Rule, Guarantee, RuleAlwaysSatisfied, InvalidGrid, IdxType, _format_coord
 from gridsolver.rules.unique import ElementsAtMostOnce
 from gridsolver.util import iter_bits
@@ -328,139 +329,28 @@ class DivRule(Rule):
 # todo subtract from guarantees to make new subrules
 
 
-def _admissible_assignments(values: Sequence[int], cand_sets: Sequence[Set[int]],
+def _admissible_assignments(values: Iterable[int], cand_sets: Sequence[Set[int]],
                             restrict: dict) -> Iterator[Tuple[int, int]]:
     """All (position, value) pairs occurring in at least one bijection of
     `values` onto the positions, where position i admits value v iff
     v in cand_sets[i] and (v unrestricted or i in restrict[v]).
 
-    Regin (1994): a maximum bipartite matching decides feasibility; a non-matched
-    edge participates in some perfect matching iff its endpoints share a strongly
-    connected component of the residual digraph (unmatched value->position,
-    matched position->value). Polynomial in the cage size, replacing k!
-    permutation enumeration.
-
     NOTE: restrict keys outside `values` are ignored here — the caller must skip
     partitions that omit a guaranteed value (a bare `return` would read as "this
     partition admits nothing", silently losing solutions)."""
-    k = len(cand_sets)
-    vals = list(values)
-    if len(vals) != k:
+    values = list(values)
+    if len(values) != len(cand_sets):
         raise ValueError(
             "Expected one candidate set for every assignment value"
         )
-    edges = {}
-    for v in vals:
-        allowed = restrict.get(v)
-        edges[v] = [i for i in range(k)
-                    if v in cand_sets[i] and (allowed is None or i in allowed)]
-
-    match_pos: dict = {}  # position -> value
-    match_val: dict = {}  # value -> position
-
-    def try_augment(start: int) -> bool:
-        """Find one augmenting path without consuming Python stack."""
-        visited: set[int] = set()
-        # Each child frame records the matched position that led to it.
-        # Iterators preserve the recursive DFS edge order exactly.
-        parent: dict[int, tuple[int, int] | None] = {start: None}
-        work = [(start, iter(edges[start]))]
-        while work:
-            value, choices = work[-1]
-            for position in choices:
-                if position in visited:
-                    continue
-                visited.add(position)
-                owner = match_pos.get(position)
-                if owner is None:
-                    # Match the free edge, then flip every alternating
-                    # edge on the path back to the unmatched root value.
-                    match_pos[position] = value
-                    match_val[value] = position
-                    while parent[value] is not None:
-                        parent_value, parent_position = parent[value]
-                        match_pos[parent_position] = parent_value
-                        match_val[parent_value] = parent_position
-                        value = parent_value
-                    return True
-                parent[owner] = (value, position)
-                work.append((owner, iter(edges[owner])))
-                break
-            else:
-                work.pop()
-        return False
-
-    for v in vals:
-        if not try_augment(v):
-            return  # no perfect matching: this partition admits no assignment
-
-    # residual digraph: nodes = values (0..k-1 by index) and positions (k..2k-1)
-    val_index = {v: j for j, v in enumerate(vals)}
-    succ: List[List[int]] = [[] for _ in range(2 * k)]
-    for v in vals:
-        vn = val_index[v]
-        for i in edges[v]:
-            if match_val[v] == i:
-                succ[k + i].append(vn)
-            else:
-                succ[vn].append(k + i)
-
-    comp = _tarjan_scc(succ)
-    for v in vals:
-        vn = val_index[v]
-        for i in edges[v]:
-            if match_val[v] == i or comp[vn] == comp[k + i]:
-                yield i, v
-
-
-def _tarjan_scc(succ: Sequence[Sequence[int]]) -> List[int]:
-    """Strongly connected component id per node (iterative Tarjan)."""
-    n = len(succ)
-    index = [-1] * n
-    low = [0] * n
-    on_stack = [False] * n
-    stack: List[int] = []
-    comp = [-1] * n
-    counter = 0
-    comp_id = 0
-
-    for root in range(n):
-        if index[root] != -1:
-            continue
-        work = [(root, iter(succ[root]))]
-        index[root] = low[root] = counter
-        counter += 1
-        stack.append(root)
-        on_stack[root] = True
-        while work:
-            node, it = work[-1]
-            advanced = False
-            for nb in it:
-                if index[nb] == -1:
-                    index[nb] = low[nb] = counter
-                    counter += 1
-                    stack.append(nb)
-                    on_stack[nb] = True
-                    work.append((nb, iter(succ[nb])))
-                    advanced = True
-                    break
-                if on_stack[nb]:
-                    low[node] = min(low[node], index[nb])
-            if advanced:
-                continue
-            work.pop()
-            if low[node] == index[node]:
-                while True:
-                    w = stack.pop()
-                    on_stack[w] = False
-                    comp[w] = comp_id
-                    if w == node:
-                        break
-                comp_id += 1
-            if work:
-                parent = work[-1][0]
-                low[parent] = min(low[parent], low[node])
-    return comp
+    places = [_mask_of(i for i in restrict.get(value, range(len(cand_sets))) if value in cand_sets[i])
+              for value in values]
+    lost = 0
+    for items, taken in tight_groups(places) or ():
+        for item in items:
+            for position in iter_bits(places[item] & ~lost):
+                yield position, values[item]
+        lost |= taken
 
 
 # Values encoded by a partition bitmask (bit v = value v), ascending.
@@ -729,7 +619,7 @@ class SumAndElementsAtMostOnce(ElementsAtMostOnce, SumRule):
                 continue
             if sp & required != required:
                 continue  # a guaranteed value is missing: no assignment of sp survives
-            for pos, val in _admissible_assignments(tuple(_mask_values(sp)), new_candidates, position_restrict):
+            for pos, val in _admissible_assignments(_mask_values(sp), new_candidates, position_restrict):
                 supported[pos] |= 1 << val
             unsupported = 0
             for candidate_mask, supported_mask in zip(candidate_masks, supported):

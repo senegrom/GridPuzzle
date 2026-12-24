@@ -1,4 +1,4 @@
-"""solve(quick_steps=...): the puzzle's rules alone first, for so many search steps."""
+"""solve(quick_steps=...): the puzzle's rules and naked tuples first, for so many search steps."""
 import json
 
 import pytest
@@ -50,7 +50,7 @@ def searches(monkeypatch):
 
 
 def steps_of(grid, max_sols):
-    """The search steps the rules alone take to the end, counted by the limit itself."""
+    """The search steps the quick search takes to the end, counted by the limit itself."""
     return next(n for n in range(1, 1000) if solver._solve_quickly(grid, max_sols, n) is not None)
 
 
@@ -94,7 +94,7 @@ def test_the_techniques_start_over_with_the_familys_own_profile(monkeypatch):
         return run(grid, *args)
     monkeypatch.setattr(solver, "_solve_full", recorded)
     assert len(solve(web_api.build_grid(payload("latinsquare", 2)), log_level=QUIET, quick_steps=1)) == 2
-    assert profiles == [TechniqueProfile.RULES_ONLY, TechniqueProfile.FULL]
+    assert profiles == [TechniqueProfile.TUPLES, TechniqueProfile.FULL]
 
 
 def test_a_copy_hook_cannot_change_what_the_techniques_then_search():

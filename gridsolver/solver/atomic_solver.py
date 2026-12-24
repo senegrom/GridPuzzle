@@ -298,23 +298,11 @@ class AtomicSolver:
             rulehelper_house_sums,
             grid,
         )
-        yield self._act(
-            "naked_tuples5",
-            remove_naked_tuples,
-            grid,
-            5,
-        )
+        yield self._act("naked_tuples", remove_naked_tuples, grid)
 
         yield self._act("forcing_chain", forcing_chain, grid)
         yield self._act("hidden_tuples3", self._hidden_tuples, 3)
-        yield self._act(
-            "naked_tuples10",
-            remove_naked_tuples,
-            grid,
-            10,
-        )
         yield self._act("hidden_tuples4", self._hidden_tuples, 4)
-        yield self._act("naked_tuples", remove_naked_tuples, grid)
         if not in_forcing_chain:
             yield self._act("hidden_tuples", self._hidden_tuples_max)
         yield self._act("nishio", nishio, grid)
@@ -324,6 +312,9 @@ class AtomicSolver:
         grid = self.grid
         profile = getattr(grid, "technique_profile", TechniqueProfile.FULL)
         if profile is TechniqueProfile.RULES_ONLY:
+            return
+        if profile is TechniqueProfile.TUPLES:
+            yield self._act("naked_tuples", remove_naked_tuples, grid)
             return
         if profile is TechniqueProfile.GENERIC:
             yield from self._generic_power_actions()
@@ -365,12 +356,7 @@ class AtomicSolver:
             rulehelper_house_sums,
             grid,
         )
-        yield self._act(
-            "naked_tuples5",
-            remove_naked_tuples,
-            grid,
-            5,
-        )
+        yield self._act("naked_tuples", remove_naked_tuples, grid)
 
         yield self._act("xy_wing", xy_wing, grid)
         yield self._act("xyz_wing", xyz_wing, grid)
@@ -389,18 +375,10 @@ class AtomicSolver:
         yield self._act("forcing_chain", forcing_chain, grid)
         yield self._act("hidden_tuples3", self._hidden_tuples, 3)
         yield self._act("fish2", fish, grid, 2)
-        yield self._act(
-            "naked_tuples10",
-            remove_naked_tuples,
-            grid,
-            10,
-        )
         yield self._act("hidden_tuples4", self._hidden_tuples, 4)
         if not in_forcing_chain:
             yield self._act("fish3", fish, grid, 3)
             yield self._act("finned-fish2", finned_fish, grid, 2)
-        yield self._act("naked_tuples", remove_naked_tuples, grid)
-        if not in_forcing_chain:
             yield self._act("hidden_tuples", self._hidden_tuples_max)
         yield self._act(
             "aic",

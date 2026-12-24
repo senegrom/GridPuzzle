@@ -93,10 +93,10 @@ def solve(
     subsets of the same solution space.
 
     With ``quick_steps`` above 0 the grid is first searched by the puzzle's
-    rules alone (``TechniqueProfile.RULES_ONLY``), for at most that many search
-    steps. A search that ends within them is the answer, as complete and as
-    checked as any other; otherwise the grid's own techniques start over. It
-    pays where a puzzle has several solutions, which the techniques cannot
+    rules and naked tuples alone (``TechniqueProfile.TUPLES``), for at most that
+    many search steps. A search that ends within them is the answer, as complete
+    and as checked as any other; otherwise the grid's own techniques start over.
+    It pays where a puzzle has several solutions, which the techniques cannot
     decide between, however long they look. A capped subset can then be
     another one, still the same on every run.
     """
@@ -121,10 +121,10 @@ def _solve_validated(
 
 
 def _solve_quickly(grid: Grid, max_sols: int, max_steps: int) -> set[ImmutableGrid] | None:
-    """Search by the rules alone; None when ``max_steps`` end before the search does."""
+    """Search by rules and naked tuples; None when ``max_steps`` end before the search does."""
     with sandbox_sources():
         working_grid = grid.deepcopy()
-    working_grid.technique_profile = TechniqueProfile.RULES_ONLY
+    working_grid.technique_profile = TechniqueProfile.TUPLES
     return _solve_full(working_grid, [], max_sols, set(), max_steps)
 
 

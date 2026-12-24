@@ -29,6 +29,7 @@ Every grid class declares a `TechniqueProfile`:
 
 - `FULL` runs the complete house/geometry hierarchy: locked candidates, skyscrapers, empty rectangles, wings, chains, ALS, Sue de Coq, fish, AIC, contradiction techniques, and backtracking.
 - `GENERIC` retains deductions that depend only on declared rules and guarantees: rule helpers, tuple reasoning, forcing chains, Nishio, forcing nets, and backtracking. It excludes Sudoku-specific geometric patterns.
+- `TUPLES` performs rule/guarantee propagation, naked tuples and ordinary branching. It is the quick search's profile (below); no family declares it.
 - `RULES_ONLY` performs rule/guarantee propagation and ordinary branching without the expensive generic power tier.
 
 The measured defaults are:
@@ -46,7 +47,7 @@ Str8ts declares `RULES_ONLY` in `gridsolver/grid_classes/str8ts.py`; it is reach
 
 ### The quick search
 
-`solve(..., quick_steps=n)` first searches by the puzzle's rules alone (`RULES_ONLY`), for at most `n` search steps; one step is one propagation pass, at the root or after a trial. A search that ends within them is the answer: complete, and validated like any other. Otherwise the family's own profile starts over. The option is off by default, so the command line and the library solve as the table above says. `gridsolver/web_api.py`, the Python side of the phone app's data contract, sets it to 100 for boards up to 16 × 16 (`QUICK_STEPS`).
+`solve(..., quick_steps=n)` first searches by the puzzle's rules and naked tuples alone (`TUPLES`), for at most `n` search steps; one step is one propagation pass, at the root or after a trial. A search that ends within them is the answer: complete, and validated like any other. Otherwise the family's own profile starts over. The option is off by default, so the command line and the library solve as the table above says. `gridsolver/web_api.py`, the Python side of the phone app's data contract, sets it to 100 for boards up to 16 × 16 (`QUICK_STEPS`).
 
 It is there for readings that missed a clue. Such a board usually has several solutions, and no technique can choose between them, however long it looks: a 28-clue Sudoku with one clue missed took the app 15 seconds, then 0.06. The app ran this solver until December 2026; its own ([engine/](engine/README.md)) needs no such search. In 1,401 searches over the scanner corpus's boards, whole or with one or three clues missed or one misread, 100 steps settled every Sudoku, Kakuro, Killer Sudoku and Latin square, all but one of 162 Futoshiki and 125 of 160 KenKen; a hard 16 × 16 Sudoku can need more. Where they do not settle a board they cost 0.05 to 0.3 seconds up to 9 × 9 and 0.6 to 1 at 16 × 16 (1.7 in the app's runtime on a desktop). `benchmarks/quick_search_2026-12-22.md` has the measurements.
 
@@ -68,7 +69,7 @@ It is there for readings that missed a clue. Such a board usually has several so
 - fixed-clue graph-distance filtering;
 - bipartite parity filtering for orthogonal Numbrix;
 - layered forward/backward support pruning between fixed clues and endpoint layers, computed on per-value cell bitsets;
-- all-different filtering by bipartite matching (Régin): a value stays at a cell only if some perfect matching of values to cells uses that pair, which catches the pigeonhole dead ends the layered walks miss, such as a region of free cells that the gaps reaching it cannot fill;
+- all-different filtering by bipartite matching (Régin, `rules/matching.py`): a value stays at a cell only if some perfect matching of values to cells uses that pair, which catches the pigeonhole dead ends the layered walks miss, such as a region of free cells that the gaps reaching it cannot fill;
 - complete-path validation after all cells are known.
 
 Hidato supplies orthogonal plus diagonal adjacency and permits blocked cells. Numbrix supplies orthogonal adjacency and rejects blocked cells. Blocked cells can split a Hidato board into separate regions that no single path visits; the grid then gets an `UnsatisfiableRule` naming the region count instead of the path rule, which still rejects a disconnected graph given to it directly.
