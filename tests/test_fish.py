@@ -59,6 +59,18 @@ def test_fish_remove_what_their_definition_says(size, fins):
     assert finds > 30
 
 
+def test_a_guarantee_with_a_lost_cell_still_makes_a_fish():
+    """Until the rules have narrowed it, it can stand beside one that fills a cover alone."""
+    grid = Grid(1, 6, max_elem=3)
+    grid.add_rules_checked([ElementsAtMostOnce(grid, cells) for cells in ((0, 1, 2), (3, 4, 5))])
+    grid.add_gtees_checked([Guarantee(1, frozenset(cells), 1, 6) for cells in ((0, 1), (2, 3, 4), (3, 4, 5))])
+    grid._candidates[2].discard(1)
+
+    solve_fish.fish(grid, 2)
+
+    assert [1 in possible for possible in grid._candidates] == [True, True, False, True, True, False]
+
+
 def test_no_fish_takes_a_place_that_fits_a_placement():
     dice = random.Random(4)
     settled = 0
