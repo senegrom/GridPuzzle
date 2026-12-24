@@ -147,7 +147,8 @@ fn comes_before(a: Guarantee, b: Guarantee) -> bool {
     a.cells.items() < b.cells.items()
 }
 
-/// An open cell with the fewest candidates; among those the one whose candidates its peers want most.
+/// An open cell with the fewest candidates; among those one where most contradictions showed, and then the one whose
+/// candidates its peers want most.
 fn tightest(p: Puzzle, g: Grid) -> u64 {
     let cells = g.known.len()
     let peers = Vec.filled(cells, Bits.new())
@@ -158,7 +159,7 @@ fn tightest(p: Puzzle, g: Grid) -> u64 {
     // With a rule about all cells every cell is a peer of every other: count each value once.
     let wanted: Vec<u64> = Vec.filled(p.values + 1, 0)
     if all_differ { for c in 0..cells { if g.known[c] == 0 { for v in g.candidates[c].items() { wanted[v] += 1 } } } }
-    let best: Option<(u64, u64, u64)> = .None
+    let best: Option<(u64, u64, u64, u64)> = .None
     for c in 0..cells {
         let count = g.candidates[c].len()
         if count <= 1 { continue }
@@ -171,7 +172,8 @@ fn tightest(p: Puzzle, g: Grid) -> u64 {
                 if other != c && g.known[other] == 0 { pressure += g.candidates[c].intersection(g.candidates[other]).len() }
             }
         }
-        if (if best is .Some((n, most, _)) { count < n || (count == n && pressure > most) } else { true }) { best = .Some((count, pressure, c)) }
+        let trouble = g.trouble[c]
+        if (if best is .Some((n, t, most, _)) { count < n || (count == n && (trouble > t || (trouble == t && pressure > most))) } else { true }) { best = .Some((count, trouble, pressure, c)) }
     }
-    if best is .Some((_, _, c)) { c } else { 0 }
+    if best is .Some((_, _, _, c)) { c } else { 0 }
 }

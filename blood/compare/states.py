@@ -36,7 +36,7 @@ args = a.parse_args()
 sys.path.insert(0, args.copy)
 from gridsolver import web_api  # noqa: E402
 from gridsolver.abstract_grids.grid import Grid  # noqa: E402
-from gridsolver.rules import rules, straights, sumrules, topology, uneq, unique  # noqa: E402
+from gridsolver.rules import rules, straights, sumrules, uneq, unique  # noqa: E402
 from gridsolver.solver import propagation, rulehelpers, solve_guarantees  # noqa: E402
 
 rng = random.Random()
@@ -70,8 +70,6 @@ def rule(grid, r):
             return uneq.DiffGe2Rule(grid, n[0], [c for c in cells if c != n[0]])
         case "Street":
             return straights.ConsecutiveSetRule(grid, cells)
-        case "Count":
-            return topology.AllowedValueCountRule(grid, cells, n[0], n[1:])
         case reason:
             return rules.UnsatisfiableRule(grid, cells, reason)
 
@@ -102,9 +100,7 @@ def kind(r):
             return "Street"
         case "ConsecutiveAdjacencyRule":
             return "Path"
-        case "AllowedValueCountRule":
-            return f"Count {r.value} {listed(r.allowed_counts)}"
-        case "SingleLoopRule":
+        case "BoardLoopRule":
             return "Loop"
         case "UnsatisfiableRule":
             return f"Unsatisfiable: {r.reason}"
@@ -171,6 +167,7 @@ def describe(grid):
         "; ".join(sorted(of_rules[1])),
         "; ".join(of_guarantees[0]),
         "; ".join(sorted(of_guarantees[1])),
+        listed(grid.trouble),
     ]
     return " | ".join(parts)
 
@@ -372,19 +369,6 @@ def street():
     )
 
 
-def count():
-    shape = board() if rng.random() < 0.3 else (1, rng.randint(2, 60), 2)
-    cells = places(shape, rng.choice((3, 4, 4, 4, 9)))
-    value = 2 if shape[2] == 2 else rng.randint(1, shape[2])
-    share = rng.random()
-    truth = {c: value if rng.random() < share else rng.randint(1, shape[2]) for c in cells}
-    held = list(truth.values()).count(value)
-    allowed = {held if rng.random() < 0.85 else rng.randint(0, len(cells))} | {
-        n for n in range(len(cells) + 1) if rng.random() < 0.2
-    }
-    return case(shape, truth, [about("Count", cells, value, *sorted(allowed))])
-
-
 def unsatisfiable():
     shape = board()
     truth = anything(places(shape, 20), shape[2])
@@ -392,7 +376,7 @@ def unsatisfiable():
 
 
 def loop():
-    """The edges of a board, most as the border of a random area without holes has them, which is a loop."""
+    """The edges of a board with clues, most as the border of a random area without holes has them, which is a loop."""
     rows, cols = rng.randint(1, 7), rng.randint(1, 7)
     if rng.random() < 0.05:
         rows, cols = rng.randint(8, 25), rng.randint(8, 25)
@@ -419,15 +403,21 @@ def loop():
         candidates.append([v] if rng.random() < share else [1, 2])
         if len(candidates[e]) == 1 and rng.random() < 0.8:
             known[e] = v
+    clued = rng.choice((0, 0.1, 0.4, 0.7, 1))
+
+    def true_clue(i):
+        return sum(map(drawn, (i, i + cols, across + i + i // cols, across + i + i // cols + 1)))
+
     clues = [
-        rng.choice((None, None, 0, 1, 2, 3, 4)) if rng.random() < wrong else None for _ in range(rows * cols)
+        None if rng.random() >= clued else rng.randrange(5) if rng.random() < wrong else true_clue(i)
+        for i in range(rows * cols)
     ]
     return {
         "rows": 1,
         "cols": edges,
         "values": 2,
         "board": {"version": 1, "type": "slitherlink", "rows": rows, "cols": cols, "cells": clues},
-        "only": rng.choice(("Loop", "Loop", "")),
+        "only": "",
         "at": list(range(edges)),
         "known": known,
         "candidates": candidates,
@@ -663,7 +653,6 @@ GENERATORS = {
     "ApartByTwo": apart_by_two,
     "Street": street,
     "Path": path,
-    "Count": count,
     "Loop": loop,
     "Unsatisfiable": unsatisfiable,
     "Mixed": mixed,
@@ -701,7 +690,7 @@ def compare(task):
 
 def effect(one, line):
     """What the first step did."""
-    outcome, cells, active, retired, promised, _ = line.split(" | ")
+    outcome, cells, active, retired, promised, *_ = line.split(" | ")
     if outcome.endswith("contradiction"):
         return "contradiction"
     before = " ".join(

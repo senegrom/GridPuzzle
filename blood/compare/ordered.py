@@ -109,12 +109,12 @@ EDITS = {
             "from gridsolver.solver.logger import CoordToString\n",
             "from gridsolver.solver.logger import CoordToString, listed\n",
         ),
+        ("for cell in cells if known[cell] == 0]", "for cell in sorted(cells) if known[cell] == 0]"),
+        ('f"{set(iter_bits(theirs))} in', 'f"{listed(iter_bits(theirs))} in'),
         (
-            "unknown_cells = [cands[cell] for cell in cells if known[cell] == 0]",
-            "unknown_cells = [cands[cell] for cell in sorted(cells) if known[cell] == 0]",
+            "removed {set(iter_bits(lost & theirs))} from {set(possible)}",
+            "removed {listed(iter_bits(lost & theirs))} from {listed(possible)}",
         ),
-        ("removed {set(key_)} from {set(p)}", "removed {listed(key_)} from {listed(p)}"),
-        ('f"{key_} occuring', 'f"{listed(key_)} occuring'),
     ],
     "solver/solve_empty_rectangle.py": [
         ("for second in semi_strong[value][first]:", "for second in sorted(semi_strong[value][first]):"),
@@ -218,16 +218,6 @@ EDITS = {
     ],
     "rules/sumrules.py": [
         (") for i in intersect]", ") for i in sorted(intersect)]"),
-    ],
-    "rules/topology.py": [
-        (
-            "        for cell in cells:\n            candidates[cell].discard(self.selected_value)",
-            "        for cell in sorted(cells):\n            candidates[cell].discard(self.selected_value)",
-        ),
-        (
-            "            for cell in possible - selected:\n",
-            "            for cell in sorted(possible - selected):\n",
-        ),
     ],
 }
 

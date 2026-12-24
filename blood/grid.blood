@@ -28,6 +28,9 @@ pub struct Grid {
     sought: Vec<u64>
     /// The cages the rule of 45 was last worked out for.
     pub cages_seen: Set<Cage>
+    /// For every cell how often a contradiction showed there. The search guesses first where it is most likely to
+    /// fail. What a trial has counted remains.
+    pub trouble: Vec<u64>
     /// How often anything has changed.
     pub changes: u64
 }
@@ -45,7 +48,8 @@ pub fn Grid.new(cells: u64, values: u64) -> Grid {
         known: Vec.filled(cells, 0), candidates: Vec.filled(cells, Bits.range(1, values + 1)),
         open: all.clone(), places: [if v == 0 { Bits.new() } else { all.clone() } for v in 0..=values],
         rules: Ledger.new(), guarantees: Ledger.new(), changed_for_rules: Bits.new(), changed_for_guarantees: Bits.new(),
-        applied: 0, followed: 0, heard: 0, promised: Bits.new(), news_from: 0, sought: Vec.filled(8, 0), cages_seen: Set.new(), changes: 0,
+        applied: 0, followed: 0, heard: 0, promised: Bits.new(), news_from: 0, sought: Vec.filled(8, 0), cages_seen: Set.new(),
+        trouble: Vec.filled(cells, 0), changes: 0,
     }
 }
 
@@ -59,9 +63,10 @@ pub fn Grid.trial(mut g: Grid) -> Grid {
     copy
 }
 
-/// Ends a trial: the grid gets back what it lent, without what the trial has added.
+/// Ends a trial: the grid gets back what it lent, without what the trial has added, and knows where it met contradictions.
 pub fn Grid.resume(mut g: Grid, move trial: Grid) {
-    let Grid { rules, guarantees, .. } = move trial
+    let Grid { rules, guarantees, trouble, .. } = move trial
+    g.trouble = move trouble
     g.rules.take_back(move rules)
     g.guarantees.take_back(move guarantees)
     while g.rules.has_additions() { let last = g.rules.at(g.rules.known() - 1).to_owned(); g.rules.forget(last) }
@@ -118,6 +123,12 @@ pub fn Grid.keep(mut g: Grid, cell: u64, values: Bits) fails { Contradiction } {
 
 /// Leaves `cell` without candidates, which shows where a contradiction is.
 pub fn Grid.empty(mut g: Grid, cell: u64) { g.restrict(cell, Bits.new()) }
+
+/// Fails because of a contradiction that shows at `cells`.
+fn Grid.blame(mut g: Grid, cells: [u64]) fails { Contradiction } {
+    for c in cells { g.trouble[c] += 1 }
+    fail Contradiction {}
+}
 
 /// Those of `cells` that are open.
 fn Grid.open_in(g: Grid, cells: Bits) -> Bits { cells.intersection(g.open) }

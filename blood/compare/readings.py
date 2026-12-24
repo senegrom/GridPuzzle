@@ -92,6 +92,7 @@ def describe(grid):
             map(cell, grid.known, grid._candidates, itertools.repeat(set(range(1, grid.max_elem + 1))))
         )
     )
+    parts.append(f"trouble: {listed(grid.trouble)}")
     return " | ".join(parts)
 
 
@@ -126,9 +127,7 @@ def kind(rule):
             return f"Less {rule.lt_cell}<{rule.gt_cell}"
         case "ConsecutiveAdjacencyRule":
             return "Path"
-        case "AllowedValueCountRule":
-            return f"Count {rule.value} {listed(sorted(rule.allowed_counts))}"
-        case "SingleLoopRule":
+        case "BoardLoopRule":
             return "Loop"
         case "UnsatisfiableRule":
             return f"Unsatisfiable: {rule.reason}"

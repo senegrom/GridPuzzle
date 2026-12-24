@@ -31,9 +31,7 @@ pub enum Kind {
     Street
     /// Consecutive numbers are in neighbouring cells (`Puzzle.paths`).
     Path
-    /// How many cells hold `value` is one of `allowed`.
-    Count { value: u64, allowed: Bits }
-    /// The cells that hold 2 are edges of one closed loop (`Puzzle.ends`).
+    /// The cells that hold 2 are edges of one closed loop, which runs around every clue as it says (`Puzzle.edges`).
     Loop
     /// The puzzle's data alone rules out every solution.
     Unsatisfiable { reason: str }
@@ -97,7 +95,6 @@ pub fn Rule.apply(r: Rule, p: Puzzle, mut g: Grid, mut found: Vec<Guarantee>) ->
         .ApartByTwo { origin } => apply_apart_by_two(r.cells, origin, mut g)?,
         .Street => apply_street(r.cells, p, mut g)?,
         .Path => apply_path(p, mut g)?,
-        .Count { value, allowed } => apply_count(r.cells, value, allowed, mut g)?,
         .Loop => apply_loop(p, mut g)?,
         .Unsatisfiable { .. } => refuse(r.cells, mut g)?,
     }

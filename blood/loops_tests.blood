@@ -1,0 +1,218 @@
+/// The rule of Slitherlink: what follows at once on boards that one can check by eye, and on small boards that it never
+/// speaks against a loop that fits.
+namespace gridsolver.loops_tests
+
+/// The puzzle in a picture and what its edges hold in the end. `===`, `H` and `X` are given edges, in the loop or not, and
+/// `---`, `|` and `x` are those that follow.
+fn read(picture: str) -> (gridsolver.Puzzle, Vec<u64>) {
+    let lines = [[c for c: u32 in line.chars()] for line in std.text.lines(picture)]
+    let (rows, cols) = (lines.len() / 2, lines[0].len() / 4)
+    let signs: Vec<u32> = []
+    for r in 0..=rows { for c in 0..cols { signs.push(sign(lines, 2 * r, 4 * c + 2)) } }
+    for r in 0..rows { for c in 0..=cols { signs.push(sign(lines, 2 * r + 1, 4 * c)) } }
+    let clues: Vec<Option<u64>> = []
+    for r in 0..rows {
+        for c in 0..cols {
+            let clue = sign(lines, 2 * r + 1, 4 * c + 2)
+            clues.push(if clue == ' ' { .None } else { .Some((clue - '0').to_u64()) })
+        }
+    }
+    let p = gridsolver.slitherlink(rows, cols, clues)
+    for e in 0..signs.len() { if signs[e] == '=' || signs[e] == 'H' { p.start.assign(e, 2) } else if signs[e] == 'X' { p.start.assign(e, 1) } }
+    let expected: Vec<u64> = [if s == ' ' { 0 } else if s == 'x' || s == 'X' { 1 } else { 2 } for s in signs]
+    (p, expected)
+}
+
+fn sign(lines: Vec<Vec<u32>>, row: u64, col: u64) -> u32 { if col < lines[row].len() { lines[row][col] } else { ' ' } }
+
+/// Whether exactly what the picture shows follows.
+fn follows(picture: str) -> bool {
+    let (p, expected) = read(picture)
+    let g = p.start.clone()
+    gridsolver.propagate(p, mut g) != .Invalid && g.known == expected
+}
+
+test "what clues say" {
+    assert follows("""
+        +---+   +
+        | 3
+        +   +   +
+
+        +   +   +
+        """)
+    assert follows("""
+        + x +   +
+        x 1
+        +   +   +
+
+        +   +   +
+        """)
+    // The two places beside the corner are both inside or both outside, and the loop has to get around the corner.
+    assert follows("""
+        +   +---+   +
+          2
+        +   +   +   +
+        |
+        +---+   +   +
+        """)
+    // A row of twos hands on what a 3 says about its corner.
+    assert follows("""
+        +---+---+---+---+
+        | 2 x   x   x   |
+        + x +---+---+ x +
+        |   | 2 x   |   |
+        +   + x +---+ x +
+                | 3 x   |
+        +   + x +---+---+
+        """)
+    assert follows("""
+        +   +   +   +   +
+                |   x
+        +   + x +---+ x +
+            x 0 x 3 |
+        +   + x +---+ x +
+                |   x
+        +   +   +   +   +
+        """)
+}
+
+test "what the edges say" {
+    // Where one way is left the loop goes on.
+    assert follows("""
+        +   +   +   +
+            X
+        + X +---+   +
+            H
+        +   +   +   +
+
+        +   +   +   +
+        """)
+    // It does not close while something is left out, and a closed one is all there is.
+    assert follows("""
+        +===+---+---+===+
+        H   x   x   x   H
+        +===+---+---+===+
+        """)
+    assert follows("""
+        + x + x + x +
+        x   x   x   x
+        + x +===+ x +
+        x   H   H   x
+        + x +===+ x +
+        x   x   x   x
+        + x + x + x +
+        """)
+    // It cannot get past a wall.
+    assert follows("""
+        +---+ x + x + x + x +
+        H   |   x 0 x   x   x
+        +   + x + x + x + x +
+                x 0 x   x   x
+        +   + x + x + x + x +
+        """)
+}
+
+fn impossible(picture: str) -> bool {
+    let (p, _) = read(picture)
+    let g = p.start.clone()
+    gridsolver.propagate(p, mut g) == .Invalid
+}
+
+test "boards without a loop" {
+    assert impossible("""
+        +   +   +
+          0   0
+        +   +   +
+        """)
+    // A 3 that has no way out of its corner.
+    assert impossible("""
+        +   +   +
+          0   3
+        +   +   +
+        """)
+    assert impossible("""
+        +===+   +
+        H   H   H
+        +===+   +
+        """)
+    assert impossible("""
+        +===+   +   +
+        H   H     1
+        +===+   +   +
+        """)
+    assert impossible("""
+        +   +   +   +
+        H     0     H
+        +   +   +   +
+        """)
+}
+
+/// All loops along the edges of `p` that agree with its clues. Each is the border of some places.
+fn loops(p: gridsolver.Puzzle) -> Vec<Vec<u64>> {
+    let borders = [[1 + ((inside >> one ^ inside >> other) & 1) for (one, other) in p.edges.beside] for inside in 0..1u64 << (p.board.rows * p.board.cols)]
+    borders.retain { border => gridsolver.is_one_loop(p, border) }
+    borders
+}
+
+fn without_clues(rows: u64, cols: u64) -> gridsolver.Puzzle { gridsolver.slitherlink(rows, cols, Vec.filled(rows * cols, .None)) }
+
+test "the list of loops is complete" {
+    assert [loops(without_clues(n, n)).len() for n in 1..=3] == [1, 13, 213]
+}
+
+test "the rule never speaks against a loop that fits" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    for _ in 0..12u64 {
+        let (rows, cols) = (1 + rng.below(3), 1 + rng.below(4))
+        let open = without_clues(rows, cols)
+        let all = loops(open)
+        // Some clues and edges of one loop, now and then with a mistake.
+        let truth = all[rng.below(all.len())]
+        let (clued, given) = (rng.below(5), rng.below(5))
+        let clues: Vec<Option<u64>> = []
+        for i in 0..rows * cols {
+            let count = [e for e in 0..truth.len() if truth[e] == 2 && (open.edges.beside[e].0 == i || open.edges.beside[e].1 == i)].len()
+            clues.push(if rng.below(4) >= clued { .None } else if rng.below(30) == 0 { .Some(rng.below(5)) } else { .Some(count) })
+        }
+        let p = gridsolver.slitherlink(rows, cols, clues)
+        let g = p.start.clone()
+        for e in 0..truth.len() { if rng.below(4) < given { g.assign(e, if rng.below(50) == 0 { 3 - truth[e] } else { truth[e] }) } }
+        let start = g.clone()
+        let fitting = loops(p).filter { one => gridsolver.techniques_tests.allows(start, one) }
+        match gridsolver.propagate(p, mut g) {
+            .Invalid => { assert fitting.is_empty() },
+            .Solved => { assert fitting == [g.known.clone()] },
+            .Open => { assert fitting.all { one => gridsolver.techniques_tests.allows(g, one) } },
+        }
+        assert gridsolver.search_tests.all(p, gridsolver.Options {})?.len() == loops(p).len()
+    }
+}
+
+/// The edges around a place that is neither at the right nor at the lower end.
+fn around(p: gridsolver.Puzzle, place: u64) -> Vec<u64> { [e for e in 0..p.edges.beside.len() if p.edges.beside[e].0 == place || p.edges.beside[e].1 == place] }
+
+test "guesses start beside clues and go where contradictions came up" {
+    let clues: Vec<Option<u64>> = Vec.filled(25, .None)
+    for place in [6u64, 17, 18] { clues[place] = .Some(2) }
+    let p = gridsolver.slitherlink(5, 5, clues)
+    let g = p.start.clone()
+    let first = gridsolver.tightest(p, g)
+    assert around(p, 17).contains(first) && around(p, 18).contains(first)
+    // With three edges less a 2 is impossible.
+    for _ in 0..2u64 {
+        let trial = g.trial()
+        for e in around(p, 6).slice(0, 3) { trial.assign(e, 1) }
+        assert gridsolver.propagate(p, mut trial) == .Invalid
+        g.resume(move trial)
+    }
+    assert around(p, 6).contains(gridsolver.tightest(p, g))
+}
+
+test "a board cut in two needs no long search" {
+    let clues: Vec<Option<u64>> = [if i % 17 == 8 { .Some(0) } else if i == 72 || i == 80 { .Some(3) } else { .None } for i in 0..136u64]
+    let p = gridsolver.slitherlink(8, 17, clues)
+    let run = gridsolver.Run.new(gridsolver.Report.quiet())
+    let left: u64 = 100
+    let found = gridsolver.search(p, mut p.start.clone(), mut [], .Some(1), 0, mut left, mut run, { _text => () })
+    assert found == .Some([])
+}

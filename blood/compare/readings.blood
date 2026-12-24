@@ -44,10 +44,11 @@ fn describe(p: gridsolver.Puzzle) -> str {
     parts.push("board ${p.board.rows}x${p.board.cols}: ${list(p.board.places)}")
     parts.push("clues: ${std.text.join([if clue is .Some(n) { "$n" } else { "." } for clue in p.board.clues], ",")}")
     parts.push("neighbours: ${std.text.join([list([d for d in 0..row.len() if row[d] == 1]) for row in p.paths.distances], ";")}")
-    parts.push("ends: ${std.text.join(["${pair.0}-${pair.1}" for pair in p.ends], ";")}")
+    parts.push("ends: ${std.text.join(["${pair.0}-${pair.1}" for pair in p.edges.ends], ";")}")
     parts.push("rules: ${std.text.join(["${kind(rule)} in ${list(rule.cells.items())}" for rule in p.start.rules.items()], "; ")}")
     parts.push("guarantees: ${std.text.join(["${one.value} in ${list(one.cells.items())}" for one in p.start.guarantees.items()], "; ")}")
     parts.push("cells: ${std.text.join([cell(p, c) for c in 0..p.start.known.len()], ",")}")
+    parts.push("trouble: ${list(p.start.trouble)}")
     std.text.join(parts, " | ")
 }
 
@@ -75,7 +76,6 @@ fn kind(rule: gridsolver.Rule) -> str {
         .ApartByTwo { origin } => "ApartByTwo $origin",
         .Street => "Street",
         .Path => "Path",
-        .Count { value, allowed } => "Count $value ${list(allowed.items())}",
         .Loop => "Loop",
         .Unsatisfiable { reason } => "Unsatisfiable: $reason",
     }
