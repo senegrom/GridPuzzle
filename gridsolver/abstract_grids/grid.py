@@ -1282,24 +1282,6 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
 
         return self.cached_guarantee_struct("semi_strong_links", build)
 
-    @property
-    def semi_strong_links_all(self) -> dict[int, list[set[tuple[int, int]]]]:
-        links = {value: list(per_cell) for value, per_cell in self.semi_strong_links.items()}
-        bivalue_cells = self.get_cells_with_candidate_length(2)
-        cells_by_value = {
-            value: {cell for cell, possible in bivalue_cells if value in possible}
-            for value in range(1, self.max_elem + 1)
-        }
-
-        for value in range(1, self.max_elem + 1):
-            for cell in range(self.len):
-                links[value][cell] = {(value, target) for target in links[value][cell]}
-                if cell in cells_by_value[value]:
-                    other = next(iter(self._candidates[cell] - {value}))
-                    links[value][cell].add((other, cell))
-
-        return links
-
     def get_guarantees_shorter_than(self, length: int) -> list[Guarantee]:
         return [guarantee for guarantee in self.guarantees if len(guarantee.cells) <= length]
 
