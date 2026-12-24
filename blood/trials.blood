@@ -42,7 +42,6 @@ fn Grid.end_trial(mut g: Grid, move trial: Grid) -> End {
 /// Takes out candidates from which the rules alone lead to a contradiction, all those of the first
 /// cell that has any.
 fn nishio(p: Puzzle, mut g: Grid, mut ends: Ends, mut run: Run) fails { Contradiction } {
-    if run.nested { return }
     for c in 0..g.known.len() {
         if g.known[c] > 0 || g.candidates[c].len() < 2 { continue }
         let progress = false
@@ -70,7 +69,6 @@ fn nishio(p: Puzzle, mut g: Grid, mut ends: Ends, mut run: Run) fails { Contradi
 /// Tries every value of a cell, with all techniques that do not try values themselves. Values that
 /// lead to a contradiction are wrong, and what all values lead to is right.
 fn forcing_chain(p: Puzzle, mut g: Grid, mut ends: Ends, mut run: Run) fails { Contradiction } {
-    if run.nested { return }
     for c in g.small_cells() {
         let at = p.at(c)
         let options = g.candidates[c].items()
@@ -79,9 +77,7 @@ fn forcing_chain(p: Puzzle, mut g: Grid, mut ends: Ends, mut run: Run) fails { C
         for v in options {
             let trial = g.trial()
             trial.assign(c, v)
-            run.nested = true
             let status = settle(p, mut trial, [], 0, mut run)
-            run.nested = false
             let end = g.end_trial(move trial)
             if status == .Invalid { wrong.insert(v); continue }
             agreed.observe(end)
@@ -112,7 +108,6 @@ const NET_PAIRS: u64 = 30
 /// Tries every pair of values of two cells. What all pairs lead to that do not contradict the rules
 /// is right, and a value that contradicts all values of the other cell is wrong.
 fn forcing_net(p: Puzzle, mut g: Grid, mut ends: Ends, mut run: Run) fails { Contradiction } {
-    if run.nested { return }
     let cells = g.small_cells()
     cells.truncate(NET_CELLS)
     let tried: u64 = 0

@@ -38,11 +38,13 @@ As a library:
 - `bits`, `ledger`, `grid`: sets of cells or values, the rules and guarantees there have been, and the state of a solve.
 - `puzzle`, `rule`: what a puzzle is and what it can demand. `squares` and `boards` make the twelve families.
 - `propagate` applies the rules until they say nothing new. What they do is in `unique`, `sums` with `combinations`, `streets`,
-  `paths` and `loops`.
+  `paths`, `loops`, `cage_ways` for KenKen, `signs` for Futoshiki and `pandiagonal`. `matching` finds out which of several
+  things that each need a place of their own can go where; cages, paths and naked tuples use it.
 - `settle` tries the techniques in turn, in the order of `techniques`. They are in `houses`, `wings`, `chains`, `locked_sets`,
   `tuples`, `fish`, `inference`, `trials`, and `cages`, which finds new rules. `placements` spares most of the searches that
   would find nothing.
-- `search` tries out what deduction leaves open. `check` holds every solution against the rules before it is told.
+- `search` tries out what deduction leaves open, first where trials have failed most often. Within a trial the solver only
+  deduces, with fewer techniques. `check` holds every solution against the rules before it is told.
 - `text`, `solve_form`, `cage_text`, `words` and `payload` read puzzles. `report`, `draw`, `solution` and `stats` tell about them.
   `main` is the command line, `answer` the JSON interface, `examples` has the built-in puzzles.
 

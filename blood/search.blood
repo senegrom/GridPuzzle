@@ -167,7 +167,7 @@ fn tightest(p: Puzzle, g: Grid) -> u64 {
     // With a rule about all cells every cell is a peer of every other: count each value once.
     let wanted: Vec<u64> = Vec.filled(p.values + 1, 0)
     if all_differ { for c in 0..cells { if g.known[c] == 0 { for v in g.candidates[c].items() { wanted[v] += 1 } } } }
-    let best: Option<(u64, u64, u64, u64)> = .None
+    let best: Option<(u64, u64, u64, u64)> = .None  // how many candidates, contradictions and wishes, and the cell
     for c in 0..cells {
         let count = g.candidates[c].len()
         if count <= 1 { continue }
@@ -180,8 +180,10 @@ fn tightest(p: Puzzle, g: Grid) -> u64 {
                 if other != c && g.known[other] == 0 { pressure += g.candidates[c].intersection(g.candidates[other]).len() }
             }
         }
-        let trouble = g.trouble[c]
-        if (if best is .Some((n, t, most, _)) { count < n || (count == n && (trouble > t || (trouble == t && pressure > most))) } else { true }) { best = .Some((count, trouble, pressure, c)) }
+        let better = if best is .Some((n, trouble, most, _)) {
+            count < n || (count == n && (g.trouble[c], pressure) > (trouble, most))
+        } else { true }
+        if better { best = .Some((count, g.trouble[c], pressure, c)) }
     }
     if best is .Some((_, _, _, c)) { c } else { 0 }
 }

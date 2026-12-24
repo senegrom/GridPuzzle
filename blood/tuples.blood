@@ -21,7 +21,8 @@ fn naked_tuples(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
                     let own = tuples[j].places
                     if !r.on() || own.is_disjoint(lost) { continue }
                     let holders = [open[k] for k in tuples[j].items.each()]
-                    r.deduce("NakedTuple@${holders.len()}", p.at(c), "${values(own)} in ${p.list(holders)} - removed ${values(own.intersection(lost))} from ${values(g.candidates[c])}")
+                    let gone = values(own.intersection(lost))
+                    r.deduce("NakedTuple@${holders.len()}", p.at(c), "${values(own)} in ${p.list(holders)} - removed $gone from ${values(g.candidates[c])}")
                 }
                 let _ = g.remove_all(c, lost)?
             }

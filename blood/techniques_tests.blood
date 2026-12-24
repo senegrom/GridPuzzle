@@ -221,6 +221,14 @@ test "trying values out" {
     assert taken(gridsolver.latin_square(4), .ForcingNet, pair) == "23 from (2, 1), 23 from (2, 2)"
 }
 
+test "within a trial nothing further is tried" {
+    for profile in [gridsolver.Profile.Full, gridsolver.Profile.Generic] {
+        let (all, within) = (profile.techniques(false), profile.techniques(true))
+        for t in [gridsolver.Technique.ForcingChain, gridsolver.Technique.Nishio, gridsolver.Technique.ForcingNet] { assert all.contains(t) && !within.contains(t) }
+        assert within == all.filter { t => within.contains(t) }
+    }
+}
+
 /// Completes a grid by trying random values in random cells.
 fn completed(p: gridsolver.Puzzle, start: gridsolver.Grid, mut rng: std.rand.Rng) -> Option<Vec<u64>> {
     let g = start.clone()

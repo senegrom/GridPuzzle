@@ -27,9 +27,9 @@ pub fn Technique.label(t: Technique) -> str {
     }
 }
 
-/// The techniques in the order they are tried, cheap ones first. Within the branches of a forcing
-/// chain the ones that never paid off there are left out.
-pub fn Profile.techniques(profile: Profile, nested: bool) -> Vec<Technique> {
+/// The techniques in the order they are tried, cheap ones first. Within a trial, of the search or of a technique, the solver
+/// only deduces: it tries no further values out, and leaves out the expensive techniques that hardly ever find anything.
+pub fn Profile.techniques(profile: Profile, trial: bool) -> Vec<Technique> {
     let all: Vec<Technique> = match profile {
         .RulesOnly => [],
         .Tuples => [.NakedTuples],
@@ -44,7 +44,7 @@ pub fn Profile.techniques(profile: Profile, nested: bool) -> Vec<Technique> {
             .HiddenTuples { most: 7 }, .InferenceChain, .Nishio, .Fish { most: 4 }, .FinnedFish { most: 3 }, .ForcingNet,
         ],
     }
-    if nested { all.retain { t => !(t is .Fish { most: 3 | 4 } | .FinnedFish { .. } | .HiddenTuples { most: 7 }) } }
+    if trial { all.retain { t => !(t is .ForcingChain | .Nishio | .ForcingNet | .Fish { most: 3 | 4 } | .FinnedFish { .. } | .HiddenTuples { most: 7 }) } }
     all
 }
 

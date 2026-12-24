@@ -1,7 +1,7 @@
 /// Slitherlink: one closed loop along the edges of a board.
 ///
-/// The loop has an inside and an outside, and it takes an edge exactly if the areas beside the edge are on different
-/// sides. The areas are the places of the board, and as the last one all that is around it.
+/// The loop has an inside and an outside, and an edge is part of it exactly if the areas beside the edge are on different
+/// sides. The areas are the places of the board and, as the last one, all that is around it.
 namespace gridsolver
 
 /// What the edges in the loop hold.
@@ -25,13 +25,13 @@ struct Demand {
     areas: Vec<u64>
     /// The edges between the areas.
     edges: Vec<u64>
-    /// The ways to put the areas on the two sides that do as demanded, a bit for each.
+    /// The ways to put the areas on the two sides that do as demanded, a bit for each, numbered as for [[OTHER_SIDE]].
     ways: u64
 }
 
 /// There are 16 ways to put five areas on the two sides, because it only matters which of them are on the other side than
-/// the first one. The bits of a way's number tell for the areas after the first. So these are, for every area, the ways
-/// that put it on the other side.
+/// the first one. The bits of a way's number tell that for the areas after the first. So these are, for every area, the
+/// ways that put it on the other side.
 const OTHER_SIDE: [u64; 5] = [0, 0xaaaa, 0xcccc, 0xf0f0, 0xff00]
 
 /// The edges of a board of `rows` x `cols` places, each with its clue if it has one.
