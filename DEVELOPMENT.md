@@ -247,12 +247,12 @@ cannot stay wrong for more than a week. A source that cannot be read fails
 its job with an error that names it.
 
 The extended workflow runs weekly, on demand and on every pull request and push
-to master that changes `gridsolver/`, the example corpora, the corpus runner or its timeout
-baseline, the regression tests that exercise them, `pyproject.toml` or the
+to master that changes `gridsolver/`, the example corpora, the corpus runner,
+the regression tests that exercise them, `pyproject.toml` or the
 setup-project action and its pins. It includes:
 
 - existing supported example corpora;
-- a 7-job matrix for Hidato, Numbrix, Kakuro, and Slitherlink: one job each for the first three, which finish in seconds, and four deterministic shards for Slitherlink, with one fresh interpreter per file, a hard per-file timeout, and uploaded JSON reports;
+- one job each for Hidato, Numbrix, Kakuro, and Slitherlink, which finish in seconds, with one fresh interpreter per file, a hard per-file timeout, and uploaded JSON reports;
 - the slow deterministic checks: full parallel/sequential enumeration
   equivalence, the 4x4 and 6x6 Sudoku enumerations, a blank 32x32 Slitherlink
   search and the 100x100 Sudoku propagation test.
@@ -280,9 +280,11 @@ all-unsupported run cannot pass. Missing or empty corpus directories and zero
 Slitherlink files with additional constraints remain explicitly classified,
 not silently solved as ordinary Slitherlink.
 
-There are **no timeout exemptions by default**. Extended CI explicitly supplies
-`--timeout-baseline benchmarks/corpus_timeout_baseline.json`, which holds the
-current allowances, the run they were reviewed against, the review date and the
+There are **no timeout exemptions**. Until December 2026 Extended CI accepted
+five Slitherlinks that needed more than the 60 seconds of a case; now the
+slowest file of these families takes a few seconds. Should a file need an
+exemption again, `--timeout-baseline FILE` reads one: the allowances, the run
+they were reviewed against, the review date and the
 expiry date. It names exact existing corpus paths, gives each a reason, and must
 expire within 31 days of its review; its timeout must match the requested case
 timeout. Expired, future-dated, malformed, duplicate, missing-file, or
@@ -297,19 +299,16 @@ slow cases that completed uniquely, for baseline cleanup. Case reports are
 written before the runner returns a regression failure; invalid configuration
 fails before launching cases. Missing report artifacts fail the upload step.
 
-Run a local shard with the same reviewed exceptions as CI:
+Run a family as CI does:
 
 ```bash
 python scripts/run_new_family_corpus.py \
   --family slitherlink \
-  --shard-index 0 \
-  --shard-count 4 \
   --case-timeout 60 \
-  --timeout-baseline benchmarks/corpus_timeout_baseline.json \
   --output artifacts/slitherlink-0.json
 ```
 
-Omit `--timeout-baseline` for a strict run in which every timeout fails.
+`--shard-index` and `--shard-count` split a family over several runs.
 
 ## Extension transaction boundary
 
