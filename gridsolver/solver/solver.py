@@ -220,12 +220,15 @@ def _atomic_pass_or_branches(
     # At-least-once guarantee branches overlap when the value can occur in
     # several cells at once: one solution then satisfies multiple branches.
     # A positive cap threads per-branch remainders, which duplicate solutions
-    # silently consume, so capped searches must use disjoint cell-value
-    # branches (same cell, different values) instead.
+    # silently consume, so capped searches must use disjoint branches: a
+    # guarantee within a group whose cells all differ, or else one cell.
     if (
-        allow_overlapping_guarantee_branches
-        and guarantee is not None
+        guarantee is not None
         and len(guarantee.cells) < len(values)
+        and (
+            allow_overlapping_guarantee_branches
+            or any(guarantee.cells <= group for group in grid.unique_rule_cells)
+        )
     ):
         return None, [
             (cell, guarantee.val) for cell in sorted(guarantee.cells)
@@ -363,6 +366,8 @@ def _solve_branch(
 
             steps[depth - 1] += 1
             solutions.update(branch_solutions)
+            if not branch_solutions:
+                grid.trouble[cell] += 1
 
             if 0 < max_sols <= len(solutions):
                 _lg.logs(

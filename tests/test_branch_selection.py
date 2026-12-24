@@ -2,7 +2,10 @@
 
 Implicit global peers reproduce the exact explicit branch order, follow rule
 changes and rollback, never materialise a clique on large Slitherlink
-boards, and MRV ties prefer the cell with more candidate pressure.
+boards, and MRV ties prefer the cell with more candidate pressure. A value
+with fewer places than any cell has candidates is guessed instead, in a capped
+search only where its places exclude each other. A cell where a guess failed
+comes before others with as few candidates.
 """
 
 import pickle
@@ -10,10 +13,13 @@ import random
 
 import pytest
 
-from gridsolver.abstract_grids.grid import Grid
+from gridsolver.abstract_grids.grid import Grid, TechniqueProfile
 from gridsolver.grid_classes.slitherlink import Slitherlink
+from gridsolver.rules.rules import Guarantee
 from gridsolver.rules.topology import AllowedValueCountRule
 from gridsolver.rules.uneq import UneqRule
+from gridsolver.rules.unique import ElementsAtMostOnce
+from gridsolver.solver.solver import _atomic_pass_or_branches, _solve_full
 
 
 def _reference_branch_choice(grid):
@@ -120,3 +126,44 @@ def test_mrv_ties_prefer_the_cell_with_more_candidate_pressure():
 
     assert cell == 0
     assert possible == {1, 2}
+
+
+def _guarantee(grid, value, cells):
+    return Guarantee(value, frozenset(cells), grid.rows, grid.cols)
+
+
+@pytest.mark.parametrize("group, capped, branches", [
+    ((0, 1, 2), True, [(1, 4), (2, 4)]),    # 4 has two places, of which one can hold it
+    ((0, 1), True, [(0, 1), (0, 2), (0, 3), (0, 4)]),    # both can: a solution would count twice
+    ((0, 1), False, [(1, 4), (2, 4)]),   # without a cap that does no harm
+])
+def test_a_value_with_fewer_places_than_a_cell_has_candidates_is_guessed(group, capped, branches):
+    grid = Grid(1, 4, max_elem=4)
+    grid.add_rule_checked(ElementsAtMostOnce(grid, group))
+    grid.add_gtee_checked(_guarantee(grid, 4, (1, 2)))
+    settled, found, from_guarantee = _atomic_pass_or_branches(
+        grid, [0], set(), allow_overlapping_guarantee_branches=not capped,
+    )
+    assert settled is None
+    assert (found, from_guarantee) == (branches, len(branches) == 2)
+
+
+def test_among_values_with_equally_few_places_the_one_that_removes_most_is_guessed():
+    grid = Grid(1, 6, max_elem=6)
+    few, many = _guarantee(grid, 1, (0, 1)), _guarantee(grid, 2, (3, 4))
+    grid.add_gtees_checked((few, many, _guarantee(grid, 3, (0, 1, 3))))
+    assert grid.get_smallest_guarantee() == few
+    grid.get_candidates(0).intersection_update({1, 2, 3})
+    assert grid.get_smallest_guarantee() == many
+
+
+def test_failed_guesses_are_counted_at_their_cell():
+    # Three cells for two values, beside a pair of cells that takes either.
+    grid = Grid(1, 5, max_elem=2)
+    grid.technique_profile = TechniqueProfile.RULES_ONLY
+    for pair in ((0, 1), (2, 3), (3, 4), (2, 4)):
+        grid.add_rule_checked(ElementsAtMostOnce(grid, pair))
+    assert _solve_full(grid, [], -1, set()) == set()
+    assert grid.known == (0,) * 5
+    assert grid.trouble[2:] != [0, 0, 0]
+    assert grid.get_smallest_candidate_set_gt1()[0] == max(range(5), key=lambda cell: (grid.trouble[cell], -cell))

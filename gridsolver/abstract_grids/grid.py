@@ -222,8 +222,9 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         # sum-heavy puzzles where rules deactivate frequently but guarantees do
         # not; rebuilding the guarantee index on every rule update was wasted.
         self._guarantee_cache: dict[str, Any] = {}
-        # Per cell how often a contradiction showed there. The search guesses
-        # first where it is most likely to fail; undoing a trial keeps this.
+        # Per cell how often a contradiction showed there or a guess failed. The
+        # search guesses first where it is most likely to fail; undoing a trial
+        # keeps this.
         self.trouble = [0] * self.len
 
     @staticmethod
@@ -642,16 +643,16 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         return best[1], best[2]
 
     def get_smallest_guarantee(self) -> Guarantee | None:
+        """The guarantee with the fewest cells; of these the one whose cells have the most candidates to lose."""
         if not self.guarantees:
             return None
+        fewest = min(len(guarantee.cells) for guarantee in self.guarantees)
         return min(
-            self.guarantees,
+            (guarantee for guarantee in self.guarantees if len(guarantee.cells) == fewest),
             key=lambda guarantee: (
-                len(guarantee.cells),
+                -sum(len(self._candidates[cell]) for cell in guarantee.cells),
                 guarantee.val,
-                tuple(sorted(guarantee.cells)),
-                guarantee.rows,
-                guarantee.cols,
+                sorted(guarantee.cells),
             ),
         )
 
