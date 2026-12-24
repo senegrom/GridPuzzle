@@ -109,12 +109,13 @@ def _remove_hidden_tuples_inner(cands: Tuple[Set[int]], c: CoordToString, length
 
 
 # noinspection PyProtectedMember
-def remove_hidden_tuples(grid: Grid, max_ht, candidate_gts: Optional[List[Guarantee]]) -> None:
+def remove_hidden_tuples(grid: Grid, max_ht, candidate_gts: Optional[List[Guarantee]], min_ht: int = 2) -> None:
+    """Look for ``max_ht`` down to ``min_ht`` values that share as many cells."""
     range_start = min(max_ht, grid.max_elem - 1)
     c = CoordToString(grid.rows)
     if candidate_gts is None:
         candidates = grid.get_guarantees_shorter_than(range_start)
-        for i in range(range_start, 1, -1):
+        for i in range(range_start, min_ht - 1, -1):
             if not candidates:
                 break
             _remove_hidden_tuples_inner(grid._candidates, c, i, 0, candidates, set(), [None] * i)
@@ -126,7 +127,7 @@ def remove_hidden_tuples(grid: Grid, max_ht, candidate_gts: Optional[List[Guaran
     if not candidates_for_1st:
         return
     candidates_for_2nd = grid.get_guarantees_shorter_than(range_start)
-    for i in range(range_start, 1, -1):
+    for i in range(range_start, min_ht - 1, -1):
         if not candidates_for_1st or not candidates_for_2nd:
             break
         _remove_hidden_tuples_inner(grid._candidates, c, i, 0, candidates_for_2nd, set(), [None] * i,

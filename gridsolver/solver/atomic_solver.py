@@ -260,7 +260,7 @@ class AtomicSolver:
             raise
         return label
 
-    def _hidden_tuples(self, n: int) -> None:
+    def _hidden_tuples(self, n: int, smallest: int = 2) -> None:
         if self.hidden_pair_checked_gts:
             remove_hidden_tuples(
                 self.grid,
@@ -270,12 +270,13 @@ class AtomicSolver:
                     for guarantee in self.grid.guarantees
                     if guarantee not in self.hidden_pair_checked_gts
                 ],
+                smallest,
             )
         else:
-            remove_hidden_tuples(self.grid, n, None)
+            remove_hidden_tuples(self.grid, n, None, smallest)
 
     def _hidden_tuples_max(self) -> None:
-        self._hidden_tuples(_MAX_HIDDEN_TUPLE)
+        self._hidden_tuples(_MAX_HIDDEN_TUPLE, 5)
         self.hidden_pair_checked_gts = set(self.grid.guarantees)
 
     @property
@@ -312,7 +313,7 @@ class AtomicSolver:
         if not in_trial:
             yield self._act("forcing_chain", forcing_chain, grid)
         yield self._act("hidden_tuples3", self._hidden_tuples, 3)
-        yield self._act("hidden_tuples4", self._hidden_tuples, 4)
+        yield self._act("hidden_tuples4", self._hidden_tuples, 4, 4)
         if not in_trial:
             yield self._act("hidden_tuples", self._hidden_tuples_max)
             yield self._act("nishio", nishio, grid)
@@ -383,7 +384,7 @@ class AtomicSolver:
             yield self._act("forcing_chain", forcing_chain, grid)
         yield self._act("hidden_tuples3", self._hidden_tuples, 3)
         yield self._act("fish2", fish, grid, 2)
-        yield self._act("hidden_tuples4", self._hidden_tuples, 4)
+        yield self._act("hidden_tuples4", self._hidden_tuples, 4, 4)
         if not in_trial:
             yield self._act("fish3", fish, grid, 3)
             yield self._act("finned-fish2", finned_fish, grid, 2)
