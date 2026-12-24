@@ -126,8 +126,8 @@ export function createLiveCamera({ $, video, canvas, getSettings,
     }
   }
   // Closing the camera stops a running preview search, which only termination
-  // can do, and hands an idle or warming interpreter to onSolverReleased, so
-  // Solve after live scanning does not load Python again. Without a taker, or
+  // can do, and hands an idle or warming worker to onSolverReleased, so Solve
+  // after live scanning does not start another. Without a taker, or
   // with an injected solver that cannot release one, it is terminated.
   function retireSolver() {
     const idle = solver.release ? solver.release() : (solver.cancel(), null);
@@ -839,8 +839,8 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       if (sampled) diagnostics?.ticking?.(now() - started);
     }
   }
-  // One Python interpreter per page: the one the page already started serves
-  // the previews instead of a second download and start-up, and closing the
+  // One solver worker per page: the one the page already started serves the
+  // previews instead of a second one, and closing the
   // camera hands an idle one back (retireSolver). Adopted last, so a camera
   // that fails to construct never holds it.
   if (solverWorker) solver.adopt ? solver.adopt(solverWorker) : solverWorker.terminate();

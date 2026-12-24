@@ -40,13 +40,13 @@ def repository(monkeypatch):
 
 def test_the_pins_are_read_from_the_files_that_use_them(repository):
     found = pins.read_pins()
-    assert set(found) == {"pyodide", "tesseract.js", "tesseract.js-core", "@tesseract.js-data/eng", "playwright"}
+    assert set(found) == {"tesseract.js", "tesseract.js-core", "@tesseract.js-data/eng", "playwright"}
     for version in found.values():
         pins.release(version)
     action = pins.SETUP_SCANNER.read_text(encoding="utf-8")
     assert f"playwright@{found['playwright']}" in action
     build = pins.BUILD.read_text(encoding="utf-8")
-    assert re.search(rf'"pyodide": \(\s*"{re.escape(found["pyodide"])}"', build)
+    assert re.search(rf'"tesseract.js": \(\s*"{re.escape(found["tesseract.js"])}"', build)
 
 
 def test_the_checked_in_deferrals_are_well_formed(repository):

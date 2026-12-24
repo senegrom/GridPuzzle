@@ -1,4 +1,4 @@
-/* Real-browser tests on /GridPuzzle/, with actual Python and OCR WASM. */
+/* Real-browser tests on /GridPuzzle/, with the actual solver and OCR WASM. */
 const { chromium, webkit } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -368,7 +368,7 @@ async function checkStartupCancellation(browser, image, report) {
       let solved = await result(page);
       assert.equal(solved.status, "unique", JSON.stringify(solved));
       assert.equal(solved.solutions[0].cells.join(""), SOLUTION);
-      report.checks.push("actual Python 3.14 WASM Sudoku solution");
+      report.checks.push("actual WASM Sudoku solution");
       await screenshot({
         path: `browser-artifacts/${name}-phone.png`,
         fullPage: true,
@@ -431,7 +431,14 @@ async function checkStartupCancellation(browser, image, report) {
       await page.evaluate(async () => {
         const app = await import("./app.js"),
           model = await import("./model.js");
-        app.loadPuzzle(model.makePuzzle("sudoku", 25));
+        // 13 cells of the first row can hold only 12 values, since the block
+        // below them uses the other 13 in every column. A search needs far
+        // longer than this test to find that out, so Stop interrupts one.
+        const puzzle = model.makePuzzle("latinsquare", 25);
+        for (let row = 0; row < 13; row++)
+          for (let col = 0; col < 13; col++)
+            puzzle.cells[(row + 1) * 25 + col] = ((row + col) % 13) + 1;
+        app.loadPuzzle(puzzle);
       });
       assert.ok(
         await page.evaluate(
@@ -673,7 +680,7 @@ async function checkStartupCancellation(browser, image, report) {
       await load(page, "sudoku");
       await page.click("#solve");
       assert.equal((await result(page)).status, "unique");
-      report.checks.push("origin-offline reload and Python solve");
+      report.checks.push("origin-offline reload and solve");
       await page.goto(`${BASE}?share=1`, { waitUntil: "load" });
       await ready(page);
       assert.equal(await page.evaluate(() => location.search), "?share=1");

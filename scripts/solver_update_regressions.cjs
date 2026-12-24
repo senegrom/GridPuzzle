@@ -16,11 +16,9 @@ function save() {
   fs.writeFileSync("browser-artifacts/solver-update-regressions.json", JSON.stringify(reports, null, 2));
 }
 let build = first, requests = [];
-const runtimeRoot = () => `vendor/${build}/pyodide/`;
+const runtimeRoot = () => `vendor/${build}/runtime/`;
 function expected(version) {
-  return { status: 200, body: `verified solver ${version}`, runtime: {
-    tag: version, wasm: `wasm ${version}`, stdlib: `stdlib ${version}`, lock: `lock ${version}`,
-  } };
+  return { status: 200, body: `verified solver ${version}`, check: version, runtime: { tag: version, data: `data ${version}` } };
 }
 function files() {
   const worker = `let release;
@@ -32,29 +30,29 @@ function files() {
           self.postMessage({loading:true});
         });
         self.postMessage({debug:{controllerState:self.navigator.serviceWorker?.controller?.state, url:self.location.href}});
-        const {bytes}=await import("./${runtimeRoot()}pyodide.mjs");
+        const {check}=await import("./solution-check.js");
+        const {bytes}=await import("./${runtimeRoot()}module.mjs");
         const runtime=await bytes();
-        const response=await fetch("./solver.${build}.zip");
-        self.postMessage({status:response.status,body:await response.text(),runtime});
+        const response=await fetch("./solver.${build}.wasm");
+        self.postMessage({status:response.status,body:await response.text(),check,runtime});
       } catch(error) { self.postMessage({error:error.message}); }
     };`;
   return {
     "index.html": `<!doctype html><title>Solver update ${build}</title>`,
     "offline.js": offlineSource,
     [`solver-worker.${build}.js`]: worker,
-    [`solver.${build}.zip`]: `verified solver ${build}`,
+    [`solver.${build}.wasm`]: `verified solver ${build}`,
+    // Its URL names no build, yet each worker must get its own build's copy.
+    "solution-check.js": `export const check="${build}";`,
     // This module is byte-identical across builds. Its relative imports and
     // fetches must still resolve in the REQUESTED build's directory after
     // the digest cache reuses its Response from the previous URL.
-    [runtimeRoot() + "pyodide.mjs"]: `export async function bytes() {
-      const {tag}=await import("./pyodide.asm.mjs");
-      const read=async path=>(await fetch(new URL(path,import.meta.url))).text();
-      return {tag,wasm:await read("./pyodide.asm.wasm"),stdlib:await read("./python_stdlib.zip"),lock:await read("./pyodide-lock.json")};
+    [runtimeRoot() + "module.mjs"]: `export async function bytes() {
+      const {tag}=await import("./part.mjs");
+      return {tag,data:await (await fetch(new URL("./data.bin",import.meta.url))).text()};
     }`,
-    [runtimeRoot() + "pyodide.asm.mjs"]: `export const tag="${build}";`,
-    [runtimeRoot() + "pyodide.asm.wasm"]: `wasm ${build}`,
-    [runtimeRoot() + "python_stdlib.zip"]: `stdlib ${build}`,
-    [runtimeRoot() + "pyodide-lock.json"]: `lock ${build}`,
+    [runtimeRoot() + "part.mjs"]: `export const tag="${build}";`,
+    [runtimeRoot() + "data.bin"]: `data ${build}`,
   };
 }
 const server = createServer((request, response) => {
@@ -163,7 +161,7 @@ async function stopServer() {
       }, `./solver-worker.${first}.js`);
       await page.waitForFunction(() => window.results.length === 1);
       assert.deepEqual(await page.evaluate(() => window.results[0]), expected(first));
-      assert.equal(requests.filter((request) => request.path === `solver.${first}.zip`).length, 1, "the pre-update worker uses the verified cache, not the origin");
+      assert.equal(requests.filter((request) => request.path === `solver.${first}.wasm`).length, 1, "the pre-update worker uses the verified cache, not the origin");
       await page.evaluate(() => { window.results = []; window.workerDebug = []; window.solver.postMessage("start"); });
       // Pause in the worker itself: an outstanding fetch through the old
       // service worker would intentionally delay activation until it finishes.
@@ -229,7 +227,7 @@ async function stopServer() {
       report.ok = true;
       report.checks = [
         "another tab activates while an old solver initializes",
-        "old and new workers keep their exact archive, WASM, stdlib and lock files online and offline",
+        "old and new workers keep their exact solver, check and runtime files online and offline",
         "a reused module response resolves relative dependencies against its requested versioned URL",
         "versioned outgoing worker migration",
         "late startup replies cannot override explicit offline verification failures",

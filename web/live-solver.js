@@ -23,22 +23,21 @@ export function createLiveSolver({ makeWorker = () => new Worker(new URL("./solv
     timer = setTimer(() => { if (owned === worker) cancel(); }, 90000);
     owned.postMessage({ type: "warm" });
   }
-  // Load the Python runtime before the first preview needs it, and again in
-  // the background after a search budget had to terminate the interpreter.
-  // The camera keeps streaming meanwhile, and the next stable frame finds a
-  // warm worker instead of paying the whole runtime download and start-up.
+  // Load the solver before the first preview needs it, and again in the
+  // background after a search budget had to terminate its worker. The camera
+  // keeps streaming meanwhile, and the next stable frame finds a warm worker.
   function prepare() {
     if (worker) return;
     try { warm(makeWorker()); } catch { cancel(); }
   }
-  // Take over an interpreter the page already started instead of loading a
+  // Take over a worker the page already started instead of starting a
   // second one. A solver that already has one does not need another.
   function adopt(owned) {
     if (!owned) return;
     if (worker) { owned.terminate(); return; }
     try { warm(owned); } catch { cancel(); }
   }
-  // Hand an idle or warming interpreter to its next owner. A running search
+  // Hand an idle or warming worker to its next owner. A running search
   // can only be stopped by terminating it, so that one is not handed on.
   function release() {
     if (finish || !worker) { cancel(); return null; }
@@ -47,11 +46,11 @@ export function createLiveSolver({ makeWorker = () => new Worker(new URL("./solv
     owned.onmessage = owned.onerror = null;
     return owned;
   }
-  // Cancelling a running Python search needs termination; discarding a camera
+  // Cancelling a running search needs termination; discarding a camera
   // alignment does not. Keep an idle or warming worker for the next reading.
   function invalidate() { if (finish) cancel(); }
   // The budget is spent: said, so that a session can tell such a search from
-  // one that a broken or missing interpreter ended.
+  // one that a broken or missing solver ended.
   const expire = () => { cancel({ status: "out-of-time" }); prepare(); };
   return {
     cancel: () => cancel(), invalidate, prepare, adopt, release,

@@ -1,0 +1,502 @@
+/// A puzzle as the web app describes it: checks the data, then solves it.
+///
+/// Cells are numbered row by row from 0. `null` is an empty cell, "#" a blocked one.
+/// The checks, their order and their messages are those of the Python engine's web_api.py.
+namespace gridpuzzle
+
+/// The data was refused before the search; `message` says why.
+@derive(Eq, Show)
+pub struct Invalid { message: str }
+
+pub struct Solution {
+    /// The value of each cell, `.None` where it is blocked.
+    cells: Vec<Option<u64>>
+    /// The edges of a Slitherlink loop: whether vertical, row, column.
+    edges: Vec<(bool, u64, u64)>
+}
+
+pub enum Outcome {
+    /// Up to two solutions: one means that it is the only one, two that there are several.
+    Solved { solutions: Vec<Solution> }
+    /// The puzzle is well formed, but too large to work out.
+    TooLarge
+}
+
+@derive(Copy, Eq)
+enum Kind { Sudoku, Killer, Futoshiki, Kenken, Latin, Diagonal, Pandiagonal, Hidato, Numbrix, Kakuro, Slitherlink, Str8ts }
+
+fn Kind.named(name: str) -> Option<Kind> {
+    match name {
+        "sudoku" => .Some(Kind.Sudoku)
+        "killersudoku" => .Some(Kind.Killer)
+        "futoshiki" => .Some(Kind.Futoshiki)
+        "kenken" => .Some(Kind.Kenken)
+        "latinsquare" => .Some(Kind.Latin)
+        "diagonallatinsquare" => .Some(Kind.Diagonal)
+        "pandiagonallatinsquare" => .Some(Kind.Pandiagonal)
+        "hidato" => .Some(Kind.Hidato)
+        "numbrix" => .Some(Kind.Numbrix)
+        "kakuro" => .Some(Kind.Kakuro)
+        "slitherlink" => .Some(Kind.Slitherlink)
+        "str8ts" => .Some(Kind.Str8ts)
+        _ => .None
+    }
+}
+
+/// The value of a field, `.None` when it is missing.
+fn field(p: std.json.Value, key: str) -> Option<std.json.Value> { try p.get(key) }
+
+/// `v` as a whole number from `low` to `high`.
+fn integer(v: std.json.Value, name: str, low: u64, high: u64) -> u64 fails { Invalid } {
+    let .Number(n) = v else { fail Invalid { message: "$name must be an integer" } }
+    if n.text.contains(".") || n.text.contains("e") || n.text.contains("E") {
+        fail Invalid { message: "$name must be an integer" }
+    }
+    let value = std.num.parse_u64(n.text) ?? (if n.text == "-0" { 0 } else { std.u64.MAX })
+    if value < low || value > high { fail Invalid { message: "$name must be between $low and $high" } }
+    value
+}
+
+/// The entries of `v`, a list of at most `most`.
+fn list(v: std.json.Value, name: str, most: u64) -> Vec<std.json.Value> fails { Invalid } {
+    if !v.is_array() || v.len() > most { fail Invalid { message: "$name must be an array of at most $most entries" } }
+    [v.at(i) ?? .Null for i in 0..v.len()]
+}
+
+/// The entries of the field `key`, none when it is missing.
+fn listed(p: std.json.Value, key: str, most: u64) -> Vec<std.json.Value> fails { Invalid } {
+    if field(p, key) is .Some(v) { list(v, key, most)? } else { [] }
+}
+
+/// Refuses `v` unless it is an object with no fields but `known`.
+fn object(v: std.json.Value, known: Vec<str>, name: str) fails { Invalid } {
+    let .Object { keys, .. } = v else { fail Invalid { message: "$name must be an object" } }
+    let unknown: Vec<str> = []
+    for key in keys.view_of() { if !known.contains(key) && !unknown.contains(key) { unknown.push(key.clone()) } }
+    if unknown.len() > 0 {
+        unknown.sort()
+        let quoted = ["'$key'" for key in unknown]
+        fail Invalid { message: "Unsupported $name fields: [${std.text.join(quoted, ", ")}]" }
+    }
+}
+
+fn refuse_if(wrong: bool, message: str) fails { Invalid } {
+    if wrong { fail Invalid { message: message.clone() } }
+}
+
+/// The checked board: its size and what is printed in its cells.
+struct Printed { rows: u64, cols: u64, given: Vec<Option<u64>>, blocked: Vec<bool> }
+
+/// A cell as the messages name it: `(row, column)`.
+fn Printed.name(p: Printed, cell: u64) -> str { "(${cell / p.cols}, ${cell % p.cols})" }
+
+pub fn solve_puzzle(p: std.json.Value) -> Outcome fails { Invalid } {
+    object(p, ["version", "type", "rows", "cols", "boxRows", "boxCols", "cells", "cages", "inequalities", "clues", "black"], "puzzle")?
+    if field(p, "version") is .Some(v) { let _ = integer(v, "version", 1, 1)? }
+    let named: Option<Kind> = if field(p, "type") is .Some(.Str(name)) { Kind.named(name) } else { .None }
+    let .Some(kind) = named else {
+        fail Invalid { message: "Choose a supported puzzle type; Automatic is a scanner setting" }
+    }
+    let rows = integer(field(p, "rows") ?? .Null, "rows", 1, 25)?
+    let cols = integer(field(p, "cols") ?? .Null, "cols", 1, 25)?
+    let count = rows * cols
+    let raw = list(field(p, "cells") ?? .Null, "cells", count)?
+    refuse_if(raw.len() != count, "Expected exactly $count row-major cells")?
+    let cages = listed(p, "cages", count)?
+    let signs = listed(p, "inequalities", 2 * count)?
+    let clues = listed(p, "clues", count)?
+    let black_list = listed(p, "black", count)?
+    let black: Vec<bool> = Vec.filled(count, false)
+    let repeated = false
+    for entry in black_list {
+        let i = integer(entry, "Black cell", 0, count - 1)?
+        if black[i] { repeated = true }
+        black[i] = true
+    }
+    refuse_if(repeated, "Black cells must be distinct")?
+    refuse_if(black_list.len() > 0 && kind != .Str8ts, "Black-cell metadata is only supported for Str8ts")?
+    refuse_if(cages.len() > 0 && kind != .Killer && kind != .Kenken, "Cages are only supported for Killer Sudoku and KenKen")?
+    refuse_if(signs.len() > 0 && kind != .Futoshiki, "Inequalities require Futoshiki")?
+    refuse_if(clues.len() > 0 && kind != .Kakuro, "Across/down clues require Kakuro")?
+    let dense = !(kind is .Hidato | .Numbrix | .Kakuro | .Slitherlink | .Str8ts)
+    refuse_if(dense && rows != cols, "This puzzle type requires a square board")?
+
+    let blocked = [cell is .Str(text) && text == "#" for cell in raw]
+    let blocks: u64 = 0
+    for b in blocked { if b { blocks += 1 } }
+    refuse_if(blocks > 0 && !(kind is .Hidato | .Kakuro | .Str8ts), "Blocked cells are only supported in Hidato, Kakuro and Str8ts")?
+    if kind == .Str8ts {
+        refuse_if(rows != cols || rows > 9, "Str8ts requires a square board no larger than 9x9")?
+        for i in 0..count { refuse_if(blocked[i] && !black[i], "Every # Str8ts cell must be listed in black")? }
+        for i in 0..count { refuse_if(black[i] && raw[i].is_null(), "A Str8ts black cell must contain # or a numbered clue")? }
+    }
+    let least = if kind == .Slitherlink { 0 } else { 1 }
+    let most = match kind {
+        .Slitherlink => 4
+        .Hidato | .Numbrix => count - blocks
+        .Kakuro => 9
+        _ => rows
+    }
+    let given: Vec<Option<u64>> = []
+    for i in 0..count {
+        given.push(if blocked[i] || raw[i].is_null() { .None } else { .Some(integer(raw[i], "Cell ${i + 1}", least, most)?) })
+    }
+
+    let board = Printed { rows, cols, given, blocked }
+    match kind {
+        .Slitherlink => .Solved([Solution { cells: board.given.clone(), edges: loop_edges(board, edges) }
+            for edges in loops(Lines { rows, cols }, board.given, 2)])
+        .Hidato | .Numbrix => solve_path(board, kind == .Hidato)?
+        .Kakuro => solve_kakuro(board, clues)?
+        .Str8ts => solve_str8ts(board, black)?
+        _ => {
+            let b = latin(board)
+            let n = rows
+            match kind {
+                .Sudoku | .Killer => boxes(mut b, p, n)?
+                .Diagonal => {
+                    b.distinct([i * n + i for i in 0..n].view_of())
+                    b.distinct([i * n + n - 1 - i for i in 0..n].view_of())
+                }
+                .Pandiagonal => for k in 0..n {
+                    b.distinct([i * n + (i + k) % n for i in 0..n].view_of())
+                    b.distinct([i * n + (n - i + k) % n for i in 0..n].view_of())
+                }
+                _ => ()
+            }
+            if kind == .Killer || kind == .Kenken { add_cages(mut b, board, cages, kind == .Killer)? }
+            if kind == .Futoshiki { add_signs(mut b, board, signs)? }
+            finish(move b, [Option<u64>.Some(c) for c in 0..count])
+        }
+    }
+}
+
+fn loop_edges(p: Printed, edges: Vec<u64>) -> Vec<(bool, u64, u64)> {
+    let sorted = edges.clone()
+    sorted.sort_unstable()
+    [Lines { rows: p.rows, cols: p.cols }.position(e) for e in sorted]
+}
+
+/// Solves `b`, whose cell `index[c]` is the board's cell `c`; `.None` marks blocked cells.
+fn finish(move b: Board, index: Vec<Option<u64>>) -> Outcome {
+    if b.too_large { return .TooLarge }
+    let solutions: Vec<Solution> = []
+    for filled in b.solutions(2) {
+        let cells: Vec<Option<u64>> = [if i is .Some(c) { Option<u64>.Some(filled[c]) } else { .None } for i in index]
+        solutions.push(Solution { cells, edges: [] })
+    }
+    .Solved(solutions)
+}
+
+fn may_hold(given: Option<u64>, v: u64) -> bool { given is .None || given == .Some(v) }
+
+/// A square board whose rows and columns hold every value once.
+fn latin(p: Printed) -> Board {
+    let n = p.rows
+    let b = Board.new(n * n, n, { c, v => may_hold(p.given[c], v) })
+    for i in 0..n {
+        b.distinct([i * n + k for k in 0..n].view_of())
+        b.distinct([k * n + i for k in 0..n].view_of())
+    }
+    b
+}
+
+fn boxes(mut b: Board, p: std.json.Value, n: u64) fails { Invalid } {
+    let three = std.json.Value.from_u64(3)
+    let high = integer(field(p, "boxRows") ?? three.clone(), "boxRows", 1, n)?
+    let wide = integer(field(p, "boxCols") ?? three, "boxCols", 1, n)?
+    refuse_if(high * wide != n, "Box dimensions must tile the board and contain one of each value")?
+    for box in 0..n {
+        let (top, left) = (box / high * high, box % high * wide)
+        b.distinct([(top + i / wide) * n + left + i % wide for i in 0..n].view_of())
+    }
+}
+
+fn add_cages(mut b: Board, p: Printed, cages: Vec<std.json.Value>, killer: bool) fails { Invalid } {
+    let count = p.rows * p.cols
+    let covered: Vec<bool> = Vec.filled(count, false)
+    let total: u64 = 0
+    let sums: Vec<Sum> = []
+    for cage in cages {
+        object(cage, ["cells", "target", "op"], "cage")?
+        let entries = list(field(cage, "cells") ?? .Null, "cage cells", count)?
+        refuse_if(entries.is_empty(), "Cages must not be empty")?
+        let cells: Vec<u64> = []
+        for entry in entries { cells.push(integer(entry, "Cage cell", 0, count - 1)?) }
+        for c in cells {
+            refuse_if(covered[c], "Cages may not overlap or repeat cells")?
+            covered[c] = true
+        }
+        total += cells.len()
+        refuse_if(!connected(p, cells), "Cage cells must be orthogonally connected")?
+        let target = integer(field(cage, "target") ?? .Null, "Cage target", 1, 1_000_000_000_000)?
+        let written = field(cage, "op") ?? .Str("+")
+        let op = if written is .Str(o) { o.clone() } else { "" }
+        if op == "=" && cells.len() == 1 { op = "+" }
+        let known = if killer { op == "+" } else { op == "+" || op == "-" || op == "*" || op == "/" }
+        refuse_if(!known, "Unsupported cage operator")?
+        refuse_if((op == "-" || op == "/") && cells.len() != 2, "Difference and division cages require exactly two cells")?
+        if op == "+" { sums.push(Sum { cells: cells.clone(), target }) }
+        if killer {
+            b.distinct_total(cells, target)
+        } else if op == "-" {
+            b.pair(cells[0], cells[1], { v, w => v + target == w || w + target == v })
+        } else if op == "/" {
+            b.pair(cells[0], cells[1], { v, w => (w % v == 0 && w / v == target) || (v % w == 0 && v / w == target) })
+        } else {
+            b.total(cells, target, if op == "+" { .Add } else { .Multiply })
+        }
+    }
+    refuse_if(total != count, "Cages must cover every cell; ${count - total} cells need a cage")?
+    add_left_over(mut b, p.rows, sums)
+}
+
+struct Sum { cells: Vec<u64>, target: u64 }
+
+/// Every row and every column adds up to the same number. So where sum cages lie within a few
+/// neighbouring lines, they tell what the cells they leave over there add up to.
+fn add_left_over(mut b: Board, n: u64, sums: Vec<Sum>) {
+    for down in [false, true] {
+        for first in 0..n {
+            for last in first..n {
+                let line = [if down { c % n } else { c / n } for c in 0..n * n]
+                let left = [first <= l && l <= last for l in line]
+                let rest = (last - first + 1) * n * (n + 1) / 2
+                let taken: u64 = 0
+                for sum in sums {
+                    if sum.cells.all({ c => first <= line[c] && line[c] <= last }) {
+                        taken += sum.target
+                        for c in sum.cells { left[c] = false }
+                    }
+                }
+                let cells = [c for c in 0..n * n if left[c]]
+                if taken > rest || (cells.is_empty() && taken < rest) {
+                    b.sat.any([])
+                } else if cells.len() > 0 && cells.len() <= 4 {
+                    b.total(cells, rest - taken, .Add)
+                }
+            }
+        }
+    }
+}
+
+/// Whether one can get from any of `cells` to any other through their sides.
+fn connected(p: Printed, cells: Vec<u64>) -> bool {
+    let reached: Vec<u64> = [cells[0]]
+    let at: u64 = 0
+    while at < reached.len() {
+        for c in around(p, reached[at], false) { if cells.contains(c) && !reached.contains(c) { reached.push(c) } }
+        at += 1
+    }
+    reached.len() == cells.len()
+}
+
+/// The cells beside `cell`, and those at its corners too when `diagonal`.
+fn around(p: Printed, cell: u64, diagonal: bool) -> Vec<u64> {
+    let (row, col) = (cell / p.cols, cell % p.cols)
+    let out: Vec<u64> = []
+    for r in 0..p.rows {
+        if r + 1 < row || r > row + 1 { continue }
+        for c in 0..p.cols {
+            if c + 1 < col || c > col + 1 || (r == row && c == col) { continue }
+            if diagonal || r == row || c == col { out.push(r * p.cols + c) }
+        }
+    }
+    out
+}
+
+fn add_signs(mut b: Board, p: Printed, signs: Vec<std.json.Value>) fails { Invalid } {
+    let last = p.rows * p.cols - 1
+    let pairs: Vec<(u64, u64)> = []
+    for sign in signs {
+        object(sign, ["less", "greater"], "inequality")?
+        let less = integer(field(sign, "less") ?? .Null, "Smaller cell", 0, last)?
+        pairs.push((less, integer(field(sign, "greater") ?? .Null, "Larger cell", 0, last)?))
+    }
+    for pair in pairs {
+        refuse_if(!around(p, pair.0, false).contains(pair.1),
+            "Futoshiki inequality cells ${p.name(pair.0)} and ${p.name(pair.1)} must be orthogonally adjacent")?
+        b.pair(pair.0, pair.1, { v, w => v < w })
+    }
+}
+
+/// The cells that take part, and each board cell's place among them.
+fn active(p: Printed, blocked: Vec<bool>) -> (Vec<u64>, Vec<Option<u64>>) {
+    let cells: Vec<u64> = []
+    let index: Vec<Option<u64>> = []
+    for c in 0..p.rows * p.cols {
+        if blocked[c] { index.push(.None) } else {
+            index.push(.Some(cells.len()))
+            cells.push(c)
+        }
+    }
+    (cells, index)
+}
+
+fn solve_path(p: Printed, diagonal: bool) -> Outcome fails { Invalid } {
+    let (cells, index) = active(p, p.blocked)
+    refuse_if(cells.is_empty(), "At least one playable path cell is required")?
+    let first: Vec<Option<u64>> = Vec.filled(cells.len() + 1, .None)
+    for c in cells {
+        if p.given[c] is .Some(v) {
+            if first[v] is .Some(d) { fail Invalid { message: "Duplicate path clue $v at ${p.name(d)} and ${p.name(c)}" } }
+            first[v] = .Some(c)
+        }
+    }
+    if cells.len() == p.rows * p.cols {
+        // Going back and forth fills the board. When two ways of doing that fit what is printed,
+        // as on a board that is still empty, there is nothing to search for.
+        let fitting = [way.clone() for way in back_and_forth(p.rows, p.cols) if cells.all({ c => may_hold(p.given[c], way[c]) })]
+        if fitting.len() > 1 {
+            return .Solved([Solution { cells: [Option<u64>.Some(v) for v in fitting[i]], edges: [] } for i in 0..2u64])
+        }
+    }
+    let next_to: Vec<Vec<u64>> = []
+    for c in cells {
+        let near: Vec<u64> = []
+        for d in around(p, c, diagonal) { if index[d] is .Some(i) { near.push(i) } }
+        next_to.push(move near)
+    }
+    let given = [p.given[c] ?? 0 for c in cells]
+    let .Some(b) = path_board(next_to, given) else { return .Solved([]) }
+    finish(move b, index)
+}
+
+/// The different ways to number an open board line by line, turning at each end: along the rows or
+/// along the columns, from any corner.
+fn back_and_forth(rows: u64, cols: u64) -> Vec<Vec<u64>> {
+    let ways: Vec<Vec<u64>> = []
+    for down in [false, true] {
+        for flip_row in [false, true] {
+            for flip_col in [false, true] {
+                let way: Vec<u64> = []
+                for c in 0..rows * cols {
+                    let row = if flip_row { rows - 1 - c / cols } else { c / cols }
+                    let col = if flip_col { cols - 1 - c % cols } else { c % cols }
+                    let (line, place, length) = if down { (col, row, rows) } else { (row, col, cols) }
+                    way.push(line * length + (if line % 2 == 0 { place } else { length - 1 - place }) + 1)
+                }
+                if !ways.contains(way) { ways.push(move way) }
+            }
+        }
+    }
+    ways
+}
+
+fn solve_kakuro(p: Printed, clues: Vec<std.json.Value>) -> Outcome fails { Invalid } {
+    let count = p.rows * p.cols
+    let clued: Vec<bool> = Vec.filled(count, false)
+    let runs: Vec<Run> = []
+    for clue in clues {
+        object(clue, ["cell", "across", "down"], "Kakuro clue")?
+        let at = integer(field(clue, "cell") ?? .Null, "Clue cell", 0, count - 1)?
+        refuse_if(!p.blocked[at] || clued[at], "Each Kakuro clue must occupy a distinct blocked cell")?
+        clued[at] = true
+        let across = field(clue, "across") ?? .Null
+        let down = field(clue, "down") ?? .Null
+        refuse_if(across.is_null() && down.is_null(), "A clue needs an across or down target")?
+        if !across.is_null() {
+            let target = integer(across, "across target", 1, 45)?
+            let cells: Vec<u64> = []
+            for col in (at % p.cols + 1)..p.cols {
+                let c = at / p.cols * p.cols + col
+                if p.blocked[c] { break }
+                cells.push(c)
+            }
+            runs.push(Run { across: true, target, cells })
+        }
+        if !down.is_null() {
+            let target = integer(down, "down target", 1, 45)?
+            let cells: Vec<u64> = []
+            for row in (at / p.cols + 1)..p.rows {
+                let c = row * p.cols + at % p.cols
+                if p.blocked[c] { break }
+                cells.push(c)
+            }
+            runs.push(Run { across: false, target, cells })
+        }
+    }
+    let (cells, index) = active(p, p.blocked)
+    refuse_if(cells.is_empty(), "Kakuro requires at least one white cell")?
+    for run in runs {
+        refuse_if(run.cells.len() < 2, "Kakuro runs must contain at least two cells")?
+        refuse_if(run.cells.len() > 9, "Kakuro runs cannot contain more than nine cells")?
+    }
+    // Each white cell belongs to one run across and one down.
+    let across_of: Vec<Option<u64>> = Vec.filled(count, .None)
+    let down_of: Vec<Option<u64>> = Vec.filled(count, .None)
+    for i in 0..runs.len() {
+        for c in runs[i].cells { if runs[i].across { across_of[c] = .Some(i) } else { down_of[c] = .Some(i) } }
+    }
+    let uncovered: Vec<str> = []
+    for c in cells {
+        let h: u64 = if across_of[c] is .None { 0 } else { 1 }
+        let v: u64 = if down_of[c] is .None { 0 } else { 1 }
+        if h + v < 2 { uncovered.push("${p.name(c)}:H$h/V$v") }
+    }
+    refuse_if(uncovered.len() > 0,
+        "Every Kakuro white cell must belong to exactly one horizontal and one vertical run; invalid coverage: ${std.text.join(uncovered, ", ")}")?
+    if !totals_agree(runs, cells, across_of, down_of) { return .Solved([]) }
+
+    let b = Board.new(cells.len(), 9, { c, v => may_hold(p.given[cells[c]], v) })
+    for run in runs {
+        let places = [index[c] ?? 0 for c in run.cells]
+        b.distinct_total(places, run.target)
+    }
+    finish(move b, index)
+}
+
+struct Run { across: bool, target: u64, cells: Vec<u64> }
+
+/// Runs that cross each other, directly or through others, add up the same cells across as down.
+fn totals_agree(runs: Vec<Run>, cells: Vec<u64>, across_of: Vec<Option<u64>>, down_of: Vec<Option<u64>>) -> bool {
+    let group = [i for i in 0..runs.len()]
+    // Give all runs of a group the lowest number among them.
+    let changed = true
+    while changed {
+        changed = false
+        for c in cells {
+            let (a, d) = (across_of[c] ?? 0, down_of[c] ?? 0)
+            let low = std.num.min(group[a], group[d])
+            if group[a] != low || group[d] != low {
+                group[a] = low
+                group[d] = low
+                changed = true
+            }
+        }
+    }
+    for g in 0..runs.len() {
+        let across: u64 = 0
+        let down: u64 = 0
+        for i in 0..runs.len() {
+            if group[i] == g { if runs[i].across { across += runs[i].target } else { down += runs[i].target } }
+        }
+        if across != down { return false }
+    }
+    true
+}
+
+fn solve_str8ts(p: Printed, black: Vec<bool>) -> Outcome fails { Invalid } {
+    let n = p.rows
+    refuse_if(n < 2, "Str8ts requires a square board from 2x2 through 9x9")?
+    refuse_if(black.all({ b => b }), "Str8ts requires at least one white cell")?
+    // A number on a black cell counts for its row and column, but belongs to no street.
+    let (cells, index) = active(p, p.blocked)
+    let b = Board.new(cells.len(), n, { c, v => may_hold(p.given[cells[c]], v) })
+    for down in [false, true] {
+        for i in 0..n {
+            let line = [if down { k * n + i } else { i * n + k } for k in 0..n]
+            b.distinct([index[c] ?? 0 for c in line if index[c] is .Some(_)].view_of())
+            let street: Vec<u64> = []
+            for k in 0..=n {
+                if k < n && !black[line[k]] {
+                    street.push(index[line[k]] ?? 0)
+                } else {
+                    if street.len() > 1 { b.street(street) }
+                    street.clear()
+                }
+            }
+        }
+    }
+    finish(move b, index)
+}

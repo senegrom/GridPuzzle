@@ -1,0 +1,105 @@
+/// Holds the solver against trying every combination.
+namespace gridpuzzle.sat_tests
+
+struct Rules { n: u64, clauses: Vec<Vec<u32>>, groups: Vec<Vec<u32>> }
+
+/// Whether literal `l` is true when bit `v` of `bits` is the value of variable `v`.
+fn on(bits: u64, l: u32) -> bool { ((bits >> (l >> 1).to_u64()) & 1 == 1) == (l & 1 == 0) }
+
+fn allowed(r: Rules, bits: u64) -> bool {
+    for c in r.clauses { if !c.any({ l => on(bits, l) }) { return false } }
+    for g in r.groups {
+        let true_ones: u64 = 0
+        for l in g { if on(bits, l) { true_ones += 1 } }
+        if true_ones > 1 { return false }
+    }
+    true
+}
+
+/// Every solution once, by forbidding each as it is found. `room` is how many learnt clauses to keep.
+fn count(r: Rules, room: u64) -> u64 {
+    let s = gridpuzzle.sat.Sat.new()
+    s.room = room
+    for i in 0..r.n { let _ = s.variable(i % 3 == 0) }
+    for g in r.groups { s.at_most_one(g) }
+    for c in r.clauses { s.any(c) }
+    let found: u64 = 0
+    while s.solve() {
+        let bits: u64 = 0
+        for v in 0..r.n { if s.holds((v * 2).to_u32()) { bits |= 1 << v } }
+        assert allowed(r, bits)
+        found += 1
+        let other = [(if (bits >> v) & 1 == 1 { v * 2 + 1 } else { v * 2 }).to_u32() for v in 0..r.n]
+        s.any(other)
+    }
+    found
+}
+
+/// Literals of `size` different variables out of `n`.
+fn pick(mut t: std.Tape, n: u64, size: u64) -> Vec<u32> {
+    let left = [v for v in 0..n]
+    let out: Vec<u32> = []
+    for _ in 0..size {
+        let v = left.swap_remove(t.pick(left.len())) ?? 0
+        out.push((v * 2 + t.pick(2)).to_u32())
+    }
+    out
+}
+
+test "finds exactly the solutions that trying everything finds" (seed: u64, mut t: std.Tape) {
+    let n = 2 + t.pick(9)
+    let r = Rules { n, clauses: [], groups: [] }
+    for _ in 0..t.pick(n * 4) { r.clauses.push(pick(mut t, n, 1 + t.pick(std.num.min(n, 3)))) }
+    for _ in 0..t.pick(4) { r.groups.push(pick(mut t, n, 1 + t.pick(n))) }
+    let expected: u64 = 0
+    for bits in 0..(1u64 << n) { if allowed(r, bits) { expected += 1 } }
+    assert count(r, 4000) == expected
+    assert count(r, 0) == expected
+}
+
+/// `birds` birds, each in one of `holes` holes, at most one per hole.
+fn pigeons(birds: u64, holes: u64, room: u64) -> bool {
+    let s = gridpuzzle.sat.Sat.new()
+    s.room = room
+    let at = [[s.variable(true) for _ in 0..holes] for _ in 0..birds]
+    for b in at { s.any(b) }
+    for h in 0..holes {
+        let column = [b[h] for b in at]
+        s.at_most_one(column)
+    }
+    s.solve()
+}
+
+test "eight birds do not fit in seven holes" {
+    assert pigeons(7, 7, 4000)
+    assert !pigeons(8, 7, 4000)
+    // The same while it keeps throwing learnt clauses away.
+    assert !pigeons(8, 7, 10)
+}
+
+test "a literal that is already true settles the rest of its group" {
+    let s = gridpuzzle.sat.Sat.new()
+    let three = [s.variable(false) for _ in 0..3]
+    s.any([three[0]])
+    s.at_most_one(three)
+    s.any([three[1], three[2]])
+    assert !s.solve()
+}
+
+/// Whether `clauses` over `n` variables have a solution; if so, it is checked.
+fn satisfiable(n: u64, clauses: Vec<Vec<u32>>, room: u64) -> bool {
+    let s = gridpuzzle.sat.Sat.new()
+    s.room = room
+    for i in 0..n { let _ = s.variable(i % 3 == 0) }
+    for c in clauses { s.any(c) }
+    if !s.solve() { return false }
+    for c in clauses { assert c.any({ l => s.holds(l) }) }
+    true
+}
+
+test "throwing learnt clauses away changes no answer" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    // Close to where random clauses stop having solutions, so that it takes hundreds of dead ends.
+    let clauses = [pick(mut t, 80, 3) for _ in 0..330]
+    assert satisfiable(80, clauses, 0) == satisfiable(80, clauses, 4000)
+}

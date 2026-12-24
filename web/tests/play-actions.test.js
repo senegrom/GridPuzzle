@@ -1,5 +1,5 @@
 // Execute the production action/worker handlers with controlled browser I/O.
-// Real DOM, dialogs and Pyodide are exercised by play_safety_regressions.cjs.
+// The real DOM, dialogs and solver are exercised by play_safety_regressions.cjs.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

@@ -4,7 +4,7 @@ The `master` branch provides an installable, camera-first static web app at:
 
 https://senegrom.github.io/GridPuzzle/
 
-Recognition and the complete Python GridPuzzle solver run on-device. Photographs are not uploaded to a recognition service or remote solver. The scanner is integrated into `master`; only `master` publishes the tested Pages app.
+Recognition and the solver ([engine/](../engine/README.md)) run on-device. Photographs are not uploaded to a recognition service or remote solver. The scanner is integrated into `master`; only `master` publishes the tested Pages app.
 
 ## Build and deploy
 
@@ -18,9 +18,9 @@ python scripts/build_web.py
 python -m http.server 8000 --directory _site
 ```
 
-Camera permissions require localhost or HTTPS. The existing `Build and deploy phone scanner` workflow is the single expensive deployment gate: it builds `_site`, runs the browser unit tests (on pushes and manual runs; on pull requests `Browser branch tests` runs them), packs that build as the Pages artifact, executes the real Chromium/mobile-WebKit Python and OCR acceptance suites on it (including the real-newspaper fixtures), and, on master, deploys the packed artifact once every suite has passed, through the repository's `github-pages` environment. It publishes only a changed app, since every publication asks each installed app to update: a build whose content digest is the one online is tested and not published, unless the run was started by hand. And it never publishes an older commit: re-running an old run stops there once a newer commit has reached master. The Python test suite runs in the separate `CI` workflow, which the deployment does not wait for.
+Camera permissions require localhost or HTTPS. The existing `Build and deploy phone scanner` workflow is the single expensive deployment gate: it builds `_site`, runs the browser unit tests (on pushes and manual runs; on pull requests `Browser branch tests` runs them), packs that build as the Pages artifact, executes the real Chromium/mobile-WebKit solver and OCR acceptance suites on it (including the real-newspaper fixtures), and, on master, deploys the packed artifact once every suite has passed, through the repository's `github-pages` environment. It publishes only a changed app, since every publication asks each installed app to update: a build whose content digest is the one online is tested and not published, unless the run was started by hand. And it never publishes an older commit: re-running an old run stops there once a newer commit has reached master. The Python test suite runs in the separate `CI` workflow, which the deployment does not wait for.
 
-The app is a multi-file static site, not a Python server. Runtime Python, OCR, English training data and icons are self-hosted. The build verifies every npm tarball against a pinned SHA-512 integrity value before unpacking it and ships only the LSTM Tesseract cores the bundled model uses. `build-info.json` records the exact source commit, the content digest (of the build script and every shipped file but this one and `assets.json`, which that script writes last, with the build id taken out) and package integrity metadata; `assets.json` records SHA-256 digests.
+The app is a multi-file static site, not a Python server. The solver, OCR, English training data and icons are self-hosted. The build ships `engine/solver.wasm` as it is in the repository; `scripts/build_engine.py` builds that file from its source. The build verifies every npm tarball against a pinned SHA-512 integrity value before unpacking it and ships only the LSTM Tesseract cores the bundled model uses. `build-info.json` records the exact source commit, the content digest (of the build script and every shipped file but this one and `assets.json`, which that script writes last, with the build id taken out) and package integrity metadata; `assets.json` records SHA-256 digests.
 
 ## Features
 
@@ -34,8 +34,8 @@ The app is a multi-file static site, not a Python server. Runtime Python, OCR, E
 - Str8ts support includes solid black street separators and numbered black cells. Numbered black cells constrain row/column uniqueness but do not join a street.
 - Editors for values/blocked or black cells, cages, inequalities and Kakuro directional clues, plus undo and validated JSON import/export.
 - **Play mode** (Editing → Play): enter your own answers in blank cells, see clashes with rows, columns, boxes and printed clues, check answers privately, and take one-cell hints. Check, Hint and automatic completion checking require confirmation of unreviewed scans; confirming resumes only the action that asked, Back and Escape leave warnings and answers untouched, and replacing the board cancels a pending confirmation. Per-cell verdicts and hints require a completed unique solution, which only a finished search supplies; ambiguous puzzles keep your answers unchanged instead of comparing them with an arbitrary completion, and Reveal stays available to inspect multiple solutions. Play hides photo overlays that show the full solution and disables photo view, photo export and alternative-solution controls until you leave it. A still photograph that reads clearly while Editing is set to Play is not solved automatically: the status says so, and **Reveal solution** shows the solution and ends Play. The live camera shows no solution there either: it only reads, its shutter keeps the reading with the picture, and **Review captured clues** takes it to the board, still in Play (unless it is a Slitherlink, which cannot be played). Answers persist with the puzzle; the checking solution is never stored.
-- The Python runtime loads in the background whenever a puzzle comes onto the board (an example, a new blank or resized grid, an imported file or applied puzzle data, or a reading from a photograph or the camera), so Solve, Check and Hint then respond without a first-load wait. The board the page opens with (the one saved from last time, or the blank one of a first visit) does not start it. There it loads at the first Solve, Check or Hint, at the automatic check when the last blank cell is filled in Play, or when the live camera opens with automatic solving ticked and Editing not set to Play: the camera's previews load it, and closing the camera hands it to the page. It stays loaded while the camera is open with Editing set to Play, so the first Check or Hint after the camera does not wait for it again.
-- A strict Python data boundary and the full Python 3.14 solver through Pyodide in a cancellable worker. Browser solving uses sequential search capped at two solutions to distinguish no/unique/multiple solutions without unsupported browser multiprocessing. Pyodide 314.0.8 dropped iOS and iPadOS 18.0 to 18.5 (pyodide/pyodide#6552): it no longer keeps iOS on CPython's JavaScript call trampoline, and with the WebAssembly GC one the WebKit of those versions fails to load the interpreter (python/cpython#130418), which iOS 18.6 fixed.
+- The solver loads in the background whenever a puzzle comes onto the board (an example, a new blank or resized grid, an imported file or applied puzzle data, or a reading from a photograph or the camera), so Solve, Check and Hint then respond without a first-load wait. The board the page opens with (the one saved from last time, or the blank one of a first visit) does not start it. There it loads at the first Solve, Check or Hint, at the automatic check when the last blank cell is filled in Play, or when the live camera opens with automatic solving ticked and Editing not set to Play: the camera's previews load it, and closing the camera hands it to the page. It stays loaded while the camera is open with Editing set to Play, so the first Check or Hint after the camera does not wait for it again.
+- A strict data boundary and a solver for all twelve families in a cancellable worker: one WebAssembly file of 360 KB that imports nothing and needs neither SIMD nor threads. It stops at two solutions, which is enough to tell no, one and several apart. The worker checks every solution against the puzzle's rules (`solution-check.js`, which shares nothing with the solver) before the page shows it.
 - Clean-board and captured-photo overlays, including Slitherlink edges, plus PNG overlay export.
 - Local puzzle/settings persistence. Recognition uncertainty is persisted atomically. Only an explicit live-camera shutter press saves a photograph: one annotated PNG is retained locally, with download and delete controls. Imported photos, uncaptured frames and editor solver results are not stored.
 - Installable PWA icons, hash-verified offline preparation and a request for persistent browser storage. A banner at the top of the page announces a ready update; nothing reloads until the user chooses to.
@@ -238,32 +238,35 @@ Cells are zero-based row-major. `null` is blank; `"#"` is a blocked/blank-black 
 
 Omitting a cage operator defaults to `+`; explicit `null` is invalid in both JavaScript and Python.
 
-The browser rejects malformed dimensions, boxes, Str8ts black metadata (explicitly malformed metadata is rejected, not normalized to an empty list), overlapping/disconnected cages, invalid cage arity/operators, nonadjacent inequalities and empty Kakuro clue objects before they can become solve requests. Incomplete cage coverage, missing OCR targets, fully blocked Str8ts and Hidato drafts and duplicate Hidato and Numbrix clues remain editable states, but **Solve** performs a solve-ready check before Pyodide starts, consistently with the native loaders; numbered black cells do not count as Str8ts white cells. Browser editability and solve-readiness are separate contracts, checked against the native adapter on shared fixtures. The Python adapter remains the authoritative final boundary.
+The browser rejects malformed dimensions, boxes, Str8ts black metadata (explicitly malformed metadata is rejected, not normalized to an empty list), overlapping/disconnected cages, invalid cage arity/operators, nonadjacent inequalities and empty Kakuro clue objects before they can become solve requests. Incomplete cage coverage, missing OCR targets, fully blocked Str8ts and Hidato drafts and duplicate Hidato and Numbrix clues remain editable states, but **Solve** performs a solve-ready check before the solver starts, consistently with the native loaders; numbered black cells do not count as Str8ts white cells. Browser editability and solve-readiness are separate contracts, checked against the native adapter on shared fixtures. The Python adapter remains the authoritative final boundary.
 
 The 25×25 browser limit is a phone resource policy, not a native solver limit. Str8ts itself is limited to square 2×2 through 9×9 boards. A deadline/cancellation means unfinished, never unsatisfiable or unique.
 
-The deadlines that stop a stuck task (a Read's 120 seconds, an OCR job's and OCR loading's 90, image processing's and the solver runtime's load's 180) count only the time the page is visible (`visible-time.js`). iOS suspends a hidden page, its workers included, while the clock those deadlines ran on goes on, so a Read left running through an app switch or the lock screen used to fail on return with a message that blamed the photo or the connection; now they stop while the page is hidden and go on with the time they had left. A desktop browser keeps working in a hidden tab, where a stuck task is now stopped only once the page is visible again. The **Search limit** is the user's budget on the clock and keeps running while the page is hidden.
+The deadlines that stop a stuck task (a Read's 120 seconds, an OCR job's and OCR loading's 90, image processing's and the solver's load's 180) count only the time the page is visible (`visible-time.js`). iOS suspends a hidden page, its workers included, while the clock those deadlines ran on goes on, so a Read left running through an app switch or the lock screen used to fail on return with a message that blamed the photo or the connection; now they stop while the page is hidden and go on with the time they had left. A desktop browser keeps working in a hidden tab, where a stuck task is now stopped only once the page is visible again. The **Search limit** is the user's budget on the clock and keeps running while the page is hidden.
 
 ## Offline behaviour
 
-Offline requests are scoped to `/GridPuzzle/`. Root navigation maps to cached `index.html` even when a bookmark/share URL includes query parameters. Runtime assets live in one content-addressed cache keyed by SHA-256, and each build's asset list is stored separately, so an update reuses unchanged verified bytes instead of downloading the whole Pyodide/Tesseract bundle again. Every downloaded asset is digest-verified before it is stored.
+Offline requests are scoped to `/GridPuzzle/`. Root navigation maps to cached `index.html` even when a bookmark/share URL includes query parameters. Runtime assets live in one content-addressed cache keyed by SHA-256, and each build's asset list is stored separately, so an update reuses unchanged verified bytes instead of downloading the whole Tesseract bundle again. Every downloaded asset is digest-verified before it is stored.
 
-Python and OCR dependencies use build-specific `vendor/<build>/` URLs; each
-app starts a build-specific solver worker as well. Service-worker installation
-now prepares the **complete Python runtime** before activation, even before an
+OCR dependencies use build-specific `vendor/<build>/` URLs, and each app starts
+a build-specific solver worker, which loads that build's solver. Service-worker
+installation prepares the **complete solver** before activation, even before an
 explicit offline download. Identical bytes are reused from the shared digest
-cache, so later application-only updates do not redownload Python. The offline
-button still prepares and verifies the remaining assets, including OCR data.
+cache, so later application-only updates do not download the solver again. The
+offline button still prepares and verifies the remaining assets, including OCR
+data.
 
 Activation retains the complete manifests and cached dependency sets of live
-outgoing tabs/workers, not just their Python solver archives. Runtime URLs
-carry their build; an old tab's unversioned requests (its lazy module imports)
-are routed through its retained manifest, and missing bytes can be fetched
-from a new URL only when the recorded digest is identical. Retention
-owners survive service-worker restarts and later updates;
-newer tabs do not prolong obsolete clients' retention. Unowned old builds are
-pruned on a subsequent activation. Reused module responses resolve relative
-imports against the requested versioned URL, not a previous download's URL.
+outgoing tabs/workers, not just their solvers. That includes tabs of a build
+before the WebAssembly solver, which ran Python (`solver.<build>.zip` and
+`vendor/<build>/pyodide/`). Runtime URLs carry their build; an old tab's
+unversioned requests (its lazy module imports) are routed through its retained
+manifest, and missing bytes can be fetched from a new URL only when the
+recorded digest is identical. Retention owners survive service-worker restarts
+and later updates; newer tabs do not prolong obsolete clients' retention.
+Unowned old builds are pruned on a subsequent activation. Reused module
+responses resolve relative imports against the requested versioned URL, not a
+previous download's URL.
 
 A deploy replaces the whole site, so the previous build's versioned URLs stop
 existing while one of its pages is still open: its own worker keeps serving it
@@ -281,10 +284,9 @@ page navigates, and may when a page starts a worker, so without this a page
 kept open across a deploy that, say, only downloads for offline use would
 offer the update only after a reload. Now the page shows the update banner as
 soon as the browser has installed the update, whether or not an identical copy
-was found: usually within seconds of the first missing file, longer when the
-deploy changed the Python runtime, which the update's installation downloads
-first. While no file is missing, nothing is asked. Installation still stores
-only the app shell and the Python runtime, not the OCR runtime. If the deploy
+was found: usually within seconds of the first missing file. While no file is
+missing, nothing is asked. Installation still stores only the app shell and the
+solver, not the OCR runtime. If the deploy
 changed the file, so that nothing identical exists (a new OCR runtime),
 retrying cannot bring the old file back and only the update helps. While one
 is offered, a read whose OCR fails to load online says that recognition could
@@ -310,8 +312,9 @@ read-back, hash-verified stored assets authorize offline readiness.
 ## Testing
 
 Every browser suite, what it proves and which workflow job runs it, and the
-unit tests by area, are in [TESTING.md](TESTING.md). `tests/test_web_api.py`
-verifies the Python/browser data contract and `tests/test_str8ts.py` Str8ts
+unit tests by area, are in [TESTING.md](TESTING.md). `tests/test_engine.py`
+holds the solver to the Python one's answers and messages, whose data contract
+`tests/test_web_api.py` verifies, and `tests/test_str8ts.py` Str8ts
 street semantics and the uniquely solved newspaper puzzle. The newspaper images
 and hand-checked ground truth live in `Examples/BrowserScanner/Newspaper/`,
 outside `web/`, so they do not inflate the deployed or offline bundle.

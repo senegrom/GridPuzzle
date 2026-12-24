@@ -219,8 +219,8 @@ def test_unexpected_solver_exception_is_reported_not_raised(monkeypatch):
 
 def test_json_nested_too_deeply_is_invalid_data_not_a_solver_error(monkeypatch):
     # json.loads recurses per level. Where the stack runs out first (Windows
-    # here, Pyodide in the browser) it raised RecursionError, which the
-    # adapter reported as a solver error; where the text parses (Linux), the
+    # here) it raised RecursionError, which the adapter reported as a solver
+    # error; where the text parses (Linux), the
     # payload checks reject it. Either way it is invalid data.
     for text in ('[' * 100_000 + ']' * 100_000, '{"a":' * 30_000 + '1' + '}' * 30_000):
         assert json.loads(solve_json(text))['status'] == 'invalid'

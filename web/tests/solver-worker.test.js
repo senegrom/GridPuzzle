@@ -1,56 +1,85 @@
-// solver-worker.js: interpreter reuse after a Python error, retry after a failed
-// load, and one shared load for a warm-up and the solve that follows it.
+// solver-worker.js with the real solver: answers, a fresh start after a fault, retry after a
+// failed load, and one shared load for a warm-up and the solve that follows it.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-// --- solver worker: runtime survival ---------------------------------------
-function workerHarness({ pythonError = false, loadFails = false } = {}) {
-  const source = fs.readFileSync(new URL("../solver-worker.js", import.meta.url), "utf8")
-    .replace('await import("./vendor/pyodide/pyodide.mjs")', "await self.__pyodideModule()");
-  const messages = [], globals = new Map();
-  let loads = 0, deletes = 0;
-  const runtime = {
-    globals: { set: (k, v) => globals.set(k, v), delete: (k) => { deletes++; globals.delete(k); } },
-    unpackArchive() {},
-    runPython(code) {
-      if (code.startsWith("from ")) return;
-      if (pythonError) { const error = Error("ZeroDivisionError: division by zero"); error.name = "PythonError"; error.type = "ZeroDivisionError"; throw error; }
-      return JSON.stringify({ status: "unique", solutions: [], complete: true });
-    },
+import { wrong } from "../solution-check.js";
+
+const source = fs.readFileSync(new URL("../solver-worker.js", import.meta.url), "utf8")
+  .replace('import { wrong } from "./solution-check.js";', "");
+const wasm = fs.readFileSync(new URL("../../engine/solver.wasm", import.meta.url));
+const SQUARE = { version: 1, type: "sudoku", rows: 4, cols: 4, boxRows: 2, boxCols: 2,
+  cells: [1, 2, 3, 4, 3, 4, null, 2, 2, 1, 4, 3, 4, 3, 2, 1] };
+
+function workerHarness({ failures = 0, fault = 0, check = wrong } = {}) {
+  const messages = [];
+  let loads = 0;
+  const self = { postMessage: (m) => messages.push(m) };
+  const instantiate = async (bytes) => {
+    const { instance } = await WebAssembly.instantiate(bytes);
+    const real = instance.exports;
+    return { instance: { exports: { ...real, solve_json: (...args) => { if (fault-- > 0) throw new WebAssembly.RuntimeError("unreachable"); return real.solve_json(...args); } } } };
   };
-  const self = { location: { href: "https://example.test/solver-worker.js" }, postMessage: (m) => messages.push(m),
-    __pyodideModule: async () => ({ loadPyodide: async () => { loads++; return runtime; } }) };
-  const context = vm.createContext({ self, URL, JSON, fetch: async () => ({ ok: !loadFails, status: loadFails ? 503 : 200, arrayBuffer: async () => new ArrayBuffer(0) }) });
-  vm.runInContext(source, context);
-  return { self, messages, get loads() { return loads; }, get deletes() { return deletes; }, globals,
-    async solve(id) { await self.onmessage({ data: { id, puzzle: { type: "sudoku" } } }); return messages.findLast((m) => m.type === "result" && m.id === id).result; } };
+  vm.runInContext(source, vm.createContext({ self, wrong: check, performance, TextEncoder, TextDecoder, Uint8Array, JSON,
+    WebAssembly: { instantiate, RuntimeError: WebAssembly.RuntimeError },
+    fetch: async () => { loads++; const ok = failures-- <= 0; return { ok, status: ok ? 200 : 503, arrayBuffer: async () => wasm }; } }));
+  return { messages, get loads() { return loads; }, warm: () => self.onmessage({ data: { type: "warm" } }),
+    async solve(id, puzzle = SQUARE) { await self.onmessage({ data: { id, puzzle } }); return messages.findLast((m) => m.type === "result" && m.id === id).result; } };
 }
 
-test("a Python exception keeps the loaded interpreter and clears the payload", async () => {
-  const h = workerHarness({ pythonError: true });
-  assert.equal((await h.solve(1)).status, "error");
-  assert.equal(h.loads, 1);
-  assert.equal(h.deletes, 1, "the payload global is released even when Python throws");
-  assert.equal((await h.solve(2)).status, "error");
-  assert.equal(h.loads, 1, "the runtime is not reloaded after a Python exception");
+test("solves with the shipped solver and reports the time it took", async () => {
+  const h = workerHarness(), result = await h.solve(1);
+  assert.equal(result.status, "unique");
+  assert.deepEqual([...result.solutions[0].cells], [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1]);
+  assert.equal(typeof result.elapsed, "number");
+  assert.equal(result.complete, true);
+  assert.equal((await h.solve(2, { ...SQUARE, cells: Array(16).fill(null) })).status, "multiple");
+  assert.equal((await h.solve(3, { ...SQUARE, rows: 5 })).message, "Expected exactly 20 row-major cells");
+  assert.equal(h.loads, 1, "one loaded solver serves every puzzle");
 });
 
-test("a runtime that failed to load is retried on the next request", async () => {
-  const h = workerHarness({ loadFails: true });
-  assert.match((await h.solve(1)).message, /Solver download failed/);
-  assert.equal(h.loads, 1);
-  assert.match((await h.solve(2)).message, /Solver download failed/);
+test("a fault is reported and the next puzzle gets a fresh solver", async () => {
+  const h = workerHarness({ fault: 1 });
+  assert.deepEqual({ ...(await h.solve(1)) }, { status: "error", message: "The solver failed or ran out of memory. Close other tabs and try again." });
+  assert.equal((await h.solve(2)).status, "unique");
   assert.equal(h.loads, 2);
+});
+
+test("a solution that breaks a rule is never shown", async () => {
+  const h = workerHarness({ check: () => "box 0 0" }), result = await h.solve(1);
+  assert.equal(result.status, "error");
+  assert.match(result.message, /breaks a rule \(box 0 0\)/);
+});
+
+test("the check notices a wrong value, clue, box and size", () => {
+  const good = { cells: [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1], edges: [] };
+  assert.equal(wrong(SQUARE, good), null);
+  const changed = (i, v) => ({ ...good, cells: good.cells.with(i, v) });
+  assert.equal(wrong(SQUARE, changed(6, 2)), "line 1");
+  assert.equal(wrong(SQUARE, changed(0, 2)), "clue 0");
+  assert.equal(wrong({ ...SQUARE, cells: Array(16).fill(null) }, { cells: [1, 2, 3, 4, 2, 3, 4, 1, 3, 4, 1, 2, 4, 1, 2, 3], edges: [] }), "box 0 0");
+  assert.equal(wrong(SQUARE, { cells: [1], edges: [] }), "size");
+});
+
+test("a solver that failed to load is retried on the next request", async () => {
+  const h = workerHarness({ failures: 1 });
+  assert.match((await h.solve(1)).message, /503/);
+  assert.equal((await h.solve(2)).status, "unique");
+  assert.equal(h.loads, 2);
+});
+
+test("a failed warm-up says so without an id, and the solve after it loads again", async () => {
+  const h = workerHarness({ failures: 1 });
+  await h.warm();
+  assert.deepEqual(h.messages.map((m) => [m.type, m.id]), [["warm-error", undefined]]);
+  assert.equal((await h.solve(7)).status, "unique");
 });
 
 test("a solve during warm-up shares the warm-up's load instead of starting another", async () => {
   const h = workerHarness();
-  const warm = h.self.onmessage({ data: { type: "warm" } });
-  const solve = h.self.onmessage({ data: { id: 7, puzzle: { type: "sudoku" } } });
-  await Promise.all([warm, solve]);
+  await Promise.all([h.warm(), h.solve(1)]);
   assert.equal(h.loads, 1);
-  assert.ok(h.messages.some((m) => m.type === "ready"));
-  assert.equal(h.messages.findLast((m) => m.type === "result").result.status, "unique");
+  assert.equal(h.messages.filter((m) => m.type === "ready").length, 1);
 });

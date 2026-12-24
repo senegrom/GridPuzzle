@@ -3,7 +3,7 @@ name: Runtime pins
 # Pins that Dependabot does not track, compared with their releases by
 # scripts/check_runtime_pins.py, one job per source. The npm job fails when
 # one of the npm packages scripts/build_web.py pins for the self-hosted
-# browser runtime (Pyodide, tesseract.js, its core and English data), or the
+# browser runtime (tesseract.js, its core and English data), or the
 # Playwright version in .github/actions/setup-scanner, trails npm's latest
 # release and no entry in scripts/runtime_pin_deferrals.toml acknowledges
 # that release. The python job reads actions/python-versions' manifest, the

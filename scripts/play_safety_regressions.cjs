@@ -1,4 +1,4 @@
-/* Real Play dialogs and Pyodide; delayed callbacks are controlled explicitly. */
+/* Real Play dialogs and solver; delayed callbacks are controlled explicitly. */
 const assert = require("node:assert/strict");
 const { serve, engines, main } = require("./harness.cjs");
 async function ready(page) {

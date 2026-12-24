@@ -1,0 +1,94 @@
+/// Small boards that show each rule at work, most of them from the Python engine's test_web_api.py.
+namespace gridpuzzle.puzzle_tests
+
+/// What the web app gets for `text`, which may use ' for " and _ for null.
+fn ask(text: str) -> str { gridpuzzle.answer(text.replace("'", "\"").replace("_", "null")) }
+
+/// The cells and edges of a puzzle's one solution, or what it says instead.
+fn only(text: str) -> str {
+    let reply = ask(text)
+    let parsed = std.json.Value.parse(reply) ?? .Null
+    if status(text) != "unique" { return reply }
+    let solution = (parsed.get("solutions") ?? .Null).at(0) ?? .Null
+    let shown = "${(solution.get("cells") ?? .Null).encode()} ${(solution.get("edges") ?? .Null).encode()}"
+    shown.replace("\"", "'")
+}
+
+fn status(text: str) -> str { ask(text).split("\"")[3].clone() }
+
+/// Each board has one solution with its family's rule, and several under a looser rule. An engine
+/// that loses or swaps a rule therefore changes the answer.
+test "every family's own rule decides the answer" {
+    let boards: Vec<(str, str, str)> = [
+        ("{'type':'sudoku','rows':4,'cols':4,'boxRows':2,'boxCols':2,'cells':[1,_,_,4,_,_,_,_,_,_,_,_,_,3,2,_]}", "sudoku", "latinsquare"),
+        ("{'type':'diagonallatinsquare','rows':4,'cols':4,'cells':[1,2,_,_,_,_,_,_,4,_,_,_,_,_,_,_]}", "diagonallatinsquare", "latinsquare"),
+        ("{'type':'pandiagonallatinsquare','rows':5,'cols':5,'cells':[1,2,3,4,5,3,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_]}", "pandiagonallatinsquare", "latinsquare"),
+        ("{'type':'numbrix','rows':3,'cols':3,'cells':[1,2,_,_,_,_,_,_,9]}", "numbrix", "hidato"),
+    ]
+    let answers = [
+        "[1,2,3,4,3,4,1,2,2,1,4,3,4,3,2,1] []", "[1,2,3,4,3,4,1,2,4,3,2,1,2,1,4,3] []",
+        "[1,2,3,4,5,3,4,5,1,2,5,1,2,3,4,2,3,4,5,1,4,5,1,2,3] []", "[1,2,3,6,5,4,7,8,9] []",
+    ]
+    for i in 0..boards.len() {
+        let board = boards[i].0.replace(",'boxRows':2,'boxCols':2", if i == 0 { ",'boxRows':2,'boxCols':2" } else { "" })
+        assert only(board) == answers[i]
+        assert status(board.replace("'${boards[i].1}'", "'${boards[i].2}'")) == "multiple"
+    }
+}
+
+test "cages and signs" {
+    // 1 2 / 2 1 is fixed by the difference cage's neighbours alone.
+    assert only("{'type':'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[0],'target':1,'op':'='},{'cells':[2],'target':2,'op':'='},{'cells':[1,3],'target':1,'op':'-'}]}") == "[1,2,2,1] []"
+    assert only("{'type':'futoshiki','rows':3,'cols':3,'cells':[_,_,_,_,_,_,_,_,_],'inequalities':[{'less':1,'greater':0},{'less':0,'greater':3}]}") == "[2,1,3,3,2,1,1,3,2] []"
+    // A sum cage may repeat a value, a killer cage may not.
+    let corner = "'rows':4,'cols':4,'boxRows':2,'boxCols':2,'cells':[1,2,3,4,3,4,1,2,2,1,4,3,4,3,2,1],'cages':[{'cells':[0,1,5],'target':7},{'cells':[4,8,9],'target':6},{'cells':[2,3,6,7,10,11,12,13,14,15],'target':27}]}"
+    assert status("{'type':'kenken',${corner.replace("'boxRows':2,'boxCols':2,", "")}") == "unique"
+    assert status("{'type':'killersudoku',$corner") == "no-solution"
+}
+
+test "boards with blocked cells" {
+    assert only("{'type':'kakuro','rows':4,'cols':4,'cells':['#','#','#','#','#','#',5,_,'#',_,_,_,'#',_,_,'#'],'clues':[{'cell':2,'down':9},{'cell':3,'down':3},{'cell':5,'across':6,'down':3},{'cell':8,'across':6},{'cell':12,'across':3}]}")
+        == "['#','#','#','#','#','#',5,1,'#',1,3,2,'#',2,1,'#'] []"
+    assert only("{'type':'str8ts','rows':3,'cols':3,'cells':[_,'#',2,_,_,_,3,_,_],'black':[1]}") == "[1,'#',2,2,1,3,3,2,1] []"
+    assert only("{'type':'hidato','rows':2,'cols':3,'cells':[1,'#',5,2,_,4]}") == "[1,'#',5,2,3,4] []"
+    // Two regions cannot share one path, and across and down totals must agree.
+    assert status("{'type':'hidato','rows':1,'cols':3,'cells':[_,'#',_]}") == "no-solution"
+    assert status("{'type':'kakuro','rows':3,'cols':3,'cells':['#','#','#','#',_,_,'#',_,_],'clues':[{'cell':1,'down':5},{'cell':2,'down':5},{'cell':3,'across':5},{'cell':6,'across':6}]}") == "no-solution"
+}
+
+test "one loop, not several" {
+    assert only("{'type':'slitherlink','rows':2,'cols':2,'cells':[3,3,1,1]}") == "[3,3,1,1] [['H',0,0],['H',0,1],['H',1,0],['H',1,1],['V',0,0],['V',0,2]]"
+    assert only("{'type':'slitherlink','rows':1,'cols':1,'cells':[4]}") == "[4] [['H',0,0],['H',1,0],['V',0,0],['V',0,1]]"
+    // Each 4 needs a loop of its own.
+    assert status("{'type':'slitherlink','rows':1,'cols':3,'cells':[4,_,4]}") == "no-solution"
+    assert status("{'type':'slitherlink','rows':1,'cols':1,'cells':[0]}") == "no-solution"
+}
+
+test "boards without any clue" {
+    for board in ["'sudoku','rows':9,'cols':9", "'latinsquare','rows':3,'cols':3", "'numbrix','rows':15,'cols':15", "'hidato','rows':4,'cols':5", "'slitherlink','rows':5,'cols':5"] {
+        let parts = board.split(":")
+        let rows = std.num.parse_u64(parts[1].split(",")[0]) ?? 0
+        let cols = std.num.parse_u64(parts[2]) ?? 0
+        assert status("{'type':$board,'cells':[${std.text.join(Vec.filled(rows * cols, "_"), ",")}]}") == "multiple"
+    }
+    assert only("{'type':'hidato','rows':1,'cols':1,'cells':[_]}") == "[1] []"
+}
+
+test "refused data says why, the first fault first" {
+    let cases: Vec<(str, str)> = [
+        ("[]", "puzzle must be an object"),
+        ("{'type':'sudoku','size':9,'grid':1}", "Unsupported puzzle fields: ['grid', 'size']"),
+        ("{'type':'auto'}", "Choose a supported puzzle type; Automatic is a scanner setting"),
+        ("{'type':'sudoku','rows':26,'cols':true}", "rows must be between 1 and 25"),
+        ("{'type':'sudoku','rows':9,'cols':true}", "cols must be an integer"),
+        ("{'type':'latinsquare','rows':2,'cols':2,'cells':[1,2,3]}", "Expected exactly 4 row-major cells"),
+        ("{'type':'latinsquare','rows':2,'cols':2,'cells':[1,2,_,3]}", "Cell 4 must be between 1 and 2"),
+        ("{'type':'latinsquare','rows':2,'cols':2,'cells':[1,1.0,_,_]}", "Cell 2 must be an integer"),
+        ("{'type':'sudoku','rows':4,'cols':4,'cells':[_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_]}", "Box dimensions must tile the board and contain one of each value"),
+        ("{'type':'hidato','rows':1,'cols':3,'cells':[2,_,2]}", "Duplicate path clue 2 at (0, 0) and (0, 2)"),
+        ("{'type':'futoshiki','rows':2,'cols':2,'cells':[_,_,_,_],'inequalities':[{'less':0,'greater':3}]}", "Futoshiki inequality cells (0, 0) and (1, 1) must be orthogonally adjacent"),
+        ("{'type':'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[0,3],'target':1}]}", "Cage cells must be orthogonally connected"),
+        ("{'type':'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[0,1],'target':3}]}", "Cages must cover every cell; 2 cells need a cage"),
+    ]
+    for c in cases { assert ask(c.0) == "{\"status\":\"invalid\",\"message\":\"${c.1}\"}" }
+}

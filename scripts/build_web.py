@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Build a completely self-hosted static phone app; Python solver is unmodified.
+"""Build a completely self-hosted static phone app.
 
-Uses immutable npm package versions for prebuilt browser assets, not a JS port
-of the solver. No npm lifecycle scripts are executed. No network calls happen
-at app runtime except requests to this site's own static files.
+Uses immutable npm package versions for prebuilt browser assets, and the solver
+as scripts/build_engine.py built it. No npm lifecycle scripts are executed. No
+network calls happen at app runtime except requests to this site's own static
+files.
 """
 
 from __future__ import annotations
@@ -20,7 +21,6 @@ import subprocess
 import tarfile
 import tempfile
 import zlib
-import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 # npm is npm.cmd on Windows and CreateProcess does not search for it by bare name.
@@ -29,10 +29,6 @@ NPM = shutil.which("npm") or "npm"
 # SHA-512 differs from the pin, so a registry or proxy substitution cannot
 # reach the deployed site.
 PACKAGES = {
-    "pyodide": (
-        "314.0.8",
-        "sha512-74Wq1kXOC+CCEzAfxuRAO701nAcCMLjf8NrwvWpu8S41dVMXwXmLQ05dYB+F4e46AdnGo0oq7YHSVUpHsoarLQ==",
-    ),
     # web/sw.js stores only the core this version's worker would load (its
     # getCore.js SIMD probe); re-check that when moving this pin.
     "tesseract.js": (
@@ -51,26 +47,15 @@ PACKAGES = {
 
 
 # Licence texts the build ships in addition to a package's own licence files.
-# Pyodide's npm package ships none, and its python_stdlib.zip is the CPython
-# standard library; the English model package ships none either. Both
-# WebAssembly runtimes also statically link third-party C libraries and the
-# Emscripten runtime with musl libc, whose texts are vendored here too. See
+# The English model package ships none. The Tesseract cores also statically link
+# third-party C libraries and the Emscripten runtime with musl libc, and the
+# solver contains the runtime and library code of Blood, the language it is
+# written in; those texts are vendored here too. See
 # third_party/licenses/README.md for where each text comes from.
 VENDORED_LICENCES = ROOT / "third_party" / "licenses"
 EMSCRIPTEN_LICENCES = ("emscripten/emscripten-LICENSE", "emscripten/musl-COPYRIGHT")
 EXTRA_LICENCES = {
-    "pyodide": (
-        "pyodide/LICENSE",
-        "pyodide/CPython-LICENSE",
-        "pyodide/CPython-Doc-license.rst",
-        "pyodide/HACL-LICENSE",
-        "pyodide/libffi-LICENSE",
-        "pyodide/xz-COPYING",
-        "pyodide/zstd-LICENSE",
-        "pyodide/zlib-LICENSE",
-        "pyodide/bzip2-LICENSE",
-        *EMSCRIPTEN_LICENCES,
-    ),
+    "blood": ("blood/LICENSE", "blood/THIRD-PARTY-NOTICES", "blood/UNICODE-LICENSE.txt"),
     "tesseract.js-core": (
         "tesseract.js-core/leptonica-license.txt",
         "tesseract.js-core/libjpeg-README",
@@ -87,13 +72,7 @@ EXTRA_LICENCES = {
 }
 # What the notices file says about a package beyond its metadata licence.
 LICENCE_NOTES = {
-    "pyodide": (
-        "bundles the CPython standard library under the PSF License Agreement; "
-        "its WebAssembly runtime also contains the software CPython incorporates "
-        "(expat, libmpdec, mimalloc and the others in CPython-Doc-license.rst, and HACL*), "
-        "libffi, liblzma (public domain), zstd, zlib, bzip2, SQLite (public domain) "
-        "and the Emscripten runtime with musl libc"
-    ),
+    "blood": "the solver contains its runtime and standard library code",
     "tesseract.js-core": (
         "its WebAssembly core contains Tesseract, Leptonica, libjpeg, libpng, libtiff, "
         "giflib, libwebp, zlib, openlibm and the Emscripten runtime with musl libc; "
@@ -104,12 +83,6 @@ LICENCE_NOTES = {
         "tesseract-ocr/tessdata_best) is Apache-2.0"
     ),
 }
-
-
-# The command line and its --example puzzles are never imported in the
-# browser (web_api.py is the entry point), so the solver archive leaves them out.
-BROWSER_EXCLUDED = ("gridsolver/cli.py",)
-BROWSER_EXCLUDED_DIRS = ("gridsolver/examples/",)
 
 
 def licence_files(name, source):
@@ -317,7 +290,7 @@ def main():
 
 
 def write_web_sources(out, build):
-    """Stamp local runtime URLs without modifying any Python or vendor code."""
+    """Stamp local runtime URLs without modifying any vendor code."""
     for source in (ROOT / "web").iterdir():
         if source.is_file() and source.suffix in (
             ".html",
@@ -335,7 +308,7 @@ def write_web_sources(out, build):
             # worker is published under its versioned name only.
             name = source.name
             if name == "solver-worker.js":
-                text = text.replace("solver.zip", f"solver.{build}.zip")
+                text = text.replace("solver.wasm", f"solver.{build}.wasm")
                 name = f"solver-worker.{build}.js"
             (out / name).write_text(text, encoding="utf-8", newline="\n")
 
@@ -368,25 +341,26 @@ def build(out):
     write_web_sources(out, build)
     vendor = out / "vendor" / build
     (out / ".nojekyll").touch()
-    # Include every original core module byte-for-byte, and its license.
-    with zipfile.ZipFile(
-        out / f"solver.{build}.zip", "w", zipfile.ZIP_DEFLATED
-    ) as archive:
-        for source in sorted((ROOT / "gridsolver").rglob("*.py")):
-            name = source.relative_to(ROOT).as_posix()
-            if name in BROWSER_EXCLUDED or name.startswith(BROWSER_EXCLUDED_DIRS):
-                continue
-            entry = zipfile.ZipInfo(name, date_time=(2020, 1, 1, 0, 0, 0))
-            entry.compress_type = zipfile.ZIP_DEFLATED
-            archive.writestr(entry, source.read_bytes())
-        # The same fixed timestamp as the modules: identical sources must
-        # produce an identical archive digest so the offline cache can reuse it.
-        licence = zipfile.ZipInfo("LICENSE", date_time=(2020, 1, 1, 0, 0, 0))
-        licence.compress_type = zipfile.ZIP_DEFLATED
-        archive.writestr(licence, (ROOT / "LICENSE").read_bytes())
+    copy(ROOT / "engine/solver.wasm", out / f"solver.{build}.wasm")
     provenance = []
     notices = []
     licence_targets = set()
+
+    def ship_licences(name, source):
+        shipped = []
+        for license_path in licence_files(name, source):
+            target = f"licenses/{name.replace('/', '_').replace('@', '')}-{license_path.name}"
+            # Two texts with the same file name would silently overwrite
+            # one another, publishing one licence in place of two.
+            if target in licence_targets:
+                raise ValueError(f"Two licence texts would both be published as {target}")
+            licence_targets.add(target)
+            copy(license_path, out / target)
+            shipped.append(target)
+        return shipped
+
+    solver = json.loads((ROOT / "engine/solver.json").read_text(encoding="utf-8"))
+    notices.append(("blood", solver["blood"], "MIT", ship_licences("blood", ROOT / "engine")))
     with tempfile.TemporaryDirectory() as temporary:
         for name, (version, pinned) in PACKAGES.items():
             source, integrity = package(name, version, pinned, Path(temporary))
@@ -394,19 +368,7 @@ def build(out):
                 {"package": name, "version": version, "integrity": integrity}
             )
             bundle_notices = []
-            if name == "pyodide":
-                # Since 314.0 the Emscripten bootstrap is a native ES module.
-                # The solver worker imports pyodide.mjs; the classic-script
-                # pyodide.js is never requested, so it is not shipped.
-                for file in (
-                    "pyodide.mjs",
-                    "pyodide.asm.mjs",
-                    "pyodide.asm.wasm",
-                    "python_stdlib.zip",
-                    "pyodide-lock.json",
-                ):
-                    copy(source / file, vendor / "pyodide" / file)
-            elif name == "tesseract.js":
+            if name == "tesseract.js":
                 for file in ("tesseract.min.js", "worker.min.js"):
                     copy(source / "dist" / file, vendor / "tesseract" / file)
                     # Each bundle's header points to this sibling notice file,
@@ -427,18 +389,7 @@ def build(out):
                         f"English best_int model not found: {candidates}"
                     )
                 copy(preferred[0], vendor / "tessdata/eng.traineddata.gz")
-            prefix = name.replace("/", "_").replace("@", "")
-            shipped = []
-            for license_path in licence_files(name, source):
-                target = f"licenses/{prefix}-{license_path.name}"
-                # Two texts with the same file name would silently overwrite
-                # one another, publishing one licence in place of two.
-                if target in licence_targets:
-                    raise ValueError(f"Two licence texts would both be published as {target}")
-                licence_targets.add(target)
-                copy(license_path, out / target)
-                shipped.append(target)
-            shipped.extend(bundle_notices)
+            shipped = [*ship_licences(name, source), *bundle_notices]
             package_json = source / "package.json"
             metadata = (
                 json.loads(package_json.read_text(encoding="utf-8"))

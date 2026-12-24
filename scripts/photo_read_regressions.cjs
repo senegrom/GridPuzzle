@@ -1,4 +1,4 @@
-/* Real DOM, photo overlays and Pyodide. OCR completion is controlled
+/* Real DOM, photo overlays and solver. OCR completion is controlled
    explicitly, except in stale_build_checks.cjs, which reads with the real OCR. */
 const assert = require("node:assert/strict");
 const { serve, engines, main } = require("./harness.cjs");
