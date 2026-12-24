@@ -1,5 +1,7 @@
 from array import array
-from collections.abc import Callable, Iterable, Iterator, MutableMapping, MutableSequence, MutableSet
+from collections.abc import (
+    Callable, Collection, Iterable, Iterator, MutableMapping, MutableSequence, MutableSet,
+)
 from contextlib import contextmanager
 from enum import Enum
 from functools import cache, partial
@@ -1007,18 +1009,28 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
     def add_gtee_checked(self, guarantee: Guarantee) -> None:
         self.add_gtees_checked((guarantee,))
 
-    def narrow_gtee(self, guarantee: Guarantee, cells: Iterable[int]) -> None:
-        """Replace a live guarantee by one of some of its cells."""
-        self.deactivate_gtee(guarantee)
-        narrowed = Guarantee(guarantee.val, frozenset(cells), self.rows, self.cols)
-        self._add_normalized_gtees(self._normalize_guarantees((narrowed,), trusted=True))
-
     def deactivate_gtee(self, guarantee: Guarantee) -> None:
-        self.guarantees.remove(guarantee)
-        self.guarantees_ia.add(guarantee)
-        self._trail_state.dirty.guarantees.discard(guarantee)
+        self.replace_gtees([(guarantee, None)])
+
+    def replace_gtees(self, changes: Collection[tuple[Guarantee, Guarantee | None]]) -> None:
+        """Retire live guarantees, each for a valid new one or for none."""
+        if not changes:
+            return
+        successors = iter(self._normalize_guarantees([new for _, new in changes if new], trusted=True))
+        dirty = self._trail_state.dirty
+        journal: list[tuple[str, Guarantee]] = []
+        for retired, new in changes:
+            self.guarantees.remove(retired)
+            self.guarantees_ia.add(retired)
+            dirty.guarantees.discard(retired)
+            journal.append(("gt-", retired))
+            if new and (new := next(successors)) not in self.guarantees_ia and new not in self.guarantees:
+                self.guarantees.add(new)
+                dirty.guarantees.add(new)
+                dirty.rule_guarantees.append(new)
+                journal.append(("gt+", new))
         if self._trail_state.active:
-            self._trail_state.entries.append(("gt-", guarantee))
+            self._trail_state.entries.extend(journal)
         self._invalidate_struct_cache()
         self._invalidate_guarantee_cache()
 

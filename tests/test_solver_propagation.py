@@ -122,23 +122,16 @@ def test_new_guarantee_only_wakes_relevant_guarantee_consumers():
     assert _GuaranteeCountingRule.calls == [first.cells]
 
 
-def test_candidate_changes_only_wake_guarantees_watching_that_cell(monkeypatch):
+def test_candidate_changes_only_wake_guarantees_watching_that_cell():
     grid = Grid(1, 4, max_elem=3)
     first = Guarantee(1, frozenset({0, 1}), 1, 4)
     second = Guarantee(2, frozenset({2, 3}), 1, 4)
     grid.add_gtees_checked((first, second))
     guarantee_module.filter_guarantees(grid)
 
-    calls = []
-    monkeypatch.setattr(
-        guarantee_module,
-        "update_from_guarantee",
-        lambda _grid, guarantee: calls.append(guarantee),
-    )
     grid._candidates[0].discard(3)
-    guarantee_module.filter_guarantees(grid)
 
-    assert calls == [first]
+    assert grid.take_dirty_guarantees() == (first,)
 
 
 @pytest.mark.parametrize("rule_class", (ElementsAtMostOnce, UneqRule))

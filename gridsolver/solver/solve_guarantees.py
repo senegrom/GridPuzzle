@@ -10,16 +10,38 @@ from gridsolver.util import iter_bits
 
 # noinspection PyProtectedMember
 def filter_guarantees(grid: Grid) -> None:
+    """Follow every guarantee that a change may affect.
+
+    One that is met or implied by another retires, and one with some cells
+    left for its value is replaced by a guarantee for these.
+    """
+    known, cands = grid._known, grid._candidates
     dirty = grid._trail_state.dirty
     new = set(grid.guarantees) if dirty.all_guarantees else dirty.guarantees
     pending = grid.take_dirty_guarantees()
-    if new:
-        for guarantee in _superfluous(grid.guarantees, new):
-            grid.deactivate_gtee(guarantee)
-
-    for guarantee in pending:
-        if guarantee in grid.guarantees:
-            update_from_guarantee(grid, guarantee)
+    superfluous = _superfluous(grid.guarantees, new) if new else ()
+    # Those that retire, each with the one that takes its place.
+    changes: list[tuple[Guarantee, Guarantee | None]] = [(guarantee, None) for guarantee in superfluous]
+    try:
+        for guarantee in pending:
+            val, cells, rows, cols = guarantee
+            if guarantee in superfluous:
+                continue
+            if val in [known[cell] for cell in cells]:
+                changes.append((guarantee, None))
+                continue
+            eligible = [cell for cell in cells if val in cands[cell]]
+            if not eligible:
+                cands[next(iter(cells))].clear()
+                raise InvalidGrid()
+            if len(eligible) == 1:
+                grid[eligible[0]] = val
+                changes.append((guarantee, None))
+            elif len(eligible) != len(cells):
+                changes.append((guarantee, Guarantee(val, frozenset(eligible), rows, cols)))
+    finally:
+        # A contradiction also leaves what has been found so far.
+        grid.replace_gtees(changes)
 
 
 def _superfluous(guarantees: set[Guarantee], new: set[Guarantee]) -> set[Guarantee]:
@@ -41,28 +63,6 @@ def _superfluous(guarantees: set[Guarantee], new: set[Guarantee]) -> set[Guarant
                     elif one.cells < other.cells:
                         found.add(other)
     return found
-
-
-# noinspection PyProtectedMember
-def update_from_guarantee(grid: Grid, gt: Guarantee) -> None:
-    """Apply one live guarantee."""
-    cands = grid._candidates
-    known = grid._known
-    val, cells = gt.val, gt.cells
-    if val in [known[cell] for cell in cells]:
-        grid.deactivate_gtee(gt)
-        return
-
-    eligible = [cell for cell in cells if val in cands[cell]]
-    if not eligible:
-        cands[next(iter(cells))].clear()
-        raise InvalidGrid()
-
-    if len(eligible) == 1:
-        grid[eligible[0]] = val
-        grid.deactivate_gtee(gt)
-    elif len(eligible) != len(cells):
-        grid.narrow_gtee(gt, eligible)
 
 
 type _Offer = tuple[int, int]  # the cells of a guarantee and its value, as bitsets
