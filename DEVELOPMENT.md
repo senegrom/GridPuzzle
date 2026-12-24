@@ -75,6 +75,10 @@ Hidato supplies orthogonal plus diagonal adjacency and permits blocked cells. Nu
 
 **Kakuro** uses the existing `SumAndElementsAtMostOnce` rule. The grid constructor validates that runs are straight, contiguous, maximal between black cells or board edges, arithmetically feasible with distinct digits, and that every white cell belongs to exactly one horizontal and one vertical run. It also adds an `UnsatisfiableRule` for every connected group of runs whose across totals differ from its down totals: both totals count the same cells, so such a puzzle has no solution, and it now reports that at the first propagation instead of after an exhaustive search.
 
+**KenKen** gives every cage two rules: the one of its operator (`SumRule`, `ProdRule`, `DiffRule`, `DivRule`), which looks at one cell against the target, and a `CageRule`, which lists every way to fill the cage and keeps the values that some way still uses. The list also says which values are certain to be in the cage. A cage with more than 3,000 ways has only its operator's rule.
+
+**Pandiagonal Latin squares** up to 13 x 13 have a `PlacementsRule`. The cells of one value are a solution of the queens problem on a torus, and there are few of these: 4,524 for 13 x 13, 88 for 11 x 11, none where 2 or 3 divides the size. The rule keeps those that still fit and takes the value from the cells none of them uses. For 17 x 17 there are 140,692, too many to list.
+
 **Slitherlink** uses:
 
 - `AllowedValueCountRule` for face clues and vertex degrees `{0, 2}`;

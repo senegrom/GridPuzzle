@@ -9,6 +9,7 @@ from gridsolver.grid_classes.cage_loading import (
     load_compact_cages,
     parse_kenken_dictionary,
 )
+from gridsolver.rules.cages import CageRule, cage_ways
 from gridsolver.rules.rules import Rule
 from gridsolver.rules.sumrules import DiffRule, DivRule, ProdRule, SumRule
 
@@ -53,7 +54,14 @@ class Kenken(UniqueSquareGrid):
 
     def ext_target_cells(self, target_cells: Iterable[_CellTuple]) -> None:
         """Add (target, cells, operator) cages atomically."""
-        rules = [self.make_rule(target_cell) for target_cell in target_cells]
+        rules: list[Rule] = []
+        for target_cell in target_cells:
+            rule = self.make_rule(target_cell)
+            rules.append(rule)
+            target, _, operator = target_cell
+            ways = cage_ways(self, rule.cells, operator, target)
+            if ways is not None:
+                rules.append(CageRule(self, rule.cells, ways))
         self.add_rules_checked(rules)
 
     def load(

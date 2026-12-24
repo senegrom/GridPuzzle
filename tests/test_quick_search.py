@@ -198,12 +198,9 @@ def test_the_app_says_at_once_that_a_misread_digit_leaves_no_solution(searches):
     assert searches == [("_solve_quickly", 0)]
 
 
-def test_the_app_leaves_a_board_the_rules_do_not_settle_to_the_techniques(searches):
-    # 119 steps by the rules alone; the techniques need no guess.
-    cages = [([20, 21, 22], 8), ([17, 18, 23], 10), ([0, 5], 7), ([7, 8], 6), ([6, 11, 16], 9), ([4, 9], 4),
-             ([19, 24], 9), ([10, 15], 4), ([1, 2, 3], 10), ([12, 13, 14], 8)]
-    board = payload("kenken", 5, cages=[{"cells": cells, "target": target, "op": "+"} for cells, target in cages])
-    assert web_api.solve_payload(board)["status"] == "unique"
+def test_the_app_leaves_a_board_the_rules_do_not_settle_to_the_techniques(searches, monkeypatch):
+    monkeypatch.setattr(web_api, "QUICK_STEPS", 1)
+    assert web_api.solve_payload(payload("sudoku", 9, SUDOKU))["status"] == "unique"
     assert searches == [("_solve_quickly", None), ("_solve_thoroughly", 1)]
 
 

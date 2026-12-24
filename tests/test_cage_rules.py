@@ -2,14 +2,14 @@
 
 Exact partitions (staircase generation, order preserved), Regin matching
 and guarantee deductions, Hall deductions on full-domain cages, product
-feasibility, stack safety on large cages, and the rules' public input
-validation.
+feasibility, stack safety on large cages, the rules' public input
+validation, and the ways to fill a KenKen cage.
 """
 
 import random
 import sys
 from functools import cached_property
-from itertools import combinations, combinations_with_replacement
+from itertools import combinations, combinations_with_replacement, product
 from math import factorial, prod
 
 import pytest
@@ -18,6 +18,7 @@ from gridsolver.abstract_grids.grid import Grid, SolveStatus
 from gridsolver.abstract_grids.gridsize_container import GridSizeContainer
 from gridsolver.grid_classes.cage_loading import _product_target_is_possible
 from gridsolver.grid_classes.kenken import Kenken
+from gridsolver.rules.cages import CageRule, cage_ways
 from gridsolver.rules.rules import Guarantee, InvalidGrid, RuleAlwaysSatisfied
 from gridsolver.rules.sumrules import DiffRule, DivRule, ProdRule, SumAndElementsAtMostOnce, SumAndElementsAtMostOnce as Cage, SumRule
 from gridsolver.solver.propagation import propagate_basic
@@ -215,3 +216,85 @@ def test_arithmetic_rules_validate_public_inputs():
         DivRule(grid_size, cells=[0], target=2)
     with pytest.raises(ValueError, match="non-negative"):
         DiffRule(grid_size, cells=[0, 1], target=-1)
+
+
+# --- Every way to fill a KenKen cage
+
+
+_RESULT = {
+    "+": sum,
+    "*": prod,
+    "-": lambda values: abs(values[0] - values[1]),
+    "/": lambda values: max(values) // min(values) if max(values) % min(values) == 0 else None,
+}
+
+
+def _random_cage(rng, operator):
+    n = rng.randint(2, 5)
+    cells = rng.sample(range(n * n), 2 if operator in "-/" else rng.randint(1, min(n * n, 4)))
+    # What is in one row or column differs.
+    fillings = [
+        values for values in product(range(1, n + 1), repeat=len(cells))
+        if all(first != second or cell % n != other % n and cell // n != other // n
+               for (cell, first), (other, second) in combinations(zip(cells, values), 2))
+    ]
+    target = _RESULT[operator](rng.choice(fillings)) or rng.randint(1, 30)
+    return GridSizeContainer(n), cells, target, [values for values in fillings if _RESULT[operator](values) == target]
+
+
+@pytest.mark.parametrize("operator", "+*-/")
+def test_the_ways_to_fill_a_cage_are_those_of_trying_everything(operator):
+    rng = random.Random(operator)
+    for _ in range(100):
+        size, cells, target, ways = _random_cage(rng, operator)
+        assert cage_ways(size, cells, operator, target) == ways
+
+
+def test_a_cage_keeps_the_values_that_some_way_uses():
+    rng = random.Random(7)
+    ends = {"none": 0, "one": 0, "several": 0}
+    for _ in range(600):
+        size, cells, target, ways = _random_cage(rng, "+")
+        grid = Grid(size.rows)
+        share = rng.choice((0.4, 0.7, 0.9))
+        for possible in grid._candidates:
+            possible.intersection_update({value for value in possible if rng.random() < share} or {1})
+        left = [way for way in ways if all(value in grid._candidates[cell] for cell, value in zip(cells, way))]
+        rule = CageRule(grid, cells, ways)
+        if not left:
+            ends["none"] += 1
+            with pytest.raises(InvalidGrid) as error:
+                rule.apply(grid._known, grid._candidates)
+            assert error.value.cells == rule.cells
+            continue
+        if len(left) == 1:
+            ends["one"] += 1
+            with pytest.raises(RuleAlwaysSatisfied):
+                rule.apply(grid._known, grid._candidates)
+        else:
+            ends["several"] += 1
+            _, _, guarantees = rule.apply(grid._known, grid._candidates)
+            assert set(guarantees) == {
+                Guarantee(value, frozenset(cell for way in left for cell, used in zip(cells, way) if used == value), size.rows, size.cols)
+                for value in range(1, size.max_elem + 1) if all(value in way for way in left)
+            }
+        assert [grid._candidates[cell] for cell in cells] == [set(used) for used in zip(*left)]
+    assert min(ends.values()) > 50, ends
+
+
+def test_a_cage_with_too_many_ways_keeps_to_its_arithmetic():
+    n = 9
+    row = [(0, col) for col in range(n)]
+    assert cage_ways(GridSizeContainer(n), [n * col for col in range(n)], "+", 45) is None   # 9! ways
+    grid = Kenken([(45, row, "+")], n)
+    assert not grid.get_rules_of_type(CageRule)
+    assert len(grid.get_rules_of_type(SumRule)) == 1
+
+
+def test_a_cage_sees_what_its_other_cells_can_be():
+    # 12 = 3 * 4 * 1 = 2 * 3 * 2: with neither 1 nor 2 left in two of the cells the third is 1.
+    grid = Kenken([(12, [(0, 0), (0, 1), (1, 1)], "*")], 4)
+    grid.get_candidates((0, 0)).intersection_update({3, 4})
+    grid.get_candidates((0, 1)).intersection_update({3, 4})
+    assert propagate_basic(grid) is SolveStatus.NONE
+    assert grid[1, 1] == 1
