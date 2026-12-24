@@ -34,7 +34,6 @@ class CandidateTopology:
     house_masks: tuple[int, ...]
     house_peer_masks: tuple[int, ...]
     peer_masks: tuple[int, ...]
-    extra_peer_masks: tuple[int, ...]
     candidate_masks: tuple[int, ...]
     candidate_value_masks: tuple[int, ...]
     all_cells_mask: int
@@ -72,10 +71,6 @@ class CandidateTopology:
             "candidate_peer_masks_v3",
             build_peer_masks,
         )
-        extra_peer_masks = tuple(
-            peers & ~house_peers
-            for peers, house_peers in zip(peer_masks, house_peer_masks)
-        )
 
         all_cells_mask = (1 << grid.len) - 1
         known_mask = 0
@@ -99,7 +94,6 @@ class CandidateTopology:
             house_masks=house_masks,
             house_peer_masks=house_peer_masks,
             peer_masks=peer_masks,
-            extra_peer_masks=extra_peer_masks,
             candidate_masks=per_value,
             candidate_value_masks=per_cell,
             all_cells_mask=all_cells_mask,

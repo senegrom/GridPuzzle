@@ -1,35 +1,21 @@
-from collections import deque
-from collections.abc import Iterator
+"""Alternating inference chains with grouped strong links.
 
+A node says that a value is in one of its cells, up to three. At least one of
+two strongly linked nodes is true, at most one of two weakly linked ones. A
+chain of links that begins and ends with a strong one and takes both kinds in
+turn shows that its first or its last node is true. If both are about the same
+value, no cell that sees all cells of both can hold it.
+"""
 from gridsolver.abstract_grids.grid import Grid
 from gridsolver.rules.rules import InvalidGrid
-from gridsolver.solver.candidate_topology import (
-    CandidateTopology,
-    cells_mask,
-    iter_cells,
-)
+from gridsolver.solver.candidate_topology import CandidateTopology, iter_cells
 from gridsolver.solver.logger import CoordToString
 from gridsolver.solver.solver_log import lg as _lg
 
+# The cells as a bitset, and the value.
+type Node = tuple[int, int]
 
-type Node = tuple[int | frozenset[int], int]
-
-
-def _extra_same_value_weak_pairs(
-    topology: CandidateTopology,
-) -> Iterator[tuple[Node, Node]]:
-    """Yield non-house same-value peer pairs once in stable cell order."""
-    if not any(topology.extra_peer_masks):
-        return
-    for value in range(1, topology.grid.max_elem + 1):
-        remaining = topology.candidate_masks[value]
-        while remaining:
-            first_bit = remaining & -remaining
-            first = first_bit.bit_length() - 1
-            remaining ^= first_bit
-            extra = topology.extra_peer_masks[first] & remaining
-            for second in iter_cells(extra):
-                yield (first, value), (second, value)
+_MAX_DEPTH = 9
 
 
 # noinspection PyProtectedMember
@@ -37,202 +23,193 @@ def alternating_inference_chain(
     grid: Grid,
     topology: CandidateTopology | None = None,
 ) -> None:
-    """Alternating inference chains with grouped strong links."""
-    cands = grid._candidates
-    known = grid._known
-    coord = CoordToString(grid.rows)
+    """Remove a value from one cell by the first chain that allows it."""
     topology = CandidateTopology.build(grid) if topology is None else topology
     topology.validate_for(grid)
-    if not topology.houses:
+    links = _strong_links(topology)
+    if not links:
         return
 
-    strong: dict[Node, set[Node]] = {}
-    weak: dict[Node, set[Node]] = {}
+    # Every node of a chain has a strong link, so the others are left out.
+    nodes = list(links)
+    number = {node: index for index, node in enumerate(nodes)}
+    strong = [[number[node] for node in linked] for linked in links.values()]
+    losing = [
+        topology.visible_from_mask(cells) & topology.candidate_masks[value]
+        for cells, value in nodes
+    ]
+    weak = _weak_links(topology, number, losing)
+    start = _first_start(strong, weak, losing, nodes)
+    if start is None:
+        return
 
-    def add_link(links: dict[Node, set[Node]], source: Node, target: Node) -> None:
-        links.setdefault(source, set()).add(target)
+    end, depth = _shortest_chain(start, strong, weak, losing, nodes)
+    target = next(iter_cells(losing[start] & losing[end]))
+    value = nodes[start][1]
+    coord = CoordToString(grid.rows)
+    _lg.on and _lg.logr(
+        "AIC",
+        f"{value} removed (chain len {depth}: "
+        f"{coord(tuple(iter_cells(nodes[start][0])))}.."
+        f"{coord(tuple(iter_cells(nodes[end][0])))})",
+        coord(target),
+    )
+    grid._candidates[target].discard(value)
+    if not grid._candidates[target]:
+        raise InvalidGrid()
 
-    # Conjugate pairs in complete houses.
-    for house_mask in topology.house_masks:
-        for value in range(1, grid.max_elem + 1):
-            cells = house_mask & topology.candidate_masks[value]
+
+def _strong_links(topology: CandidateTopology) -> dict[Node, dict[Node, None]]:
+    """The strongly linked nodes, in the order they are found."""
+    links: dict[Node, dict[Node, None]] = {}
+
+    def add(first: Node, second: Node) -> None:
+        links.setdefault(first, {})[second] = None
+        links.setdefault(second, {})[first] = None
+
+    values = range(1, topology.grid.max_elem + 1)
+    places = [[house & topology.candidate_masks[value] for value in values] for house in topology.house_masks]
+    # The last two places of a value in a complete house.
+    for in_house in places:
+        for value, cells in zip(values, in_house):
             if cells.bit_count() == 2:
                 first, second = iter_cells(cells)
-                add_link(strong, (first, value), (second, value))
-                add_link(strong, (second, value), (first, value))
+                add((1 << first, value), (1 << second, value))
 
-    # Bivalue cells.
-    for cell, possible in enumerate(cands):
-        if known[cell] == 0 and len(possible) == 2:
-            first, second = sorted(possible)
-            add_link(strong, (cell, first), (cell, second))
-            add_link(strong, (cell, second), (cell, first))
+    # The two candidates of a cell.
+    for cell, possible in enumerate(topology.candidate_value_masks):
+        if possible.bit_count() == 2:
+            first, second = iter_cells(possible)
+            add((1 << cell, first), (1 << cell, second))
 
-    # Grouped strong links formed by two sectors of a complete house.
-    for house_index, house_mask in enumerate(topology.house_masks):
-        for value in range(1, grid.max_elem + 1):
-            value_cells = house_mask & topology.candidate_masks[value]
-            if value_cells.bit_count() < 3:
+    # The places of a value within a second house, and those outside of it.
+    for house, in_house in zip(topology.house_masks, places):
+        for value, cells in zip(values, in_house):
+            if not 3 <= cells.bit_count() <= 6:
                 continue
-            for other_index, other_mask in enumerate(topology.house_masks):
-                if other_index == house_index:
+            for other in topology.house_masks:
+                inside = cells & other
+                outside = cells & ~other
+                if inside and outside and max(inside.bit_count(), outside.bit_count()) <= 3:
+                    add((inside, value), (outside, value))
+    return links
+
+
+def _weak_links(
+    topology: CandidateTopology,
+    number: dict[Node, int],
+    losing: list[int],
+) -> list[list[int]]:
+    """For each node the numbers of those that are false if it is true.
+
+    These are the same value in a cell that sees all of its cells, house by
+    house, the other values of its cell, and groups that its cell sees.
+    """
+    singles = [0] * len(topology.candidate_masks)
+    groups = []
+    for (cells, value), index in number.items():
+        if cells.bit_count() == 1:
+            singles[value] |= cells
+        else:
+            groups.append((index, value))
+
+    weak = []
+    for (cells, value), index in number.items():
+        rest = losing[index] & singles[value]
+        found = []
+        if cells.bit_count() == 1:
+            for house in topology.house_masks:
+                if house & cells:
+                    found += iter_cells(rest & house)
+                    rest &= ~house
+        found += iter_cells(rest)
+        numbers = [number[1 << cell, value] for cell in found]
+        if cells.bit_count() == 1:
+            for other, places in enumerate(singles):
+                if places & cells and other != value:
+                    numbers.append(number[cells, other])
+        weak.append(numbers)
+    for group, value in groups:
+        for cell in iter_cells(losing[group] & singles[value]):
+            weak[number[1 << cell, value]].append(group)
+    return weak
+
+
+def _first_start(
+    strong: list[list[int]],
+    weak: list[list[int]],
+    losing: list[int],
+    nodes: list[Node],
+) -> int | None:
+    """The first node from which a chain removes something.
+
+    Most states have no chain, and many nodes to start from. So the searches
+    from all of them go on at once: each node has two bitsets of starts, those
+    whose chains find it true and those whose chains find it false.
+    """
+    # Which starts lose their value in a cell where this node does too.
+    seeing: dict[tuple[int, int], int] = {}
+    for index, (_, value) in enumerate(nodes):
+        for cell in iter_cells(losing[index]):
+            seeing[cell, value] = seeing.get((cell, value), 0) | 1 << index
+    meeting = []
+    for index, (_, value) in enumerate(nodes):
+        starts = 0
+        for cell in iter_cells(losing[index]):
+            starts |= seeing[cell, value]
+        meeting.append(starts & ~(1 << index))
+
+    false = [1 << index for index in range(len(nodes))]
+    true = _spread(strong, false, [0] * len(nodes))
+    # The rules know what a single link means.
+    at_once = true
+    for _ in range(_MAX_DEPTH // 2):
+        false = _spread(weak, true, false)
+        true = _spread(strong, false, true)
+
+    starts = 0
+    for found, single, useful in zip(true, at_once, meeting):
+        starts |= found & ~single & useful
+    return next(iter_cells(starts), None)
+
+
+def _spread(links: list[list[int]], source: list[int], reached: list[int]) -> list[int]:
+    """Add to what has reached each node what is at its neighbours."""
+    result = []
+    for starts, linked in zip(reached, links):
+        for index in linked:
+            starts |= source[index]
+        result.append(starts)
+    return result
+
+
+def _shortest_chain(
+    start: int,
+    strong: list[list[int]],
+    weak: list[list[int]],
+    losing: list[int],
+    nodes: list[Node],
+) -> tuple[int, int]:
+    """End and length of the first of the shortest chains from ``start`` that remove something."""
+    true: set[int] = set()
+    false = {start}
+    edge = [start]
+    for depth in range(1, _MAX_DEPTH + 1):
+        links, seen = (strong, true) if depth % 2 else (weak, false)
+        reached = []
+        for index in edge:
+            for other in links[index]:
+                if other in seen:
                     continue
-                intersection = value_cells & other_mask
-                remainder = value_cells & ~intersection
-                if not intersection or not remainder:
-                    continue
-                if intersection.bit_count() > 3 or remainder.bit_count() > 3:
-                    continue
-
-                intersection_cells = tuple(iter_cells(intersection))
-                remainder_cells = tuple(iter_cells(remainder))
-                first_group: int | frozenset[int] = (
-                    intersection_cells[0]
-                    if len(intersection_cells) == 1
-                    else frozenset(intersection_cells)
-                )
-                second_group: int | frozenset[int] = (
-                    remainder_cells[0]
-                    if len(remainder_cells) == 1
-                    else frozenset(remainder_cells)
-                )
-                add_link(
-                    strong,
-                    (first_group, value),
-                    (second_group, value),
-                )
-                add_link(
-                    strong,
-                    (second_group, value),
-                    (first_group, value),
-                )
-
-    if not strong:
-        return
-
-    # Same-value weak links within complete houses retain the established
-    # fast path. Add only the genuinely missing non-house peer edges afterwards.
-    for house_mask in topology.house_masks:
-        for value in range(1, grid.max_elem + 1):
-            cells = tuple(
-                iter_cells(house_mask & topology.candidate_masks[value])
-            )
-            for index, first in enumerate(cells):
-                for second in cells[index + 1:]:
-                    add_link(weak, (first, value), (second, value))
-                    add_link(weak, (second, value), (first, value))
-
-    for first, second in _extra_same_value_weak_pairs(topology):
-        add_link(weak, first, second)
-        add_link(weak, second, first)
-
-    # Different-value weak links in one cell.
-    for cell, possible in enumerate(cands):
-        if known[cell] > 0 or len(possible) < 2:
-            continue
-        values = sorted(possible)
-        for index, first in enumerate(values):
-            for second in values[index + 1:]:
-                add_link(weak, (cell, first), (cell, second))
-                add_link(weak, (cell, second), (cell, first))
-
-    # A grouped node is weakly linked to every same-value candidate seeing all
-    # of its cells. Integer masks avoid rebuilding peer intersections per edge.
-    group_nodes = {
-        node for node in strong if isinstance(node[0], frozenset)
-    }
-    for group_node in group_nodes:
-        group_cells, value = group_node
-        group_mask = cells_mask(group_cells)
-        targets = (
-            topology.visible_from_mask(group_mask)
-            & topology.candidate_masks[value]
-            & ~group_mask
-        )
-        for target in iter_cells(targets):
-            add_link(weak, group_node, (target, value))
-            add_link(weak, (target, value), group_node)
-
-    node_masks: dict[Node, int] = {}
-    visibility_masks: dict[Node, int] = {}
-
-    def node_mask(node: Node) -> int:
-        try:
-            return node_masks[node]
-        except KeyError:
-            cells, _ = node
-            result = (
-                cells_mask(cells)
-                if isinstance(cells, frozenset)
-                else 1 << cells
-            )
-            node_masks[node] = result
-            return result
-
-    def visibility_mask(node: Node) -> int:
-        try:
-            return visibility_masks[node]
-        except KeyError:
-            result = topology.visible_from_mask(node_mask(node))
-            visibility_masks[node] = result
-            return result
-
-    max_depth = 9
-    for start_node in strong:
-        start_mask = node_mask(start_node)
-        start_value = start_node[1]
-        visited = {(start_node, False)}
-        queue: deque[tuple[Node, bool, int]] = deque()
-
-        for neighbour in strong.get(start_node, ()):
-            key = (neighbour, True)
-            if key not in visited:
-                visited.add(key)
-                queue.append((neighbour, True, 1))
-
-        while queue:
-            current, next_is_weak, depth = queue.popleft()
-            current_mask = node_mask(current)
-            current_value = current[1]
-
-            if (
-                next_is_weak
-                and depth >= 3
-                and current_value == start_value
-                and current_mask != start_mask
-            ):
-                targets = (
-                    visibility_mask(start_node)
-                    & visibility_mask(current)
-                    & topology.candidate_masks[current_value]
-                    & ~(start_mask | current_mask)
-                )
-                if targets:
-                    target = next(iter_cells(targets))
-                    _lg.on and _lg.logr(
-                        "AIC",
-                        f"{current_value} removed (chain len {depth}: "
-                        f"{coord(tuple(iter_cells(start_mask)))}.."
-                        f"{coord(tuple(iter_cells(current_mask)))})",
-                        coord(target),
-                    )
-                    cands[target].discard(current_value)
-                    if not cands[target]:
-                        raise InvalidGrid()
-                    return
-
-            if depth >= max_depth:
-                continue
-
-            if next_is_weak:
-                links = weak.get(current, ())
-                next_parity = False
-            else:
-                links = strong.get(current, ())
-                next_parity = True
-
-            for neighbour in links:
-                key = (neighbour, next_parity)
-                if key not in visited:
-                    visited.add(key)
-                    queue.append((neighbour, next_parity, depth + 1))
+                seen.add(other)
+                reached.append(other)
+                if (
+                    depth % 2
+                    and depth > 1
+                    and other != start
+                    and nodes[other][1] == nodes[start][1]
+                    and losing[start] & losing[other]
+                ):
+                    return other, depth
+        edge = reached
+    raise RuntimeError("The start of a chain leads nowhere")
