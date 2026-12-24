@@ -19,7 +19,7 @@ from gridsolver.rules.rules import (
 )
 from gridsolver.rules.uneq import UneqRule
 from gridsolver.rules.unique import ElementsAtMostOnce
-from gridsolver.util import flatten
+from gridsolver.util import flatten, is_integer
 
 
 class SolveStatus(Enum):
@@ -330,7 +330,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         ...
 
     def __setitem__(self, key: IdxType, value: int) -> None:
-        if isinstance(value, bool) or not isinstance(value, Integral):
+        if not is_integer(value):
             raise TypeError(f"Grid values must be integers, got {value!r}")
         value = int(value)
         if not 0 <= value <= self.max_elem:
@@ -701,7 +701,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
 
         cells: list[int] = []
         for raw_cell in raw_cells:
-            if isinstance(raw_cell, bool) or not isinstance(raw_cell, Integral):
+            if not is_integer(raw_cell):
                 raise TypeError("Rule cells must be integers")
             cell = int(raw_cell)
             if not 0 <= cell < self.len:
@@ -905,7 +905,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
             raise TypeError("Guarantees must be Guarantee instances")
 
         value = guarantee.val
-        if isinstance(value, bool) or not isinstance(value, Integral):
+        if not is_integer(value):
             raise TypeError("Guarantee values must be integers")
         value = int(value)
         if not 1 <= value <= self.max_elem:
@@ -918,10 +918,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
             ("rows", guarantee.rows),
             ("cols", guarantee.cols),
         ):
-            if (
-                isinstance(raw_dimension, bool)
-                or not isinstance(raw_dimension, Integral)
-            ):
+            if not is_integer(raw_dimension):
                 raise TypeError(f"Guarantee {name} must be an integer")
             dimensions.append(int(raw_dimension))
         rows, cols = dimensions

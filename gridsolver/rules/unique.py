@@ -1,9 +1,9 @@
 from collections.abc import Iterable, MutableSequence
 from functools import lru_cache
-from numbers import Integral
 
 from gridsolver.abstract_grids.gridsize_container import GridSizeContainer
 from gridsolver.rules.rules import Guarantee, IdxType, InvalidGrid, Rule, RuleAlwaysSatisfied
+from gridsolver.util import is_integer, positive_int
 
 
 @lru_cache(maxsize=256)
@@ -33,19 +33,8 @@ def value_presence_guarantees(
     ``frozenset``.  Identical families may therefore be reused safely across
     puzzle instances without allocating one cell set per value.
     """
-    dimensions: list[int] = []
-    for name, raw_value in (
-        ("max_elem", max_elem),
-        ("rows", rows),
-        ("cols", cols),
-    ):
-        if isinstance(raw_value, bool) or not isinstance(raw_value, Integral):
-            raise TypeError(f"{name} must be an integer")
-        value = int(raw_value)
-        if value <= 0:
-            raise ValueError(f"{name} must be positive")
-        dimensions.append(value)
-    max_elem, rows, cols = dimensions
+    max_elem = positive_int("max_elem", max_elem)
+    rows, cols = positive_int("rows", rows), positive_int("cols", cols)
 
     if isinstance(cells, (str, bytes, bytearray)):
         raise TypeError("Value-presence cells must be an iterable of integers")
@@ -61,7 +50,7 @@ def value_presence_guarantees(
     normalized: set[int] = set()
     cell_count = rows * cols
     for raw_cell in raw_cells:
-        if isinstance(raw_cell, bool) or not isinstance(raw_cell, Integral):
+        if not is_integer(raw_cell):
             raise TypeError("Value-presence cells must be integers")
         cell = int(raw_cell)
         if not 0 <= cell < cell_count:
@@ -184,9 +173,6 @@ class ElementsAtLeastOnce(Rule):
         candidates: tuple[set[int], ...],
         guarantees: Iterable[Guarantee] | None = None,
     ) -> tuple[bool, tuple[Rule, ...], tuple[Guarantee, ...]]:
-        return False, (), value_presence_guarantees(
-            self.cells,
-            max_elem=self._max_elem,
-            rows=self._rows,
-            cols=self._cols,
+        return False, (), _cached_value_presence_guarantees(
+            frozenset(self.cells), self._max_elem, self._rows, self._cols,
         )
