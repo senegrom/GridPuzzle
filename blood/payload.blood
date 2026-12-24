@@ -1,0 +1,261 @@
+/// A puzzle as the web app describes it, in JSON.
+///
+/// Places are numbered row by row from 0. `null` is an open cell, "#" a blocked one. Whatever does not
+/// describe a puzzle is refused, with a message about the first fault that is found.
+namespace gridsolver
+
+/// The data was refused before the search; `message` says why.
+@derive(Eq, Show)
+pub struct Invalid { pub message: str }
+
+fn family_named(name: str) -> Option<Family> {
+    let all: Vec<Family> = [.Sudoku, .KillerSudoku, .Futoshiki, .Kenken, .LatinSquare, .DiagonalLatinSquare, .PandiagonalLatinSquare,
+        .Hidato, .Numbrix, .Kakuro, .Slitherlink, .Str8ts]
+    all.find { f => std.text.ascii_lower_str(f.name()) == name }
+}
+
+/// The value of a field, `.None` when it is missing.
+fn field(p: std.json.Value, key: str) -> Option<std.json.Value> { try p.get(key) }
+
+/// `v` as a whole number from `low` to `high`.
+fn integer(v: std.json.Value, name: str, low: u64, high: u64) -> u64 fails { Invalid } {
+    let .Number(n) = v else { fail Invalid { message: "$name must be an integer" } }
+    if n.text.contains(".") || n.text.contains("e") || n.text.contains("E") {
+        fail Invalid { message: "$name must be an integer" }
+    }
+    let value = std.num.parse_u64(n.text) ?? (if n.text == "-0" { 0 } else { std.u64.MAX })
+    if value < low || value > high { fail Invalid { message: "$name must be between $low and $high" } }
+    value
+}
+
+/// The entries of `v`, a list of at most `most`.
+fn list(v: std.json.Value, name: str, most: u64) -> Vec<std.json.Value> fails { Invalid } {
+    if !v.is_array() || v.len() > most { fail Invalid { message: "$name must be an array of at most $most entries" } }
+    [v.at(i) ?? .Null for i in 0..v.len()]
+}
+
+/// The entries of the field `key`, none when it is missing.
+fn listed(p: std.json.Value, key: str, most: u64) -> Vec<std.json.Value> fails { Invalid } {
+    if field(p, key) is .Some(v) { list(v, key, most)? } else { [] }
+}
+
+/// Refuses `v` unless it is an object with no fields but `known`.
+fn object(v: std.json.Value, known: Vec<str>, name: str) fails { Invalid } {
+    let .Object { keys, .. } = v else { fail Invalid { message: "$name must be an object" } }
+    let unknown: Vec<str> = []
+    for key in keys.view_of() { if !known.contains(key) && !unknown.contains(key) { unknown.push(key.clone()) } }
+    if unknown.len() > 0 {
+        unknown.sort()
+        fail Invalid { message: "Unsupported $name fields: [${std.text.join([quoted(key) for key in unknown], ", ")}]" }
+    }
+}
+
+fn refuse_if(wrong: bool, message: str) fails { Invalid } {
+    if wrong { fail Invalid { message: message.clone() } }
+}
+
+/// The puzzle that `p` describes.
+pub fn from_json(p: std.json.Value) -> Puzzle fails { Invalid } {
+    object(p, ["version", "type", "rows", "cols", "boxRows", "boxCols", "cells", "cages", "inequalities", "clues", "black"], "puzzle")?
+    if field(p, "version") is .Some(v) { let _ = integer(v, "version", 1, 1)? }
+    let named: Option<Family> = if field(p, "type") is .Some(.Str(name)) { family_named(name) } else { .None }
+    let .Some(family) = named else {
+        fail Invalid { message: "Choose a supported puzzle type; Automatic is a scanner setting" }
+    }
+    let rows = integer(field(p, "rows") ?? .Null, "rows", 1, 25)?
+    let cols = integer(field(p, "cols") ?? .Null, "cols", 1, 25)?
+    let count = rows * cols
+    let raw = list(field(p, "cells") ?? .Null, "cells", count)?
+    refuse_if(raw.len() != count, "Expected exactly $count row-major cells")?
+    let cages = listed(p, "cages", count)?
+    let signs = listed(p, "inequalities", 2 * count)?
+    let clues = listed(p, "clues", count)?
+    let black_list = listed(p, "black", count)?
+    let black = Bits.new()
+    for entry in black_list { black.insert(integer(entry, "Black cell", 0, count - 1)?) }
+    refuse_if(black.len() != black_list.len(), "Black cells must be distinct")?
+    refuse_if(!black.is_empty() && family != .Str8ts, "Black-cell metadata is only supported for Str8ts")?
+    refuse_if(cages.len() > 0 && family != .KillerSudoku && family != .Kenken, "Cages are only supported for Killer Sudoku and KenKen")?
+    refuse_if(signs.len() > 0 && family != .Futoshiki, "Inequalities require Futoshiki")?
+    refuse_if(clues.len() > 0 && family != .Kakuro, "Across/down clues require Kakuro")?
+    let dense = !(family is .Hidato | .Numbrix | .Kakuro | .Slitherlink | .Str8ts)
+    refuse_if(dense && rows != cols, "This puzzle type requires a square board")?
+
+    let blocked = Bits.pick(count) { i => raw[i] is .Str(text) && text == "#" }
+    refuse_if(!blocked.is_empty() && !(family is .Hidato | .Kakuro | .Str8ts), "Blocked cells are only supported in Hidato, Kakuro and Str8ts")?
+    if family == .Str8ts {
+        refuse_if(rows != cols || rows > 9, "Str8ts requires a square board no larger than 9x9")?
+        refuse_if(!blocked.is_subset(black), "Every # Str8ts cell must be listed in black")?
+        for i in black.items() { refuse_if(raw[i].is_null(), "A Str8ts black cell must contain # or a numbered clue")? }
+    }
+    let least = if family == .Slitherlink { 0 } else { 1 }
+    let most = match family {
+        .Slitherlink => 4
+        .Hidato | .Numbrix => count - blocked.len()
+        .Kakuro => 9
+        _ => rows
+    }
+    let printed: Vec<Option<u64>> = []
+    for i in 0..count {
+        printed.push(if blocked.contains(i) || raw[i].is_null() { .None } else { .Some(integer(raw[i], "Cell ${i + 1}", least, most)?) })
+    }
+    let given = [v ?? 0 for v in printed]
+    match family {
+        .Slitherlink => slitherlink(rows, cols, printed)
+        .Hidato | .Numbrix => {
+            refuse_if(blocked.len() == count, "At least one playable path cell is required")?
+            let first: Vec<Option<u64>> = Vec.filled(count + 1, .None)
+            for i in 0..count {
+                if given[i] == 0 { continue }
+                if first[given[i]] is .Some(d) {
+                    fail Invalid { message: "Duplicate path clue ${given[i]} at (${d / cols}, ${d % cols}) and (${i / cols}, ${i % cols})" }
+                }
+                first[given[i]] = .Some(i)
+            }
+            path_puzzle(family, rows, cols, blocked, given)
+        }
+        .Kakuro => kakuro(rows, cols, blocked, runs_of(clues, rows, cols, blocked)?, given)
+        .Str8ts => {
+            refuse_if(rows < 2, "Str8ts requires a square board from 2x2 through 9x9")?
+            refuse_if(black.len() == count, "Str8ts requires at least one white cell")?
+            str8ts(rows, black, given)
+        }
+        _ => {
+            let puzzle = match family {
+                .Sudoku | .KillerSudoku => {
+                    let three = std.json.Value.from_u64(3)
+                    let high = integer(field(p, "boxRows") ?? three.clone(), "boxRows", 1, rows)?
+                    let wide = integer(field(p, "boxCols") ?? three, "boxCols", 1, cols)?
+                    refuse_if(high * wide != rows, "Box dimensions must tile the board and contain one of each value")?
+                    sudoku(family, high, wide)
+                }
+                .DiagonalLatinSquare => diagonal_latin_square(rows)
+                .PandiagonalLatinSquare => pandiagonal_latin_square(rows)
+                _ => square(family, rows)
+            }
+            if family == .KillerSudoku || family == .Kenken { add_cages(mut puzzle, cages)? }
+            if family == .Futoshiki { add_signs(mut puzzle, signs)? }
+            puzzle.fill(given)
+            puzzle
+        }
+    }
+}
+
+fn add_cages(mut p: Puzzle, cages: Vec<std.json.Value>) fails { Invalid } {
+    let count = p.rows * p.cols
+    let covered = Bits.new()
+    let killer = p.family == .KillerSudoku
+    for cage in cages {
+        object(cage, ["cells", "target", "op"], "cage")?
+        let entries = list(field(cage, "cells") ?? .Null, "cage cells", count)?
+        refuse_if(entries.is_empty(), "Cages must not be empty")?
+        let places: Vec<u64> = []
+        for entry in entries { places.push(integer(entry, "Cage cell", 0, count - 1)?) }
+        let area = Bits.of(places)
+        refuse_if(area.len() != places.len() || !area.is_disjoint(covered), "Cages may not overlap or repeat cells")?
+        covered.union_with(area)
+        refuse_if(!connected(area, p.cols), "Cage cells must be orthogonally connected")?
+        let target = integer(field(cage, "target") ?? .Null, "Cage target", 1, 1_000_000_000_000)?.to_i64()
+        let written = field(cage, "op") ?? .Str("+")
+        let op = if written is .Str(o) { o.clone() } else { "" }
+        if op == "=" && area.len() == 1 { op = "+" }
+        let known = if killer { op == "+" } else { op == "+" || op == "-" || op == "*" || op == "/" }
+        refuse_if(!known, "Unsupported cage operator")?
+        refuse_if((op == "-" || op == "/") && area.len() != 2, "Difference and division cages require exactly two cells")?
+        let cells = Bits.pick(count) { c => area.contains(p.board.places[c]) }
+        let kind: Kind = if killer { .SumAtMostOnce { target } } else {
+            match op { "+" => .Sum { target }, "-" => .Difference { target }, "*" => .Product { target: std.bigint.BigInt.from_i64(target) }, _ => .Quotient { target } }
+        }
+        p.start.add_rule(Rule { kind: move kind, cells: move cells })
+    }
+    refuse_if(covered.len() != count, "Cages must cover every cell; ${count - covered.len()} cells need a cage")?
+}
+
+/// Whether one can get from any place of `area` to any other through their sides.
+fn connected(area: Bits, cols: u64) -> bool {
+    let reached = Bits.of([area.first()])
+    let grown = true
+    while grown {
+        grown = false
+        for i in area.items() {
+            if reached.contains(i) { continue }
+            let beside = (i % cols > 0 && reached.contains(i - 1)) || (i % cols + 1 < cols && reached.contains(i + 1))
+            if beside || (i >= cols && reached.contains(i - cols)) || reached.contains(i + cols) {
+                reached.insert(i)
+                grown = true
+            }
+        }
+    }
+    reached == area
+}
+
+fn add_signs(mut p: Puzzle, signs: Vec<std.json.Value>) fails { Invalid } {
+    let last = p.rows * p.cols - 1
+    let pairs: Vec<(u64, u64)> = []
+    for sign in signs {
+        object(sign, ["less", "greater"], "inequality")?
+        let less = integer(field(sign, "less") ?? .Null, "Smaller cell", 0, last)?
+        pairs.push((less, integer(field(sign, "greater") ?? .Null, "Larger cell", 0, last)?))
+    }
+    for (less, greater) in pairs {
+        let (low, high) = (std.num.min(less, greater), std.num.max(less, greater))
+        let beside = high == low + p.cols || (high == low + 1 && high % p.cols > 0)
+        refuse_if(!beside, "Futoshiki inequality cells ${p.board.name(less)} and ${p.board.name(greater)} must be orthogonally adjacent")?
+        p.add_sign(p.cell(less), p.cell(greater))
+    }
+}
+
+/// One cell of a Futoshiki is smaller than the one beside it.
+pub fn Puzzle.add_sign(mut p: Puzzle, smaller: u64, larger: u64) {
+    p.start.add_rule(Rule { kind: .Less { smaller, larger }, cells: Bits.of([smaller, larger]) })
+}
+
+/// The runs that a Kakuro's clues speak of.
+fn runs_of(clues: Vec<std.json.Value>, rows: u64, cols: u64, blocked: Bits) -> Vec<KakuroRun> fails { Invalid } {
+    let count = rows * cols
+    let clued = Bits.new()
+    let runs: Vec<KakuroRun> = []
+    for clue in clues {
+        object(clue, ["cell", "across", "down"], "Kakuro clue")?
+        let at = integer(field(clue, "cell") ?? .Null, "Clue cell", 0, count - 1)?
+        refuse_if(!blocked.contains(at) || clued.contains(at), "Each Kakuro clue must occupy a distinct blocked cell")?
+        clued.insert(at)
+        let across = field(clue, "across") ?? .Null
+        let down = field(clue, "down") ?? .Null
+        refuse_if(across.is_null() && down.is_null(), "A clue needs an across or down target")?
+        if !across.is_null() {
+            let target = integer(across, "across target", 1, 45)?
+            let places: Vec<u64> = []
+            let next = at + 1
+            while next % cols > 0 && !blocked.contains(next) { places.push(next); next += 1 }
+            runs.push(KakuroRun { across: true, target, places })
+        }
+        if !down.is_null() {
+            let target = integer(down, "down target", 1, 45)?
+            let places: Vec<u64> = []
+            let next = at + cols
+            while next < count && !blocked.contains(next) { places.push(next); next += cols }
+            runs.push(KakuroRun { across: false, target, places })
+        }
+    }
+    check_runs(runs, count, cols, blocked)?
+    runs
+}
+
+/// Refuses runs that are too short or too long, or do not cover every white cell once across and once down.
+fn check_runs(runs: Vec<KakuroRun>, count: u64, cols: u64, blocked: Bits) fails { Invalid } {
+    refuse_if(blocked.len() == count, "Kakuro requires at least one white cell")?
+    for run in runs {
+        refuse_if(run.places.len() < 2, "Kakuro runs must contain at least two cells")?
+        refuse_if(run.places.len() > 9, "Kakuro runs cannot contain more than nine cells")?
+    }
+    let uncovered: Vec<str> = []
+    for i in 0..count {
+        if blocked.contains(i) { continue }
+        let h = runs.count { run => run.across && run.places.contains(i) }
+        let v = runs.count { run => !run.across && run.places.contains(i) }
+        if h != 1 || v != 1 { uncovered.push("(${i / cols}, ${i % cols}):H$h/V$v") }
+    }
+    refuse_if(uncovered.len() > 0,
+        "Every Kakuro white cell must belong to exactly one horizontal and one vertical run; invalid coverage: ${std.text.join(uncovered, ", ")}")?
+}

@@ -1,0 +1,63 @@
+/// What each technique has achieved.
+namespace gridsolver
+
+/// The techniques by their label, in the order they were first tried.
+pub struct Stats { pub rows: Map<str, Tally> }
+
+@derive(Copy)
+pub struct Tally { pub tries: u64 = 0, pub hits: u64 = 0, pub eliminations: u64 = 0, pub rule_changes: u64 = 0, pub nanoseconds: u64 = 0 }
+
+pub fn Stats.new() -> Stats { Stats { rows: Map.new() } }
+
+fn Stats.add(mut s: Stats, label: str, more: Tally) {
+    let t = s.rows.get_cloned_str(label) ?? Tally {}
+    s.rows.insert(label.clone(), Tally {
+        tries: t.tries + more.tries, hits: t.hits + more.hits, eliminations: t.eliminations + more.eliminations,
+        rule_changes: t.rule_changes + more.rule_changes, nanoseconds: t.nanoseconds + more.nanoseconds,
+    })
+}
+
+/// Counts one try that led from `before` to `after`, or to a contradiction, which leaves no `after`.
+fn Stats.count(mut s: Stats, label: str, before: Snapshot, after: Option<Snapshot>, nanoseconds: u64) {
+    let found = Tally { tries: 1, hits: 1, nanoseconds }
+    if after is .Some(now) {
+        if now == before { found.hits = 0 }
+        found.eliminations = before.candidates - std.num.min(now.candidates, before.candidates)
+        if now.active != before.active || now.retired != before.retired { found.rule_changes = 1 }
+    }
+    s.add(label, found)
+}
+
+/// Takes up what another solve has counted.
+pub fn Stats.merge(mut s: Stats, other: Stats) {
+    for i in 0..other.rows.len() { s.add(other.rows.keys_view()[i], other.rows.values_view()[i]) }
+}
+
+/// A table with the most time-consuming techniques first.
+pub fn Stats.table(s: Stats) -> str {
+    let order = [i for i in 0..s.rows.len()]
+    order.sort_by { a, b =>
+        let (x, y) = (s.rows.values_view()[a], s.rows.values_view()[b])
+        if x.nanoseconds != y.nanoseconds { y.nanoseconds.cmp(x.nanoseconds) } else { s.rows.keys_view()[a].cmp(s.rows.keys_view()[b]) }
+    }
+    let text = row("technique", ["tries", "hits", "hit%", "elims", "rulechg", "time[s]"])
+    for i in order {
+        let t = s.rows.values_view()[i]
+        let rate = if t.tries > 0 { std.text.fmt_f64_fixed(100.0 * t.hits.to_f64() / t.tries.to_f64(), 2) } else { "-" }
+        text.push("\n")
+        text.push(row(s.rows.keys_view()[i], ["${t.tries}", "${t.hits}", rate, "${t.eliminations}", "${t.rule_changes}", std.text.fmt_f64_fixed(t.nanoseconds.to_f64() / 1e9, 1)]))
+    }
+    text
+}
+
+fn row(name: str, columns: Vec<str>) -> str {
+    let widths: Vec<u64> = [9, 6, 7, 7, 8, 9]
+    let line = ""
+    let space = std.text.Char(' ')
+    std.text.push_pad_end(mut line, name, 24, space)
+    for i in 0..columns.len() {
+        line.push(" ")
+        std.text.push_pad_start(mut line, columns[i], widths[i], space)
+    }
+    line
+}

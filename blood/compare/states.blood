@@ -1,0 +1,126 @@
+/// Applies rules to given states, to compare with the Python solver: see compare/states.py.
+namespace gridsolver.states
+
+/// A state, the rules and guarantees in force, and what to do with it. The cells that are not `at` one of
+/// the places listed are open and may hold everything.
+@derive(std.Json)
+struct Case {
+    rows: u64
+    cols: u64
+    values: u64
+    /// A puzzle that brings its own rules and guarantees, or null.
+    board: std.json.Value
+    /// The kind of those of its rules that are to stay, all if this is empty.
+    only: str
+    at: Vec<u64>
+    known: Vec<u64>
+    candidates: Vec<Vec<u64>>
+    rules: Vec<RuleCase>
+    guarantees: Vec<GuaranteeCase>
+    steps: Vec<str>
+}
+
+@derive(std.Json)
+struct RuleCase { kind: str, numbers: Vec<u64>, cells: Vec<u64> }
+
+@derive(std.Json)
+struct GuaranteeCase { value: u64, cells: Vec<u64> }
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let args = std.os.args()
+    if args.is_empty() { std.sys.Stdio.eprintln("usage: states STATES.json"); return 2 }
+    try { run_all(args[0])?; 0 } catch {
+        std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("cannot read or write $path"); 2 },
+        std.json.Bad { .. } | std.Malformed { .. } => { std.sys.Stdio.eprintln("${args[0]} is not a list of states, one in each line"); 2 },
+        gridsolver.Invalid { message } => { std.sys.Stdio.eprintln(message); 2 },
+    }
+}
+
+fn run_all(file: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.json.Bad, std.Malformed, gridsolver.Invalid } {
+    for line in std.text.lines(std.sys.Fs.read_text(file)?) {
+        std.sys.Stdio.write_out("${std.text.join(run(std.json.decode<Case>(line)?)?, " || ")}\n")?
+    }
+}
+
+/// The puzzle that a case is about, and the state to start from.
+fn state_of(case: Case) -> (gridsolver.Puzzle, gridsolver.Grid) fails { gridsolver.Invalid } {
+    let p = if case.board.is_null() { blank(case) } else { gridsolver.from_json(case.board)? }
+    let g = gridsolver.Grid.new(p.rows * p.cols, p.values)
+    for r in p.start.rules.items() { if case.only.len == 0 || gridsolver.readings.kind(r).starts_with(case.only) { g.add_rule(r.to_owned()) } }
+    for one in p.start.guarantees.items() { g.add_guarantee(one.to_owned()) }
+    for r in case.rules { g.add_rule(gridsolver.Rule { kind: kind(r), cells: gridsolver.Bits.of(r.cells) }) }
+    for one in case.guarantees { g.add_guarantee(gridsolver.Guarantee { value: one.value, cells: gridsolver.Bits.of(one.cells) }) }
+    for i in 0..case.at.len() {
+        let c = case.at[i]
+        if case.known[i] > 0 { g.assign(c, case.known[i]) } else { g.restrict(c, gridsolver.Bits.of(case.candidates[i])) }
+    }
+    (p, g)
+}
+
+/// The state after every step, up to the one that finds a contradiction.
+fn run(case: Case) -> Vec<str> fails { gridsolver.Invalid } {
+    let (p, g) = state_of(case)?
+    let after: Vec<str> = []
+    for step in case.steps {
+        let ok = try { apply(step, p, mut g)?; true } catch { gridsolver.Contradiction { .. } => false }
+        after.push("$step ${if ok { "ok" } else { "contradiction" }} | ${describe(p, g)}")
+        if !ok { break }
+    }
+    after
+}
+
+fn apply(step: str, p: gridsolver.Puzzle, mut g: gridsolver.Grid) fails { gridsolver.Contradiction } {
+    match step {
+        "rules" => gridsolver.apply_rules(p, mut g)?,
+        "guarantees" => gridsolver.filter_guarantees(mut g)?,
+        "propagate" => { let _ = gridsolver.propagate(p, mut g) },
+        "unequal_pairs" => gridsolver.unequal_pairs(mut g),
+        "cage_sums" => gridsolver.cage_sums(p, mut g),
+        _ => gridsolver.house_sums(p, mut g)?,
+    }
+}
+
+fn blank(case: Case) -> gridsolver.Puzzle {
+    let board = gridsolver.Board { rows: case.rows, cols: case.cols, places: [], black: gridsolver.Bits.new(), clues: [] }
+    gridsolver.blank(.Sudoku, case.rows, case.cols, case.values, .Full, move board)
+}
+
+fn kind(r: RuleCase) -> gridsolver.Kind {
+    let n = r.numbers
+    match r.kind {
+        "AtMostOnce" => .AtMostOnce,
+        "AtLeastOnce" => .AtLeastOnce,
+        "Sum" => .Sum { target: n[0].to_i64() },
+        "SumAtMostOnce" => .SumAtMostOnce { target: n[0].to_i64() },
+        "Difference" => .Difference { target: n[0].to_i64() },
+        "Product" => .Product { target: std.bigint.BigInt.from_u64(n[0]) },
+        "Quotient" => .Quotient { target: n[0].to_i64() },
+        "Less" => .Less { smaller: n[0], larger: n[1] },
+        "Unequal" => .Unequal { origin: n[0] },
+        "ApartByTwo" => .ApartByTwo { origin: n[0] },
+        "Street" => .Street,
+        "Count" => .Count { value: n[0], allowed: gridsolver.Bits.of(n[1..]) },
+        _ => .Unsatisfiable { reason: r.kind.clone() },
+    }
+}
+
+/// Everything about a state that rules and techniques can see.
+fn describe(p: gridsolver.Puzzle, g: gridsolver.Grid) -> str {
+    let every = gridsolver.Bits.range(1, p.values + 1)
+    let cells = ["$c=${g.known[c]}:${gridsolver.readings.list(g.candidates[c].items())}" for c in 0..g.known.len() if g.known[c] > 0 || g.candidates[c] != every]
+    // The order in which rules and guarantees retired says nothing.
+    let (rules_left, guarantees_left) = (gridsolver.Bits.of(g.rules.numbers()), gridsolver.Bits.of(g.guarantees.numbers()))
+    let old_rules = rules([move g.rules.at(n) for n in 0..g.rules.known() if !rules_left.contains(n)])
+    old_rules.sort()
+    let old_guarantees = guarantees([move g.guarantees.at(n) for n in 0..g.guarantees.known() if !guarantees_left.contains(n)])
+    old_guarantees.sort()
+    let parts: Vec<str> = [
+        std.text.join(cells, " "), std.text.join(rules(g.rules.items()), "; "), std.text.join(old_rules, "; "),
+        std.text.join(guarantees(g.guarantees.items()), "; "), std.text.join(old_guarantees, "; "),
+    ]
+    std.text.join(parts, " | ")
+}
+
+fn rules(all: Vec<view gridsolver.Rule>) -> Vec<str> { ["${gridsolver.readings.kind(r)} in ${gridsolver.readings.list(r.cells.items())}" for r in all] }
+
+fn guarantees(all: Vec<view gridsolver.Guarantee>) -> Vec<str> { ["${one.value} in ${gridsolver.readings.list(one.cells.items())}" for one in all] }

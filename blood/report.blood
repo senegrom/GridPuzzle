@@ -1,0 +1,82 @@
+/// What a solve tells about its work.
+namespace gridsolver
+
+/// The level at which everything is told.
+pub const EVERYTHING: u64 = 1000
+
+pub struct Report {
+    /// Nothing is told in a quiet report.
+    quiet: bool
+    /// 0 tells solutions, 1 each deduction, more each trial that deep in the search.
+    level: u64
+    colour: bool
+    /// What has been told and not been taken yet.
+    text: str
+    /// The grid shown last, to mark what has changed since.
+    shown: Vec<u32>
+}
+
+pub fn Report.new(level: u64, colour: bool) -> Report { Report { quiet: false, level, colour, text: "", shown: [] } }
+pub fn Report.quiet() -> Report { Report { quiet: true, level: 0, colour: false, text: "", shown: [] } }
+
+@inline
+pub fn Report.tells(r: Report, level: u64) -> bool { !r.quiet && level <= r.level }
+
+/// Whether deductions are told.
+@inline
+pub fn Report.on(r: Report) -> bool { r.tells(1) }
+
+pub fn Report.take(mut r: Report) -> str { std.mem.take(mut r.text) }
+
+fn Report.line(mut r: Report, colour: str, text: str) {
+    if r.colour && colour.len > 0 { r.text.push("\x1b[${colour}m$text\x1b[0m\n") } else { r.text.push("$text\n") }
+}
+
+pub fn Report.say(mut r: Report, level: u64, text: str) { if r.tells(level) { r.line("", text) } }
+pub fn Report.headline(mut r: Report, level: u64, text: str) { if r.tells(level) { r.line("34", text) } }
+pub fn Report.took(mut r: Report, text: str) { if r.tells(11) { r.line("", "    ${if r.colour { "\x1b[33m" } else { "" }}$text${if r.colour { "\x1b[0m" } else { "" }}") } }
+
+pub fn Report.step(mut r: Report, level: u64, steps: [u64], what: str) {
+    if r.tells(level) { r.headline(level, "Step ${numbers(steps)} - $what") }
+}
+
+/// A deduction: the technique, the cell it is about, and why.
+pub fn Report.deduce(mut r: Report, technique: str, about: str, why: str) {
+    if r.on() { r.line("32", "$technique - $about: $why") }
+}
+
+/// Shows the grid with its candidates, coloured where it differs from the grid shown last.
+pub fn Report.show(mut r: Report, level: u64, p: Puzzle, g: Grid) {
+    if !r.tells(level) { return }
+    r.line("", "${p.family.name()}(${p.rows},${p.cols}) - [${g.rules.len()} rls, ${g.rules.retired()} ria, ${g.guarantees.len()} gts, ${g.guarantees.retired()} gia]")
+    let drawn = draw_candidates(p, g)
+    r.overlay(drawn)
+}
+
+fn Report.overlay(mut r: Report, move drawn: Vec<u32>) {
+    let compare = r.colour && r.shown.len() == drawn.len()
+    for i in 0..drawn.len() {
+        let changed = compare && drawn[i] != r.shown[i]
+        if changed { r.text.push(if drawn[i] == ' ' { "\x1b[91m" } else if drawn[i] == '=' { "\x1b[92m" } else { "\x1b[94m" }) }
+        // A candidate that is gone stays visible in red.
+        std.text.push_char(mut r.text, std.text.Char(if changed && drawn[i] == ' ' { r.shown[i] } else { drawn[i] }))
+        if changed { r.text.push("\x1b[0m") }
+    }
+    r.text.push("\n")
+    r.shown = move drawn
+}
+
+/// `[1, 2, 3]`
+pub fn numbers(items: [u64]) -> str { "[${std.text.join([std.text.show(i) for i in items], ", ")}]" }
+
+/// `{1, 2, 3}`
+pub fn values(set: Bits) -> str { "{${std.text.join([std.text.show(i) for i in set.items()], ", ")}}" }
+
+/// `(row, column)`
+pub fn Puzzle.at(p: Puzzle, cell: u64) -> str { "(${cell % p.rows}, ${cell / p.rows})" }
+
+/// `[(0, 1), (0, 2)]`
+pub fn Puzzle.list(p: Puzzle, cells: [u64]) -> str { "[${std.text.join([p.at(c) for c in cells], ", ")}]" }
+
+/// `{(0, 1), (0, 2)}`
+pub fn Puzzle.set(p: Puzzle, cells: Bits) -> str { "{${std.text.join([p.at(c) for c in cells.items()], ", ")}}" }

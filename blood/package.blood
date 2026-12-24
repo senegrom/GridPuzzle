@@ -1,0 +1,5 @@
+Package {
+    name: "gridsolver"
+    version: "0.1.0"
+    ffi: Ffi {}
+}

@@ -1,0 +1,48 @@
+/// Shows solutions the way their puzzles are printed.
+namespace gridsolver
+
+/// Tells the solution, marking in colour where it differs from the grid shown before.
+fn Report.show_solution(mut r: Report, p: Puzzle, known: [u64]) {
+    if !r.tells(0) { return }
+    match p.family {
+        .Hidato | .Numbrix | .Kakuro | .Str8ts => r.line("", board_text(p, known)),
+        .Slitherlink => r.line("", loop_text(p, known)),
+        _ => {
+            r.line("", "${p.family.name()}(${p.rows},${p.cols})")
+            r.overlay(draw_values(p, known))
+        },
+    }
+}
+
+/// A board with blocked places as `#`, and numbers on black places in brackets.
+fn board_text(p: Puzzle, known: [u64]) -> str {
+    let b = p.board
+    let wide = if p.family is .Hidato | .Numbrix { std.text.decimal_len(p.values) } else { 1 }
+    let shown = Vec.filled(b.rows * b.cols, std.text.repeat("#", wide))
+    for c in 0..known.len {
+        let number = ""
+        std.text.push_u64_pad_start(mut number, known[c], wide, std.text.Char(' '))
+        shown[b.places[c]] = if b.black.contains(b.places[c]) { "[$number]" } else { number }
+    }
+    let lines = [std.text.join([shown[r * b.cols + c].clone() for c in 0..b.cols], " ") for r in 0..b.rows]
+    std.text.join(lines, "\n")
+}
+
+/// A Slitherlink with the edges of its loop.
+fn loop_text(p: Puzzle, known: [u64]) -> str {
+    let b = p.board
+    let text = ""
+    for r in 0..=b.rows {
+        for c in 0..b.cols { text.push(if known[r * b.cols + c] == 2 { "+---" } else { "+   " }) }
+        text.push("+")
+        if r == b.rows { break }
+        text.push("\n")
+        let first = (b.rows + 1) * b.cols + r * (b.cols + 1)
+        for c in 0..=b.cols {
+            text.push(if known[first + c] == 2 { "|" } else { " " })
+            if c < b.cols { text.push(if b.clues[r * b.cols + c] is .Some(n) { " $n " } else { "   " }) }
+        }
+        text.push("\n")
+    }
+    text
+}

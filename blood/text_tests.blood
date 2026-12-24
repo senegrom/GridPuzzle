@@ -1,0 +1,169 @@
+/// Puzzles in text: every notation, entries that nothing separates, and what is refused with which words.
+namespace gridsolver.text_tests
+
+const ROWS: gridsolver.Layout = gridsolver.Layout {}
+const COLUMNS: gridsolver.Layout = gridsolver.Layout { by_columns: true }
+const SPACED: gridsolver.Layout = gridsolver.Layout { spaced: true }
+
+/// The given values row by row, 0 for open cells, or why the text is refused.
+fn values(text: str, layout: gridsolver.Layout) -> str {
+    try { shown(gridsolver.read_puzzle(text, layout)?) } catch { gridsolver.Unreadable { message } => message }
+}
+
+fn shown(p: gridsolver.Puzzle) -> str { std.text.join([std.text.show(p.start.known[p.cell(i)]) for i in 0..p.rows * p.cols], " ") }
+
+/// Each notation next to the same puzzle in the web app's JSON, with ' for " and _ for null.
+test "a puzzle is the same in text and in JSON" {
+    let pairs: Vec<(str, str)> = [
+        ("Sudoku::1..4 .... .... .32.", "'sudoku','rows':4,'cols':4,'boxRows':2,'boxCols':2,'cells':[1,_,_,4,_,_,_,_,_,_,_,_,_,3,2,_]"),
+        ("LatinSquare::12.1", "'latinsquare','rows':2,'cols':2,'cells':[1,2,_,1]"),
+        ("DiagonalLatinSquare::1........", "'diagonallatinsquare','rows':3,'cols':3,'cells':[1,_,_,_,_,_,_,_,_]"),
+        ("PandiagonalLatinSquare::....2....", "'pandiagonallatinsquare','rows':3,'cols':3,'cells':[_,_,_,_,2,_,_,_,_]"),
+        // The signs in the rows, two for each, and then those in the columns, from top to bottom.
+        ("Futoshiki::1........ <- -- -> >- <- --", "'futoshiki','rows':3,'cols':3,'cells':[1,_,_,_,_,_,_,_,_],'inequalities':[{'less':0,'greater':1},{'less':8,'greater':7},{'less':3,'greater':0},{'less':1,'greater':4}]"),
+        ("KillerSudoku::aab1 cab1 ccdd eedd: a7 b5 16 c8 d10 e4", "'killersudoku','rows':4,'cols':4,'boxRows':2,'boxCols':2,'cells':[_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_],'cages':[
+            {'cells':[0,1,5],'target':7},{'cells':[2,6],'target':5},{'cells':[3,7],'target':6},{'cells':[4,8,9],'target':8},{'cells':[10,11,14,15],'target':10},{'cells':[12,13],'target':4}]"),
+        ("Kenken::aab cab ccd: d+3 c+6 b-1 a*6", "'kenken','rows':3,'cols':3,'cells':[_,_,_,_,_,_,_,_,_],'cages':[
+            {'cells':[0,1,4],'target':6,'op':'*'},{'cells':[2,5],'target':1,'op':'-'},{'cells':[3,6,7],'target':6},{'cells':[8],'target':3}]"),
+        ("Kenken::aabb:a/2b:1", "'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[0,1],'target':2,'op':'/'},{'cells':[2,3],'target':1,'op':'/'}]"),
+        ("(solve Hidato topological 3 8 1 . . . B . . . 8)", "'hidato','rows':3,'cols':3,'cells':[1,_,_,_,'#',_,_,_,8]"),
+        ("(solve Numbrix topological 2 4 . 2 . 4)", "'numbrix','rows':2,'cols':2,'cells':[_,2,_,4]"),
+        // First the rows from the second on, then the columns from the second on, each with its totals.
+        ("(solve 3 5 . . / 4 . . // 3 . . / 6 . . //)", "'kakuro','rows':3,'cols':3,'cells':['#','#','#','#',_,_,'#',_,_],'clues':[{'cell':3,'across':5},{'cell':6,'across':4},{'cell':1,'down':3},{'cell':2,'down':6}]"),
+        ("(solve 2 3 3 . . 1 0 2)", "'slitherlink','rows':2,'cols':3,'cells':[3,_,_,1,0,2]"),
+        ("(solve-tatham 2 3 \"3b102\")", "'slitherlink','rows':2,'cols':3,'cells':[3,_,_,1,0,2]"),
+    ]
+    for (text, json) in pairs {
+        let expected = gridsolver.draw_tests.from_json("{'type':$json}")?
+        assert gridsolver.readings.describe(gridsolver.read_puzzle(text, ROWS)?) == gridsolver.readings.describe(expected)
+    }
+}
+
+test "how values are laid out" {
+    assert values("latinsquare::1 23\n.3.\t...", ROWS) == "1 2 3 0 3 0 0 0 0"
+    assert values("latinsquare::1 23\n.3.\t...", COLUMNS) == "1 0 0 2 3 0 3 0 0"
+    // The name may be written in any case. Letters go on after 9.
+    let open = std.text.repeat(".", 11 * 12)
+    let twelve = "1 2 3 4 5 6 7 8 9 10 11 12"
+    let expected = "$twelve${std.text.repeat(" 0", 11 * 12)}"
+    assert values("LATINSQUARE::123456789abc$open", ROWS) == expected
+    assert values(" LatinSquare ::123456789ABC$open", ROWS) == expected
+    assert values("LatinSquare::$twelve${std.text.repeat(" .", 11 * 12)}", SPACED) == expected
+    // Cells are counted down the columns, so by columns the cage `a` has the first two.
+    assert gridsolver.readings.describe(gridsolver.read_puzzle("Kenken::aabb:a+3b+3", ROWS)?).contains("Sum 3 in 0,2; Sum 3 in 1,3")
+    assert gridsolver.readings.describe(gridsolver.read_puzzle("Kenken::aabb:a+3b+3", COLUMNS)?).contains("Sum 3 in 0,1; Sum 3 in 2,3")
+}
+
+test "a file may have comments, and any kind of line ends" {
+    let file = "\u{feff}# LatinSquare::2222\r\n; more\r\nLatinSquare::\r\n  12\r\n#..\r\n  .1\r\n"
+    assert shown(gridsolver.read_file(file, ROWS)?) == "1 2 0 1"
+    assert shown(gridsolver.read_file(file.replace("\r\n", "\r"), ROWS)?) == "1 2 0 1"
+    // Without a file around it, a # is a value like any other.
+    assert values("LatinSquare::12\n#..1", ROWS) == "Cannot parse puzzle input with class LatinSquare: Cannot infer Latin-square side length from non-square length 6"
+}
+
+test "where a solve form is" {
+    let forms = [
+        "(solve 1 1 4)", "(SOLVE-tatham 1 1 \"4\")", "Mellon rating = 5\n(solve 1 1 4) and more", "(solve 1 1 4 ; three)\n)", "; (solve 1 1 1)\n(solve 1 1 4)", "\"(solve 1 1 1)\" (solve 1 1 4)",
+    ]
+    for text in forms {
+        assert gridsolver.is_csp_rules(text)
+        assert gridsolver.read_puzzle(text, ROWS)?.board.clues == [.Some(4)]
+    }
+    for text in ["(solver 1 1 4)", "# (solve 1 1 4)", "Sudoku::1 (solve 1 1 4)", "\"(solve 1 1 4)\"", "4"] { assert !gridsolver.is_csp_rules(text) }
+}
+
+test "refused texts say why, the first fault first" {
+    let cases: Vec<(str, str)> = [
+        ("1234", "Puzzle string contains no :: class separator"),
+        ("Soduku::1", "Puzzle class 'soduku' is not supported; choose one of diagonallatinsquare, futoshiki, kenken, killersudoku, latinsquare, pandiagonallatinsquare, sudoku"),
+        ("Sudoku::12.", "Cannot parse puzzle input with class Sudoku: Cannot infer Sudoku side length from non-square length 3"),
+        ("Sudoku::12.4", "Cannot parse puzzle input with class Sudoku: Cannot infer equal square Sudoku boxes from grid side 2"),
+        ("LatinSquare::13?.", "Cannot parse puzzle input with class LatinSquare: Grid value 3 is outside 0..2"),
+        ("LatinSquare::1?3.", "Cannot parse puzzle input with class LatinSquare: Cannot parse grid value '?'"),
+        ("Futoshiki::1...<>", "Cannot parse puzzle input with class Futoshiki: Cannot infer Futoshiki size from length 6; expected 3n²-2n"),
+        ("Futoshiki::9...<=--", "Cannot parse puzzle input with class Futoshiki: Cannot parse inequality symbol '='"),
+        ("Futoshiki::9..\u{a0}<>--", "Cannot parse puzzle input with class Futoshiki: Expected 4 values, got 3"),
+        ("Kenken::aabb", "Cannot parse puzzle input with class Kenken: Puzzle string contains no : cage dictionary separator"),
+        ("Kenken::aabb:a+3", "Cannot parse puzzle input with class Kenken: Missing KenKen cage definition for 'b'"),
+        ("Kenken::aabb:a+3b3", "Cannot parse puzzle input with class Kenken: Not supported operator '3'"),
+        ("Kenken::aabb:a+3b+5", "Cannot parse puzzle input with class Kenken: KenKen string format invalid"),
+        ("(solve 2 2 . . .", "CSP-Rules solve form is not closed"),
+        ("(solve 2 2 . . .)", "Expected 4 Slitherlink clues, got 3"),
+        ("(solve 2 2 . . . 5)", "Slitherlink clue 5 at (1, 1) is outside 0..4"),
+        ("(solve 1 1 #4)", "Expected Slitherlink clue, got '#4'"),
+        ("(solve-tatham 1 3 \"a!\")", "Unsupported character '!' in Tatham encoding"),
+        ("(solve Numbrix topological 2 4 1 . . B)", "Numbrix does not support blocked cells"),
+        ("(solve Hidato topological 2 4 1 . . B)", "Header declares 4 playable cells, board contains 3"),
+        ("(solve Hidato topological 2 3 1 1 . B)", "Duplicate path clue 1 at (0, 0) and (0, 1)"),
+        ("(solve 3 5 . . / 4 . . // 3 . . / 6 . b //)", "Horizontal and vertical Kakuro sections disagree on white cells"),
+        ("(solve 2 5 . // 5 . //)", "Kakuro runs must contain at least two cells"),
+        ("(solve 3 5 . . / 4 . . // b . . / 6 . . //)",
+            "Every Kakuro white cell must belong to exactly one horizontal and one vertical run; invalid coverage: (1, 1):H1/V0, (2, 1):H1/V0"),
+    ]
+    for (text, message) in cases { assert values(text, ROWS) == message }
+    // Characters that would not show are written as escapes, and a quote chooses the other kind of quotes.
+    assert values("LatinSquare::\u{200b}", ROWS).ends_with("Cannot parse grid value '\\u200b'")
+    assert values("LatinSquare::'", ROWS).ends_with("Cannot parse grid value \"'\"")
+}
+
+/// In how many ways `text` can be read as one entry for each cage `left`, which has a label and a number of
+/// cells on a 16 x 16 board.
+fn ways(text: str, left: Vec<(str, u64)>) -> u64 {
+    if left.is_empty() { return if text.is_empty() { 1 } else { 0 } }
+    let found: u64 = 0
+    for (label, size) in left {
+        if !text.starts_with(label) { continue }
+        let others = left.filter { other => other.0 != label }
+        for end in 2..=text.len() {
+            let sum = std.num.parse_u64(text[1..end]) ?? { break }
+            if sum >= size * (size + 1) / 2 && sum <= size * (33 - size) / 2 { found += ways(text[end..].clone(), others) }
+        }
+    }
+    found
+}
+
+/// One cell can hold 1 as well as 11, so with digits as labels it may be unclear where an entry ends.
+test "entries that nothing separates" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let p = gridsolver.sudoku(.KillerSudoku, 4, 4)
+    let seen: Vec<u64> = [0, 0, 0]
+    for _ in 0..400 {
+        let cages: Map<str, gridsolver.Bits> = Map.new()
+        let sizes: Vec<(str, u64)> = []
+        let entries = ""
+        for label in ["1", "a", "3", "0"] {
+            let size = 1 + rng.below(3)
+            if rng.below(4) == 0 { continue }
+            cages.insert(label.clone(), gridsolver.Bits.range(0, size))
+            sizes.push((label.clone(), size))
+            let sums: Vec<u64> = [1, 1, 3, 10, 11, 11, 13, 31, 32]
+            entries.push("$label${sums[rng.below(sums.len())]}")
+        }
+        let message = try { let _ = gridsolver.read_kinds(p, entries, cages)?; "" } catch { gridsolver.Unreadable { message } => message }
+        let found = std.num.min(ways(entries, sizes), 2)
+        seen[found] += 1
+        assert message == match found {
+            0 => "KillerSudoku string format invalid"
+            1 => ""
+            _ => "KillerSudoku dictionary is ambiguous; use load_with_dic() or non-numeric cage labels"
+        }
+    }
+    assert seen.all { count => count > 0 }
+}
+
+test "which targets a product can have" {
+    for most in 1..=8u64 {
+        let products: Set<u64> = Set.new()
+        let _ = products.insert(1)
+        for count in 1..=4u64 {
+            for product in products.items() { for n in 2..=most { let _ = products.insert(product * n) } }
+            for target in 0..=300u64 { assert gridsolver.is_product(std.bigint.BigInt.from_u64(target), count, most) == products.contains(target) }
+        }
+    }
+    // One cage on a whole board of 20 x 20 cells: every number from 1 to 20 occurs in every row.
+    let row = std.bigint.BigInt.one()
+    for n in 1..=20u64 { row = row.mul(std.bigint.BigInt.from_u64(n)) }
+    let whole = row.pow(20)
+    assert gridsolver.readings.describe(gridsolver.read_puzzle("Kenken::${std.text.repeat("a", 400)}:a*$whole", ROWS)?).contains("Product $whole in 0,1,2,")
+}

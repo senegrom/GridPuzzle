@@ -1,0 +1,121 @@
+/// Puzzles whose cells are not a full square board. The solver sees their cells as one long row.
+namespace gridsolver
+
+/// A Hidato, whose path may go on to all eight neighbours, or a Numbrix, where it may not go
+/// diagonally. Blocked places are never visited.
+pub fn path_puzzle(family: Family, rows: u64, cols: u64, blocked: Bits, given: Vec<u64>) -> Puzzle {
+    let places = [i for i in 0..rows * cols if !blocked.contains(i)]
+    let count = places.len()
+    let p = blank(family, 1, count, count, .RulesOnly, Board { rows, cols, places: places.clone(), black: Bits.new(), clues: [] })
+    p.paths = Paths.new(places, rows, cols, family == .Hidato)
+    let all = Bits.range(0, count)
+    p.start.add_rule(Rule { kind: .AtMostOnce, cells: all.clone() })
+    let regions = p.paths.regions()
+    if regions > 1 {
+        p.start.add_rule(Rule { kind: .Unsatisfiable { reason: "the playable cells form $regions separate regions, and one path cannot visit them all" }, cells: all.clone() })
+    } else {
+        p.start.add_rule(Rule { kind: .Path, cells: all.clone() })
+    }
+    for value in 1..=count { p.start.add_guarantee(Guarantee { value, cells: all.clone() }) }
+    p.fill_places(given)
+    p
+}
+
+/// Puts in the given values of a compact puzzle, place by place, 0 for an open or blocked one.
+fn Puzzle.fill_places(mut p: Puzzle, given: Vec<u64>) {
+    for c in 0..p.board.places.len() {
+        let v = given[p.board.places[c]]
+        if v > 0 { p.start.assign(c, v) }
+    }
+}
+
+/// White cells in a line that add up to `target`.
+pub struct KakuroRun { pub across: bool, pub target: u64, pub places: Vec<u64> }
+
+pub fn kakuro(rows: u64, cols: u64, blocked: Bits, runs: Vec<KakuroRun>, given: Vec<u64>) -> Puzzle {
+    let places = [i for i in 0..rows * cols if !blocked.contains(i)]
+    let count = places.len()
+    let p = blank(.Kakuro, 1, count, 9, .Generic, Board { rows, cols, places: places.clone(), black: Bits.new(), clues: [] })
+    let areas: Vec<Bits> = []
+    for run in runs { areas.push(Bits.pick(count) { c => run.places.contains(places[c]) }) }
+    for i in 0..runs.len() { p.start.add_rule(Rule { kind: .SumAtMostOnce { target: runs[i].target.to_i64() }, cells: areas[i].clone() }) }
+    // Runs that cross each other, directly or through others, add up the same cells across as down.
+    let seen = Vec.filled(runs.len(), false)
+    for i in 0..runs.len() {
+        if seen[i] { continue }
+        let area = areas[i].clone()
+        let across: u64 = 0
+        let down: u64 = 0
+        let grown = true
+        while grown {
+            grown = false
+            for j in 0..runs.len() {
+                if seen[j] || area.is_disjoint(areas[j]) { continue }
+                seen[j] = true
+                grown = true
+                area.union_with(areas[j])
+                if runs[j].across { across += runs[j].target } else { down += runs[j].target }
+            }
+        }
+        if across != down {
+            p.start.add_rule(Rule { kind: .Unsatisfiable { reason: "across runs total $across, down runs total $down" }, cells: move area })
+        }
+    }
+    p.fill_places(given)
+    p
+}
+
+/// A Str8ts. A number on a black place counts for its row and column, but belongs to no street.
+pub fn str8ts(n: u64, black: Bits, given: Vec<u64>) -> Puzzle {
+    let places = [i for i in 0..n * n if !black.contains(i) || given[i] > 0]
+    let count = places.len()
+    let p = blank(.Str8ts, 1, count, n, .RulesOnly, Board { rows: n, cols: n, places: places.clone(), black: black.clone(), clues: [] })
+    for down in [false, true] {
+        for i in 0..n {
+            let cells = Bits.pick(count) { c => (if down { places[c] % n } else { places[c] / n }) == i }
+            if cells.len() > 1 { p.start.add_rule(Rule { kind: .AtMostOnce, cells: move cells }) }
+        }
+    }
+    for down in [false, true] {
+        for i in 0..n {
+            let street = Bits.new()
+            for k in 0..=n {
+                let place = if down { k * n + i } else { i * n + k }
+                if k < n && !black.contains(place) {
+                    street.insert(places.index_of(place) ?? 0)
+                } else {
+                    if street.len() > 1 { p.start.add_rule(Rule { kind: .Street, cells: street.clone() }) }
+                    street = Bits.new()
+                }
+            }
+        }
+    }
+    p.fill_places(given)
+    p
+}
+
+/// A Slitherlink. Its cells are the edges, first the horizontal ones row by row, then the vertical
+/// ones; 1 leaves an edge out and 2 puts it into the loop.
+pub fn slitherlink(rows: u64, cols: u64, clues: Vec<Option<u64>>) -> Puzzle {
+    let across = (rows + 1) * cols
+    let count = across + rows * (cols + 1)
+    let p = blank(.Slitherlink, 1, count, 2, .RulesOnly, Board { rows, cols, places: [], black: Bits.new(), clues: clues.clone() })
+    let wide = cols + 1
+    for e in 0..count {
+        let from = if e < across { e / cols * wide + e % cols } else { e - across }
+        p.ends.push((from, from + (if e < across { 1 } else { wide })))
+    }
+    for i in 0..clues.len() {
+        if clues[i] is .Some(n) {
+            let side = across + i / cols * wide + i % cols
+            p.start.add_rule(Rule { kind: .Count { value: 2, allowed: Bits.of([n]) }, cells: Bits.of([i, i + cols, side, side + 1]) })
+        }
+    }
+    for corner in 0..(rows + 1) * wide {
+        let edges = Bits.pick(count) { e => p.ends[e].0 == corner || p.ends[e].1 == corner }
+        p.corners.push(edges.items())
+        p.start.add_rule(Rule { kind: .Count { value: 2, allowed: Bits.of([0, 2]) }, cells: move edges })
+    }
+    p.start.add_rule(Rule { kind: .Loop, cells: Bits.range(0, count) })
+    p
+}

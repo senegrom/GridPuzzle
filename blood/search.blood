@@ -1,0 +1,177 @@
+/// Finds every solution, or up to a number of them: goes as far as deduction leads, then tries out.
+namespace gridsolver
+
+@derive(Copy)
+pub struct Options {
+    /// How many solutions are enough. All of them if this is left open.
+    pub most: Option<u64> = .None
+    /// First search by the rules alone, for up to so many steps. That pays where a puzzle has several
+    /// solutions, between which no technique can decide.
+    pub quick_steps: u64 = 0
+}
+
+/// Solves the puzzle and returns the values of the cells of each solution, in ascending order.
+/// `tell` gets the report's text as it grows.
+pub fn solve(p: Puzzle, options: Options, mut run: Run, tell: |str| -> () fails E) -> Vec<Vec<u64>> fails { Unsound, E } {
+    if options.most == .Some(0) { return [] }
+    let found: Option<Vec<Vec<u64>>> = .None
+    if options.quick_steps > 0 && p.profile != .RulesOnly {
+        let plain = p.clone()
+        plain.profile = .RulesOnly
+        let left = options.quick_steps
+        found = search(plain, mut p.start.clone(), mut [], options.most, 0, mut left, mut run, tell)?
+    }
+    if found is .None {
+        let left = std.u64.MAX
+        found = search(p, mut p.start.clone(), mut [], options.most, 0, mut left, mut run, tell)?
+    }
+    conclude(p, move found ?? [], options.most, mut run, tell)?
+}
+
+/// Searches like [[solve]], but works on up to `workers` of the first trials at once. Threads cannot tell
+/// anything on the way: what is in the report, and the solutions as they were found, are left to [[conclude]].
+pub fn search_in_parallel(p: Puzzle, most: Option<u64>, workers: u64, mut run: Run) -> Vec<Vec<u64>> needs { std.tasks.Tasks } {
+    if most == .Some(0) { return [] }
+    let g = p.start.clone()
+    let status = settle(p, mut g, [0], 0, mut run)
+    if status != .Open { return if status == .Solved { [g.known.clone()] } else { [] } }
+    let (trials, _) = branches(p, g, most is .None)
+    let width = std.num.clamp(workers, 1, trials.len())
+    run.report.say(0, "Parallel: ${trials.len()} top-level branches on $width processes")
+    let found: Vec<Vec<u64>> = []
+    scope {
+        let running = Vec.new_linear<std.tasks.Task<(Vec<Vec<u64>>, Stats), std.tasks.NoError>>()
+        // The results count in the order of the trials, so the outcome does not depend on timing.
+        for i in 0..trials.len() {
+            for next in i + running.len_linear()..std.num.min(i + width, trials.len()) {
+                running.push_linear(fork { branch(p, g, trials[next], most) })
+            }
+            let .Some(first) = running.try_remove(0) else { break }
+            let (more, stats) = first.join_ok()
+            run.stats.merge(stats)
+            add_new(mut found, move more, trials.slice(0, i))
+            if enough(most, found.len()) { break }
+        }
+        running.drain_with { move rest => rest.cancel() }
+    }
+    found
+}
+
+/// The solutions of one trial, found without a word.
+fn branch(p: Puzzle, g: Grid, trial: (u64, u64), most: Option<u64>) -> (Vec<Vec<u64>>, Stats) {
+    let run = Run.new(Report.quiet())
+    let left = std.u64.MAX
+    let own = g.clone()
+    own.assign(trial.0, trial.1)
+    let found = search(p, mut own, mut [0], most, 0, mut left, mut run, { _text => () }) ?? []
+    (found, run.stats)
+}
+
+fn enough(most: Option<u64>, count: u64) -> bool { if most is .Some(n) { count >= n } else { false } }
+
+/// Adds what a trial has found to what the trials before it have. A solution that has the value of one
+/// of `earlier` in its cell too was found there already.
+fn add_new(mut found: Vec<Vec<u64>>, move more: Vec<Vec<u64>>, earlier: Vec<(u64, u64)>) {
+    more.retain { one => !earlier.any { trial => one[trial.0] == trial.1 } }
+    found.append_move(move more)
+}
+
+/// Checks the solutions, puts them in order, leaves no more than `most`, and tells the rest of the report.
+pub fn conclude(p: Puzzle, move found: Vec<Vec<u64>>, most: Option<u64>, mut run: Run, tell: |str| -> () fails E) -> Vec<Vec<u64>> fails { Unsound, E } {
+    for one in found { check(p, one)? }
+    found.sort()
+    if most is .Some(n) { found.truncate(n) }
+    for i in 0..found.len() {
+        run.report.headline(0, "Solution $i")
+        run.report.show_solution(p, found[i])
+        tell(run.report.take())?
+    }
+    if found.is_empty() && most != .Some(0) { run.report.headline(0, "No solution found.") }
+    tell(run.report.take())?
+    found
+}
+
+/// The solutions from the state `g`, or nothing if `left` steps did not suffice or nobody waits for them any
+/// more. `steps` is the way here: how many trials were done before this one at each depth.
+fn search(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, most: Option<u64>, checked: u64, mut left: u64, mut run: Run, tell: |str| -> () fails E) -> Option<Vec<Vec<u64>>> fails E {
+    if left == 0 || std.tasks.scope_cancelled() { return .None }
+    left -= 1
+    steps.push(0)
+    let status = settle(p, mut g, steps, checked, mut run)
+    tell(run.report.take())?
+    let found: Vec<Vec<u64>> = []
+    if status == .Solved { found.push(g.known.clone()) }
+    if status == .Open {
+        let (trials, guaranteed) = branches(p, g, most is .None)
+        let seen = g.checked()
+        let depth = steps.len()
+        for i in 0..trials.len() {
+            let (cell, value) = trials[i]
+            run.report.step(depth, steps, "Trial${if guaranteed { " (guarantee)" } else { "" }} [${cell % p.rows},${cell / p.rows}] == $value with ${found.len()} previous solutions")
+            let trial = g.trial()
+            trial.assign(cell, value)
+            let rest: Option<u64> = if most is .Some(n) { .Some(n - found.len()) } else { .None }
+            let .Some(more) = search(p, mut trial, mut steps, rest, seen, mut left, mut run, tell)? else { return .None }
+            g.resume(move trial)
+            steps[depth - 1] += 1
+            add_new(mut found, move more, trials.slice(0, i))
+            if enough(most, found.len()) {
+                run.report.say(0, "Step ${numbers(steps)} - Reached max_sols == ${most ?? 0}")
+                break
+            }
+        }
+    }
+    let _ = steps.try_pop()
+    .Some(found)
+}
+
+/// What to try: the values of the cell with the fewest, or the cells of a guarantee with fewer yet.
+/// Those may all come true at once, which `overlap` allows.
+fn branches(p: Puzzle, g: Grid, overlap: bool) -> (Vec<(u64, u64)>, bool) {
+    let cell = tightest(p, g)
+    let options = g.candidates[cell].items()
+    let least: Option<Guarantee> = .None
+    if overlap {
+        for one in g.guarantees.items() {
+            if one.cells.len() < options.len() && (if least is .Some(best) { comes_before(one, best) } else { true }) { least = .Some(one.to_owned()) }
+        }
+    }
+    if least is .Some(one) { return ([(c, one.value) for c in one.cells.items()], true) }
+    ([(cell, v) for v in options], false)
+}
+
+/// Fewer cells first, then smaller values, then earlier cells.
+fn comes_before(a: Guarantee, b: Guarantee) -> bool {
+    if a.cells.len() != b.cells.len() { return a.cells.len() < b.cells.len() }
+    if a.value != b.value { return a.value < b.value }
+    a.cells.items() < b.cells.items()
+}
+
+/// An open cell with the fewest candidates; among those the one whose candidates its peers want most.
+fn tightest(p: Puzzle, g: Grid) -> u64 {
+    let cells = g.known.len()
+    let peers = Vec.filled(cells, Bits.new())
+    let all_differ = for r in g.rules.items() {
+        if r.cells.len() == cells { break true }
+        for c in r.cells.items() { peers[c].union_with(r.cells) }
+    } else { false }
+    // With a rule about all cells every cell is a peer of every other: count each value once.
+    let wanted: Vec<u64> = Vec.filled(p.values + 1, 0)
+    if all_differ { for c in 0..cells { if g.known[c] == 0 { for v in g.candidates[c].items() { wanted[v] += 1 } } } }
+    let best: Option<(u64, u64, u64)> = .None
+    for c in 0..cells {
+        let count = g.candidates[c].len()
+        if count <= 1 { continue }
+        let pressure: u64 = 0
+        if all_differ {
+            for v in g.candidates[c].items() { pressure += wanted[v] }
+            if g.known[c] == 0 { pressure -= count }
+        } else {
+            for other in peers[c].items() {
+                if other != c && g.known[other] == 0 { pressure += g.candidates[c].intersection(g.candidates[other]).len() }
+            }
+        }
+        if (if best is .Some((n, most, _)) { count < n || (count == n && pressure > most) } else { true }) { best = .Some((count, pressure, c)) }
+    }
+    if best is .Some((_, _, c)) { c } else { 0 }
+}

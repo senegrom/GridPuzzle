@@ -19,6 +19,10 @@ Try `python run.py -s ..29.6......1.83...96.7....9...5....2....9.31.1..8.5....8.
 
 The same solver runs in the browser as an installable, camera-first web app at https://senegrom.github.io/GridPuzzle/. It photographs a printed puzzle, straightens it, reads the clues with on-device OCR, lets you review them, and solves on the phone; nothing leaves it. Its solver is a separate, small and fast one in [engine/](engine/README.md), written in Blood and compiled to WebAssembly, which must give the same answers as the Python solver here (`tests/test_engine.py`). A play mode lets you enter your own answers, check them against the solution and take hints. The sources live in `web/`, the build in `scripts/build_web.py`, and the Python side of the data boundary in `gridsolver/web_api.py`; `web/README.md` and `web/TESTING.md` describe the design, the recognition trust model and the acceptance tests. Every push to `master` that changes the app, the solver or their acceptance suites rebuilds the site, runs the Chromium and WebKit acceptance suites against the real solver and OCR, and deploys; a pull request that changes them runs the same suites first.
 
+## The same solver in Blood
+
+[blood/](blood/README.md) has this solver a second time, complete with its techniques, steps and command line, in [Blood](https://blood-lang.org), a compiled language. It is about 80 times as fast and logs the same steps in the same words. The app's solver in `engine/` is a third, small one without techniques.
+
 ## Puzzle types
 
 Default implementations for arbitrary sizes exist for _Sudoku_ (including 16x16 and 25x25),

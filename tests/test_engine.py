@@ -79,8 +79,8 @@ def puzzle_of(grid):
     return puzzle
 
 
-@needs_node
-def test_every_example_has_one_solution_that_keeps_the_rules():
+def example_puzzles():
+    """The app's JSON for every example that a phone board can hold, by the example's path."""
     puzzles = {}
     for path in sorted((ROOT / "Examples").rglob("*")):
         if path.suffix in (".pzl", ".clp", ".sdk"):
@@ -90,6 +90,12 @@ def test_every_example_has_one_solution_that_keeps_the_rules():
                 grid = create_from_file(path, space_sep=True)
             if puzzle := puzzle_of(grid):
                 puzzles[path.relative_to(ROOT).as_posix()] = puzzle
+    return puzzles
+
+
+@needs_node
+def test_every_example_has_one_solution_that_keeps_the_rules():
+    puzzles = example_puzzles()
     assert len(puzzles) > 200
     answers = dict(zip(puzzles, engine(list(puzzles.values())), strict=True))
     assert {name: (answer["status"], answer.get("wrong")) for name, answer in answers.items() if answer["status"] != "unique" or "wrong" in answer} == {}

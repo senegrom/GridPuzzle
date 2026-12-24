@@ -1,0 +1,66 @@
+/// Tries techniques on given positions, to compare with the Python solver: see compare/positions.py.
+namespace gridsolver.positions
+
+/// A square grid in the middle of a solve. Its cells count down the columns.
+@derive(std.Json)
+struct Position {
+    name: str
+    size: u64
+    known: Vec<u64>
+    candidates: Vec<Vec<u64>>
+    rules: Vec<PositionRule>
+    guarantees: Vec<PositionGuarantee>
+}
+
+/// The first cell of an `unequal` rule differs from the others, the first one of a `less` rule is the smaller.
+@derive(std.Json)
+struct PositionRule { kind: str, cells: Vec<u64> }
+
+@derive(std.Json)
+struct PositionGuarantee { value: u64, cells: Vec<u64> }
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let args = std.os.args()
+    if args.len() != 2 { std.sys.Stdio.eprintln("usage: positions POSITIONS.json LABEL,..."); return 2 }
+    try { try_all(args[0], std.text.split(args[1], ","))?; 0 } catch {
+        std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("cannot read or write $path"); 2 },
+        std.json.Bad { .. } | std.Malformed { .. } => { std.sys.Stdio.eprintln("${args[0]} is not a list of positions"); 2 },
+    }
+}
+
+/// Prints what every technique deduces in every position, and which candidates it leaves.
+fn try_all(file: str, labels: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.json.Bad, std.Malformed } {
+    for position in std.json.decode<Vec<Position>>(std.sys.Fs.read_text(file)?)? {
+        let p = gridsolver.latin_square(position.size)
+        p.start = position.grid()
+        for technique in gridsolver.Profile.Full.techniques(false) {
+            if !labels.contains(technique.label()) { continue }
+            let g = p.start.clone()
+            let run = gridsolver.Run.new(gridsolver.Report.new(1, false))
+            run.only = [technique.label()]
+            let end = try { technique.apply(p, mut g, mut gridsolver.Round.new(p, g), mut 0, mut run)?; "" } catch { gridsolver.Contradiction { .. } => "contradiction\n" }
+            let left = [gridsolver.values(options) for options in g.candidates]
+            std.sys.Stdio.write_out("=== ${position.name} ${technique.label()}\n${run.report.take()}$end${std.text.join(left, " ")}\n")?
+        }
+    }
+}
+
+fn Position.grid(position: Position) -> gridsolver.Grid {
+    let g = gridsolver.Grid.new(position.known.len(), position.size)
+    for c in 0..position.known.len() {
+        g.restrict(c, gridsolver.Bits.of(position.candidates[c]))
+        if position.known[c] > 0 { g.assign(c, position.known[c]) }
+    }
+    for rule in position.rules {
+        let first = rule.cells[0]
+        let kind: gridsolver.Kind = match rule.kind {
+            "at most once" => .AtMostOnce,
+            "at least once" => .AtLeastOnce,
+            "unequal" => .Unequal { origin: first },
+            _ => .Less { smaller: first, larger: rule.cells[1] },
+        }
+        g.add_rule(gridsolver.Rule { kind, cells: gridsolver.Bits.of(rule.cells) })
+    }
+    for one in position.guarantees { g.add_guarantee(gridsolver.Guarantee { value: one.value, cells: gridsolver.Bits.of(one.cells) }) }
+    g
+}

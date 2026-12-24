@@ -1,0 +1,79 @@
+/// The built-in puzzles.
+namespace gridsolver
+
+/// The example with this one-letter name.
+pub fn example(name: str) -> Option<Puzzle> {
+    match name {
+        // Killer Sudokus
+        "a" => .Some(killer(
+            "aabcccddd aabeefffg bbbhhijjg klmnniojp klmnnqoop krssqqqtt urvwwqxyy urvvwzxAB uCCDDzxAB",
+            "a29 b16 c15 d10 e17 f9 g11 h8 i4 j23 k7 l11 m14 n21 o8 p16 q26 r17 s16 t12 u17 v13 w7 x16 y13 z14 A11 B5 C9 D10"))
+        "b" => .Some(killer(
+            "aaiiiruxx baaliruxz bellooooz beeeppvvz ccjjjjjyy dffmmsssA dggggttsA dhknqtwwA hhknqqqww",
+            "a22 b10 c5 d17 e29 f14 g24 h14 i23 j28 k5 l13 m10 n5 o26 p7 q20 r11 s19 t11 u10 v6 w29 x14 y12 z9 A12"))
+        "c" => .Some(killer(
+            "aaabbbccc defffgghi dejkkklhi dejjkllhi mennnoohp mqrrsttup mqqrstuup vvvwwwxxx yyywwwzzz",
+            "a6 b24 c15 d12 e24 f19 g3 h20 i6 j15 k16 l23 m23 n17 o10 p18 q22 r9 s4 t18 u11 v12 w33 x18 y10 z17"))
+        "d" => .Some(killer(
+            "aabbccdde afbgchhde ifjgkkhle ifjjkmmln oppqqmrln oosqturvn wwsttuxvv wwyyyyxvv zzzzyAABB",
+            "a15 b19 c16 d8 e19 f15 g4 h18 i7 j16 k16 l12 m17 n17 o17 p10 q20 r7 s6 t9 u7 v26 w23 x12 y26 z21 A12 B10"))
+        "f" => .Some(small_futoshiki())
+        "m" => .Some(miracle())
+        // Sudokus; the second is one of the hardest known.
+        "s" => .Some(plain("..29.6......1.83...96.7....9...5....2....9.31.1..8.5....8...........57.....7...2."))
+        "t" => .Some(plain("8..........36......7..9.2...5...7.......457.....1...3...1....68..85...1..9....4.."))
+        _ => .None
+    }
+}
+
+/// A Sudoku from its digits, with dots for open cells.
+fn plain(text: str) -> Puzzle {
+    let p = sudoku(.Sudoku, 3, 3)
+    p.fill([if d == '.' { 0 } else { (d - '0').to_u64() } for d in std.bytes.of_str(text)])
+    p
+}
+
+/// A Killer Sudoku from its rows, with a letter for every cage, and the cages' sums.
+fn killer(rows: str, sums: str) -> Puzzle {
+    let p = sudoku(.KillerSudoku, 3, 3)
+    let letters = std.bytes.of_str(rows.replace(" ", ""))
+    for sum in std.text.split_whitespace(sums) {
+        let cells = Bits.pick(81) { c => letters[p.board.places[c]] == sum.byte(0) }
+        p.start.add_rule(Rule { kind: .SumAtMostOnce { target: std.num.parse_i64(sum[1..sum.len()]) ?? 0 }, cells: move cells })
+    }
+    p
+}
+
+fn small_futoshiki() -> Puzzle {
+    let p = futoshiki(5)
+    // Each pair names the places of the smaller and of the larger cell, counted row by row.
+    let signs: Vec<(u64, u64)> = [(5, 6), (13, 18), (24, 19), (19, 18), (12, 17), (23, 24)]
+    for (smaller, larger) in signs { p.add_sign(p.cell(smaller), p.cell(larger)) }
+    p.fill([1, 2, 3, 4, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0])
+    p
+}
+
+/// The Miracle Sudoku: cells a king's or a knight's move apart differ, and neighbours in a row or
+/// column differ by at least 2. Two digits are enough.
+fn miracle() -> Puzzle {
+    let p = sudoku(.Sudoku, 3, 3)
+    for apart in [false, true] {
+        for place in 0..81u64 {
+            let near = Bits.pick(81) { c =>
+                let (down, across) = p.board.distance(place, p.board.places[c])
+                let king = down <= 1 && across <= 1 && down + across > 0
+                if apart { down + across == 1 } else { king || down * across == 2 }
+            }
+            let origin = p.cell(place)
+            if apart {
+                near.insert(origin)
+                p.start.add_rule(Rule { kind: .ApartByTwo { origin }, cells: move near })
+            } else {
+                p.start.add_rule(Rule.unequal(origin, near))
+            }
+        }
+    }
+    p.start.assign(p.cell(4 * 9 + 2), 1)
+    p.start.assign(p.cell(5 * 9 + 6), 2)
+    p
+}

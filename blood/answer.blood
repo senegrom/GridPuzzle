@@ -1,0 +1,41 @@
+/// Solves a puzzle in JSON and answers in JSON, as a web page would ask.
+namespace gridsolver
+
+/// The answer to the puzzle in `text`: `{"status": "unique" | "multiple" | "no-solution" | "invalid" |
+/// "error", ...}` with up to two solutions, or a message.
+pub fn answer(text: str) -> str {
+    if text.char_count() > 200_000 { return refusal("invalid", "Puzzle data is too large") }
+    let started = std.perf.now_ns()
+    let p = try { from_json(std.json.Value.parse(text)?)? } catch {
+        Invalid { message } => return refusal("invalid", message),
+        std.json.Bad { .. } => return refusal("invalid", "Puzzle data is not valid JSON"),
+    }
+    // On larger boards the rules alone settle nothing that the techniques do not see at once.
+    let options = Options { most: .Some(2), quick_steps: if p.values <= 16 { 100 } else { 0 } }
+    let run = Run.new(Report.quiet())
+    let found = try { solve(p, options, mut run, { _text => () })? } catch { Unsound { message } => return refusal("error", message) }
+    let status = match found.len() { 0 => "no-solution", 1 => "unique", _ => "multiple" }
+    let shown = [solution_json(p, known) for known in found]
+    let seconds = (std.perf.now_ns() - started).to_f64() / 1e9
+    "{\"status\":\"$status\",\"solutions\":[${std.text.join(shown, ",")}],\"elapsed\":$seconds,\"complete\":true,\"countIsLowerBound\":${found.len() == 2}}"
+}
+
+fn refusal(status: str, message: str) -> str {
+    let quoted = std.bytes.Bytes.new()
+    std.json.push_str(mut quoted, message)
+    "{\"status\":\"$status\",\"message\":${std.text.from_utf8_lossy(quoted)}}"
+}
+
+fn solution_json(p: Puzzle, known: Vec<u64>) -> str {
+    let b = p.board
+    if p.family == .Slitherlink {
+        // The board comes back as it was given, with the edges of the loop beside it.
+        let clues = [if clue is .Some(n) { "$n" } else { "null" } for clue in b.clues]
+        let across = (b.rows + 1) * b.cols
+        let edges = [if e < across { "[\"H\",${e / b.cols},${e % b.cols}]" } else { "[\"V\",${(e - across) / (b.cols + 1)},${(e - across) % (b.cols + 1)}]" } for e in 0..known.len() if known[e] == 2]
+        return "{\"cells\":[${std.text.join(clues, ",")}],\"edges\":[${std.text.join(edges, ",")}]}"
+    }
+    let cells = Vec.filled(b.rows * b.cols, "\"#\"")
+    for c in 0..known.len() { cells[b.places[c]] = "${known[c]}" }
+    "{\"cells\":[${std.text.join(cells, ",")}],\"edges\":[]}"
+}

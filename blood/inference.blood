@@ -1,0 +1,260 @@
+/// Alternating inference chains.
+///
+/// A link of a chain is a claim: "5 is in this cell", or "5 is in one of these two cells". Two claims
+/// are strongly linked if at least one of them is true, like the only two places of 5 in a row, and
+/// weakly linked if at most one is, like two values in one cell. A chain that begins and ends with
+/// a strong link and takes weak ones in between says that its first claim or its last one is true:
+/// if the first is false, the second is true, the third false, and so on. If both speak of the
+/// same value, no cell that sees all cells of both can hold it.
+namespace gridsolver
+
+/// How many links a chain may have.
+const LONGEST: u64 = 9
+
+/// `value` is in one of `cells`, three at most.
+struct Claim {
+    value: u64
+    cells: Bits
+    /// The cells that lose the value if the claim is true.
+    rivals: Bits
+    /// The number of another claim about this value with the same first cell, 0 for none.
+    next: u64
+}
+
+/// Every claim about one cell, the claims about several cells that have a strong link, and the links between them.
+///
+/// A chain comes to every claim by a link of one kind and leaves it by one of the other. So claims without a strong
+/// link are of no use to it, and their weak links are left out.
+struct Claims {
+    all: Vec<Claim>
+    /// For every value and cell the number of the claim that the cell holds the value.
+    single: Vec<Vec<u64>>
+    /// Pairs of claims by their numbers: of the strong ones at least one is true, of the weak ones at most one.
+    strong: Vec<(u64, u64)>
+    weak: Vec<(u64, u64)>
+    /// The claims with strong links in the order they got the first one, and for every claim whether it is one of them.
+    starts: Vec<u64>
+    linked: Vec<bool>
+}
+
+/// The first chain that rules a value out, from one start after the other, the shortest first.
+fn inference_chain(p: Puzzle, mut g: Grid, t: Topology, mut r: Report) fails { Contradiction } {
+    if t.houses.is_empty() { return }
+    let claims = Claims.new(p, t)
+    claims.link_strongly(p, g, t)
+    claims.link_weakly(p, g, t)
+    let .Some(from) = claims.first_start(p.values) else { return }
+    let .Some((to, length)) = claims.chain_from(from) else { return }
+    let first = claims.all[from]
+    let last = claims.all[to]
+    let cell = first.rivals.intersection(last.rivals).first()
+    r.deduce("AIC", p.at(cell), "${first.value} removed (chain len $length: ${p.list(first.cells.items())}..${p.list(last.cells.items())})")
+    let _ = g.remove(cell, first.value)?
+}
+
+fn Claims.new(p: Puzzle, t: Topology) -> Claims {
+    let s = Claims { all: [], single: Vec.filled(p.values + 1, Vec.filled(t.peers.len(), 0)), strong: [], weak: [], starts: [], linked: [] }
+    for v in 1..=p.values {
+        for c in t.places[v].each() {
+            s.single[v][c] = s.all.len()
+            s.all.push(Claim { value: v, cells: Bits.of([c]), rivals: t.peers[c].intersection(t.places[v]), next: 0 })
+        }
+    }
+    s
+}
+
+/// The number of the claim that `value` is in one of `cells`.
+fn Claims.number(mut s: Claims, t: Topology, value: u64, cells: Bits) -> u64 {
+    let first = s.single[value][cells.first()]
+    if cells.len() == 1 { return first }
+    let n = s.all[first].next
+    while n > 0 {
+        if s.all[n].cells == cells { return n }
+        n = s.all[n].next
+    }
+    let rivals = t.places[value].clone()
+    for c in cells.each() { rivals.intersection_with(t.peers[c]) }
+    let number = s.all.len()
+    s.all.push(Claim { value, cells: cells.clone(), rivals, next: s.all[first].next })
+    s.all[first].next = number
+    number
+}
+
+/// At least one is true: of two places left for a value in a house, of two values left for a cell,
+/// and of the places of a value within a second house and those outside it.
+fn Claims.link_strongly(mut s: Claims, p: Puzzle, g: Grid, t: Topology) {
+    for house in t.houses {
+        for v in 1..=p.values {
+            let places = house.intersection(t.places[v])
+            if places.len() == 2 { s.strong.push((s.single[v][places.first()], s.single[v][places.last()])) }
+        }
+    }
+    for c in g.open.each() {
+        let options = g.candidates[c]
+        if options.len() == 2 { s.strong.push((s.single[options.first()][c], s.single[options.last()][c])) }
+    }
+    for i in 0..t.houses.len() {
+        for v in 1..=p.values {
+            let places = t.houses[i].intersection(t.places[v])
+            if places.len() < 3 { continue }
+            for j in 0..t.houses.len() {
+                if i == j || places.is_disjoint(t.houses[j]) { continue }
+                let inside = places.intersection(t.houses[j])
+                let outside = places.difference(t.houses[j])
+                if outside.is_empty() || inside.len() > 3 || outside.len() > 3 { continue }
+                let link = (s.number(t, v, inside), s.number(t, v, outside))
+                s.strong.push(link)
+            }
+        }
+    }
+    s.linked = Vec.filled(s.all.len(), false)
+    for (a, b) in s.strong {
+        for n in [a, b] {
+            if !s.linked[n] { s.starts.push(n) }
+            s.linked[n] = true
+        }
+    }
+}
+
+/// At most one is true: of a value in two cells that must differ, and of two values in one cell.
+fn Claims.link_weakly(mut s: Claims, p: Puzzle, g: Grid, t: Topology) {
+    for house in t.houses {
+        for v in 1..=p.values {
+            let places = [s.single[v][c] for c in house.intersection(t.places[v]).each()]
+            for i in 0..places.len() { for j in i + 1..places.len() { s.link_weak(places[i], places[j]) } }
+        }
+    }
+    // Cells that must differ without sharing a house.
+    for v in 1..=p.values {
+        for a in t.places[v].each() {
+            for b in t.peers[a].difference(t.house_peers[a]).intersection(t.places[v]).each() {
+                if a < b { s.link_weak(s.single[v][a], s.single[v][b]) }
+            }
+        }
+    }
+    for c in g.open.each() {
+        let options = [s.single[v][c] for v in g.candidates[c].each()]
+        for i in 0..options.len() { for j in i + 1..options.len() { s.link_weak(options[i], options[j]) } }
+    }
+    for a in s.starts.clone() {
+        if s.all[a].cells.len() == 1 { continue }
+        for b in s.all[a].rivals.items() { s.link_weak(a, s.single[s.all[a].value][b]) }
+    }
+}
+
+@inline
+fn Claims.link_weak(mut s: Claims, a: u64, b: u64) { if s.linked[a] && s.linked[b] { s.weak.push((a, b)) } }
+
+/// The first claim from which a chain leads to something.
+///
+/// Most states have no chain at all, and many claims to start from. So 256 searches go on at once, and every claim has
+/// two sets: the searches in which it is true, and those in which it is false.
+fn Claims.first_start(s: Claims, values: u64) -> Option<u64> {
+    let done: u64 = 0
+    while done < s.starts.len() {
+        let some = s.starts.slice(done, std.num.min(done + 256, s.starts.len()))
+        done += 256
+        // Every search begins with its claim being false, and has to come to one about the same value.
+        let true_in = Vec.filled(s.all.len(), Searches.none())
+        let false_in = true_in.clone()
+        let about = Vec.filled(values + 1, Searches.none())
+        for i in 0..some.len() {
+            false_in[some[i]] = Searches.one(i)
+            about[s.all[some[i]].value].join(Searches.one(i))
+        }
+        for (a, b) in s.strong { true_in[a].join(false_in[b]); true_in[b].join(false_in[a]) }
+        // A single strong link rules nothing out that the rules do not know.
+        let at_once = true_in.clone()
+        for _ in 0..LONGEST / 2 {
+            for (a, b) in s.weak { false_in[a].join(true_in[b]); false_in[b].join(true_in[a]) }
+            for (a, b) in s.strong { true_in[a].join(false_in[b]); true_in[b].join(false_in[a]) }
+        }
+        let first = some.len()
+        for n in 0..s.all.len() {
+            for i in true_in[n].in_but_not_in(about[s.all[n].value], at_once[n]) {
+                if i < first && some[i] != n && s.overlap(some[i], n) { first = i }
+            }
+        }
+        if first < some.len() { return .Some(some[first]) }
+    }
+    .None
+}
+
+/// Some of 256 searches, one bit each.
+@derive(Copy)
+struct Searches { bits: [u64; 4] }
+
+fn Searches.none() -> Searches { Searches { bits: [0u64, 0, 0, 0] } }
+
+fn Searches.one(i: u64) -> Searches {
+    let s = Searches.none()
+    s.bits[i / 64] = 1u64 << (i % 64)
+    s
+}
+
+@inline
+fn Searches.join(mut s: Searches, more: Searches) {
+    s.bits[0] |= more.bits[0]
+    s.bits[1] |= more.bits[1]
+    s.bits[2] |= more.bits[2]
+    s.bits[3] |= more.bits[3]
+}
+
+/// The numbers of those that are in `other` but not in `without`.
+fn Searches.in_but_not_in(s: Searches, other: Searches, without: Searches) -> Vec<u64> {
+    let found: Vec<u64> = []
+    for word in 0..4 {
+        let left = s.bits[word] & other.bits[word] & ~without.bits[word]
+        while left != 0 {
+            found.push(word * 64 + left.trailing_zeros())
+            left &= left - 1
+        }
+    }
+    found
+}
+
+/// Whether some cell loses its value if one of the two claims is true.
+@inline
+fn Claims.overlap(s: Claims, a: u64, b: u64) -> bool { !s.all[a].rivals.is_disjoint(s.all[b].rivals) }
+
+/// The end and the length of the shortest chain from claim `from` that rules something out.
+fn Claims.chain_from(s: Claims, from: u64) -> Option<(u64, u64)> {
+    let strong = neighbours(s.strong, s.all.len())
+    let weak = neighbours(s.weak, s.all.len())
+    // The claims that are true, and those that are false, if the first one is false.
+    let is_true = Vec.filled(s.all.len(), false)
+    let is_false = is_true.clone()
+    is_false[from] = true
+    let edge: Vec<u64> = [from]
+    for length in 1..=LONGEST {
+        let next: Vec<u64> = []
+        for a in edge {
+            if length % 2 == 1 {
+                for b in strong[a] {
+                    if is_true[b] { continue }
+                    is_true[b] = true
+                    if length > 1 && b != from && s.all[b].value == s.all[from].value && s.overlap(from, b) { return .Some((b, length)) }
+                    next.push(b)
+                }
+            } else {
+                for b in weak[a] {
+                    if is_false[b] { continue }
+                    is_false[b] = true
+                    next.push(b)
+                }
+            }
+        }
+        edge = move next
+    }
+    .None
+}
+
+/// For every claim those it is linked with, in the order of the links.
+fn neighbours(links: Vec<(u64, u64)>, claims: u64) -> Vec<Vec<u64>> {
+    let found: Vec<Vec<u64>> = Vec.filled(claims, [])
+    for (a, b) in links {
+        found[a].push(b)
+        found[b].push(a)
+    }
+    found
+}

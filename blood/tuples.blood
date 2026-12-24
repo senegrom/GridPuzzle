@@ -1,0 +1,142 @@
+/// Naked and hidden tuples.
+namespace gridsolver
+
+/// If the candidates of `n` cells of a group are `n` values between them, these cells use them all up:
+/// two cells with 1 and 2 leave neither to the rest of the group. Fewer values than cells are a contradiction.
+/// Combines at least `least` and fewer than `most` different sets of candidates.
+fn naked_tuples(p: Puzzle, mut g: Grid, least: u64, most: u64, mut r: Report) fails { Contradiction } {
+    for group in g.groups() {
+        let open = g.open_in(group).items()
+        if std.num.min(open.len(), most) <= least { continue }
+        // The different sets of candidates, and how many cells have each.
+        let sets: Vec<Bits> = []
+        let counts: Vec<u64> = []
+        for c in open {
+            let options = g.candidates[c]
+            if options.len() < 2 || options.len() >= open.len() { continue }
+            if sets.find_index({ one => one == options }) is .Some(i) { counts[i] += 1 } else { sets.push(options.clone()); counts.push(1) }
+        }
+        let largest = counts.clone()
+        largest.sort()
+        let room: u64 = 0
+        for size in 1..std.num.min(open.len(), most) {
+            if size > sets.len() { break }
+            // So many cells can have candidates from `size` of the sets at most.
+            room = std.num.min(room + largest[sets.len() - size], open.len() - 1)
+            if size < least { continue }
+            let found: Vec<(Bits, u64)> = []
+            unions(sets, counts, size, Bits.new(), 0, room, mut found)
+            for (set, count) in found {
+                if size > 1 && count >= open.len() { continue }
+                if count > set.len() {
+                    for c in open {
+                        if !g.candidates[c].is_subset(set) { continue }
+                        if r.on() { r.deduce("TooManyNakedTuple@$size", p.set(group), "${values(set)} occuring too often - $count times - invalid") }
+                        g.empty(c)
+                        fail Contradiction {}
+                    }
+                }
+                for c in open {
+                    if g.candidates[c].is_subset(set) || g.candidates[c].is_disjoint(set) { continue }
+                    if r.on() { r.deduce("NakedTuple@$size", p.set(group), "$count times - removed ${values(set)} from ${values(g.candidates[c])}") }
+                    let _ = g.remove_all(c, set)?
+                }
+            }
+        }
+    }
+}
+
+/// Joins `more` of `sets` to `set`, in every way, and puts those into `found` that have no more values than cells.
+fn unions(sets: [Bits], counts: [u64], more: u64, set: Bits, count: u64, room: u64, mut found: Vec<(Bits, u64)>) {
+    if more == 0 {
+        if set.len() <= count { found.push((set.clone(), count)) }
+        return
+    }
+    for i in 0..sets.len {
+        if sets.len - i < more { return }
+        let joined = set.union(sets[i])
+        if joined.len() <= room { unions(sets[i + 1..], counts[i + 1..], more - 1, joined, count + counts[i], room, mut found) }
+    }
+}
+
+/// `n` values whose places are `n` cells between them fill these cells: no other value fits there.
+/// Fewer cells than values are a contradiction. Looks for up to `most` values, larger tuples first.
+/// Values that were all guaranteed before number `checked` came have been looked at.
+fn hidden_tuples(p: Puzzle, mut g: Grid, most: u64, checked: u64, mut r: Report) fails { Contradiction } {
+    let size = std.num.min(most, p.values - 1)
+    if !any_hidden_tuple(g, std.num.max(checked, g.sought[size]), size) {
+        if checked <= g.sought[size] { for n in 0..=size { g.sought[n] = g.guarantees.known() } }
+        return
+    }
+    while size > 1 {
+        let few = [n for n in g.guarantees.numbers() if g.guarantees.at(n).cells.len() <= size]
+        for i in 0..few.len() {
+            let one = g.guarantees.at(few[i])
+            let from = if checked == 0 { i + 1 } else { 0 }
+            if few[i] >= checked { hide(Bits.of([one.value]), one.cells.clone(), few[from..], size, p, mut g, mut r)? }
+        }
+        size -= 1
+    }
+}
+
+/// Adds more values to `chosen`, whose places are `cells`, until there are `size`. Their guarantees have the
+/// numbers in `rest`.
+fn hide(chosen: Bits, cells: Bits, rest: [u64], size: u64, p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
+    if cells.len() < chosen.len() {
+        if r.on() { r.deduce("HiddenTuple@$size", p.set(cells), "Invalid: ${cells.len()} < ${chosen.len()} for values ${values(chosen)}") }
+        g.empty(cells.first())
+        fail Contradiction {}
+    }
+    if chosen.len() == size {
+        for c in cells.each() {
+            if g.candidates[c].is_subset(chosen) { continue }
+            if r.on() { r.deduce("HiddenTuple@$size", p.at(c), "${values(g.candidates[c])} vs ${values(chosen)} w/ tuple cells ${p.set(cells)}") }
+            g.keep(c, chosen)?
+        }
+        return
+    }
+    let left = g.fitting(chosen, cells, rest, size)
+    for i in 0..left.len() {
+        let next = g.guarantees.at(left[i])
+        hide(chosen.union(Bits.of([next.value])), cells.union(next.cells), left[i + 1..], size, p, mut g, mut r)?
+    }
+}
+
+/// The guarantees among `rest` for other values than `chosen` that make `cells` no more than `size`.
+fn Grid.fitting(g: Grid, chosen: Bits, cells: Bits, rest: [u64], size: u64) -> Vec<u64> {
+    let room = size - cells.len()
+    let found: Vec<u64> = []
+    for n in rest {
+        let one = g.guarantees.at(n)
+        if !chosen.contains(one.value) && one.cells.count_outside(cells) <= room { found.push(n) }
+    }
+    found
+}
+
+/// Whether there is a tuple of up to `size` values with something to remove, one of which was guaranteed as number
+/// `new` or later. Every tuple is made up of tuples whose values hang together by cells they share, so it is enough
+/// to look for these, which are far fewer.
+fn any_hidden_tuple(g: Grid, new: u64, size: u64) -> bool {
+    let left = [n for n in g.guarantees.numbers() if g.guarantees.at(n).cells.len() <= size]
+    for start in g.guarantees.since(new) {
+        let one = g.guarantees.at(start)
+        if one.cells.len() > size { continue }
+        left.retain { n => n != start }
+        if grows_to_tuple(g, Bits.of([one.value]), one.cells, left, size) { return true }
+    }
+    false
+}
+
+/// Whether `chosen`, with more values whose places touch `cells`, is such a tuple.
+fn grows_to_tuple(g: Grid, chosen: Bits, cells: Bits, rest: [u64], size: u64) -> bool {
+    if cells.len() < chosen.len() { return true }
+    if cells.len() == chosen.len() && (cells.items().any { c => !g.candidates[c].is_subset(chosen) }) { return true }
+    let left = g.fitting(chosen, cells, rest, size)
+    while chosen.len() + left.len() >= cells.len() {
+        let .Some(at) = left.find_index { n => !g.guarantees.at(n).cells.is_disjoint(cells) } else { return false }
+        let next = g.guarantees.at(left[at])
+        let _ = left.try_remove(at)
+        if grows_to_tuple(g, chosen.union(Bits.of([next.value])), cells.union(next.cells), left, size) { return true }
+    }
+    false
+}

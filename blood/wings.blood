@@ -1,0 +1,50 @@
+/// Wings: three cells that rule a value out of the cells that see them. Cells see each other if
+/// they must differ.
+namespace gridsolver
+
+/// An XY-wing. The pivot holds X or Y. One cell that sees it, a pincer, holds X or Z, and another
+/// one Y or Z. Whichever the pivot holds, a pincer is left with Z: no cell that sees both has it.
+fn xy_wing(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
+    let links = g.weak_links()
+    let pairs = g.with_candidates(2)
+    for (pivot, held) in pairs { wings_around(pivot, held, pairs, links, "WingXY", p, mut g, mut r)? }
+}
+
+/// An XYZ-wing. The pivot may hold Z too, so a cell loses Z only if it sees the pivot as well.
+fn xyz_wing(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
+    let links = g.weak_links()
+    let pairs = g.with_candidates(2)
+    for (pivot, held) in g.with_candidates(3) {
+        // A cell that has lost a candidate to an earlier wing is no part of a further one.
+        if g.candidates[pivot] != held { continue }
+        pairs.retain { pair => g.candidates[pair.0] == pair.1 }
+        wings_around(pivot, held, pairs, links, "WingXYZ", p, mut g, mut r)?
+    }
+}
+
+/// Every wing whose pivot may hold the values `held` and whose pincers are among `pairs`.
+fn wings_around(pivot: u64, held: Bits, pairs: Vec<(u64, Bits)>, links: Vec<Bits>, name: str, p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
+    let near = [pair.clone() for pair in pairs if links[pivot].contains(pair.0)]
+    for z in 1..=p.values {
+        // Apart from Z the pivot holds X or Y.
+        let others = held.difference(Bits.of([z]))
+        if others.len() != 2 { continue }
+        let (x_or_z, y_or_z) = (Bits.of([others.first(), z]), Bits.of([others.last(), z]))
+        for (a, held_by_a) in near {
+            if held_by_a != x_or_z { continue }
+            for (b, held_by_b) in near {
+                if held_by_b != y_or_z { continue }
+                let seen = links[a].intersection(links[b])
+                if held.contains(z) { seen.intersection_with(links[pivot]) }
+                g.rule_out(z, seen, name, p, mut r) { before =>
+                    "$z removed from ${values(before)} w/ ${p.at(pivot)}, pincers ${p.at(a)}, ${p.at(b)}"
+                }?
+            }
+        }
+    }
+}
+
+/// The cells with `count` candidates, each with its candidates.
+fn Grid.with_candidates(g: Grid, count: u64) -> Vec<(u64, Bits)> {
+    [(c, g.candidates[c].clone()) for c in 0..g.known.len() if g.candidates[c].len() == count]
+}

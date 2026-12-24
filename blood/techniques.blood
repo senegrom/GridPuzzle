@@ -1,0 +1,96 @@
+/// Which techniques there are, and in what order they are tried.
+namespace gridsolver
+
+@derive(Copy, Eq)
+pub enum Technique {
+    LockedCandidate, Skyscraper, EmptyRectangle, InequalityBounds
+    /// What the groups say about pairs of cells, about cages next to each other, and the rule of 45.
+    UnequalPairs, CageSums, HouseSums
+    XyWing, XyzWing, WWing, XChain, XyChain, AlsXz, AlsXyWing, SueDeCoq
+    NakedTuples { most: u64 }, HiddenTuples { most: u64 }
+    Fish { most: u64 }, FinnedFish { most: u64 }
+    InferenceChain, ForcingChain, Nishio, ForcingNet
+}
+
+/// The name in the log.
+pub fn Technique.label(t: Technique) -> str {
+    match t {
+        .LockedCandidate => "locked_candidate", .Skyscraper => "skyscraper", .EmptyRectangle => "empty_rectangle",
+        .InequalityBounds => "ineq_bounds", .UnequalPairs => "rulehelper_atmostonce", .CageSums => "rulehelper_sum_atmostonce",
+        .HouseSums => "rulehelper_house_sums", .XyWing => "xy_wing", .XyzWing => "xyz_wing", .WWing => "w_wing",
+        .XChain => "x_chain", .XyChain => "xy_chain", .AlsXz => "als_xz", .AlsXyWing => "als_xy_wing", .SueDeCoq => "sue_de_coq",
+        .NakedTuples { most } => if most < 1000 { "naked_tuples$most" } else { "naked_tuples" },
+        .HiddenTuples { most } => if most < 7 { "hidden_tuples$most" } else { "hidden_tuples" },
+        .Fish { most } => if most < 4 { "fish$most" } else { "fish" },
+        .FinnedFish { most } => if most < 3 { "finned-fish$most" } else { "finned-fish" },
+        .InferenceChain => "aic", .ForcingChain => "forcing_chain", .Nishio => "nishio", .ForcingNet => "forcing_net",
+    }
+}
+
+/// The techniques in the order they are tried, cheap ones first. Within the branches of a forcing
+/// chain the ones that never paid off there are left out.
+pub fn Profile.techniques(profile: Profile, nested: bool) -> Vec<Technique> {
+    let all: Vec<Technique> = match profile {
+        .RulesOnly => [],
+        .Generic => [
+            .UnequalPairs, .CageSums, .HouseSums, .NakedTuples { most: 5 }, .ForcingChain, .HiddenTuples { most: 3 },
+            .NakedTuples { most: 10 }, .HiddenTuples { most: 4 }, .NakedTuples { most: 1000 }, .HiddenTuples { most: 7 },
+            .Nishio, .ForcingNet,
+        ],
+        .Full => [
+            .LockedCandidate, .Skyscraper, .EmptyRectangle, .InequalityBounds, .UnequalPairs, .CageSums, .HouseSums,
+            .NakedTuples { most: 5 }, .XyWing, .XyzWing, .WWing, .XChain, .XyChain, .AlsXz, .AlsXyWing, .SueDeCoq,
+            .ForcingChain, .HiddenTuples { most: 3 }, .Fish { most: 2 }, .NakedTuples { most: 10 }, .HiddenTuples { most: 4 },
+            .Fish { most: 3 }, .FinnedFish { most: 2 }, .NakedTuples { most: 1000 }, .HiddenTuples { most: 7 },
+            .InferenceChain, .Nishio, .Fish { most: 4 }, .FinnedFish { most: 3 }, .ForcingNet,
+        ],
+    }
+    if nested { all.retain { t => !(t is .Fish { most: 3 | 4 } | .FinnedFish { .. } | .HiddenTuples { most: 7 }) } }
+    all
+}
+
+/// Where the open cells and their candidates are, for one state of the grid.
+pub struct Topology {
+    /// The groups in which every value occurs.
+    pub houses: Vec<Bits>
+    /// For every cell, the other cells of its houses, and all cells that must differ from it.
+    pub house_peers: Vec<Bits>
+    pub peers: Vec<Bits>
+    /// For every value, the open cells that may hold it.
+    pub places: Vec<Bits>
+}
+
+/// Of a puzzle without houses.
+fn Topology.none() -> Topology { Topology { houses: [], house_peers: [], peers: [], places: [] } }
+
+pub fn Topology.new(p: Puzzle, g: Grid) -> Topology {
+    let houses = g.houses(p)
+    let house_peers = Vec.filled(g.known.len(), Bits.new())
+    for house in houses { for c in house.each() { house_peers[c].union_with(house) } }
+    let peers = g.weak_links()
+    for group in g.groups() { for c in group.each() { peers[c].union_with(group) } }
+    for c in 0..peers.len() {
+        let _ = peers[c].remove(c)
+        let _ = house_peers[c].remove(c)
+    }
+    Topology { houses, house_peers, peers, places: g.places.clone() }
+}
+
+/// The cells that must differ from every one of `cells`.
+pub fn Topology.seen_by_all(t: Topology, cells: Bits) -> Bits {
+    let seen: Option<Bits> = .None
+    for c in cells.each() {
+        seen = if seen is .Some(others) { .Some(others.intersection(t.peers[c])) } else { .Some(t.peers[c].clone()) }
+    }
+    move seen ?? Bits.new()
+}
+
+/// Takes `value` from those of `cells` that may hold it, as a deduction of the technique `name`.
+/// `why` words the reason; it gets the candidates the cell had before.
+fn Grid.rule_out(mut g: Grid, value: u64, cells: Bits, name: str, p: Puzzle, mut r: Report, why: |Bits| -> str) fails { Contradiction } {
+    for c in cells.items() {
+        if !g.candidates[c].contains(value) { continue }
+        if r.on() { r.deduce(name, p.at(c), why(g.candidates[c])) }
+        let _ = g.remove(c, value)?
+    }
+}

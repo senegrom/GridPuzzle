@@ -1,0 +1,19 @@
+/// Counting what the techniques achieve.
+namespace gridsolver.stats_tests
+
+test "tries, hits and what they changed" {
+    let before = gridsolver.Snapshot { known: 10, candidates: 40, active: 20, retired: 5 }
+    let stats = gridsolver.Stats.new()
+    stats.count("fish2", before, .Some(before), 100_000_000)
+    stats.count("fish2", before, .Some(gridsolver.Snapshot { candidates: 37, ..before }), 200_000_000)
+    // A rule that is replaced leaves the candidates alone, and a contradiction leaves nothing to compare.
+    stats.count("nishio", before, .Some(gridsolver.Snapshot { retired: 6, ..before }), 1_500_000_000)
+    let more = gridsolver.Stats.new()
+    more.count("nishio", before, .None, 500_000_000)
+    stats.merge(more)
+    assert stats.table() == """
+        technique                    tries   hits    hit%   elims  rulechg   time[s]
+        nishio                           2      2  100.00       0        1       2.0
+        fish2                            2      1   50.00       3        0       0.3
+        """
+}

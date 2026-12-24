@@ -1,0 +1,38 @@
+namespace gridsolver.bits_tests
+
+test "sets agree with a plain list of flags" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let sizes: Vec<u64> = [60, 100, 300]
+    let size = sizes[seed % 3]
+    let a = gridsolver.Bits.new()
+    let b = gridsolver.Bits.new()
+    let in_a = Vec.filled(size, false)
+    let in_b = Vec.filled(size, false)
+    for _ in 0..400 {
+        let i = rng.below(size)
+        if rng.below(3) == 0 { assert a.remove(i) == in_a[i]; in_a[i] = false } else { a.insert(i); in_a[i] = true }
+        let j = rng.below(size)
+        if rng.below(2) == 0 { let _ = b.remove(j); in_b[j] = false } else { b.insert(j); in_b[j] = true }
+    }
+    assert a.items() == [i for i in 0..size if in_a[i]]
+    assert [i for i in a.each()] == a.items()
+    assert a.len() == a.items().len()
+    assert a.is_empty() || a.first() == a.items()[0]
+    assert a.last() == if a.is_empty() { 0 } else { a.items()[a.len() - 1] }
+    assert a.union(b).items() == [i for i in 0..size if in_a[i] || in_b[i]]
+    assert a.intersection(b).items() == [i for i in 0..size if in_a[i] && in_b[i]]
+    assert a.difference(b).items() == [i for i in 0..size if in_a[i] && !in_b[i]]
+    assert a.is_disjoint(b) == a.intersection(b).is_empty()
+    assert a.is_subset(b) == a.difference(b).is_empty()
+    assert a.intersection(b).is_subset(a) && a.difference(b).is_disjoint(b)
+    assert a.first_common(b) == if a.is_disjoint(b) { .None } else { .Some(a.intersection(b).first()) }
+    let steps: Vec<u64> = [1 + rng.below(20), 21 + rng.below(43)]
+    let near = [a.items().count { j => steps.any { by => j + by == i || i + by == j } } for i in 0..size + 64]
+    let (one, two) = a.spread(steps)
+    assert one == gridsolver.Bits.pick(size + 64) { i => near[i] > 0 }
+    assert two == gridsolver.Bits.pick(size + 64) { i => near[i] > 1 }
+    // The same set built another way is equal.
+    let again = gridsolver.Bits.range(0, size)
+    for i in 0..size { if !in_a[i] { let _ = again.remove(i) } }
+    assert again == a
+}

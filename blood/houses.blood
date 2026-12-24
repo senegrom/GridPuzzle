@@ -1,0 +1,147 @@
+/// Techniques about where a value can go in houses that cross, and about cells that are ordered.
+namespace gridsolver
+
+/// Two houses share some cells. If one of them has room for a value only there, the value is in one of
+/// these cells, and so in no other cell of the second house. A box whose three places for a 5 are in
+/// one row, for example, takes the 5 from the rest of that row.
+fn locked_candidate(p: Puzzle, mut g: Grid, t: Topology, mut r: Report) fails { Contradiction } {
+    for i in 0..t.houses.len() {
+        for j in i + 1..t.houses.len() {
+            let shared = t.houses[i].intersection(t.houses[j])
+            if shared.is_empty() || shared == t.houses[i] { continue }
+            let first = t.houses[i].difference(shared)
+            let second = t.houses[j].difference(shared)
+            for value in 1..=p.values {
+                let places = t.places[value]
+                if places.is_disjoint(shared) { continue }
+                if places.is_disjoint(first) {
+                    g.rule_out(value, places.intersection(second), "LockedCandidate", p, mut r) { _before =>
+                        "$value removed (pointing) w/ locked set ${p.list(shared.items())}"
+                    }?
+                }
+                if places.is_disjoint(second) {
+                    g.rule_out(value, places.intersection(first), "LockedCandidate", p, mut r) { _before =>
+                        "$value removed (claiming) w/ locked set ${p.list(shared.items())}"
+                    }?
+                }
+            }
+        }
+    }
+}
+
+/// Two houses have two places each for a value, and one place of the first sees one of the second. These
+/// two, the bases, cannot both hold it, so one of the other two does, the tops: no cell that sees both
+/// tops can hold it.
+fn skyscraper(p: Puzzle, mut g: Grid, t: Topology, mut r: Report) fails { Contradiction } {
+    for value in 1..=p.values {
+        let places = t.places[value]
+        let pairs: Vec<Bits> = []
+        for house in t.houses {
+            let pair = house.intersection(places)
+            if pair.len() == 2 && !pairs.contains(pair) { pairs.push(move pair) }
+        }
+        for i in 0..pairs.len() {
+            for j in i + 1..pairs.len() {
+                if !pairs[i].is_disjoint(pairs[j]) { continue }
+                let four = pairs[i].union(pairs[j])
+                for (base, top) in either_way(pairs[i]) {
+                    for (other_base, other_top) in either_way(pairs[j]) {
+                        if !t.house_peers[base].contains(other_base) { continue }
+                        let seen = t.house_peers[top].intersection(t.house_peers[other_top]).intersection(places)
+                        g.rule_out(value, seen.difference(four), "Skyscraper", p, mut r) { _before =>
+                            "$value removed w/ tops ${p.at(top)},${p.at(other_top)}"
+                        }?
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The two cells of a pair in both orders.
+fn either_way(pair: Bits) -> [(u64, u64); 2] { [(pair.first(), pair.last()), (pair.last(), pair.first())] }
+
+/// In a box every place for a value is in a row or in a column that cross there. Outside the box one of two
+/// cells must hold the value, and the first of these is in that row. If the box has the value in the row, this
+/// first cell cannot hold it, so the second one does. If not, the box has it in the column. Either way no cell of
+/// the column that sees the second cell can hold it. Any three houses can play box, row and column.
+fn empty_rectangle(p: Puzzle, mut g: Grid, t: Topology, mut r: Report) fails { Contradiction } {
+    let guaranteed = g.guaranteed(p)
+    for box in t.houses {
+        for value in 1..=p.values {
+            let places = t.places[value]
+            let inside = places.intersection(box)
+            if inside.len() < 3 || !(guaranteed[value].any { cells => cells.is_subset(box) }) { continue }
+            let pairs: Vec<(u64, u64)> = []
+            for cells in guaranteed[value] {
+                if cells.len() == 2 && cells.is_disjoint(box) { for pair in either_way(cells) { pairs.push(pair) } }
+            }
+            if pairs.is_empty() { continue }
+            pairs.sort()
+            for row in t.houses {
+                let starting = [pair for pair in pairs if row.contains(pair.0)]
+                let rest = inside.difference(row)
+                if starting.is_empty() || rest.is_empty() || rest == inside { continue }
+                for column in t.houses {
+                    if !rest.is_subset(column) { continue }
+                    let targets = places.intersection(column).difference(box)
+                    for (near, far) in starting {
+                        g.rule_out(value, targets.intersection(t.house_peers[far]), "EmptyRectangle", p, mut r) { _before =>
+                            "$value removed w/ ER ${p.list(inside.items())} pair ${p.at(near)}-${p.at(far)}"
+                        }?
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Where cells are ordered, as in `a < b < c`, `c` is above all that is below `b`. If `k` cells below it differ
+/// from each other, because they share a group or form a chain, `c` holds at least `k + 1`.
+/// The rules follow each chain by themselves; two cells of one row that are both below a third are beyond them.
+fn inequality_bounds(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
+    let cells = g.known.len()
+    let below = Vec.filled(cells, Bits.new())
+    let above = Vec.filled(cells, Bits.new())
+    for rule in g.rules.items() {
+        if rule.kind is .Less { smaller, larger } {
+            below[larger].insert(smaller)
+            above[smaller].insert(larger)
+        }
+    }
+    reach(mut below)
+    reach(mut above)
+    for c in 0..cells { if below[c].contains(c) { g.empty(c); fail Contradiction {} } }
+    let groups = g.groups()
+    let least_below = distinct(below, groups)
+    let least_above = distinct(above, groups)
+    for c in 0..cells {
+        let gone = [v for v in g.candidates[c].items() if v <= least_below[c] || v + least_above[c] > p.values]
+        if gone.is_empty() { continue }
+        if r.on() { r.deduce("IneqBounds", p.at(c), "${numbers(gone)} removed (${below[c].len()} below, ${above[c].len()} above)") }
+        let _ = g.remove_all(c, Bits.of(gone))?
+    }
+}
+
+/// Adds to the cells next to each cell those that are next to these, and so on.
+fn reach(mut next: Vec<Bits>) {
+    for via in 0..next.len() {
+        let further = next[via].clone()
+        if further.is_empty() { continue }
+        for c in 0..next.len() { if next[c].contains(via) { next[c].union_with(further) } }
+    }
+}
+
+/// For every cell, how many different values the cells it reaches hold at least.
+fn distinct(reached: Vec<Bits>, groups: Vec<Bits>) -> Vec<u64> {
+    let cells = [c for c in 0..reached.len() if !reached[c].is_empty()]
+    // A cell reaches more than any cell it reaches: from the fewest on, each chain builds on known ones.
+    cells.sort_by_key { c => reached[c].len() }
+    let chain: Vec<u64> = Vec.filled(reached.len(), 0)
+    let most: Vec<u64> = Vec.filled(reached.len(), 0)
+    for c in cells {
+        for other in reached[c].items() { chain[c] = std.num.max(chain[c], chain[other] + 1) }
+        most[c] = groups.fold(chain[c]) { most, group => std.num.max(most, group.intersection(reached[c]).len()) }
+    }
+    most
+}

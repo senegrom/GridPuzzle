@@ -1,0 +1,76 @@
+/// Checks finished solutions against the puzzle, whatever way they were found.
+namespace gridsolver
+
+/// A solution that breaks a rule of its puzzle: the solver has a fault.
+@derive(Eq, Show)
+pub struct Unsound { pub message: str }
+
+/// Refuses `known` unless it keeps everything that `p` demands.
+pub fn check(p: Puzzle, known: [u64]) fails { Unsound } {
+    for c in 0..known.len {
+        let given = p.start.known[c]
+        if known[c] == 0 || known[c] > p.values || (given > 0 && given != known[c]) { fail Unsound { message: "cell ${p.at(c)} holds ${known[c]}" } }
+    }
+    for rule in p.start.rules.items() {
+        if !rule.holds(p, known) { fail Unsound { message: "a rule about ${p.set(rule.cells)} is broken" } }
+    }
+    for one in p.start.guarantees.items() {
+        if !one.cells.items().any({ c => known[c] == one.value }) { fail Unsound { message: "no ${one.value} in ${p.set(one.cells)}" } }
+    }
+}
+
+/// Whether the values of a complete grid satisfy the rule.
+fn Rule.holds(r: Rule, p: Puzzle, known: [u64]) -> bool {
+    let cells = r.cells.items()
+    let held = [known[c] for c in cells]
+    let different = Bits.of(held)
+    match r.kind {
+        .AtMostOnce => different.len() == held.len(),
+        .AtLeastOnce => different.len() == p.values,
+        .Sum { target } => total(held) == target,
+        .SumAtMostOnce { target } => different.len() == held.len() && total(held) == target,
+        .Difference { target } => (held[0].to_i64() - held[1].to_i64()).abs() == target,
+        .Quotient { target } => held[0].to_i64() == held[1].to_i64() * target || held[1].to_i64() == held[0].to_i64() * target,
+        .Product { target } => held.fold(std.bigint.BigInt.one()) { product, v => product.mul(std.bigint.BigInt.from_u64(v)) } == target,
+        .Less { smaller, larger } => known[smaller] < known[larger],
+        .Unequal { origin } => cells.all { c => c == origin || known[c] != known[origin] },
+        .ApartByTwo { origin } => cells.all { c => c == origin || (known[c].to_i64() - known[origin].to_i64()).abs() >= 2 },
+        .Street => different.len() == held.len() && different.last() - different.first() == held.len() - 1,
+        .Path => {
+            let place: Vec<u64> = Vec.filled(held.len() + 1, 0)
+            for i in 0..held.len() { place[held[i]] = cells[i] }
+            for v in 1..held.len() {
+                let (down, across) = p.board.distance(p.board.places[place[v]], p.board.places[place[v + 1]])
+                if down > 1 || across > 1 || (p.family == .Numbrix && down + across != 1) { return false }
+            }
+            different.len() == held.len()
+        },
+        .Count { value, allowed } => allowed.contains(held.count { v => v == value }),
+        .Loop => is_one_loop(p, known),
+        .Unsatisfiable { .. } => false,
+    }
+}
+
+fn total(held: Vec<u64>) -> i64 {
+    let sum: i64 = 0
+    for v in held { sum += v.to_i64() }
+    sum
+}
+
+/// Whether the edges in the loop are one closed line that does not touch itself.
+fn is_one_loop(p: Puzzle, known: [u64]) -> bool {
+    let drawn = [e for e in 0..known.len if known[e] == DRAWN]
+    if drawn.is_empty() { return false }
+    // Follow the line from its first edge until it is back.
+    let last = drawn[0]
+    let (start, here) = p.ends[last]
+    let steps: u64 = 1
+    while here != start {
+        let next = p.corners[here].filter { e => e != last && known[e] == DRAWN }
+        if next.len() != 1 { return false }
+        last = next[0]
+        here = p.across(last, here)
+        steps += 1
+    }
+    steps == drawn.len()
+}

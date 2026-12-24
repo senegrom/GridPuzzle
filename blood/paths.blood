@@ -1,0 +1,237 @@
+/// Hidato and Numbrix: a path visits every cell once, and the numbers count its steps.
+namespace gridsolver
+
+/// The board as the path sees it.
+///
+/// Every cell has a spot: its place on a board with one more column. A step to the right always adds
+/// 1 to the spot and a step down always adds the same, so a whole set of spots takes a step at once
+/// by shifting its bits. Steps off the board end in the extra column or beyond the rows, where no
+/// cell is.
+pub struct Paths {
+    /// The spot of every cell, and the cell at every spot.
+    spots: Vec<u64>
+    cells: Vec<u64>
+    /// What the steps to the right and down add to the spot; those the other way take it off again.
+    steps: Vec<u64>
+    /// How many steps it is from each cell to each other, `APART` if there is no way.
+    distances: Vec<Vec<u16>>
+    /// Whether the cells have two colours that take turns along every path, as on a chessboard.
+    two_colours: bool
+}
+
+const APART: u16 = std.u16.MAX
+
+/// The ways between the cells at `places` of a board, which are counted row by row.
+pub fn Paths.new(places: Vec<u64>, rows: u64, cols: u64, diagonal: bool) -> Paths {
+    let down = cols + 1
+    let w = Paths {
+        spots: [i + i / cols for i in places], cells: Vec.filled(rows * down, 0),
+        steps: if diagonal { [1, down - 1, down, down + 1] } else { [1, down] },
+        distances: [], two_colours: false,
+    }
+    for c in 0..w.spots.len() { w.cells[w.spots[c]] = c }
+    for start in w.spots { w.distances.push(w.distances_from(start)) }
+    w.two_colours = [0u16, 1].all { colour =>
+        let same = Bits.new()
+        for c in 0..w.spots.len() { if w.distances[0][c] % 2 == colour { same.insert(w.spots[c]) } }
+        w.beside(same).is_disjoint(same)
+    }
+    w
+}
+
+/// Of a puzzle that has no path.
+pub fn Paths.none() -> Paths { Paths { spots: [], cells: [], steps: [], distances: [], two_colours: false } }
+
+/// How many separate regions the cells form.
+pub fn Paths.regions(w: Paths) -> u64 {
+    // Each region counts at its first cell, from where no earlier one can be reached.
+    [c for c in 0..w.spots.len() if w.distances[c].find_index { d => d != APART } == .Some(c)].len()
+}
+
+fn Paths.distances_from(w: Paths, start: u64) -> Vec<u16> {
+    let distances = Vec.filled(w.spots.len(), APART)
+    let left = Bits.of(w.spots)
+    let edge = Bits.of([start])
+    let steps: u16 = 0
+    while !edge.is_empty() {
+        for s in edge.items() { distances[w.cells[s]] = steps }
+        left.difference_with(edge)
+        edge = w.beside(edge).intersection(left)
+        steps += 1
+    }
+    distances
+}
+
+/// The spots one step from any of `some`, among them some where no cell is.
+fn Paths.beside(w: Paths, some: Bits) -> Bits { some.spread(w.steps).0 }
+
+/// Consecutive numbers are in cells next to each other.
+///
+/// Numbers that are known must be near enough to each other. The others have to be next to both of
+/// their neighbours on the path, on a way between the known numbers around them, and in a cell of
+/// their own.
+fn apply_path(p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
+    let n = p.values
+    let known = Bits.new()
+    let cell_of: Vec<u64> = Vec.filled(n + 1, 0)
+    for c in 0..n {
+        if g.known[c] > 0 {
+            known.insert(g.known[c])
+            cell_of[g.known[c]] = c
+        }
+    }
+    let numbers = known.items()
+    for i in 1..numbers.len() {
+        let steps = numbers[i] - numbers[i - 1]
+        let least = p.paths.distances[cell_of[numbers[i - 1]]][cell_of[numbers[i]]].to_u64()
+        if least > steps || (p.paths.two_colours && (steps - least) % 2 == 1) { fail Contradiction {} }
+    }
+
+    // For every number the spots where it can be.
+    let places: Vec<Bits> = Vec.filled(n + 2, Bits.new())
+    for c in 0..n {
+        if g.candidates[c].is_empty() { fail Contradiction {} }
+        for v in g.candidates[c].items() { places[v].insert(p.paths.spots[c]) }
+    }
+    for v in 1..=n { if places[v].is_empty() { fail Contradiction {} } }
+
+    keep_between_neighbours(p, mut places, mut g)?
+    known.insert(1)
+    known.insert(n)
+    let stops = known.items()
+    for i in 1..stops.len() { keep_on_ways(p, stops[i - 1], stops[i], mut places, mut g)? }
+    keep_shareable(p, mut places, mut g)?
+    if numbers.len() == n { .Satisfied } else { .Keep }
+}
+
+/// `value` stays only at the spots in `kept`, which are some of its places.
+fn narrow(p: Puzzle, value: u64, move kept: Bits, mut places: Vec<Bits>, mut g: Grid) fails { Contradiction } {
+    if kept == places[value] { return }
+    for s in places[value].difference(kept).items() { let _ = g.remove(p.paths.cells[s], value)? }
+    places[value] = kept
+}
+
+/// The path comes from the number before and goes on to the number after, so these are in two
+/// different cells next to this one. The first number has none before it and the last none after it.
+fn keep_between_neighbours(p: Puzzle, mut places: Vec<Bits>, mut g: Grid) fails { Contradiction } {
+    // For every number the spots next to at least one of its places, and to at least two.
+    let beside = [some.spread(p.paths.steps) for some in places]
+    for v in 1..=p.values {
+        let kept = places[v].clone()
+        if v > 1 { kept.intersection_with(beside[v - 1].0) }
+        if v < p.values { kept.intersection_with(beside[v + 1].0) }
+        if !places[v - 1].is_disjoint(places[v + 1]) {
+            // A cell can be the one before or the one after, but not both.
+            let either = p.paths.beside(places[v - 1].intersection(places[v + 1]))
+            kept.difference_with(either.difference(beside[v - 1].1).difference(beside[v + 1].1))
+        }
+        narrow(p, v, move kept, mut places, mut g)?
+        if places[v].is_empty() { fail Contradiction {} }
+    }
+}
+
+/// The numbers from `first` to `last` stay only on ways that go from cell to cell and find the next
+/// number possible in each.
+fn keep_on_ways(p: Puzzle, first: u64, last: u64, mut places: Vec<Bits>, mut g: Grid) fails { Contradiction } {
+    let reached: Vec<Bits> = [places[first].clone()]
+    for v in first + 1..=last {
+        let next = p.paths.beside(reached[v - first - 1])
+        next.intersection_with(places[v])
+        if next.is_empty() { fail Contradiction {} }
+        reached.push(move next)
+    }
+    while reached.try_pop() is .Some(kept) {
+        let v = first + reached.len()
+        if v < last { kept.intersection_with(p.paths.beside(places[v + 1])) }
+        narrow(p, v, move kept, mut places, mut g)?
+    }
+}
+
+/// Every number has a cell of its own.
+///
+/// Share out the cells in any way that works. Every other way comes from numbers that move in rings:
+/// 3 takes the cell of 5, 5 the cell of 8, and 8 the cell of 3. So a number can be in the cell of
+/// another one only if both are in such a ring (Régin).
+fn keep_shareable(p: Puzzle, mut places: Vec<Bits>, mut g: Grid) fails { Contradiction } {
+    let (spot_of, holder) = share_out_cells(p, places)?
+    // Two walks find the rings (Kosaraju). One goes from every number to those that can take its
+    // cell, and notes a number when it has seen all beyond it.
+    let noted: Vec<u64> = []
+    let left = Bits.range(1, p.values + 1)
+    let way: Vec<u64> = []
+    for start in 1..=p.values {
+        if left.remove(start) { way.push(start) }
+        while way.len() > 0 {
+            let v = way[way.len() - 1]
+            if g.candidates[p.paths.cells[spot_of[v]]].first_common(left) is .Some(next) {
+                let _ = left.remove(next)
+                way.push(next)
+            } else {
+                noted.push(v)
+                let _ = way.try_pop()
+            }
+        }
+    }
+    // The other goes from every number to those whose cells it can take, the last one noted first.
+    // What it still finds there is in a ring with that number.
+    let rest = Bits.of(p.paths.spots)
+    while noted.try_pop() is .Some(start) {
+        if !rest.remove(spot_of[start]) || places[start].len() == 1 { continue }
+        let ring = Bits.of([spot_of[start]])
+        way.push(start)
+        while way.try_pop() is .Some(v) {
+            let more = places[v].intersection(rest)
+            for s in more.items() { way.push(holder[s]) }
+            rest.difference_with(more)
+            ring.union_with(more)
+        }
+        for s in ring.items() { narrow(p, holder[s], places[holder[s]].intersection(ring), mut places, mut g)? }
+    }
+}
+
+/// Gives every number a spot of its own among its places. Returns the spot of every number and the
+/// number at every spot.
+fn share_out_cells(p: Puzzle, places: Vec<Bits>) -> (Vec<u64>, Vec<u64>) fails { Contradiction } {
+    let spot_of: Vec<u64> = Vec.filled(p.values + 1, 0)
+    let holder: Vec<u64> = Vec.filled(p.paths.cells.len(), 0)
+    let wanted_by = holder.clone()
+    let free = Bits.of(p.paths.spots)
+    // Numbers with few places choose first, so that few have to move later.
+    let order = [v for v in 1..=p.values]
+    order.sort_by_key { v => places[v].len() }
+    for v in order {
+        // If none of its places is free, ask the numbers there to move, then those at their places, and so on.
+        let asked: Vec<u64> = [v]
+        let seen = Bits.new()
+        for i in 0..=p.values {
+            if i == asked.len() { fail Contradiction {} }
+            let who = asked[i]
+            if places[who].first_common(free) is .Some(spot) {
+                let _ = free.remove(spot)
+                move_up(v, who, spot, wanted_by, mut spot_of, mut holder)
+                break
+            }
+            let more = places[who].difference(seen)
+            for s in more.items() {
+                wanted_by[s] = who
+                asked.push(holder[s])
+            }
+            seen.union_with(more)
+        }
+    }
+    (spot_of, holder)
+}
+
+/// `who` moves to the free `spot`, the one who wanted its old spot moves there, and so on up to `first`.
+fn move_up(first: u64, who: u64, spot: u64, wanted_by: Vec<u64>, mut spot_of: Vec<u64>, mut holder: Vec<u64>) {
+    let mover = who
+    let to = spot
+    loop {
+        let old = spot_of[mover]
+        spot_of[mover] = to
+        holder[to] = mover
+        if mover == first { break }
+        to = old
+        mover = wanted_by[old]
+    }
+}

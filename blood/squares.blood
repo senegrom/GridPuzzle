@@ -1,0 +1,60 @@
+/// Puzzles on a full square board.
+namespace gridsolver
+
+/// An empty puzzle whose rows and columns each hold every value once.
+fn square(family: Family, n: u64) -> Puzzle {
+    let places = [c % n * n + c / n for c in 0..n * n]
+    let p = blank(family, n, n, n, .Full, Board { rows: n, cols: n, places, black: Bits.new(), clues: [] })
+    let lines: Vec<Bits> = []
+    for r in 0..n { lines.push(Bits.pick(n * n) { c => c % n == r }) }
+    for i in 0..n { lines.push(Bits.range(i * n, i * n + n)) }
+    p.add_houses(lines)
+    p
+}
+
+/// Each of `houses` holds every value once.
+fn Puzzle.add_houses(mut p: Puzzle, houses: Vec<Bits>) {
+    for cells in houses { p.start.add_rule(Rule { kind: .AtMostOnce, cells: cells.clone() }) }
+    for cells in houses { p.start.add_rule(Rule { kind: .AtLeastOnce, cells: cells.clone() }) }
+}
+
+pub fn latin_square(n: u64) -> Puzzle { square(.LatinSquare, n) }
+pub fn futoshiki(n: u64) -> Puzzle { square(.Futoshiki, n) }
+pub fn kenken(n: u64) -> Puzzle { square(.Kenken, n) }
+
+/// Its two main diagonals hold every value once too.
+pub fn diagonal_latin_square(n: u64) -> Puzzle {
+    let p = square(.DiagonalLatinSquare, n)
+    p.add_houses([Bits.pick(n * n) { c => c / n == c % n }, Bits.pick(n * n) { c => c / n + c % n == n - 1 }])
+    p
+}
+
+/// All its diagonals, continued at the opposite side, hold every value once too.
+pub fn pandiagonal_latin_square(n: u64) -> Puzzle {
+    let p = square(.PandiagonalLatinSquare, n)
+    let lines: Vec<Bits> = []
+    for i in 0..n { lines.push(Bits.pick(n * n) { c => (c / n + i) % n == c % n }) }
+    for i in 0..n { lines.push(Bits.pick(n * n) { c => c % n == n - 1 - (c / n + i) % n }) }
+    p.add_houses(lines)
+    p
+}
+
+/// A Sudoku, or the board of a Killer Sudoku, with boxes of `box_rows` x `box_cols` cells.
+pub fn sudoku(family: Family, box_rows: u64, box_cols: u64) -> Puzzle {
+    let n = box_rows * box_cols
+    let p = square(family, n)
+    p.box_rows = box_rows
+    p.box_cols = box_cols
+    let boxes = Vec.filled(n, Bits.new())
+    for c in 0..n * n { boxes[c / n / box_cols * (n / box_rows) + c % n / box_rows].insert(c) }
+    p.add_houses(boxes)
+    p
+}
+
+/// The cell at a place of the board.
+pub fn Puzzle.cell(p: Puzzle, place: u64) -> u64 { place / p.cols + place % p.cols * p.rows }
+
+/// Puts in the given values, place by place, 0 for an open cell.
+pub fn Puzzle.fill(mut p: Puzzle, given: Vec<u64>) {
+    for i in 0..given.len() { if given[i] > 0 { p.start.assign(p.cell(i), given[i]) } }
+}

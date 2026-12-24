@@ -1,0 +1,88 @@
+/// The combinations of a cage, that is, the sets of different values that add up to its target, and how its
+/// cells can share them out.
+namespace gridsolver
+
+/// Every combination of `count` of the values in `options` that adds up to `target`.
+fn combinations(count: u64, target: i64, options: Bits) -> Vec<Bits> {
+    let values = options.items()
+    let found: Vec<Bits> = []
+    if target < 0 || values.len() < count { return found }
+    let sums: Vec<u64> = [0]
+    for v in values { sums.push(sums[sums.len() - 1] + v) }
+    complete(values, sums, 0, count, target.to_u64(), Bits.new(), mut found)
+    found
+}
+
+/// Adds to `found` every way to complete `chosen` with `count` of the values from number `from` on that add
+/// up to `target`. The first i values add up to `sums[i]`.
+fn complete(values: Vec<u64>, sums: Vec<u64>, from: u64, count: u64, target: u64, chosen: Bits, mut found: Vec<Bits>) {
+    if count == 0 {
+        if target == 0 { found.push(chosen.clone()) }
+        return
+    }
+    let end = values.len()
+    for i in from..=end - count {
+        // The least and the most that `count` values with this one as the smallest come to.
+        if target < sums[i + count] - sums[i] { return }
+        if target > values[i] + sums[end] - sums[end - count + 1] { continue }
+        let more = chosen.clone()
+        more.insert(values[i])
+        complete(values, sums, i + 1, count - 1, target - values[i], more, mut found)
+    }
+}
+
+/// Everything that is in one of `sets`.
+fn union_of(sets: Vec<Bits>) -> Bits {
+    let union = Bits.new()
+    for s in sets { union.union_with(s) }
+    union
+}
+
+/// For every cell, which of its `options` it can have when the cells share out one of the combinations.
+fn share_out(ways: Vec<Bits>, options: Vec<Bits>) -> Vec<Bits> {
+    let shares = Vec.filled(options.len(), Bits.new())
+    let unsure = union_of(options)
+    for way in ways {
+        if way.is_disjoint(unsure) { continue }
+        share(way, options, mut shares)
+        unsure = Bits.new()
+        for i in 0..options.len() { unsure.union_with(options[i].difference(shares[i])) }
+    }
+    shares
+}
+
+/// Adds to `shares` what each cell can have when the cells share out the values of `way`.
+fn share(way: Bits, options: Vec<Bits>, mut shares: Vec<Bits>) {
+    let cells = options.len()
+    // One way to share them out, if there is any.
+    let held: Vec<u64> = Vec.filled(cells, 0)
+    for i in 0..cells {
+        let tried = Bits.new()
+        if !seat(i, way, options, mut held, mut tried) { return }
+    }
+    // Every other way comes from it by passing values on in rings: one cell takes the value of a second, which
+    // takes that of a third, and so on, until one takes the value of the first. `reach` tells for each cell
+    // whose values such steps lead to.
+    let reach = [Bits.pick(cells) { j => options[i].contains(held[j]) } for i in 0..cells]
+    for via in 0..cells {
+        let further = reach[via].clone()
+        for i in 0..cells { if reach[i].contains(via) { reach[i].union_with(further) } }
+    }
+    for i in 0..cells {
+        for j in 0..cells { if options[i].contains(held[j]) && reach[j].contains(i) { shares[i].insert(held[j]) } }
+    }
+}
+
+/// Gives cell `i` one of its options in `way`, for which other cells may have to take another one.
+fn seat(i: u64, way: Bits, options: Vec<Bits>, mut held: Vec<u64>, mut tried: Bits) -> bool {
+    for v in options[i].intersection(way).items() {
+        if tried.contains(v) { continue }
+        tried.insert(v)
+        let free = if held.find_index({ x => x == v }) is .Some(owner) { seat(owner, way, options, mut held, mut tried) } else { true }
+        if free {
+            held[i] = v
+            return true
+        }
+    }
+    false
+}

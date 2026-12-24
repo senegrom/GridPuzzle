@@ -23,6 +23,10 @@ solve(grid)
 
 Top-level process-pool branches are independent copied/pickled grids. Within a process, Nishio, forcing chains, forcing nets, and backtracking reuse one mutable grid through transactional trail scopes. Backtracking drives an explicit stack of suspended branch generators; child results resume their parent without consuming Python call frames, and closing the stack unwinds every trial in LIFO order.
 
+### The solver in Blood
+
+`blood/` is a complete second version of this solver, in another language, that does the same in the same order and logs it in the same words. A change of a rule, a technique, their order, the choice of guesses or a log line belongs in both. `blood/compare/` holds the two against each other: complete logs, single techniques and rules, reading, answers and the command line. CI does not build it, so run the comparison after such a change; `blood/README.md` says how. Python walks sets, so which of several equal deductions it finds first is left to chance; the comparison uses a copy with a fixed order (`blood/compare/ordered.py`).
+
 ### Technique profiles
 
 Every grid class declares a `TechniqueProfile`:

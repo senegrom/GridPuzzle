@@ -1,0 +1,178 @@
+/// Almost locked sets: cells of a house that together have one candidate more than there are cells,
+/// say 12, 23 and 134.
+///
+/// If one of the values is in none of the cells, each of the others is in one: the set is locked.
+/// Two sets are linked by a value if every place for it in one sees every place for it in the
+/// other. Only one of them can have it then, so the other one is locked.
+namespace gridsolver
+
+struct AlmostLocked {
+    cells: Bits
+    values: Bits
+    /// For every value, the cells elsewhere that cannot hold it if one of these does.
+    reach: Vec<Bits>
+    /// The sets linked to this one, each with the value that links them.
+    links: Vec<(u64, u64)>
+}
+
+/// ALS-XZ. Two sets are linked by X, so one of them is locked without X. If Z is a value of both,
+/// one of them has it: no cell that sees every place for Z in both holds it.
+fn als_xz(p: Puzzle, mut g: Grid, sets: Vec<AlmostLocked>, mut r: Report) fails { Contradiction } {
+    for i in 0..sets.len() {
+        let a = sets[i]
+        for (j, x) in a.links {
+            if j < i { continue }
+            let b = sets[j]
+            for z in a.values.intersection(b.values).each() {
+                if z == x || a.reach[z].is_disjoint(b.reach[z]) { continue }
+                g.rule_out(z, a.reach[z].intersection(b.reach[z]), "ALS-XZ", p, mut r) { _before =>
+                    "$z removed (X=$x) w/ ALS ${p.list(a.cells.items())}+${p.list(b.cells.items())}"
+                }?
+            }
+        }
+    }
+}
+
+/// An ALS-XY-wing. A hinge is linked to one set by X and to another one by Y. It has at least one
+/// of the two, so one of the sets is locked without X or Y. If Z is a value of both, one of them
+/// has it: no cell that sees every place for Z in both holds it.
+fn als_xy_wing(p: Puzzle, mut g: Grid, sets: Vec<AlmostLocked>, mut r: Report) fails { Contradiction } {
+    for hinge in sets {
+        if !hinge.may_open(sets) { continue }
+        for i in 0..hinge.links.len() {
+            for j in i + 1..hinge.links.len() {
+                let ((first, x), (second, y)) = (hinge.links[i], hinge.links[j])
+                let a = sets[first]
+                let b = sets[second]
+                if x == y || !a.cells.is_disjoint(b.cells) { continue }
+                for z in a.values.intersection(b.values).each() {
+                    if z == x || z == y || a.reach[z].is_disjoint(b.reach[z]) { continue }
+                    g.rule_out(z, a.reach[z].intersection(b.reach[z]).difference(hinge.cells), "ALS-XY-Wing", p, mut r) { _before =>
+                        "$z removed (X=$x,Y=$y) w/ ALS ${p.list(a.cells.items())}+${p.list(b.cells.items())} hinge ${p.list(hinge.cells.items())}"
+                    }?
+                }
+            }
+        }
+    }
+}
+
+/// Whether sets linked to the hinge by different values ever reach the same cell with a third one. Few hinges pass,
+/// and that spares all the others a look at every pair of their links.
+fn AlmostLocked.may_open(hinge: AlmostLocked, sets: Vec<AlmostLocked>) -> bool {
+    // For every value Z the cells that sets linked by the values so far reach with it.
+    let reached = Vec.filled(hinge.reach.len(), Bits.new())
+    for x in hinge.values.each() {
+        let more = Vec.filled(hinge.reach.len(), Bits.new())
+        for (i, by) in hinge.links {
+            if by != x { continue }
+            for z in sets[i].values.each() { if z != x { more[z].union_with(sets[i].reach[z]) } }
+        }
+        for z in 0..more.len() {
+            if !more[z].intersection(reached[z]).is_subset(hinge.cells) { return true }
+            reached[z].union_with(more[z])
+        }
+    }
+    false
+}
+
+/// The almost locked sets of all houses, each once, and how they are linked.
+fn almost_locked_sets(t: Topology, g: Grid) -> Vec<AlmostLocked> {
+    let found: Map<Bits, Bits> = Map.new()
+    for house in t.houses {
+        for (cells, values) in move almost_locked(g.open_in(house), g) { found.insert(move cells, move values) }
+    }
+    let sets: Vec<AlmostLocked> = []
+    // For every value and cell the sets that reach the cell with the value, by their numbers.
+    let reaching = Vec.filled(t.places.len(), Vec.filled(g.known.len(), Bits.new()))
+    for (cells, values) in move found.into_entries() {
+        let places = [(v, cells.intersection(t.places[v])) for v in values.items()]
+        let near = Bits.new()
+        for (v, own) in places { near.union_with(reaching[v][own.first()]) }
+        let links: Vec<(u64, u64)> = []
+        for i in near.each() {
+            if !cells.is_disjoint(sets[i].cells) { continue }
+            for (v, own) in places {
+                if own.is_subset(sets[i].reach[v]) {
+                    links.push((i, v))
+                    sets[i].links.push((sets.len(), v))
+                }
+            }
+        }
+        let reach = Vec.filled(t.places.len(), Bits.new())
+        for (v, own) in places {
+            reach[v] = t.seen_by_all(own).intersection(t.places[v])
+            for c in reach[v].each() { reaching[v][c].insert(sets.len()) }
+        }
+        sets.push(AlmostLocked { cells, values, reach, links })
+    }
+    sets
+}
+
+/// The almost locked sets of up to three of `cells`, each with its values: single cells first,
+/// then pairs, then triples.
+fn almost_locked(cells: Bits, g: Grid) -> Vec<(Bits, Bits)> {
+    let found: Vec<(Bits, Bits)> = []
+    let members = cells.items()
+    for size in 1..=3 { add_cells(members, g, size, Bits.new(), Bits.new(), mut found) }
+    found
+}
+
+/// Adds `more` of `members` to the cells in `set`, whose candidates are `held`, in every way that makes an
+/// almost locked set.
+fn add_cells(members: [u64], g: Grid, more: u64, set: Bits, held: Bits, mut found: Vec<(Bits, Bits)>) {
+    let most = set.len() + more + 1
+    for i in 0..members.len {
+        let values = held.union(g.candidates[members[i]])
+        if values.len() > most || (more == 1 && values.len() < most) { continue }
+        let larger = set.clone()
+        larger.insert(members[i])
+        if more == 1 { found.push((larger, values)) } else { add_cells(members[i + 1..], g, more - 1, larger, values, mut found) }
+    }
+}
+
+/// Sue de Coq. Where a box crosses a line, N open cells have more than N candidates. Add an almost
+/// locked set from the rest of the box and one from the rest of the line, without a value in
+/// common. If there are now as many candidates as cells, each of them is in one of these cells: the
+/// values of the box's set are nowhere else in the box, those of the line's set nowhere else in
+/// the line.
+fn sue_de_coq(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
+    let houses = g.houses(p)
+    let boxes = [house.clone() for house in houses if is_box(house, p)]
+    let lines = [house.clone() for house in houses if !is_box(house, p)]
+    for box in boxes {
+        for line in lines {
+            let crossing = g.open_in(box.intersection(line))
+            let shared = Bits.new()
+            for c in crossing.items() { shared.union_with(g.candidates[c]) }
+            if crossing.len() < 2 || shared.len() <= crossing.len() { continue }
+            let rest_of_box = g.open_in(box.difference(line))
+            let rest_of_line = g.open_in(line.difference(box))
+            let sets_in_line = almost_locked(rest_of_line, g)
+            for (a, values_a) in almost_locked(rest_of_box, g) {
+                for (b, values_b) in sets_in_line {
+                    if values_a.is_disjoint(shared) || values_b.is_disjoint(shared) || !values_a.is_disjoint(values_b) { continue }
+                    if shared.union(values_a).union(values_b).len() != crossing.len() + a.len() + b.len() { continue }
+                    let before = g.snapshot()
+                    g.clear_rest(rest_of_box.difference(a), values_a, "box", p, mut r)?
+                    g.clear_rest(rest_of_line.difference(b), values_b, "line", p, mut r)?
+                    if g.snapshot() != before { return }
+                }
+            }
+        }
+    }
+}
+
+/// Takes `values` from `cells`, those of a house that take no part in a Sue de Coq.
+fn Grid.clear_rest(mut g: Grid, cells: Bits, values: Bits, house: str, p: Puzzle, mut r: Report) fails { Contradiction } {
+    for c in cells.items() {
+        for v in values.items() {
+            g.rule_out(v, Bits.of([c]), "SueDeCoq", p, mut r) { _before => "$v removed from $house-rem (locked to ALS+intersection)" }?
+        }
+    }
+}
+
+/// Whether a house is neither a row nor a column.
+fn is_box(house: Bits, p: Puzzle) -> bool {
+    let cells = house.items()
+    cells.any { c => c % p.rows != cells[0] % p.rows } && cells.any { c => c / p.rows != cells[0] / p.rows }
+}
