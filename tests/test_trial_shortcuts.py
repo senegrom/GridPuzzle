@@ -104,3 +104,16 @@ def test_branches_are_void_when_they_agree_on_nothing(branches, void):
         grid.trail_undo(mark)
 
     assert consensus.is_void(grid) is void
+
+
+def test_a_last_candidate_that_every_branch_sets_still_follows():
+    grid = Grid(1, 2, max_elem=2)
+    grid._candidates[1].discard(2)
+    consensus = BranchConsensus()
+    for value in (1, 2):
+        mark = grid.trail_mark()
+        grid[0], grid[1] = value, 1
+        consensus.observe(grid)
+        grid.trail_undo(mark)
+
+    assert not consensus.is_void(grid)
