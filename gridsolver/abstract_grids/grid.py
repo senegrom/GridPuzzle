@@ -221,6 +221,9 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         # sum-heavy puzzles where rules deactivate frequently but guarantees do
         # not; rebuilding the guarantee index on every rule update was wasted.
         self._guarantee_cache: dict[str, Any] = {}
+        # Per cell how often a contradiction showed there. The search guesses
+        # first where it is most likely to fail; undoing a trial keeps this.
+        self.trouble = [0] * self.len
 
     @staticmethod
     def _candidate_values_mask(possible: set[int]) -> int:
@@ -450,6 +453,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         result._struct_cache = {}
         result._rule_cache = {}
         result._guarantee_cache = {}
+        result.trouble = self.trouble.copy()
         self._copy_extra_state_to(result)
         return result
 
@@ -614,7 +618,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
                     for value in possible:
                         value_counts[value] += 1
 
-        best: tuple[tuple[int, int, int], int, set[int]] | None = None
+        best: tuple[tuple[int, int, int, int], int, set[int]] | None = None
         for cell, possible in enumerate(self._candidates):
             if len(possible) <= 1:
                 continue
@@ -628,7 +632,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
                     for peer in branch_peers[cell]
                     if self._known[peer] == 0
                 )
-            key = (len(possible), -pressure, cell)
+            key = (len(possible), -self.trouble[cell], -pressure, cell)
             if best is None or key < best[0]:
                 best = key, cell, possible
 

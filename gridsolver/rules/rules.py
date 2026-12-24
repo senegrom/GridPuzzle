@@ -15,7 +15,11 @@ type TCellCreator = Callable[["Rule"], Iterable[IdxType]]
 
 
 class InvalidGrid(Exception):
-    pass
+    """The grid has no solution; ``cells`` are those where it shows, if known."""
+
+    def __init__(self, *args: object, cells: Iterable[int] = ()) -> None:
+        super().__init__(*args)
+        self.cells = tuple(cells)
 
 
 class RuleAlwaysSatisfied(Exception):

@@ -317,7 +317,10 @@ def apply_rules(grid: Grid) -> None:
                 _commit_extension_rule_state(grid, extension_state)
             if refresh:
                 update_candidates_from_known(candidates, known)
-    except BaseException:
+    except BaseException as error:
+        if isinstance(error, InvalidGrid):
+            for cell in error.cells:
+                grid.trouble[cell] += 1
         # Include selection itself, not just the loop body: custom selection,
         # hash, equality, metadata and application failures must all be retryable.
         # InvalidGrid branch exits are rolled back by their ordinary trail scope.
