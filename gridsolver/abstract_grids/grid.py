@@ -1282,9 +1282,6 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
 
         return self.cached_guarantee_struct("semi_strong_links", build)
 
-    def get_guarantees_shorter_than(self, length: int) -> list[Guarantee]:
-        return [guarantee for guarantee in self.guarantees if len(guarantee.cells) <= length]
-
     def get_cells_with_candidate_length(self, length: int) -> list[tuple[int, set[int]]]:
         return [
             (cell, self._candidates[cell])
