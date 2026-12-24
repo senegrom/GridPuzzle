@@ -1,10 +1,10 @@
-from typing import List, FrozenSet
-
 from gridsolver.abstract_grids.grid import Grid
 from gridsolver.rules.rules import InvalidGrid
+from gridsolver.solver.candidate_topology import cells_mask, iter_cells
 from gridsolver.solver.logger import CoordToString
 from gridsolver.solver.solve_als import iter_als
 from gridsolver.solver.solver_log import lg as _lg
+from gridsolver.util import iter_bits
 
 
 # noinspection PyProtectedMember
@@ -24,107 +24,73 @@ def sue_de_coq(grid: Grid) -> None:
     - V_B values locked to ALS_B ∪ I within box → eliminate V_B from box-remainder - ALS_B
     - V_L values locked to ALS_L ∪ I within line → eliminate V_L from line-remainder - ALS_L
     """
-    all_houses: List[FrozenSet[int]] = grid.full_houses
-    if len(all_houses) < 3:
+    if len(grid.full_houses) < 3:
         return
 
     c = CoordToString(grid.rows)
     cands = grid._candidates
-    known = grid._known
+    values = grid.candidate_value_masks
+    unknown = cells_mask(cell for cell, value in enumerate(grid._known) if value == 0)
     rows_n = grid.rows
 
     # Separate into boxes and lines
     boxes = []
     lines = []
-    for house in all_houses:
+    for house in grid.full_houses:
         r = {cell % rows_n for cell in house}
         co = {cell // rows_n for cell in house}
-        if len(r) > 1 and len(co) > 1:
-            boxes.append(house)
-        else:
-            lines.append(house)
-
-    if not boxes or not lines:
-        return
+        (boxes if len(r) > 1 and len(co) > 1 else lines).append(cells_mask(house))
 
     for box in boxes:
         for line in lines:
-            intersection = box & line
-            if not intersection:
-                continue
-
             # Unsolved cells in intersection
-            isect_cells = [cell for cell in intersection if known[cell] == 0]
+            isect_cells = tuple(iter_cells(box & line & unknown))
             n_I = len(isect_cells)
             if n_I < 2:
                 continue
 
             # Candidates in intersection
-            C_I = set()
+            C_I = 0
             for cell in isect_cells:
-                C_I |= cands[cell]
+                C_I |= values[cell]
 
-            if len(C_I) <= n_I:
+            if C_I.bit_count() <= n_I:
                 continue  # Already a locked set, nothing to do
 
             # Box-remainder and line-remainder unsolved cells
-            box_rem = [cell for cell in box - intersection if known[cell] == 0]
-            line_rem = [cell for cell in line - intersection if known[cell] == 0]
-
+            box_rem = tuple(iter_cells(box & ~line & unknown))
+            line_rem = tuple(iter_cells(line & ~box & unknown))
             if not box_rem or not line_rem:
                 continue
 
             # Required: |V_B ∩ C_I| + |V_L ∩ C_I| = |C_I| - n_I + 2
-            required_overlap = len(C_I) - n_I + 2
+            required_overlap = C_I.bit_count() - n_I + 2
+            line_als_by_overlap: dict[int, list[tuple[int, int]]] = {}
+            for als in iter_als(line_rem, values, C_I):
+                line_als_by_overlap.setdefault((als[1] & C_I).bit_count(), []).append(als)
+            if not line_als_by_overlap:
+                continue
 
-            # Find ALSs in box-remainder and line-remainder
-            box_als_list = list(iter_als(box_rem, cands, C_I))
-            line_als_list = list(iter_als(line_rem, cands, C_I))
-
-            for box_als_cells, box_als_vals in box_als_list:
-                box_overlap = box_als_vals & C_I
-                box_overlap_count = len(box_overlap)
-                needed_line_overlap = required_overlap - box_overlap_count
-                if needed_line_overlap < 1:
-                    continue
-
-                for line_als_cells, line_als_vals in line_als_list:
+            for box_als_cells, box_als_vals in iter_als(box_rem, values, C_I):
+                needed_line_overlap = required_overlap - (box_als_vals & C_I).bit_count()
+                for line_als_cells, line_als_vals in line_als_by_overlap.get(needed_line_overlap, ()):
                     # Disjoint check
                     if box_als_vals & line_als_vals:
                         continue
 
-                    line_overlap = line_als_vals & C_I
-                    line_overlap_count = len(line_overlap)
-                    if line_overlap_count != needed_line_overlap:
-                        continue
-
-                    # Valid Sue de Coq! Apply eliminations.
+                    # Valid Sue de Coq! Apply eliminations: V_B is locked to
+                    # ALS_B ∪ I within the box, V_L to ALS_L ∪ I within the line.
                     made_progress = False
-
-                    # V_B locked to ALS_B ∪ I within box
-                    # → eliminate V_B from box-remainder cells NOT in ALS_B
-                    for cell in box_rem:
-                        if cell in box_als_cells:
-                            continue
-                        for val in box_als_vals:
-                            if val in cands[cell]:
+                    for name, rest, als_cells, als_vals in (
+                        ("box", box_rem, box_als_cells, box_als_vals),
+                        ("line", line_rem, line_als_cells, line_als_vals),
+                    ):
+                        for cell in rest:
+                            if als_cells >> cell & 1:
+                                continue
+                            for val in iter_bits(als_vals & values[cell]):
                                 _lg.on and _lg.logr("SueDeCoq",
-                                         f"{val} removed from box-rem (locked to ALS+intersection)",
-                                         c(cell))
-                                cands[cell].discard(val)
-                                if not cands[cell]:
-                                    raise InvalidGrid()
-                                made_progress = True
-
-                    # V_L locked to ALS_L ∪ I within line
-                    # → eliminate V_L from line-remainder cells NOT in ALS_L
-                    for cell in line_rem:
-                        if cell in line_als_cells:
-                            continue
-                        for val in line_als_vals:
-                            if val in cands[cell]:
-                                _lg.on and _lg.logr("SueDeCoq",
-                                         f"{val} removed from line-rem (locked to ALS+intersection)",
+                                         f"{val} removed from {name}-rem (locked to ALS+intersection)",
                                          c(cell))
                                 cands[cell].discard(val)
                                 if not cands[cell]:
