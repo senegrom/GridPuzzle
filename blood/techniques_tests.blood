@@ -84,13 +84,13 @@ test "inequalities" {
 
 test "tuples" {
     // Two cells need the 1 and the 2 for themselves.
-    assert taken(gridsolver.latin_square(4), .NakedTuples { most: 5 }, "
+    assert taken(gridsolver.latin_square(4), .NakedTuples, "
         12    12    .     .
         .     .     .     .
         .     .     .     .
         .     .     .     .") == "12 from (0, 2), 12 from (0, 3)"
     // Three cells share three values, although none of them has all three.
-    assert taken(gridsolver.latin_square(5), .NakedTuples { most: 5 }, "
+    assert taken(gridsolver.latin_square(5), .NakedTuples, "
         12    23    13    .     .
         .     .     .     .     .
         .     .     .     .     .

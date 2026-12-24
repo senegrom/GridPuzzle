@@ -7,7 +7,7 @@ pub enum Technique {
     /// What the groups say about pairs of cells, about cages next to each other, and the rule of 45.
     UnequalPairs, CageSums, HouseSums
     XyWing, XyzWing, WWing, XChain, XyChain, AlsXz, AlsXyWing, SueDeCoq
-    NakedTuples { most: u64 }, HiddenTuples { most: u64 }
+    NakedTuples, HiddenTuples { most: u64 }
     Fish { most: u64 }, FinnedFish { most: u64 }
     InferenceChain, ForcingChain, Nishio, ForcingNet
 }
@@ -19,7 +19,7 @@ pub fn Technique.label(t: Technique) -> str {
         .InequalityBounds => "ineq_bounds", .UnequalPairs => "rulehelper_atmostonce", .CageSums => "rulehelper_sum_atmostonce",
         .HouseSums => "rulehelper_house_sums", .XyWing => "xy_wing", .XyzWing => "xyz_wing", .WWing => "w_wing",
         .XChain => "x_chain", .XyChain => "xy_chain", .AlsXz => "als_xz", .AlsXyWing => "als_xy_wing", .SueDeCoq => "sue_de_coq",
-        .NakedTuples { most } => if most < 1000 { "naked_tuples$most" } else { "naked_tuples" },
+        .NakedTuples => "naked_tuples",
         .HiddenTuples { most } => if most < 7 { "hidden_tuples$most" } else { "hidden_tuples" },
         .Fish { most } => if most < 4 { "fish$most" } else { "fish" },
         .FinnedFish { most } => if most < 3 { "finned-fish$most" } else { "finned-fish" },
@@ -32,17 +32,16 @@ pub fn Technique.label(t: Technique) -> str {
 pub fn Profile.techniques(profile: Profile, nested: bool) -> Vec<Technique> {
     let all: Vec<Technique> = match profile {
         .RulesOnly => [],
+        .Tuples => [.NakedTuples],
         .Generic => [
-            .UnequalPairs, .CageSums, .HouseSums, .NakedTuples { most: 5 }, .ForcingChain, .HiddenTuples { most: 3 },
-            .NakedTuples { most: 10 }, .HiddenTuples { most: 4 }, .NakedTuples { most: 1000 }, .HiddenTuples { most: 7 },
-            .Nishio, .ForcingNet,
+            .UnequalPairs, .CageSums, .HouseSums, .NakedTuples, .ForcingChain, .HiddenTuples { most: 3 }, .HiddenTuples { most: 4 },
+            .HiddenTuples { most: 7 }, .Nishio, .ForcingNet,
         ],
         .Full => [
             .LockedCandidate, .Skyscraper, .EmptyRectangle, .InequalityBounds, .UnequalPairs, .CageSums, .HouseSums,
-            .NakedTuples { most: 5 }, .XyWing, .XyzWing, .WWing, .XChain, .XyChain, .AlsXz, .AlsXyWing, .SueDeCoq,
-            .ForcingChain, .HiddenTuples { most: 3 }, .Fish { most: 2 }, .NakedTuples { most: 10 }, .HiddenTuples { most: 4 },
-            .Fish { most: 3 }, .FinnedFish { most: 2 }, .NakedTuples { most: 1000 }, .HiddenTuples { most: 7 },
-            .InferenceChain, .Nishio, .Fish { most: 4 }, .FinnedFish { most: 3 }, .ForcingNet,
+            .NakedTuples, .XyWing, .XyzWing, .WWing, .XChain, .XyChain, .AlsXz, .AlsXyWing, .SueDeCoq, .ForcingChain,
+            .HiddenTuples { most: 3 }, .Fish { most: 2 }, .HiddenTuples { most: 4 }, .Fish { most: 3 }, .FinnedFish { most: 2 },
+            .HiddenTuples { most: 7 }, .InferenceChain, .Nishio, .Fish { most: 4 }, .FinnedFish { most: 3 }, .ForcingNet,
         ],
     }
     if nested { all.retain { t => !(t is .Fish { most: 3 | 4 } | .FinnedFish { .. } | .HiddenTuples { most: 7 }) } }

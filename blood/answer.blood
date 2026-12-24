@@ -10,7 +10,7 @@ pub fn answer(text: str) -> str {
         Invalid { message } => return refusal("invalid", message),
         std.json.Bad { .. } => return refusal("invalid", "Puzzle data is not valid JSON"),
     }
-    // On larger boards the rules alone settle nothing that the techniques do not see at once.
+    // On larger boards a quick search settles nothing that the techniques do not see at once.
     let options = Options { most: .Some(2), quick_steps: if p.values <= 16 { 100 } else { 0 } }
     let run = Run.new(Report.quiet())
     let found = try { solve(p, options, mut run, { _text => () })? } catch { Unsound { message } => return refusal("error", message) }

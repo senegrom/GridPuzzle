@@ -52,8 +52,6 @@ struct Round {
     topology: Topology
     /// What trials have come to.
     ends: Ends
-    /// Naked tuples of fewer sets of candidates than this have been looked for in vain.
-    sets: u64
     /// What several techniques need, once the first of them has asked for it: the almost locked sets, and for every
     /// value the places that may be fixed if one looks at this value alone.
     locked: Vec<AlmostLocked>
@@ -61,7 +59,7 @@ struct Round {
 }
 
 fn Round.new(p: Puzzle, g: Grid) -> Round {
-    Round { topology: if p.profile == .Full { Topology.new(p, g) } else { Topology.none() }, ends: Ends.new(), sets: 1, locked: [], fixed: [] }
+    Round { topology: if p.profile == .Full { Topology.new(p, g) } else { Topology.none() }, ends: Ends.new(), locked: [], fixed: [] }
 }
 
 fn Round.find_locked(mut round: Round, g: Grid) { if round.locked.is_empty() { round.locked = almost_locked_sets(round.topology, g) } }
@@ -119,10 +117,7 @@ fn Technique.apply(t: Technique, p: Puzzle, mut g: Grid, mut round: Round, mut c
             als_xy_wing(p, mut g, round.locked, mut run.report)?
         },
         .SueDeCoq => sue_de_coq(p, mut g, mut run.report)?,
-        .NakedTuples { most } => {
-            naked_tuples(p, mut g, round.sets, most, mut run.report)?
-            round.sets = most
-        },
+        .NakedTuples => naked_tuples(p, mut g, mut run.report)?,
         .HiddenTuples { most } => {
             hidden_tuples(p, mut g, most, checked, mut run.report)?
             if most == 7 { checked = g.checked() }

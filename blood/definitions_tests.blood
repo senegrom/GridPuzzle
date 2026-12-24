@@ -118,7 +118,7 @@ test "no naked tuple is overlooked" (seed: u64) {
     let rng = std.rand.seeded(seed)
     for _ in 0..10u64 {
         let p = small_board(mut rng)
-        let g = exhausted(p, .NakedTuples { most: 1000 }, mut rng)
+        let g = exhausted(p, .NakedTuples, mut rng)
         for group in g.groups() {
             let open = g.open_in(group).items()
             for count in 1..open.len() {

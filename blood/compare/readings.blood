@@ -39,7 +39,7 @@ fn is_set(case: std.json.Value, key: str) -> bool { (case.get(key) ?? .Null).as_
 
 /// Everything about a puzzle that its text decides, in one line.
 fn describe(p: gridsolver.Puzzle) -> str {
-    let profile = match p.profile { .Full => "full", .Generic => "generic", .RulesOnly => "rules_only" }
+    let profile = match p.profile { .Full => "full", .Generic => "generic", .Tuples => "tuples", .RulesOnly => "rules_only" }
     let parts: Vec<str> = ["${p.family.name()} ${p.rows}x${p.cols} of ${p.values}, boxes ${p.box_rows}x${p.box_cols}, $profile"]
     parts.push("board ${p.board.rows}x${p.board.cols}: ${list(p.board.places)}")
     parts.push("clues: ${std.text.join([if clue is .Some(n) { "$n" } else { "." } for clue in p.board.clues], ",")}")

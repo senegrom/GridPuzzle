@@ -5,7 +5,7 @@ namespace gridsolver
 pub struct Options {
     /// How many solutions are enough. All of them if this is left open.
     pub most: Option<u64> = .None
-    /// First search by the rules alone, for up to so many steps. That pays where a puzzle has several
+    /// First search by the rules and naked tuples alone, for up to so many steps. That pays where a puzzle has several
     /// solutions, between which no technique can decide.
     pub quick_steps: u64 = 0
 }
@@ -17,7 +17,7 @@ pub fn solve(p: Puzzle, options: Options, mut run: Run, tell: |str| -> () fails 
     let found: Option<Vec<Vec<u64>>> = .None
     if options.quick_steps > 0 && p.profile != .RulesOnly {
         let plain = p.clone()
-        plain.profile = .RulesOnly
+        plain.profile = .Tuples
         let left = options.quick_steps
         found = search(plain, mut p.start.clone(), mut [], options.most, 0, mut left, mut run, tell)?
     }

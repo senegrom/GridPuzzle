@@ -147,91 +147,12 @@ fn keep_on_ways(p: Puzzle, first: u64, last: u64, mut places: Vec<Bits>, mut g: 
     }
 }
 
-/// Every number has a cell of its own.
-///
-/// Share out the cells in any way that works. Every other way comes from numbers that move in rings:
-/// 3 takes the cell of 5, 5 the cell of 8, and 8 the cell of 3. So a number can be in the cell of
-/// another one only if both are in such a ring (Régin).
+/// Every number has a cell of its own, and stays only where the others still fit around it.
 fn keep_shareable(p: Puzzle, mut places: Vec<Bits>, mut g: Grid) fails { Contradiction } {
-    let (spot_of, holder) = share_out_cells(p, places)?
-    // Two walks find the rings (Kosaraju). One goes from every number to those that can take its
-    // cell, and notes a number when it has seen all beyond it.
-    let noted: Vec<u64> = []
-    let left = Bits.range(1, p.values + 1)
-    let way: Vec<u64> = []
-    for start in 1..=p.values {
-        if left.remove(start) { way.push(start) }
-        while way.len() > 0 {
-            let v = way[way.len() - 1]
-            if g.candidates[p.paths.cells[spot_of[v]]].first_common(left) is .Some(next) {
-                let _ = left.remove(next)
-                way.push(next)
-            } else {
-                noted.push(v)
-                let _ = way.try_pop()
-            }
-        }
-    }
-    // The other goes from every number to those whose cells it can take, the last one noted first.
-    // What it still finds there is in a ring with that number.
-    let rest = Bits.of(p.paths.spots)
-    while noted.try_pop() is .Some(start) {
-        if !rest.remove(spot_of[start]) || places[start].len() == 1 { continue }
-        let ring = Bits.of([spot_of[start]])
-        way.push(start)
-        while way.try_pop() is .Some(v) {
-            let more = places[v].intersection(rest)
-            for s in more.items() { way.push(holder[s]) }
-            rest.difference_with(more)
-            ring.union_with(more)
-        }
-        for s in ring.items() { narrow(p, holder[s], places[holder[s]].intersection(ring), mut places, mut g)? }
-    }
-}
-
-/// Gives every number a spot of its own among its places. Returns the spot of every number and the
-/// number at every spot.
-fn share_out_cells(p: Puzzle, places: Vec<Bits>) -> (Vec<u64>, Vec<u64>) fails { Contradiction } {
-    let spot_of: Vec<u64> = Vec.filled(p.values + 1, 0)
-    let holder: Vec<u64> = Vec.filled(p.paths.cells.len(), 0)
-    let wanted_by = holder.clone()
-    let free = Bits.of(p.paths.spots)
-    // Numbers with few places choose first, so that few have to move later.
-    let order = [v for v in 1..=p.values]
-    order.sort_by_key { v => places[v].len() }
-    for v in order {
-        // If none of its places is free, ask the numbers there to move, then those at their places, and so on.
-        let asked: Vec<u64> = [v]
-        let seen = Bits.new()
-        for i in 0..=p.values {
-            if i == asked.len() { fail Contradiction {} }
-            let who = asked[i]
-            if places[who].first_common(free) is .Some(spot) {
-                let _ = free.remove(spot)
-                move_up(v, who, spot, wanted_by, mut spot_of, mut holder)
-                break
-            }
-            let more = places[who].difference(seen)
-            for s in more.items() {
-                wanted_by[s] = who
-                asked.push(holder[s])
-            }
-            seen.union_with(more)
-        }
-    }
-    (spot_of, holder)
-}
-
-/// `who` moves to the free `spot`, the one who wanted its old spot moves there, and so on up to `first`.
-fn move_up(first: u64, who: u64, spot: u64, wanted_by: Vec<u64>, mut spot_of: Vec<u64>, mut holder: Vec<u64>) {
-    let mover = who
-    let to = spot
-    loop {
-        let old = spot_of[mover]
-        spot_of[mover] = to
-        holder[to] = mover
-        if mover == first { break }
-        to = old
-        mover = wanted_by[old]
+    let .Some(groups) = tight_groups(places.slice(1, p.values + 1)) else { fail Contradiction {} }
+    let taken = Bits.new()
+    for group in groups {
+        for item in group.items.each() { narrow(p, item + 1, places[item + 1].difference(taken), mut places, mut g)? }
+        taken.union_with(group.places)
     }
 }

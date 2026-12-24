@@ -8,6 +8,8 @@ pub enum Profile {
     Full
     /// Those that need no houses of a square board.
     Generic
+    /// Naked tuples alone, for a quick search.
+    Tuples
     /// None: the rules and trying out.
     RulesOnly
 }
