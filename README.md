@@ -49,7 +49,7 @@ In addition to normal Sudoku rules, adjacent and knight-move-distant fields must
 
 ## Solving techniques
 
-The solver uses constraint propagation with a hierarchy of increasingly powerful techniques, resorting to backtracking only when all applicable deductive methods are exhausted.
+The solver uses constraint propagation with a hierarchy of increasingly powerful techniques, resorting to backtracking only when all applicable deductive methods are exhausted. After the first guess it leaves out Nishio, forcing chains and forcing nets, which guess themselves.
 
 Each grid declares a technique profile:
 
@@ -93,7 +93,7 @@ The measured defaults are FULL for the original dense-grid families, GENERIC for
 - **Possible-cycle analysis** — Slitherlink removes graph bridges and edges outside every viable cyclic block, rejects disconnected selected components, and prevents premature subloops
 
 #### Last resort
-- **Backtracking** with MRV (Minimum Remaining Values), breaking ties by the candidate pressure from neighbouring constraints
+- **Backtracking** over the values of the cell with the fewest candidates, or over the places of a value if there are fewer, first where earlier guesses have failed
 
 ### Technique effectiveness
 

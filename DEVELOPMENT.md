@@ -17,7 +17,7 @@ solve(grid)
     → AtomicSolver.solve_atomic()             # constraint propagation loop
       → _update_step()                        # rules + guarantees to a fixpoint
       → _solve_power_actions()                # profile-selected deductions
-    → if NONE: MRV backtracking with deterministic peer-pressure tie-breaking
+    → if NONE: MRV backtracking over the values of a cell or the places of a value
        using nested trail_mark()/trail_undo() scopes
 ```
 
@@ -121,8 +121,11 @@ Per-value candidate locations come from a lazy dirty-cell index. The index is ab
 **Rules are immutable and shared across explicit clones.**
 `Grid.deepcopy()` shallow-copies rule and guarantee sets but shares `Rule` objects. Rule cells are immutable tuples, and hashing or registration freezes all existing instance fields; attempts to alter cells, targets, or dimensions then fail. Registration also rejects rules for another shape or value domain. Deterministic `@cached_property` values may still be populated after freezing. Rule and guarantee batches are fully validated before the first live-set mutation.
 
-**Forcing chain uses the full selected AtomicSolver profile for trial branches.**
-A `ContextVar`-backed recursion flag prevents forcing-chain recursion without leaking state between concurrent solves. The inner solver excludes recursive contradiction techniques while preserving the deductions allowed by the grid profile.
+**A trial only deduces.**
+In the branch of a forcing chain and below a guess, `AtomicSolver` uses the grid's profile without the techniques that try values themselves (forcing chains, Nishio, forcing nets) and without the largest fish and hidden tuples, which found nothing there on 2,659 boards. So they run only until the first guess. A `ContextVar`-backed flag marks forcing chains without leaking state between concurrent solves; a guess shows in the solver's steps.
+
+**A guess has as few outcomes as possible.**
+It tries the values of the cell with the fewest candidates, or the places of a value if there are fewer. Of such cells the one where most guesses have failed comes first (`Grid.trouble`, which no rollback undoes), then the one with the most candidates to take from its peers; of such values the one whose places have the most candidates. A search for a limited number of solutions takes a value only if its places lie in one group of different cells: elsewhere two of them can hold it and a solution would count twice.
 
 **All-invalid in forcing chain raises `InvalidGrid`.**
 If all candidates of a cell lead to contradictions through the constraint engine, the grid is truly invalid. Propagation only removes candidates, so an empty candidate set is irreversible. `AtomicSolver` also treats an explicit `InvalidGrid` exception as authoritative even when a custom rule does not mutate candidates before raising.
