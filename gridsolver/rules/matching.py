@@ -52,12 +52,12 @@ def tight_groups(places: Sequence[int]) -> list[tuple[list[int], int]] | None:
     successors: list[Sequence[int]] = []
     for item, mask in enumerate(places):
         others = mask ^ place_of[item]
-        following = []
+        their_items = []
         while others:
             place = others & -others
             others ^= place
-            following.append(item_at.get(place, free))
-        successors.append(following)
+            their_items.append(item_at.get(place, free))
+        successors.append(their_items)
     successors.append(range(free))
     group_of = strong_components(successors)
     groups: list[list[int]] = [[] for _ in range(max(group_of) + 1)]

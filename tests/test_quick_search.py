@@ -204,7 +204,7 @@ def test_the_app_leaves_a_board_the_rules_do_not_settle_to_the_techniques(search
     assert searches == [("_solve_quickly", None), ("_solve_thoroughly", 1)]
 
 
-def test_the_app_gives_a_board_over_16_x_16_to_the_techniques_at_once(searches):
+def test_the_app_searches_the_largest_boards_quickly_too(searches):
     square = [None] + [(r + c) % 25 + 1 for r in range(25) for c in range(25)][1:]
     assert web_api.solve_payload(payload("latinsquare", 25, square))["status"] == "unique"
-    assert searches == [("_solve_thoroughly", 1)]
+    assert searches == [("_solve_quickly", 1)]

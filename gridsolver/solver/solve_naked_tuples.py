@@ -8,7 +8,7 @@ from gridsolver.util import iter_bits
 
 # noinspection PyProtectedMember
 def remove_naked_tuples(grid: Grid) -> None:
-    """Where some cells of a group have only as many values as they are, take these from its other cells.
+    """Take the values of each naked tuple, cells with only as many values between them, from the rest of its group.
 
     One matching per group finds the tuples of every size. A hidden tuple is
     a naked one of the other cells.
@@ -19,7 +19,7 @@ def remove_naked_tuples(grid: Grid) -> None:
     c = CoordToString(grid.rows)
 
     for cells in grid.unique_rule_cells:
-        unknown = [cell for cell in cells if known[cell] == 0]
+        unknown = sorted(cell for cell in cells if known[cell] == 0)
         tuples = tight_groups([masks[cell] for cell in unknown])
         if tuples is None:
             _lg.on and _lg.logr("TooManyNakedTuple", "fewer values than cells - invalid", c(cells))
