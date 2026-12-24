@@ -23,7 +23,7 @@ def remove_naked_tuples(grid: Grid) -> None:
         tuples = tight_groups([masks[cell] for cell in unknown])
         if tuples is None:
             _lg.on and _lg.logr("TooManyNakedTuple", "fewer values than cells - invalid", c(cells))
-            raise InvalidGrid(cells=unknown)
+            raise InvalidGrid()
         taken = 0
         for index, (members, values) in enumerate(tuples):
             for member in members:
@@ -41,5 +41,5 @@ def remove_naked_tuples(grid: Grid) -> None:
                         )
                 possible.difference_update(tuple(iter_bits(lost)))
                 if not possible:
-                    raise InvalidGrid(cells=unknown)
+                    raise InvalidGrid()
             taken |= values

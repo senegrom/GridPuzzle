@@ -71,7 +71,7 @@ class CageRule(Rule):
         possible = [candidates[cell] for cell in self.cells]
         ways = [way for way in self.ways if all(map(contains, possible, way))]
         if not ways:
-            raise InvalidGrid(cells=self.cells)
+            raise InvalidGrid()
         for values, used in zip(possible, zip(*ways)):
             values.intersection_update(used)
         if len(ways) == 1:

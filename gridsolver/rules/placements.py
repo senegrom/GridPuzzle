@@ -63,7 +63,7 @@ class PlacementsRule(Rule):
             for cell in iter_bits(cells_of[value] & ~reduce(or_, fitting)):
                 candidates[cell].discard(value)
                 if not candidates[cell]:
-                    raise InvalidGrid(cells=(cell,))
+                    raise InvalidGrid()
             left.append(fitting)
 
         count = sum(map(len, left))

@@ -30,9 +30,8 @@ def test_a_line_keeps_the_values_that_some_way_to_fill_it_uses(n):
         rule = LineRule(grid, range(n), signs)
         if not ways:
             ends["none"] += 1
-            with pytest.raises(InvalidGrid) as error:
+            with pytest.raises(InvalidGrid):
                 rule.apply(grid._known, grid._candidates)
-            assert error.value.cells == rule.cells
             continue
         if len(ways) == 1:
             ends["one"] += 1

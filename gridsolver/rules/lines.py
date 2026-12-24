@@ -44,7 +44,7 @@ class LineRule(Rule):
             layers.append(layer)
             states, sign = layer, next_sign
         if not states:
-            raise InvalidGrid(cells=self.cells)
+            raise InvalidGrid()
 
         # Back from the end, over the values that lead there.
         for values, layer in zip(reversed(possible), reversed(layers)):

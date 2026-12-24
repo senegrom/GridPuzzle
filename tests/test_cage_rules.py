@@ -263,9 +263,8 @@ def test_a_cage_keeps_the_values_that_some_way_uses():
         rule = CageRule(grid, cells, ways)
         if not left:
             ends["none"] += 1
-            with pytest.raises(InvalidGrid) as error:
+            with pytest.raises(InvalidGrid):
                 rule.apply(grid._known, grid._candidates)
-            assert error.value.cells == rule.cells
             continue
         if len(left) == 1:
             ends["one"] += 1
