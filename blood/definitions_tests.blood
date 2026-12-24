@@ -15,14 +15,22 @@ fn choices(from: u64, limit: u64, count: u64) -> Vec<Vec<u64>> {
     found
 }
 
-/// Latin squares, a Sudoku and a pandiagonal square of 4 or 5 values.
+/// Latin squares, a Sudoku and a square with all its diagonals, of 4 or 5 values.
 fn small_board(mut rng: std.rand.Rng) -> gridsolver.Puzzle {
     match rng.below(4) {
         0 => gridsolver.latin_square(4),
         1 => gridsolver.latin_square(5),
         2 => gridsolver.sudoku(.Sudoku, 2, 2),
-        _ => gridsolver.pandiagonal_latin_square(5),
+        _ => with_diagonals(),
     }
+}
+
+/// A pandiagonal square that knows its lines alone, like any other puzzle with many groups.
+fn with_diagonals() -> gridsolver.Puzzle {
+    let p = gridsolver.pandiagonal_latin_square(5)
+    p.profile = .Full
+    for n in p.start.rules.numbers().to_vec() { if p.start.rules.at(n).kind is .Placements { .. } { p.start.retire_rule(n) } }
+    p
 }
 
 /// `p` without some of its candidates, as far as the rules lead from there, and with something left to find. One time in four
@@ -110,7 +118,7 @@ test "no naked tuple is overlooked" (seed: u64) {
     let rng = std.rand.seeded(seed)
     for _ in 0..10u64 {
         let p = small_board(mut rng)
-        let g = exhausted(p, .NakedTuples { most: 1000 }, mut rng)
+        let g = exhausted(p, .NakedTuples, mut rng)
         for group in g.groups() {
             let open = g.open_in(group).items()
             for count in 1..open.len() {
@@ -157,13 +165,24 @@ fn random_rules(mut rng: std.rand.Rng) -> (gridsolver.Puzzle, gridsolver.Grid) {
         let (v, w) = (solution[a], solution[b])
         let (more, less) = (std.num.max(v, w), std.num.min(v, w))
         let larger = if v > w { a } else { b }
-        let kind: gridsolver.Kind = match rng.below(8) {
+        let kind: gridsolver.Kind = match rng.below(10) {
             0 => .Difference { target: more - less },
             1 if more % less == 0 => .Quotient { target: more / less },
             2 if v != w => .Less { smaller: a + b - larger, larger },
             3 if v != w => .Unequal { origin: a },
             4 if more - less > 1 => .ApartByTwo { origin: a },
             5 if v != w => .SumAtMostOnce { target: v + w },
+            6 => {
+                let ways: Vec<Vec<u64>> = [[solution[c].to_u64() for c in cells.items()]]
+                for _ in 0..rng.below(4) { ways.push([1 + rng.below(5), 1 + rng.below(5)]) }
+                .Cage { ways }
+            },
+            7 => {
+                // The row of the first cell, with some of its signs.
+                cells = gridsolver.Bits.pick(25) { c => c % 5 == a % 5 }
+                let row = [solution[c] for c in cells.items()]
+                .Line { signs: [if rng.below(2) == 0 { 0 } else if row[i] > row[i - 1] { 1 } else { -1 } for i in 1..5u64] }
+            },
             _ => { cells.insert(rng.below(25)); .Sum { target: cells.items().fold(0i64) { sum, c => sum + solution[c] } } },
         }
         p.start.add_rule(gridsolver.Rule { kind, cells })

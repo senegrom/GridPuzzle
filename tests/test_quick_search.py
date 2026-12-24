@@ -1,4 +1,4 @@
-"""solve(quick_steps=...): the puzzle's rules alone first, for so many search steps."""
+"""solve(quick_steps=...): the puzzle's rules and naked tuples first, for so many search steps."""
 import json
 
 import pytest
@@ -50,7 +50,7 @@ def searches(monkeypatch):
 
 
 def steps_of(grid, max_sols):
-    """The search steps the rules alone take to the end, counted by the limit itself."""
+    """The search steps the quick search takes to the end, counted by the limit itself."""
     return next(n for n in range(1, 1000) if solver._solve_quickly(grid, max_sols, n) is not None)
 
 
@@ -94,7 +94,7 @@ def test_the_techniques_start_over_with_the_familys_own_profile(monkeypatch):
         return run(grid, *args)
     monkeypatch.setattr(solver, "_solve_full", recorded)
     assert len(solve(web_api.build_grid(payload("latinsquare", 2)), log_level=QUIET, quick_steps=1)) == 2
-    assert profiles == [TechniqueProfile.RULES_ONLY, TechniqueProfile.FULL]
+    assert profiles == [TechniqueProfile.TUPLES, TechniqueProfile.FULL]
 
 
 def test_a_copy_hook_cannot_change_what_the_techniques_then_search():
@@ -198,16 +198,13 @@ def test_the_app_says_at_once_that_a_misread_digit_leaves_no_solution(searches):
     assert searches == [("_solve_quickly", 0)]
 
 
-def test_the_app_leaves_a_board_the_rules_do_not_settle_to_the_techniques(searches):
-    # 119 steps by the rules alone; the techniques need no guess.
-    cages = [([20, 21, 22], 8), ([17, 18, 23], 10), ([0, 5], 7), ([7, 8], 6), ([6, 11, 16], 9), ([4, 9], 4),
-             ([19, 24], 9), ([10, 15], 4), ([1, 2, 3], 10), ([12, 13, 14], 8)]
-    board = payload("kenken", 5, cages=[{"cells": cells, "target": target, "op": "+"} for cells, target in cages])
-    assert web_api.solve_payload(board)["status"] == "unique"
+def test_the_app_leaves_a_board_the_rules_do_not_settle_to_the_techniques(searches, monkeypatch):
+    monkeypatch.setattr(web_api, "QUICK_STEPS", 1)
+    assert web_api.solve_payload(payload("sudoku", 9, SUDOKU))["status"] == "unique"
     assert searches == [("_solve_quickly", None), ("_solve_thoroughly", 1)]
 
 
-def test_the_app_gives_a_board_over_16_x_16_to_the_techniques_at_once(searches):
+def test_the_app_searches_the_largest_boards_quickly_too(searches):
     square = [None] + [(r + c) % 25 + 1 for r in range(25) for c in range(25)][1:]
     assert web_api.solve_payload(payload("latinsquare", 25, square))["status"] == "unique"
-    assert searches == [("_solve_thoroughly", 1)]
+    assert searches == [("_solve_quickly", 1)]

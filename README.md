@@ -21,7 +21,7 @@ The same solver runs in the browser as an installable, camera-first web app at h
 
 ## The same solver in Blood
 
-[blood/](blood/README.md) has this solver a second time, complete with its techniques, steps and command line, in [Blood](https://blood-lang.org), a compiled language. It is about 80 times as fast and logs the same steps in the same words. The app's solver in `engine/` is a third, small one without techniques.
+[blood/](blood/README.md) has this solver a second time, complete with its techniques, steps and command line, in [Blood](https://blood-lang.org), a compiled language. It is about 40 times as fast and logs the same steps in the same words. The app's solver in `engine/` is a third, small one without techniques.
 
 ## Puzzle types
 
@@ -44,7 +44,7 @@ These families use compact keyed variables so blocked cells and graph edges are 
 - **Hidato** places every value exactly once on the active cells. Consecutive values may touch orthogonally or diagonally, and blocked cells are supported. One value-presence guarantee per path value is available immediately when the grid is constructed.
 - **Numbrix** uses the same consecutive-value path model but permits orthogonal movement only and has no blocked cells. It uses the same pre-seeded presence guarantees.
 - **Kakuro** models every maximal horizontal and vertical run with the existing sum-plus-all-different rule. Every white cell must belong to exactly one run of each orientation.
-- **Slitherlink** models horizontal and vertical edges as binary variables. Face clues constrain selected-edge counts, every vertex has degree zero or two, and selected edges must form one non-empty connected cycle.
+- **Slitherlink** models horizontal and vertical edges as binary variables. One rule knows the clues and the loop together: an edge belongs to the loop exactly when the cells beside it lie on different sides of it.
 
 _Str8ts_ (`gridsolver/grid_classes/str8ts.py`) is the twelfth family: white cells form horizontal and vertical streets that each hold a consecutive set in any order, and every number, including a clue printed on a black cell, is unique in its row and column. It is reached through the phone app and the browser data contract (`gridsolver/web_api.py`) on square boards up to 9×9; there is no `--class` value or example corpus for it, and it runs the `RULES_ONLY` profile.
 
@@ -53,15 +53,16 @@ In addition to normal Sudoku rules, adjacent and knight-move-distant fields must
 
 ## Solving techniques
 
-The solver uses constraint propagation with a hierarchy of increasingly powerful techniques, resorting to backtracking only when all applicable deductive methods are exhausted.
+The solver uses constraint propagation with a hierarchy of increasingly powerful techniques, resorting to backtracking only when all applicable deductive methods are exhausted. After the first guess it leaves out Nishio, forcing chains and forcing nets, which guess themselves.
 
 Each grid declares a technique profile:
 
 - **FULL** runs the complete Sudoku/Latin-house hierarchy.
 - **GENERIC** retains rule helpers, tuple reasoning, forcing chains, Nishio, forcing nets, and backtracking, but excludes geometry-specific Sudoku patterns.
+- **TUPLES** adds naked subsets to the rules and leaves the rest to branching. No grid declares it: `solve(quick_steps=...)` searches that way first.
 - **RULES_ONLY** relies on the puzzle rules and ordinary branching, avoiding generic techniques whose measured cost exceeds their benefit for that model.
 
-The measured defaults are FULL for the original dense-grid families, GENERIC for Kakuro, and RULES_ONLY for Hidato, Numbrix, and Slitherlink.
+The measured defaults are FULL for the original dense-grid families, GENERIC for Kakuro and pandiagonal Latin squares, and RULES_ONLY for Hidato, Numbrix, and Slitherlink.
 
 #### Basic
 - **Naked Singles / Hidden Singles** — cells with one candidate, or digits with one possible cell in a house
@@ -71,7 +72,7 @@ The measured defaults are FULL for the original dense-grid families, GENERIC for
 - **Rule of 45 / Innies** (cage puzzles) — disjoint cages inside a house, row band, or column stack force the sum of leftover cells
 
 #### Intermediate
-- **Naked / Hidden Subsets** — pairs, triples, and quads of candidates locked to cells
+- **Naked / Hidden Subsets** — any number of candidates locked to as many cells, found by one matching per group
 - **XY-Wing / XYZ-Wing / W-Wing** — three-cell patterns eliminating shared candidates
 - **X-Chain / XY-Chain** — alternating strong/weak-link chains for a single or multiple digits
 - **ALS-XZ / ALS-XY-Wing** (Almost Locked Sets) — N cells with N+1 candidates, restricted common digits; the wing variant chains two ALSs through a hinge ALS
@@ -84,18 +85,23 @@ The measured defaults are FULL for the original dense-grid families, GENERIC for
 - **Forcing Chain** — test each value of a small cell using the full constraint engine; contradictory values are eliminated and deductions common to every surviving branch are applied
 - **Forcing Net** — test all value combinations of two cells simultaneously for common deductions
 
+#### Rules that see a whole line, cage or value
+- **Futoshiki lines** — a value stays only where some way to fill the row or column fits its signs and has different values
+- **KenKen cages** — every way to fill a cage is listed; a value stays while one of them uses it
+- **Placements in pandiagonal Latin squares** — the cells of one value are one of a few patterns, 4,524 on 13x13
+
 #### Graph-specific propagation
 - **Layered consecutive-path support** — removes Hidato/Numbrix candidates that cannot lie on any adjacency-supported path between fixed or endpoint value layers
 - **Graph-distance and parity bounds** — fixed path clues restrict reachable values; orthogonal Numbrix additionally uses bipartite parity
 - **All-different matching** (Régin) — a Hidato/Numbrix value stays at a cell only if some perfect matching of values to cells uses that pair, which catches regions of free cells the remaining values cannot fill exactly
-- **Possible-cycle analysis** — Slitherlink removes graph bridges and edges outside every viable cyclic block, rejects disconnected selected components, and prevents premature subloops
+- **Inside and outside of a loop** — Slitherlink tracks which cells must lie on the same side of the loop or on different ones, combines what clues and crossings say about them, and keeps the loop from closing too early or falling into two
 
 #### Last resort
-- **Backtracking** with MRV (Minimum Remaining Values), breaking ties by the candidate pressure from neighbouring constraints
+- **Backtracking** over the values of the cell with the fewest candidates, or over the places of a value if there are fewer, first where earlier guesses have failed
 
 ### Technique effectiveness
 
-Measured live by `tests/technique_stats_harness.py` over a representative corpus. June 2026 measurements found AIC to be the strongest expensive technique, while `naked_tuples(5)`, `locked_candidate`, and `empty_rectangle` were the cheap workhorses. Deep fish and hidden-tuple tiers had zero hits in forcing-chain branches, so they are skipped there; this produced a 6.6x corpus speedup with identical solutions.
+Measured live by `tests/technique_stats_harness.py` over a representative corpus. June 2026 measurements found AIC to be the strongest expensive technique, while naked tuples, `locked_candidate`, and `empty_rectangle` were the cheap workhorses. Deep fish and hidden-tuple tiers had zero hits in forcing-chain branches, so they are skipped there; this produced a 6.6x corpus speedup with identical solutions.
 
 The hardest built-in test puzzle (`gridpuzzle -e t`) is solved entirely without backtracking.
 
@@ -158,8 +164,11 @@ One special cell must differ by at least 2 from all other rule cells.
 #### `ConsecutiveAdjacencyRule`
 Every consecutive value pair must occupy adjacent cells in a supplied symmetric topology. Hidato and Numbrix share this rule and differ only in the topology supplied by their grid class.
 
+#### `BoardLoopRule`
+The edges of a rectangular board form exactly one loop, which uses each clue's number of edges around its cell, as in Slitherlink.
+
 #### `AllowedValueCountRule`
-Restricts how many cells in a collection may contain a distinguished value. Slitherlink uses exact clue counts and allowed vertex degrees `{0, 2}`.
+Restricts how many cells in a collection may contain a distinguished value.
 
 #### `SingleLoopRule`
 Requires selected graph edges to form exactly one non-empty simple cycle and performs safe bridge, component, and cyclic-block pruning before the graph is fully decided.

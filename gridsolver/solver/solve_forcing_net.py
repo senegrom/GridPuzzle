@@ -2,7 +2,6 @@ import itertools
 
 from gridsolver.abstract_grids.grid import Grid, SolveStatus
 from gridsolver.rules.rules import InvalidGrid
-from gridsolver.solver import solve_forcing_chain as _solve_fc
 from gridsolver.solver.logger import CoordToString
 from gridsolver.solver.propagation import (
     BranchConsensus,
@@ -15,9 +14,6 @@ from gridsolver.solver.solver_log import lg as _lg
 # noinspection PyProtectedMember
 def forcing_net(grid: Grid) -> None:
     """Apply deductions shared by every valid assignment of two small cells."""
-    if _solve_fc._in_forcing_chain:
-        return
-
     candidates = grid._candidates
     known = grid._known
     coord = CoordToString(grid.rows)

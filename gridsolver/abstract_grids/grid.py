@@ -33,6 +33,7 @@ class TechniqueProfile(Enum):
 
     FULL = "full"
     GENERIC = "generic"
+    TUPLES = "tuples"
     RULES_ONLY = "rules_only"
 
 
@@ -221,6 +222,10 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         # sum-heavy puzzles where rules deactivate frequently but guarantees do
         # not; rebuilding the guarantee index on every rule update was wasted.
         self._guarantee_cache: dict[str, Any] = {}
+        # Per cell how often a contradiction showed there or a guess failed. The
+        # search guesses first where it is most likely to fail; undoing a trial
+        # keeps this.
+        self.trouble = [0] * self.len
 
     @staticmethod
     def _candidate_values_mask(possible: set[int]) -> int:
@@ -450,6 +455,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         result._struct_cache = {}
         result._rule_cache = {}
         result._guarantee_cache = {}
+        result.trouble = getattr(self, "trouble", [0] * self.len).copy()
         self._copy_extra_state_to(result)
         return result
 
@@ -614,7 +620,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
                     for value in possible:
                         value_counts[value] += 1
 
-        best: tuple[tuple[int, int, int], int, set[int]] | None = None
+        best: tuple[tuple[int, int, int, int], int, set[int]] | None = None
         for cell, possible in enumerate(self._candidates):
             if len(possible) <= 1:
                 continue
@@ -628,7 +634,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
                     for peer in branch_peers[cell]
                     if self._known[peer] == 0
                 )
-            key = (len(possible), -pressure, cell)
+            key = (len(possible), -self.trouble[cell], -pressure, cell)
             if best is None or key < best[0]:
                 best = key, cell, possible
 
@@ -637,16 +643,16 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         return best[1], best[2]
 
     def get_smallest_guarantee(self) -> Guarantee | None:
+        """The guarantee with the fewest cells; of these the one whose cells have the most candidates to lose."""
         if not self.guarantees:
             return None
+        fewest = min(len(guarantee.cells) for guarantee in self.guarantees)
         return min(
-            self.guarantees,
+            (guarantee for guarantee in self.guarantees if len(guarantee.cells) == fewest),
             key=lambda guarantee: (
-                len(guarantee.cells),
+                -sum(len(self._candidates[cell]) for cell in guarantee.cells),
                 guarantee.val,
-                tuple(sorted(guarantee.cells)),
-                guarantee.rows,
-                guarantee.cols,
+                sorted(guarantee.cells),
             ),
         )
 
@@ -985,14 +991,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         self.guarantees.update(additions)
         dirty = self._trail_state.dirty
         dirty.guarantees.update(additions)
-        # Presence families often share one cell set across the whole value
-        # domain.  Wake guarantee-consuming rules once per distinct set rather
-        # than rescanning the same cells once per value.
-        unique_cell_sets = {guarantee.cells for guarantee in additions}
-        dirty.guarantee_rule_cells.update(
-            min(cells) for cells in unique_cell_sets
-        )
-        dirty.guarantee_relations = True
+        dirty.rule_guarantees.extend(additions)
         if self._trail_state.active:
             self._trail_state.entries.extend(
                 ("gt+", guarantee) for guarantee in additions
@@ -1062,7 +1061,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         dirty.all_rules = False
         dirty.rules.clear()
         dirty.rule_cells.clear()
-        dirty.guarantee_rule_cells.clear()
+        dirty.rule_guarantees.clear()
         return pending
 
     def _select_dirty_rules(self, rules: set[Rule], dirty) -> tuple[Rule, ...]:
@@ -1071,8 +1070,13 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
             selected = set(rules)
         else:
             selected = dirty.rules & rules
-            watched_cells = dirty.rule_cells | dirty.guarantee_rule_cells
-            if watched_cells:
+            # Presence families often share one cell set across the whole
+            # value domain: look at each set once.
+            guarantee_cells = {
+                min(cells)
+                for cells in {guarantee.cells for guarantee in dirty.rule_guarantees}
+            }
+            if dirty.rule_cells or guarantee_cells:
                 def build_rule_watchers() -> tuple[tuple[Rule, ...], ...]:
                     watchers: list[list[Rule]] = [
                         [] for _ in range(self.len)
@@ -1088,7 +1092,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
                 )
                 for cell in dirty.rule_cells:
                     selected.update(by_cell[cell])
-                for cell in dirty.guarantee_rule_cells:
+                for cell in guarantee_cells:
                     selected.update(
                         rule
                         for rule in by_cell[cell]
@@ -1101,76 +1105,18 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         """Consume live guarantees affected by candidate or known changes."""
         dirty = self._trail_state.dirty
         if dirty.all_guarantees:
-            selected = set(self.guarantees)
+            pending = tuple(self.guarantees)
         else:
-            selected = dirty.guarantees & self.guarantees
-            if dirty.guarantee_cells:
-                def build_guarantee_watchers() -> tuple[
-                    tuple[tuple[Guarantee, ...], ...],
-                    tuple[tuple[int, ...], ...],
-                ]:
-                    # Pack guarantees that share a cell set into one family.
-                    # A global N-value path family then stores O(N) watcher
-                    # references rather than O(N²), and multiple dirty cells
-                    # select that family only once.
-                    grouped: dict[frozenset[int], list[Guarantee]] = {}
-                    for guarantee in self.guarantees:
-                        grouped.setdefault(guarantee.cells, []).append(
-                            guarantee
-                        )
-
-                    ordered = sorted(
-                        grouped.items(),
-                        key=lambda item: (
-                            len(item[0]),
-                            tuple(sorted(item[0])),
-                        ),
-                    )
-                    groups = tuple(
-                        tuple(
-                            sorted(
-                                guarantees,
-                                key=lambda guarantee: guarantee.val,
-                            )
-                        )
-                        for _cells, guarantees in ordered
-                    )
-                    watchers: list[list[int]] = [
-                        [] for _ in range(self.len)
-                    ]
-                    for group_index, (cells, _guarantees) in enumerate(ordered):
-                        for cell in cells:
-                            watchers[cell].append(group_index)
-                    return groups, tuple(
-                        tuple(group_indexes)
-                        for group_indexes in watchers
-                    )
-
-                groups, by_cell = self.cached_guarantee_struct(
-                    "propagation_guarantee_watchers",
-                    build_guarantee_watchers,
-                )
-                selected_groups: set[int] = set()
-                for cell in dirty.guarantee_cells:
-                    selected_groups.update(by_cell[cell])
-                for group_index in selected_groups:
-                    selected.update(groups[group_index])
-
+            cells, new = dirty.guarantee_cells, dirty.guarantees
+            pending = tuple(
+                guarantee
+                for guarantee in self.guarantees
+                if not cells.isdisjoint(guarantee.cells) or guarantee in new
+            )
         dirty.all_guarantees = False
-        dirty.guarantees.clear()
-        dirty.guarantee_cells.clear()
-        return tuple(
-            guarantee
-            for guarantee in self.guarantees
-            if guarantee in selected
-        )
-
-    def take_dirty_guarantee_relations(self) -> bool:
-        """Return whether guarantee subset relationships need recomputing."""
-        dirty = self._trail_state.dirty
-        result = dirty.guarantee_relations
-        dirty.guarantee_relations = False
-        return result
+        dirty.guarantees = set()
+        dirty.guarantee_cells = set()
+        return pending
 
     def _load_preprocess_sequence(
         self,

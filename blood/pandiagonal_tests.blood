@@ -1,0 +1,61 @@
+/// The placements of a value on a pandiagonal square, and the rule that keeps to them.
+namespace gridsolver.pandiagonal_tests
+
+/// The cells of every placement.
+fn placements(p: gridsolver.Puzzle) -> Vec<gridsolver.Bits> {
+    let numbers = gridsolver.Bits.new()
+    for some in p.placements { numbers.union_with(some) }
+    [gridsolver.Bits.pick(p.placements.len()) { c => p.placements[c].contains(i) } for i in numbers.items()]
+}
+
+test "a placement has one cell in every row, column and diagonal, and all are listed" {
+    // The numbers are known: https://oeis.org/A007705
+    let counts: Vec<u64> = [1, 0, 0, 0, 10, 0, 28, 0, 0, 0, 88]
+    for n in 1..=counts.len() {
+        let p = gridsolver.pandiagonal_latin_square(n)
+        let all = placements(p)
+        assert all.len() == counts[n - 1] && differ(all)
+        for one in all { assert p.start.groups().all { line => line.intersection(one).len() == 1 } }
+    }
+}
+
+fn differ(all: Vec<gridsolver.Bits>) -> bool {
+    let seen: Set<gridsolver.Bits> = Set.new()
+    all.all { one => seen.insert(one.clone()) }
+}
+
+/// The rule about placements of a new puzzle.
+fn rule(p: gridsolver.Puzzle) -> gridsolver.Rule {
+    let all = [r.to_owned() for r in p.start.rules.items() if r.kind is .Placements { .. }]
+    all[0].clone()
+}
+
+test "a value stays where one of its placements fits" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    for _ in 0..20u64 {
+        let n = if rng.below(2) == 0 { 5 } else { 7 }
+        let p = gridsolver.pandiagonal_latin_square(n)
+        let all = placements(p)
+        // The cells of some placements for every value, and a few others.
+        let options = [gridsolver.Bits.of([1 + rng.below(n)]) for _ in 0..n * n]
+        for v in 1..=n { for _ in 0..1 + rng.below(4) { for c in all[rng.below(all.len())].each() { options[c].insert(v) } } }
+        let g = p.start.clone()
+        for c in 0..n * n { g.restrict(c, options[c]) }
+        let fitting = [all.filter { one => one.items().all { c => options[c].contains(v) } } for v in 1..=n]
+        let expected = Vec.filled(n * n, gridsolver.Bits.new())
+        for v in 1..=n { for one in fitting[v - 1] { for c in one.items() { expected[c].insert(v) } } }
+        let effect = gridsolver.rules_tests.turn(rule(p), p, mut g, mut [])
+        assert (effect is .None) == (fitting.any({ some => some.is_empty() }) || expected.any({ some => some.is_empty() }))
+        if effect is .None { continue }
+        assert g.candidates == expected
+        assert (effect is .Some(.Satisfied)) == (fitting.all { some => some.len() == 1 })
+    }
+}
+
+test "each row is the one above, moved by two or three cells" {
+    let p = gridsolver.pandiagonal_latin_square(5)
+    p.fill([1, 2, 3, 4, 5])
+    let squares = [[(c / 5 + shift * (c % 5)) % 5 + 1 for c in 0..25u64] for shift in [2u64, 3]]
+    squares.sort()
+    assert gridsolver.search_tests.all(p, gridsolver.Options {})? == squares
+}

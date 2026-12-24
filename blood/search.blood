@@ -5,7 +5,7 @@ namespace gridsolver
 pub struct Options {
     /// How many solutions are enough. All of them if this is left open.
     pub most: Option<u64> = .None
-    /// First search by the rules alone, for up to so many steps. That pays where a puzzle has several
+    /// First search by the rules and naked tuples alone, for up to so many steps. That pays where a puzzle has several
     /// solutions, between which no technique can decide.
     pub quick_steps: u64 = 0
 }
@@ -17,7 +17,7 @@ pub fn solve(p: Puzzle, options: Options, mut run: Run, tell: |str| -> () fails 
     let found: Option<Vec<Vec<u64>>> = .None
     if options.quick_steps > 0 && p.profile != .RulesOnly {
         let plain = p.clone()
-        plain.profile = .RulesOnly
+        plain.profile = .Tuples
         let left = options.quick_steps
         found = search(plain, mut p.start.clone(), mut [], options.most, 0, mut left, mut run, tell)?
     }
@@ -113,6 +113,7 @@ fn search(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, most: Option<u64>, checke
             let rest: Option<u64> = if most is .Some(n) { .Some(n - found.len()) } else { .None }
             let .Some(more) = search(p, mut trial, mut steps, rest, seen, mut left, mut run, tell)? else { return .None }
             g.resume(move trial)
+            if more.is_empty() { g.trouble[cell] += 1 }
             steps[depth - 1] += 1
             add_new(mut found, move more, trials.slice(0, i))
             if enough(most, found.len()) {
@@ -125,29 +126,37 @@ fn search(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, most: Option<u64>, checke
     .Some(found)
 }
 
-/// What to try: the values of the cell with the fewest, or the cells of a guarantee with fewer yet.
-/// Those may all come true at once, which `overlap` allows.
+/// What to try: the values of the cell with the fewest, or the cells of a guarantee with fewer yet. A solution may have the
+/// value in several of these, unless they are in one group, and then it comes up several times. `overlap` allows that.
 fn branches(p: Puzzle, g: Grid, overlap: bool) -> (Vec<(u64, u64)>, bool) {
     let cell = tightest(p, g)
     let options = g.candidates[cell].items()
-    let least: Option<Guarantee> = .None
-    if overlap {
-        for one in g.guarantees.items() {
-            if one.cells.len() < options.len() && (if least is .Some(best) { comes_before(one, best) } else { true }) { least = .Some(one.to_owned()) }
-        }
+    if narrowest(g) is .Some(one) && one.cells.len() < options.len() && (overlap || g.groups().any({ group => one.cells.is_subset(group) })) {
+        return ([(c, one.value) for c in one.cells.items()], true)
     }
-    if least is .Some(one) { return ([(c, one.value) for c in one.cells.items()], true) }
     ([(cell, v) for v in options], false)
 }
 
-/// Fewer cells first, then smaller values, then earlier cells.
-fn comes_before(a: Guarantee, b: Guarantee) -> bool {
-    if a.cells.len() != b.cells.len() { return a.cells.len() < b.cells.len() }
-    if a.value != b.value { return a.value < b.value }
-    a.cells.items() < b.cells.items()
+/// The guarantee with the fewest cells. Among those the one whose cells have the most candidates to lose, then the one with
+/// the smallest value and the earliest cells.
+fn narrowest(g: Grid) -> Option<view Guarantee> {
+    let all = g.guarantees.items()
+    let fewest = all.fold(std.u64.MAX) { fewest, one => std.num.min(fewest, one.cells.len()) }
+    let best: Option<(u64, u64)> = .None
+    for i in 0..all.len() {
+        if all[i].cells.len() > fewest { continue }
+        let loss: u64 = 0
+        for c in all[i].cells.each() { loss += g.candidates[c].len() }
+        let better = if best is .Some((most, j)) {
+            loss > most || (loss == most && (all[i].value, all[i].cells.items()) < (all[j].value, all[j].cells.items()))
+        } else { true }
+        if better { best = .Some((loss, i)) }
+    }
+    if best is .Some((_, i)) { .Some(all[i]) } else { .None }
 }
 
-/// An open cell with the fewest candidates; among those the one whose candidates its peers want most.
+/// An open cell with the fewest candidates; among those one where most contradictions showed, and then the one whose
+/// candidates its peers want most.
 fn tightest(p: Puzzle, g: Grid) -> u64 {
     let cells = g.known.len()
     let peers = Vec.filled(cells, Bits.new())
@@ -158,7 +167,7 @@ fn tightest(p: Puzzle, g: Grid) -> u64 {
     // With a rule about all cells every cell is a peer of every other: count each value once.
     let wanted: Vec<u64> = Vec.filled(p.values + 1, 0)
     if all_differ { for c in 0..cells { if g.known[c] == 0 { for v in g.candidates[c].items() { wanted[v] += 1 } } } }
-    let best: Option<(u64, u64, u64)> = .None
+    let best: Option<(u64, u64, u64, u64)> = .None  // how many candidates, contradictions and wishes, and the cell
     for c in 0..cells {
         let count = g.candidates[c].len()
         if count <= 1 { continue }
@@ -171,7 +180,10 @@ fn tightest(p: Puzzle, g: Grid) -> u64 {
                 if other != c && g.known[other] == 0 { pressure += g.candidates[c].intersection(g.candidates[other]).len() }
             }
         }
-        if (if best is .Some((n, most, _)) { count < n || (count == n && pressure > most) } else { true }) { best = .Some((count, pressure, c)) }
+        let better = if best is .Some((n, trouble, most, _)) {
+            count < n || (count == n && (g.trouble[c], pressure) > (trouble, most))
+        } else { true }
+        if better { best = .Some((count, g.trouble[c], pressure, c)) }
     }
-    if best is .Some((_, _, c)) { c } else { 0 }
+    if best is .Some((_, _, _, c)) { c } else { 0 }
 }

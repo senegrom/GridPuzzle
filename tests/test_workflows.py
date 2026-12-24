@@ -16,7 +16,7 @@ import subprocess
 import sys
 import textwrap
 import tomllib
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import pytest
 
@@ -590,7 +590,6 @@ def test_the_deployment_redeploys_on_what_it_reads_and_nothing_else():
         "Examples/BrowserScanner/Newspaper/README.md",
         "README.md",
         "web/TESTING.md",
-        "benchmarks/corpus_timeout_baseline.json",
         "pyproject.toml",
         "tests/test_basic.py",
         "scripts/smoke_wheel.py",
@@ -670,7 +669,6 @@ def test_extended_ci_runs_when_what_its_jobs_read_changes():
         "Examples/Sudoku/16x16/Metcalf-16x16-NP.clp",
         "Examples/Slitherlink/Tatham/H7x7-L10-W5.clp",
         "scripts/run_new_family_corpus.py",
-        "benchmarks/corpus_timeout_baseline.json",
         ".github/workflows/extended.yml",
         # every job installs the project through setup-project, whose pins
         # Dependabot moves
@@ -708,12 +706,6 @@ def test_extended_ci_solves_every_new_family_file_in_exactly_one_shard():
     for family, pairs in shards.items():
         (count,) = {count for _, count in pairs}
         assert sorted(shard for shard, _ in pairs) == list(range(count)), family
-    # A family with reviewed timeouts stays sharded: each of its timeouts costs
-    # a whole case timeout, and one job holding them all nears the job limit.
-    baseline = json.loads((_ROOT / "benchmarks" / "corpus_timeout_baseline.json").read_text(encoding="utf-8"))
-    slow = {PurePosixPath(entry["path"]).parts[1] for entry in baseline["timeouts"]}
-    sharded = {FAMILY_DIRECTORIES[family] for family, pairs in shards.items() if min(c for _, c in pairs) > 1}
-    assert slow <= sharded
     assert '--shard-count "${{ matrix.shards }}"' in job
     assert "name: new-family-${{ matrix.family }}-${{ matrix.shard }}" in job
 

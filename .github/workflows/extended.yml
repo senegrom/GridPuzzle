@@ -12,7 +12,6 @@ on:
       - "tests/helpers.py"
       - "tests/test_examples_*.py"
       - "scripts/run_new_family_corpus.py"
-      - "benchmarks/corpus_timeout_baseline.json"
       - "tests/test_basic.py"
       - "tests/test_scale.py"
       - "tests/test_stack_safe_search.py"
@@ -30,7 +29,6 @@ on:
       - "tests/helpers.py"
       - "tests/test_examples_*.py"
       - "scripts/run_new_family_corpus.py"
-      - "benchmarks/corpus_timeout_baseline.json"
       - "tests/test_basic.py"
       - "tests/test_scale.py"
       - "tests/test_stack_safe_search.py"
@@ -73,17 +71,13 @@ jobs:
               tests/test_examples_futoshiki.py
               tests/test_examples_kenken.py
               tests/test_examples_killer.py
-              tests/test_examples_lsq.py::test_ex_latin_squares
+              tests/test_examples_lsq.py
           - name: Sudoku corpora (9x9 sets, 16x16, bounded 25x25)
             timeout: 45
             flags: ""
             selection: >-
               tests/test_examples_sudoku1.py
               tests/test_examples_sudoku2.py
-          - name: Slow pandiagonal Latin-square corpus
-            timeout: 30
-            flags: ""
-            selection: tests/test_examples_lsq.py::test_ex_diag_latin_squares
           # The tests marked slow that the per-push suite skips: the full
           # 288-solution parallel-vs-sequential equivalence, the two blank
           # Sudoku enumerations, the blank 32x32 Slitherlink search (the
@@ -111,22 +105,18 @@ jobs:
   new-family-corpus:
     name: ${{ matrix.family }} corpus shard ${{ matrix.shard }} of ${{ matrix.shards }}
     runs-on: ubuntu-latest
-    # worst shard is ~21 cases x 60s case timeout, well under an hour
-    timeout-minutes: 60
+    # at worst 75 cases x 60 s case timeout
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        # Hidato, Numbrix and Kakuro finish in seconds, and every job is
-        # billed as at least a minute, so each runs as one job. Slitherlink,
-        # which holds every reviewed timeout, keeps four shards.
+        # Each family finishes in seconds, and every job is billed as at least
+        # a minute, so each runs as one job.
         include:
           - { family: hidato, shard: 0, shards: 1 }
           - { family: numbrix, shard: 0, shards: 1 }
           - { family: kakuro, shard: 0, shards: 1 }
-          - { family: slitherlink, shard: 0, shards: 4 }
-          - { family: slitherlink, shard: 1, shards: 4 }
-          - { family: slitherlink, shard: 2, shards: 4 }
-          - { family: slitherlink, shard: 3, shards: 4 }
+          - { family: slitherlink, shard: 0, shards: 1 }
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -138,7 +128,6 @@ jobs:
           --shard-index "${{ matrix.shard }}"
           --shard-count "${{ matrix.shards }}"
           --case-timeout 60
-          --timeout-baseline benchmarks/corpus_timeout_baseline.json
           --output "artifacts/${{ matrix.family }}-${{ matrix.shard }}.json"
       - name: Upload corpus timing and status report
         if: always()

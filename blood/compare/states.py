@@ -18,11 +18,13 @@ import collections
 import concurrent.futures
 import itertools
 import json
+import math
 import os
 import random
 import subprocess
 import sys
 import tempfile
+import zlib
 
 sys.dont_write_bytecode = True
 a = argparse.ArgumentParser()
@@ -35,8 +37,8 @@ a.add_argument("--jobs", type=int, default=3)
 args = a.parse_args()
 sys.path.insert(0, args.copy)
 from gridsolver import web_api  # noqa: E402
-from gridsolver.abstract_grids.grid import Grid  # noqa: E402
-from gridsolver.rules import rules, straights, sumrules, topology, uneq, unique  # noqa: E402
+from gridsolver.abstract_grids.grid import Grid, SolveStatus  # noqa: E402
+from gridsolver.rules import cages, lines, rules, straights, sumrules, uneq, unique  # noqa: E402
 from gridsolver.solver import propagation, rulehelpers, solve_guarantees  # noqa: E402
 
 rng = random.Random()
@@ -62,16 +64,18 @@ def rule(grid, r):
             return sumrules.ProdRule(grid, cells, n[0])
         case "Quotient":
             return sumrules.DivRule(grid, cells, n[0])
+        case "Cage":
+            return cages.CageRule(grid, cells, itertools.batched(n, len(cells)))
         case "Less":
             return uneq.IneqRule(grid, n[1], n[0])
+        case "Line":
+            return lines.LineRule(grid, cells, [sign - 1 for sign in n])
         case "Unequal":
             return uneq.UneqRule(grid, n[0], [c for c in cells if c != n[0]])
         case "ApartByTwo":
             return uneq.DiffGe2Rule(grid, n[0], [c for c in cells if c != n[0]])
         case "Street":
             return straights.ConsecutiveSetRule(grid, cells)
-        case "Count":
-            return topology.AllowedValueCountRule(grid, cells, n[0], n[1:])
         case reason:
             return rules.UnsatisfiableRule(grid, cells, reason)
 
@@ -92,8 +96,12 @@ def kind(r):
             return f"Product {r.prod}"
         case "DivRule":
             return f"Quotient {r.div}"
+        case "CageRule":
+            return f"Cage {len(r.ways)} {zlib.crc32(';'.join(map(listed, r.ways)).encode()):08x}"
         case "IneqRule":
             return f"Less {r.lt_cell}<{r.gt_cell}"
+        case "LineRule":
+            return f"Line {listed(r.signs)}"
         case "UneqRule":
             return f"Unequal {r.origin_cell}"
         case "DiffGe2Rule":
@@ -102,10 +110,10 @@ def kind(r):
             return "Street"
         case "ConsecutiveAdjacencyRule":
             return "Path"
-        case "AllowedValueCountRule":
-            return f"Count {r.value} {listed(r.allowed_counts)}"
-        case "SingleLoopRule":
+        case "BoardLoopRule":
             return "Loop"
+        case "PlacementsRule":
+            return f"Placements {listed(map(len, r.placements))}"
         case "UnsatisfiableRule":
             return f"Unsatisfiable: {r.reason}"
 
@@ -141,8 +149,7 @@ def run(case):
     after = []
     for step in case["steps"]:
         try:
-            STEPS[step](grid)
-            outcome = "ok"
+            outcome = "contradiction" if STEPS[step](grid) is SolveStatus.INVALID else "ok"
         except rules.InvalidGrid:
             outcome = "contradiction"
         after.append(f"{step} {outcome} | {describe(grid)}")
@@ -171,6 +178,7 @@ def describe(grid):
         "; ".join(sorted(of_rules[1])),
         "; ".join(of_guarantees[0]),
         "; ".join(sorted(of_guarantees[1])),
+        listed(grid.trouble),
     ]
     return " | ".join(parts)
 
@@ -330,12 +338,40 @@ def quotient():
     return case(shape, dict(zip(cells, values)), [about("Quotient", cells, missed(times, 1))])
 
 
+def filling():
+    shape = board()
+    cells = places(shape, 6)
+    truth = anything(cells, shape[2])
+    most = rng.choice((1, 2, 5, 20, 100))
+    # Ways that have some values in common, and mostly the true one among them.
+    ways = {
+        tuple(v if rng.random() < 0.5 else rng.randint(1, shape[2]) for v in truth.values())
+        for _ in range(rng.randrange(most))
+    }
+    if rng.random() < 0.9:
+        ways.add(tuple(truth.values()))
+    return case(shape, truth, [about("Cage", cells, *itertools.chain(*sorted(ways)))])
+
+
 def less():
     shape = board()
     cells = places(shape, 2, 2)
     a, b = sorted(rng.sample(range(1, shape[2] + 1), 2))
     rng.shuffle(cells)
     return case(shape, dict(zip(cells, (a, b))), [about("Less", cells, *cells)])
+
+
+def line():
+    n = rng.choice((1, 2, 3, 4, 5, 5, 6, 7, 8, 9))
+    shape = rng.choice(((n, n, n), (1, rng.randint(n, 40), n)))
+    cells = places(shape, n, n)
+    truth = different(cells, n)
+    held = list(truth.values())
+    signs = [
+        1 if rng.random() < 0.5 else 0 if rng.random() < 0.1 else 2 if a < b else 0
+        for a, b in itertools.pairwise(held)
+    ]
+    return case(shape, truth, [about("Line", cells, *signs)])
 
 
 def unequal():
@@ -372,19 +408,6 @@ def street():
     )
 
 
-def count():
-    shape = board() if rng.random() < 0.3 else (1, rng.randint(2, 60), 2)
-    cells = places(shape, rng.choice((3, 4, 4, 4, 9)))
-    value = 2 if shape[2] == 2 else rng.randint(1, shape[2])
-    share = rng.random()
-    truth = {c: value if rng.random() < share else rng.randint(1, shape[2]) for c in cells}
-    held = list(truth.values()).count(value)
-    allowed = {held if rng.random() < 0.85 else rng.randint(0, len(cells))} | {
-        n for n in range(len(cells) + 1) if rng.random() < 0.2
-    }
-    return case(shape, truth, [about("Count", cells, value, *sorted(allowed))])
-
-
 def unsatisfiable():
     shape = board()
     truth = anything(places(shape, 20), shape[2])
@@ -392,7 +415,7 @@ def unsatisfiable():
 
 
 def loop():
-    """The edges of a board, most as the border of a random area without holes has them, which is a loop."""
+    """The edges of a board with clues, most as the border of a random area without holes has them, which is a loop."""
     rows, cols = rng.randint(1, 7), rng.randint(1, 7)
     if rng.random() < 0.05:
         rows, cols = rng.randint(8, 25), rng.randint(8, 25)
@@ -419,21 +442,54 @@ def loop():
         candidates.append([v] if rng.random() < share else [1, 2])
         if len(candidates[e]) == 1 and rng.random() < 0.8:
             known[e] = v
+    clued = rng.choice((0, 0.1, 0.4, 0.7, 1))
+
+    def true_clue(i):
+        return sum(map(drawn, (i, i + cols, across + i + i // cols, across + i + i // cols + 1)))
+
     clues = [
-        rng.choice((None, None, 0, 1, 2, 3, 4)) if rng.random() < wrong else None for _ in range(rows * cols)
+        None if rng.random() >= clued else rng.randrange(5) if rng.random() < wrong else true_clue(i)
+        for i in range(rows * cols)
     ]
     return {
         "rows": 1,
         "cols": edges,
         "values": 2,
         "board": {"version": 1, "type": "slitherlink", "rows": rows, "cols": cols, "cells": clues},
-        "only": rng.choice(("Loop", "Loop", "")),
+        "only": "",
         "at": list(range(edges)),
         "known": known,
         "candidates": candidates,
         "rules": [],
         "guarantees": [],
         "steps": [*turns(3), "propagate"],
+    }
+
+
+def placements():
+    """A pandiagonal square that some solution fits, but for a few accidents, and with room for more."""
+    n = rng.choice((5, 5, 7, 7, 7, 11))
+    step = rng.choice([k for k in range(2, n - 1) if (k - 1) % n and (k + 1) % n])
+    names = rng.sample(range(1, n + 1), n)
+    truth = {c: names[(step * (c % n) + c // n) % n] for c in range(n * n)}
+    made = case((n, n, n), truth, [], damage=0.2)
+    for _ in range(rng.randrange(4)):  # the places of other values, all of a placement at once
+        value, start = rng.randint(1, n), rng.randrange(n)
+        for r in range(n):
+            made["candidates"][r + n * ((start + step * r) % n)] = sorted(
+                {value, *made["candidates"][r + n * ((start + step * r) % n)]}
+            )
+    made["candidates"] = [[v] if v else some for v, some in zip(made["known"], made["candidates"])]
+    return {
+        **made,
+        "board": {
+            "version": 1,
+            "type": "pandiagonallatinsquare",
+            "rows": n,
+            "cols": n,
+            "cells": [None] * (n * n),
+        },
+        "only": rng.choice(("Placements", "")),
     }
 
 
@@ -587,7 +643,7 @@ def runs():
     return {**made, "guarantees": []} if rng.random() < 0.7 else made
 
 
-def cages():
+def caged():
     """A square board with random cages, partly filled, and what cages and houses say together."""
     n = rng.choice((2, 3, 4, 4, 6, 6, 9, 9, 9, 12))
     high = max(h for h in range(1, n + 1) if n % h == 0 and h * h <= n)
@@ -633,6 +689,15 @@ def cages():
                 "target": max(1, target + rng.choice((-2, -1, 1, 2))) if rng.random() < wrong else target,
             }
         )
+        if not killer:  # another kind of arithmetic, if it is possible
+            held = sorted(answer[i] for i in area)
+            op = rng.choice("+*-/")
+            if op == "*":
+                found[-1].update(op=op, target=max(1, math.prod(held) + found[-1]["target"] - target))
+            if len(held) == 2 and op == "-":
+                found[-1].update(op=op, target=max(1, held[1] - held[0]))
+            if len(held) == 2 and op == "/" and held[1] % held[0] == 0:
+                found[-1].update(op=op, target=held[1] // held[0])
     payload = {
         "version": 1,
         "type": "killersudoku" if killer else "kenken",
@@ -658,17 +723,19 @@ GENERATORS = {
     "Difference": difference,
     "Product": product,
     "Quotient": quotient,
+    "Cage": filling,
     "Less": less,
+    "Line": line,
     "Unequal": unequal,
     "ApartByTwo": apart_by_two,
     "Street": street,
     "Path": path,
-    "Count": count,
     "Loop": loop,
+    "Placements": placements,
     "Unsatisfiable": unsatisfiable,
     "Mixed": mixed,
     "Runs": runs,
-    "Cages": cages,
+    "Cages": caged,
 }
 
 
@@ -701,7 +768,7 @@ def compare(task):
 
 def effect(one, line):
     """What the first step did."""
-    outcome, cells, active, retired, promised, _ = line.split(" | ")
+    outcome, cells, active, retired, promised, *_ = line.split(" | ")
     if outcome.endswith("contradiction"):
         return "contradiction"
     before = " ".join(

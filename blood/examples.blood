@@ -48,7 +48,8 @@ fn small_futoshiki() -> Puzzle {
     let p = futoshiki(5)
     // Each pair names the places of the smaller and of the larger cell, counted row by row.
     let signs: Vec<(u64, u64)> = [(5, 6), (13, 18), (24, 19), (19, 18), (12, 17), (23, 24)]
-    for (smaller, larger) in signs { p.add_sign(p.cell(smaller), p.cell(larger)) }
+    let pairs = [(p.cell(smaller), p.cell(larger)) for (smaller, larger) in signs]
+    p.add_signs(pairs)
     p.fill([1, 2, 3, 4, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0])
     p
 }

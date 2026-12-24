@@ -17,7 +17,8 @@ solve(grid)
     → AtomicSolver.solve_atomic()             # constraint propagation loop
       → _update_step()                        # rules + guarantees to a fixpoint
       → _solve_power_actions()                # profile-selected deductions
-    → if NONE: MRV backtracking with deterministic peer-pressure tie-breaking
+    → if NONE: MRV backtracking over the values of a cell or the places of a value,
+       first where contradictions came up or guesses failed,
        using nested trail_mark()/trail_undo() scopes
 ```
 
@@ -33,14 +34,15 @@ Every grid class declares a `TechniqueProfile`:
 
 - `FULL` runs the complete house/geometry hierarchy: locked candidates, skyscrapers, empty rectangles, wings, chains, ALS, Sue de Coq, fish, AIC, contradiction techniques, and backtracking.
 - `GENERIC` retains deductions that depend only on declared rules and guarantees: rule helpers, tuple reasoning, forcing chains, Nishio, forcing nets, and backtracking. It excludes Sudoku-specific geometric patterns.
+- `TUPLES` performs rule/guarantee propagation, naked tuples and ordinary branching. It is the quick search's profile (below); no family declares it.
 - `RULES_ONLY` performs rule/guarantee propagation and ordinary branching without the expensive generic power tier.
 
 The measured defaults are:
 
 | Family | Profile |
 |---|---|
-| Sudoku, Killer Sudoku, Futoshiki, KenKen, Latin-square variants | `FULL` |
-| Kakuro | `GENERIC` |
+| Sudoku, Killer Sudoku, Futoshiki, KenKen, Latin and diagonal Latin squares | `FULL` |
+| Kakuro, pandiagonal Latin squares | `GENERIC` |
 | Hidato, Numbrix, Slitherlink | `RULES_ONLY` |
 | Str8ts | `RULES_ONLY` |
 
@@ -50,9 +52,9 @@ Str8ts declares `RULES_ONLY` in `gridsolver/grid_classes/str8ts.py`; it is reach
 
 ### The quick search
 
-`solve(..., quick_steps=n)` first searches by the puzzle's rules alone (`RULES_ONLY`), for at most `n` search steps; one step is one propagation pass, at the root or after a trial. A search that ends within them is the answer: complete, and validated like any other. Otherwise the family's own profile starts over. The option is off by default, so the command line and the library solve as the table above says. `gridsolver/web_api.py`, the Python side of the phone app's data contract, sets it to 100 for boards up to 16 × 16 (`QUICK_STEPS`).
+`solve(..., quick_steps=n)` first searches by the puzzle's rules and naked tuples alone (`TUPLES`), for at most `n` search steps; one step is one propagation pass, at the root or after a trial. A search that ends within them is the answer: complete, and validated like any other. Otherwise the family's own profile starts over. The option is off by default, so the command line and the library solve as the table above says. `gridsolver/web_api.py`, the Python side of the phone app's data contract, sets it to 500 (`QUICK_STEPS`).
 
-It is there for readings that missed a clue. Such a board usually has several solutions, and no technique can choose between them, however long it looks: a 28-clue Sudoku with one clue missed took the app 15 seconds, then 0.06. The app ran this solver until December 2026; its own ([engine/](engine/README.md)) needs no such search. In 1,401 searches over the scanner corpus's boards, whole or with one or three clues missed or one misread, 100 steps settled every Sudoku, Kakuro, Killer Sudoku and Latin square, all but one of 162 Futoshiki and 125 of 160 KenKen; a hard 16 × 16 Sudoku can need more. Where they do not settle a board they cost 0.05 to 0.3 seconds up to 9 × 9 and 0.6 to 1 at 16 × 16 (1.7 in the app's runtime on a desktop). `benchmarks/quick_search_2026-12-22.md` has the measurements.
+It is there for readings that missed a clue. Such a board usually has several solutions, and no technique can choose between them, however long it looks: a 28-clue Sudoku with one clue missed took the app 15 seconds, then 0.06 (`benchmarks/quick_search_2026-12-22.md`). The app ran this solver until December 2026; its own ([engine/](engine/README.md)) needs no such search. 500 steps settle all 3,801 boards of the scanner corpus that get this search, whole or with one or three clues missed or one misread; 8 of them need more than 100 and the hardest, a 16 × 16 Sudoku, 381. Where they do not settle a board they cost about 1 second at 9 × 9, 5 at 16 × 16 and 14 at 25 × 25 (`benchmarks/exact_rules_2026-12-24.md`).
 
 ### Compact keyed grids
 
@@ -72,19 +74,25 @@ It is there for readings that missed a clue. Such a board usually has several so
 - fixed-clue graph-distance filtering;
 - bipartite parity filtering for orthogonal Numbrix;
 - layered forward/backward support pruning between fixed clues and endpoint layers, computed on per-value cell bitsets;
-- all-different filtering by bipartite matching (Régin): a value stays at a cell only if some perfect matching of values to cells uses that pair, which catches the pigeonhole dead ends the layered walks miss, such as a region of free cells that the gaps reaching it cannot fill;
+- all-different filtering by bipartite matching (Régin, `rules/matching.py`): a value stays at a cell only if some perfect matching of values to cells uses that pair, which catches the pigeonhole dead ends the layered walks miss, such as a region of free cells that the gaps reaching it cannot fill;
 - complete-path validation after all cells are known.
 
 Hidato supplies orthogonal plus diagonal adjacency and permits blocked cells. Numbrix supplies orthogonal adjacency and rejects blocked cells. Blocked cells can split a Hidato board into separate regions that no single path visits; the grid then gets an `UnsatisfiableRule` naming the region count instead of the path rule, which still rejects a disconnected graph given to it directly.
 
 **Kakuro** uses the existing `SumAndElementsAtMostOnce` rule. The grid constructor validates that runs are straight, contiguous, maximal between black cells or board edges, arithmetically feasible with distinct digits, and that every white cell belongs to exactly one horizontal and one vertical run. It also adds an `UnsatisfiableRule` for every connected group of runs whose across totals differ from its down totals: both totals count the same cells, so such a puzzle has no solution, and it now reports that at the first propagation instead of after an exhaustive search.
 
-**Slitherlink** uses:
+**Futoshiki** has a `LineRule` for each row and column with an inequality sign, up to 9 x 9. It fills the line cell by cell and remembers only which values are taken and, where a sign follows, the last one: then it goes back over the values that lead to a full line and drops the others. This is exact for the line, where `ElementsAtMostOnce` and `IneqRule` see its different values and one sign apart. A longer line has too many sets of taken values.
 
-- `AllowedValueCountRule` for face clues and vertex degrees `{0, 2}`;
-- `SingleLoopRule` for one non-empty connected cycle.
+**KenKen** gives every cage two rules: the one of its operator (`SumRule`, `ProdRule`, `DiffRule`, `DivRule`), which looks at one cell against the target, and a `CageRule`, which lists every way to fill the cage and keeps the values that some way still uses. The list also says which values are certain to be in the cage. A cage with more than 3,000 ways has only its operator's rule.
 
-`SingleLoopRule` rejects premature closed components, disconnected selected components, selected bridges, and selected edges that cannot lie in one viable cyclic block. It removes graph bridges and edges outside every cyclic block that could contain all currently selected edges. Every graph deduction is checked against exhaustive small-board edge-subset oracles.
+**Pandiagonal Latin squares** up to 13 x 13 have a `PlacementsRule`. The cells of one value are a solution of the queens problem on a torus, and there are few of these: 4,524 for 13 x 13, 88 for 11 x 11, none where 2 or 3 divides the size. The rule keeps those that still fit and takes the value from the cells none of them uses. For 17 x 17 there are 140,692, too many to list.
+
+**Slitherlink** has one rule, `BoardLoopRule` (`gridsolver/rules/loop.py`), for clues, corners and the loop together. The loop has an inside and an outside, and it uses a line exactly when the areas beside the line are on different sides. The rule keeps groups of areas whose sides are known relative to each other; the space around the board is one of the areas. It adds what each clue and each crossing says about the areas around it until nothing new follows, and reads the lines off. This way a deduction passes through places where no line is known yet, which rules that count lines cannot do. Two things remain:
+
+- while the loop has several pieces, a line that would close one of them is off;
+- the inside hangs together, so every line of the loop touches the same part of the areas that are not known to be outside; the lines beyond that part are off. Without this a board cut in two by a wall of zeros was searched to the end.
+
+`tests/test_loop_rule.py` holds every deduction to a list of all loops of small boards. `AllowedValueCountRule` and `SingleLoopRule` in `gridsolver/rules/topology.py`, which modelled Slitherlink until December 2026, are used by no grid class now.
 
 ### File loading
 
@@ -107,6 +115,9 @@ Never detect format from a `.clp` suffix, and never search the complete text whe
 **Speculative work uses reversible trails.**
 Candidate sets are `TrailedSet` objects that snapshot once per nested frame. Known assignments, rule/guarantee transitions, parent cache dictionaries, and fish dirty fingerprints are restored by `trail_undo()`. The event-driven propagation queue is part of the same frame state, so sibling branches cannot inherit consumed or branch-only work. Every speculative scope must undo in `finally`. See `TRAIL_DESIGN.md` for the invariants and test coverage.
 
+**The search guesses where contradictions came up.**
+A rule that finds a contradiction can name the cells where it shows: `InvalidGrid(cells=...)`. `apply_rules` counts them per cell in `Grid.trouble`, undoing a trial keeps the count, and `get_smallest_candidate_set_gt1` prefers the highest count among cells with equally few candidates. A search that keeps failing for one reason so turns to that reason: the 112 Slitherlinks of a collection take 3,358 steps with the count, and seven of them do not end within 3,000 steps each without it. Counting the guessed cell instead of the cells of the contradiction took three times as many steps. Only `BoardLoopRule` names cells; a Slitherlink starts with the number of clues beside each line. The count chooses the order of the guesses and nothing else. It must be the same on every run, because a capped answer depends on it, so a grid does not count once it holds an extension rule with its own hash: such a hash can put the rules in another order on every run, and so change which rule meets a contradiction first.
+
 **Basic propagation is event-driven.**
 Candidate and known-value changes mark their cells dirty. Cached watcher maps then revisit only rules and guarantees touching those cells; newly registered rules and guarantees are queued explicitly. Guarantee additions also wake only guarantee-consuming rules that can contain them. The first pass after a clone still schedules every live constraint, and structural changes invalidate the watcher maps.
 
@@ -118,8 +129,11 @@ Per-value candidate locations come from a lazy dirty-cell index. The index is ab
 **Rules are immutable and shared across explicit clones.**
 `Grid.deepcopy()` shallow-copies rule and guarantee sets but shares `Rule` objects. Rule cells are immutable tuples, and hashing or registration freezes all existing instance fields; attempts to alter cells, targets, or dimensions then fail. Registration also rejects rules for another shape or value domain. Deterministic `@cached_property` values may still be populated after freezing. Rule and guarantee batches are fully validated before the first live-set mutation.
 
-**Forcing chain uses the full selected AtomicSolver profile for trial branches.**
-A `ContextVar`-backed recursion flag prevents forcing-chain recursion without leaking state between concurrent solves. The inner solver excludes recursive contradiction techniques while preserving the deductions allowed by the grid profile.
+**A trial only deduces.**
+In the branch of a forcing chain and below a guess, `AtomicSolver` uses the grid's profile without the techniques that try values themselves (forcing chains, Nishio, forcing nets) and without the largest fish and hidden tuples, which found nothing there on 2,659 boards. So they run only until the first guess. A `ContextVar`-backed flag marks forcing chains without leaking state between concurrent solves; a guess shows in the solver's steps.
+
+**A guess has as few outcomes as possible.**
+It tries the values of the cell with the fewest candidates, or the places of a value if there are fewer. Of such cells the one where most guesses have failed comes first (`Grid.trouble`, which no rollback undoes), then the one with the most candidates to take from its peers; of such values the one whose places have the most candidates. Slitherlink's loop rule counts its contradictions there too; it is the only rule of its grid, while elsewhere it would depend on the order of the rules which of them fails first. A search for a limited number of solutions takes a value only if its places lie in one group of different cells: elsewhere two of them can hold it and a solution would count twice.
 
 **All-invalid in forcing chain raises `InvalidGrid`.**
 If all candidates of a cell lead to contradictions through the constraint engine, the grid is truly invalid. Propagation only removes candidates, so an empty candidate set is irreversible. `AtomicSolver` also treats an explicit `InvalidGrid` exception as authoritative even when a custom rule does not mutate candidates before raising.
@@ -241,13 +255,12 @@ cannot stay wrong for more than a week. A source that cannot be read fails
 its job with an error that names it.
 
 The extended workflow runs weekly, on demand and on every pull request and push
-to master that changes `gridsolver/`, the example corpora, the corpus runner or its timeout
-baseline, the regression tests that exercise them, `pyproject.toml` or the
+to master that changes `gridsolver/`, the example corpora, the corpus runner,
+the regression tests that exercise them, `pyproject.toml` or the
 setup-project action and its pins. It includes:
 
 - existing supported example corpora;
-- a 7-job matrix for Hidato, Numbrix, Kakuro, and Slitherlink: one job each for the first three, which finish in seconds, and four deterministic shards for Slitherlink, with one fresh interpreter per file, a hard per-file timeout, and uploaded JSON reports;
-- the slow pandiagonal Latin-square corpus;
+- one job each for Hidato, Numbrix, Kakuro, and Slitherlink, which finish in seconds, with one fresh interpreter per file, a hard per-file timeout, and uploaded JSON reports;
 - the slow deterministic checks: full parallel/sequential enumeration
   equivalence, the 4x4 and 6x6 Sudoku enumerations, a blank 32x32 Slitherlink
   search and the 100x100 Sudoku propagation test.
@@ -275,9 +288,11 @@ all-unsupported run cannot pass. Missing or empty corpus directories and zero
 Slitherlink files with additional constraints remain explicitly classified,
 not silently solved as ordinary Slitherlink.
 
-There are **no timeout exemptions by default**. Extended CI explicitly supplies
-`--timeout-baseline benchmarks/corpus_timeout_baseline.json`, which holds the
-current allowances, the run they were reviewed against, the review date and the
+There are **no timeout exemptions**. Until December 2026 Extended CI accepted
+five Slitherlinks that needed more than the 60 seconds of a case; now the
+slowest file of these families takes a few seconds. Should a file need an
+exemption again, `--timeout-baseline FILE` reads one: the allowances, the run
+they were reviewed against, the review date and the
 expiry date. It names exact existing corpus paths, gives each a reason, and must
 expire within 31 days of its review; its timeout must match the requested case
 timeout. Expired, future-dated, malformed, duplicate, missing-file, or
@@ -292,19 +307,16 @@ slow cases that completed uniquely, for baseline cleanup. Case reports are
 written before the runner returns a regression failure; invalid configuration
 fails before launching cases. Missing report artifacts fail the upload step.
 
-Run a local shard with the same reviewed exceptions as CI:
+Run a family as CI does:
 
 ```bash
 python scripts/run_new_family_corpus.py \
   --family slitherlink \
-  --shard-index 0 \
-  --shard-count 4 \
   --case-timeout 60 \
-  --timeout-baseline benchmarks/corpus_timeout_baseline.json \
   --output artifacts/slitherlink-0.json
 ```
 
-Omit `--timeout-baseline` for a strict run in which every timeout fails.
+`--shard-index` and `--shard-count` split a family over several runs.
 
 ## Extension transaction boundary
 

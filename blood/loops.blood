@@ -1,140 +1,206 @@
 /// Slitherlink: one closed loop along the edges of a board.
+///
+/// The loop has an inside and an outside, and an edge is part of it exactly if the areas beside the edge are on different
+/// sides. The areas are the places of the board and, as the last one, all that is around it.
 namespace gridsolver
 
 /// What the edges in the loop hold.
 const DRAWN: u64 = 2
 
-/// How many of `cells` hold `value` is one of `allowed`. Of the edges around a 3 three are in the
-/// loop, and of the edges that meet in a corner none or two.
-fn apply_count(cells: Bits, value: u64, allowed: Bits, mut g: Grid) -> Effect fails { Contradiction } {
-    let sure: u64 = 0
-    let open: Vec<u64> = []
-    for c in cells.items() {
-        if g.candidates[c].is_empty() { fail Contradiction {} }
-        if !g.candidates[c].contains(value) { continue }
-        if g.candidates[c].len() == 1 { sure += 1 } else { open.push(c) }
-    }
-    let most = sure + open.len()
-    let counts = [n for n in allowed.items() if sure <= n && n <= most]
-    if counts.is_empty() { fail Contradiction {} }
-    let some_can = counts[counts.len() - 1] > sure
-    let some_need_not = counts[0] < most
-    if some_can && some_need_not { return .Keep }
-    for c in open { if some_can { g.restrict(c, Bits.of([value])) } else { let _ = g.remove(c, value)? } }
-    .Satisfied
+/// The board as the loop sees it. First come the horizontal edges, row by row, then the upright ones.
+pub struct Edges {
+    /// For every edge the two corners it joins, and the two areas beside it.
+    pub ends: Vec<(u64, u64)>
+    beside: Vec<(u64, u64)>
+    /// For every area those next to it.
+    neighbours: Vec<Vec<u64>>
+    demands: Vec<Demand>
+    /// For every area the numbers of the demands that speak of it.
+    demands_on: Vec<Vec<u64>>
 }
 
-/// The edges drawn so far are pieces of the loop. If one piece is closed it is the whole loop. If
-/// there are several, an edge between two corners of the same piece would close it too early. And an
-/// edge is of no use if no closed loop can pass through it and take in all that is drawn.
-fn apply_loop(p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
-    let drawn = Bits.new()
-    let open = Bits.new()
-    for e in 0..g.candidates.len() {
-        if g.candidates[e].is_empty() { fail Contradiction {} }
-        if !g.candidates[e].contains(DRAWN) { continue }
-        if g.candidates[e].len() == 1 { drawn.insert(e) } else { open.insert(e) }
+/// What a clue demands of its place and the four areas around it: the loop runs along so many of the edges between them.
+/// Or what holds for the four places around a corner: the loop does not touch itself there.
+struct Demand {
+    areas: Vec<u64>
+    /// The edges between the areas.
+    edges: Vec<u64>
+    /// The ways to put the areas on the two sides that do as demanded, a bit for each, numbered as for [[OTHER_SIDE]].
+    ways: u64
+}
+
+/// There are 16 ways to put five areas on the two sides, because it only matters which of them are on the other side than
+/// the first one. The bits of a way's number tell that for the areas after the first. So these are, for every area, the
+/// ways that put it on the other side.
+const OTHER_SIDE: [u64; 5] = [0, 0xaaaa, 0xcccc, 0xf0f0, 0xff00]
+
+/// The edges of a board of `rows` x `cols` places, each with its clue if it has one.
+pub fn Edges.new(rows: u64, cols: u64, clues: Vec<Option<u64>>) -> Edges {
+    let outside = rows * cols
+    let b = Edges { ends: [], beside: [], neighbours: Vec.filled(outside + 1, []), demands: [], demands_on: Vec.filled(outside + 1, []) }
+    for i in 0..(rows + 1) * cols {
+        let corner = i + i / cols
+        b.add_edge((corner, corner + 1), (if i < cols { outside } else { i - cols }, if i < outside { i } else { outside }))
     }
-    let (piece, pieces, closed) = follow_pieces(p, drawn)?
-    if closed {
-        if pieces > 1 { fail Contradiction {} }
-        for e in open.items() { let _ = g.remove(e, DRAWN)? }
+    let upright = b.ends.len()
+    let wide = cols + 1
+    for i in 0..rows * wide {
+        let place = i - i / wide
+        b.add_edge((i, i + wide), (if i % wide == 0 { outside } else { place - 1 }, if i % wide == cols { outside } else { place }))
+    }
+
+    for i in 0..clues.len() {
+        let .Some(count) = clues[i] else { continue }
+        let left = upright + i + i / cols
+        let edges: Vec<u64> = [i, left + 1, i + cols, left]
+        let areas: Vec<u64> = [i]
+        for e in edges { areas.push(if b.beside[e].0 == i { b.beside[e].1 } else { b.beside[e].0 }) }
+        b.add_demand(areas, edges, { way => way.popcount() == count })
+    }
+    for i in cols..outside {
+        if i % cols == 0 { continue }
+        let below = upright + i + i / cols
+        // The four places in turn. If every second one is on the other side the loop comes to their corner twice.
+        b.add_demand([i - cols - 1, i - cols, i, i - 1], [below - wide, i, below, i - 1], { way => way < 8 && way != 0b101 })
+    }
+    b
+}
+
+/// Of a puzzle that has no loop.
+pub fn Edges.none() -> Edges { Edges { ends: [], beside: [], neighbours: [], demands: [], demands_on: [] } }
+
+fn Edges.add_edge(mut b: Edges, ends: (u64, u64), beside: (u64, u64)) {
+    b.ends.push(ends)
+    b.beside.push(beside)
+    b.neighbours[beside.0].push(beside.1)
+    b.neighbours[beside.1].push(beside.0)
+}
+
+fn Edges.add_demand(mut b: Edges, areas: Vec<u64>, edges: Vec<u64>, fits: |u64| -> bool) {
+    for area in Bits.of(areas).each() { b.demands_on[area].push(b.demands.len()) }
+    let ways: u64 = 0
+    for way in 0..16 { if fits(way) { ways |= 1u64 << way } }
+    b.demands.push(Demand { areas: areas.clone(), edges: edges.clone(), ways })
+}
+
+/// The sides of the areas say which edges are in the loop. Besides, there is only one: it does not close while other
+/// pieces of it are left out, and its inside hangs together.
+fn apply_loop(p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
+    let b = p.edges
+    let side = find_sides(b, mut g)?
+    let undecided = false
+    for e in 0..b.ends.len() {
+        let apart = side[b.beside[e].0] ^ side[b.beside[e].1]
+        if apart > 1 { undecided = true } else { g.restrict(e, Bits.of([1 + apart])) }
+    }
+
+    let drawn = [e for e in 0..b.ends.len() if !g.candidates[e].contains(1)]
+    // For every corner where a piece of the loop ends the corner at its other end. The last edge leads to the last corner.
+    let other_end = [corner for corner in 0..=b.ends[b.ends.len() - 1].1]
+    let pieces: u64 = 0
+    let closed: u64 = 0
+    for e in drawn {
+        let (from, to) = b.ends[e]
+        let (start, end) = (other_end[from], other_end[to])
+        if start == to { closed += 1; continue }
+        // The edge is a new piece, or joins two, or makes one longer.
+        if start == from && end == to { pieces += 1 } else if start != from && end != to { pieces -= 1 }
+        other_end[start] = end
+        other_end[end] = start
+    }
+    if !undecided {
+        if closed != 1 { fail Contradiction {} }
         return .Satisfied
     }
-    if pieces > 1 {
-        for e in open.items() {
-            let (a, b) = p.ends[e]
-            if piece[a] > 0 && piece[a] == piece[b] {
-                let _ = open.remove(e)
-                let _ = g.remove(e, DRAWN)?
-            }
+    let left_out = Bits.of([1])
+    if !drawn.is_empty() {
+        let inside = may_be_inside(b, side, drawn[0])
+        for e in 0..b.ends.len() {
+            // This leaves nothing to an edge that is drawn: another piece of the loop is out of reach.
+            if !inside.contains(b.beside[e].0) && !inside.contains(b.beside[e].1) { g.restrict(e, left_out) }
         }
     }
-    let useful = loop_edges(p, drawn.union(open), drawn)
-    if useful.is_empty() { fail Contradiction {} }
-    for e in open.difference(useful).items() { let _ = g.remove(e, DRAWN)? }
+    for e in 0..b.ends.len() {
+        let (from, to) = b.ends[e]
+        if g.candidates[e].len() > 1 && (closed > 0 || (pieces > 1 && other_end[from] == to)) { g.restrict(e, left_out) }
+    }
     .Keep
 }
 
-/// The number of the piece that each corner is on, from 1 and 0 for none, how many pieces there are,
-/// and whether one is closed.
-fn follow_pieces(p: Puzzle, drawn: Bits) -> (Vec<u64>, u64, bool) fails { Contradiction } {
-    let piece: Vec<u64> = Vec.filled(p.corners.len(), 0)
-    let pieces: u64 = 0
-    let closed = false
-    for start in drawn.items() {
-        if piece[p.ends[start].0] > 0 { continue }
-        pieces += 1
-        let round = true
-        let ahead: Vec<u64> = [p.ends[start].0]
-        while ahead.try_pop() is .Some(corner) {
-            piece[corner] = pieces
-            let meet: u64 = 0
-            for e in p.corners[corner] {
-                if !drawn.contains(e) { continue }
-                meet += 1
-                if piece[p.across(e, corner)] == 0 { ahead.push(p.across(e, corner)) }
-            }
-            if meet > 2 { fail Contradiction {} }
-            if meet == 1 { round = false }
-        }
-        if round { closed = true }
-    }
-    (piece, pieces, closed)
+/// What is known about the sides of the areas.
+struct Sides {
+    /// For every area twice the number of its group, plus 1 if it is on the other side than the group's first area. So two
+    /// of these numbers are equal for areas on the same side, they differ in the last bit for areas on different sides, and
+    /// they differ by more if it is not known.
+    side: Vec<u64>
+    groups: Vec<Vec<u64>>
+    /// The demands to look at, the last one first.
+    waiting: Vec<u64>
+    waits: Vec<bool>
 }
 
-/// The corner at the other end of an edge.
-fn Puzzle.across(p: Puzzle, edge: u64, corner: u64) -> u64 {
-    let (a, b) = p.ends[edge]
-    if a == corner { b } else { a }
+/// Two areas are on different sides if `apart` is 1, and on the same side if it is 0.
+fn Sides.join(mut s: Sides, b: Edges, one: u64, other: u64, apart: u64) fails { Contradiction } {
+    let change = s.side[one] ^ s.side[other] ^ apart
+    if change == 0 { return }
+    if change == 1 { fail Contradiction {} }
+    let (group, another) = (s.side[one] / 2, s.side[other] / 2)
+    let (larger, smaller) = if s.groups[group].len() < s.groups[another].len() { (another, group) } else { (group, another) }
+    let moved = std.mem.take(mut s.groups[smaller])
+    for area in moved {
+        s.side[area] ^= change
+        for d in b.demands_on[area] { if !s.waits[d] { s.waits[d] = true; s.waiting.push(d) } }
+    }
+    s.groups[larger].append_copy(moved)
 }
 
-/// The edges that a closed loop of `possible` edges can pass through if it is to take in all of `drawn`.
-///
-/// Edges fall into blocks: two are in the same block if a loop can pass through both. So a loop
-/// stays within one block, and that must be one with more than one edge and with all of `drawn`.
-/// A walk that always goes on from the corner it came to last finds the blocks (Hopcroft and Tarjan).
-fn loop_edges(p: Puzzle, possible: Bits, drawn: Bits) -> Bits {
-    // The corners in the order the walk comes to them, when it comes to each, counted from 1, and by which edge.
-    let order: Vec<u64> = []
-    let came: Vec<u64> = Vec.filled(p.corners.len(), 0)
-    let by: Vec<Option<u64>> = Vec.filled(p.corners.len(), .None)
-    for start in 0..p.corners.len() {
-        if came[start] > 0 { continue }
-        let ahead: Vec<(u64, Option<u64>)> = [(start, .None)]
-        while ahead.try_pop() is .Some((corner, edge)) {
-            if came[corner] > 0 { continue }
-            order.push(corner)
-            came[corner] = order.len()
-            by[corner] = edge
-            for e in p.corners[corner] {
-                if possible.contains(e) && came[p.across(e, corner)] == 0 { ahead.push((p.across(e, corner), .Some(e))) }
+/// The sides of the areas, as [[Sides]] has them, after all that the edges and the demands say about them.
+fn find_sides(b: Edges, mut g: Grid) -> Vec<u64> fails { Contradiction } {
+    let areas = b.neighbours.len()
+    let count = b.demands.len()
+    let s = Sides { side: [2 * area for area in 0..areas], groups: [[area] for area in 0..areas], waiting: [d for d in 0..count], waits: Vec.filled(count, true) }
+    for e in 0..b.ends.len() {
+        let options = g.candidates[e]
+        if options.is_empty() { g.blame([e])? }
+        if options.len() > 1 { continue }
+        s.join(b, b.beside[e].0, b.beside[e].1, options.first() - 1) catch { Contradiction { .. } => g.blame([e])? }
+    }
+    while s.waiting.try_pop() is .Some(d) {
+        s.waits[d] = false
+        let areas = b.demands[d].areas
+        let ways = b.demands[d].ways
+        for i in 1..areas.len() {
+            for j in 0..i {
+                let known = s.side[areas[j]] ^ s.side[areas[i]]
+                let apart = OTHER_SIDE[j] ^ OTHER_SIDE[i]
+                if known == 0 { ways &= ~apart } else if known == 1 { ways &= apart }
+            }
+        }
+        if ways == 0 { g.blame(b.demands[d].edges)? }
+        // Two areas may be on the same side in every way that is left, or on different ones.
+        for i in 1..areas.len() {
+            for j in 0..i {
+                let apart = ways & (OTHER_SIDE[j] ^ OTHER_SIDE[i])
+                if apart != 0 && apart != ways { continue }
+                s.join(b, areas[j], areas[i], if apart == 0 { 0 } else { 1 })?
+                break
             }
         }
     }
-    // The earliest corner that edges lead back to from each corner or from beyond it.
-    let back = came.clone()
-    for i in 1..=order.len() {
-        let corner = order[order.len() - i]
-        for e in p.corners[corner] {
-            if !possible.contains(e) || by[corner] == .Some(e) { continue }
-            let next = p.across(e, corner)
-            back[corner] = std.num.min(back[corner], if by[next] == .Some(e) { back[next] } else { came[next] })
+    move s.side
+}
+
+/// The areas that can be inside if the loop takes the edge `drawn`.
+fn may_be_inside(b: Edges, side: Vec<u64>, drawn: u64) -> Bits {
+    let outside = side[side.len() - 1]
+    let next = [area for area in [b.beside[drawn].0, b.beside[drawn].1] if side[area] != outside]
+    let reached = Bits.of(next)
+    while next.try_pop() is .Some(area) {
+        for beyond in b.neighbours[area] {
+            if side[beyond] == outside || reached.contains(beyond) { continue }
+            reached.insert(beyond)
+            next.push(beyond)
         }
     }
-    // The block of the edge that led to each corner, by the first corner in it. A block begins where
-    // nothing beyond the edge leads back past the corner that it comes from.
-    let block: Vec<u64> = Vec.filled(p.corners.len(), 0)
-    for corner in order {
-        let .Some(edge) = by[corner] else { continue }
-        let from = p.across(edge, corner)
-        block[corner] = if back[corner] >= came[from] { corner } else { block[from] }
-    }
-    // Every other edge leads back, so it is in the block of the edge that led to the later of its corners.
-    let block_of = [block[if came[a] > came[b] { a } else { b }] for (a, b) in p.ends]
-    let size: Vec<u64> = Vec.filled(p.corners.len(), 0)
-    let has: Vec<u64> = Vec.filled(p.corners.len(), 0)
-    for e in possible.items() { size[block_of[e]] += 1 }
-    for e in drawn.items() { has[block_of[e]] += 1 }
-    Bits.pick(p.ends.len()) { e => possible.contains(e) && size[block_of[e]] > 1 && has[block_of[e]] == drawn.len() }
+    reached
 }

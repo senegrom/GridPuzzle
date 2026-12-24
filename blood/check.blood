@@ -32,7 +32,9 @@ fn Rule.holds(r: Rule, p: Puzzle, known: [u64]) -> bool {
         .Difference { target } => (held[0].to_i64() - held[1].to_i64()).abs() == target,
         .Quotient { target } => held[0].to_i64() == held[1].to_i64() * target || held[1].to_i64() == held[0].to_i64() * target,
         .Product { target } => held.fold(std.bigint.BigInt.one()) { product, v => product.mul(std.bigint.BigInt.from_u64(v)) } == target,
+        .Cage { ways } => ways.contains(held),
         .Less { smaller, larger } => known[smaller] < known[larger],
+        .Line { signs } => different.len() == held.len() && [i for i in 1..held.len()].all { i => (held[i].to_i64() - held[i - 1].to_i64()) * signs[i - 1] >= 0 },
         .Unequal { origin } => cells.all { c => c == origin || known[c] != known[origin] },
         .ApartByTwo { origin } => cells.all { c => c == origin || (known[c].to_i64() - known[origin].to_i64()).abs() >= 2 },
         .Street => different.len() == held.len() && different.last() - different.first() == held.len() - 1,
@@ -45,8 +47,8 @@ fn Rule.holds(r: Rule, p: Puzzle, known: [u64]) -> bool {
             }
             different.len() == held.len()
         },
-        .Count { value, allowed } => allowed.contains(held.count { v => v == value }),
         .Loop => is_one_loop(p, known),
+        .Placements { left } => [v for v in 1..=p.values].all { v => !p.fitting(left[v - 1], { c => known[c] == v }).is_empty() },
         .Unsatisfiable { .. } => false,
     }
 }
@@ -57,20 +59,24 @@ fn total(held: Vec<u64>) -> i64 {
     sum
 }
 
-/// Whether the edges in the loop are one closed line that does not touch itself.
+/// Whether the edges in the loop are one closed line that does not touch itself, and as many run along every clue as it says.
 fn is_one_loop(p: Puzzle, known: [u64]) -> bool {
-    let drawn = [e for e in 0..known.len if known[e] == DRAWN]
-    if drawn.is_empty() { return false }
-    // Follow the line from its first edge until it is back.
-    let last = drawn[0]
-    let (start, here) = p.ends[last]
-    let steps: u64 = 1
-    while here != start {
-        let next = p.corners[here].filter { e => e != last && known[e] == DRAWN }
-        if next.len() != 1 { return false }
-        last = next[0]
-        here = p.across(last, here)
-        steps += 1
+    let (rows, cols) = (p.board.rows, p.board.cols)
+    for i in 0..p.board.clues.len() {
+        let .Some(count) = p.board.clues[i] else { continue }
+        let upright = (rows + 1) * cols + i + i / cols
+        let around: Vec<u64> = [i, i + cols, upright, upright + 1]
+        if around.count({ e => known[e] == DRAWN }) != count { return false }
     }
-    steps == drawn.len()
+    // Follow the line from one of its edges until it is back.
+    let left = [p.edges.ends[e] for e in 0..known.len if known[e] == DRAWN]
+    let .Some((start, here)) = left.try_pop() else { return false }
+    while here != start {
+        let next = [i for i in 0..left.len() if left[i].0 == here || left[i].1 == here]
+        if next.len() != 1 { return false }
+        let (one, other) = left[next[0]]
+        let _ = left.try_remove(next[0])
+        here = if one == here { other } else { one }
+    }
+    left.is_empty()
 }

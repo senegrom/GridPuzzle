@@ -125,18 +125,20 @@ fn read_signs(written: Vec<str>, by_columns: bool) -> Puzzle fails { Unreadable 
     let signs = written.slice(n * n, count)
     reject_if(by_columns && signs.any { sign => sign != "-" },
         "row_wise=False is only supported for payloads without inequality symbols; transposing the inequality sections is not implemented")?
+    let pairs: Vec<(u64, u64)> = []
     for i in 0..signs.len() {
         let down = i >= n * (n - 1)
         let line = i / (n - 1) % n
         let first = i % (n - 1)
         let (before, after) = if down { (p.cell(first * n + line), p.cell(first * n + line + n)) } else { (p.cell(line * n + first), p.cell(line * n + first + 1)) }
         match signs[i] {
-            "<" => p.add_sign(before, after)
-            ">" => p.add_sign(after, before)
+            "<" => pairs.push((before, after))
+            ">" => pairs.push((after, before))
             "-" => {}
             sign => fail Unreadable { message: "Cannot parse inequality symbol ${quoted(sign)}" }
         }
     }
+    p.add_signs(pairs)
     // Rare kinds of white space are read as values, but not where the cells end.
     let cells = n * n
     while trimmed(written[cells - 1]).is_empty() { cells -= 1 }

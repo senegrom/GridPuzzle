@@ -50,8 +50,10 @@ test "how values are laid out" {
     assert values(" LatinSquare ::123456789ABC$open", ROWS) == expected
     assert values("LatinSquare::$twelve${std.text.repeat(" .", 11 * 12)}", SPACED) == expected
     // Cells are counted down the columns, so by columns the cage `a` has the first two.
-    assert gridsolver.readings.describe(gridsolver.read_puzzle("Kenken::aabb:a+3b+3", ROWS)?).contains("Sum 3 in 0,2; Sum 3 in 1,3")
-    assert gridsolver.readings.describe(gridsolver.read_puzzle("Kenken::aabb:a+3b+3", COLUMNS)?).contains("Sum 3 in 0,1; Sum 3 in 2,3")
+    let text = gridsolver.readings.describe(gridsolver.read_puzzle("Kenken::aabb:a+3b+3", ROWS)?)
+    assert text.contains("Sum 3 in 0,2") && text.contains("Sum 3 in 1,3")
+    text = gridsolver.readings.describe(gridsolver.read_puzzle("Kenken::aabb:a+3b+3", COLUMNS)?)
+    assert text.contains("Sum 3 in 0,1") && text.contains("Sum 3 in 2,3")
 }
 
 test "a file may have comments, and any kind of line ends" {

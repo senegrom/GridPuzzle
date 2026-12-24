@@ -46,6 +46,7 @@ fn run_all(file: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoErro
 fn state_of(case: Case) -> (gridsolver.Puzzle, gridsolver.Grid) fails { gridsolver.Invalid } {
     let p = if case.board.is_null() { blank(case) } else { gridsolver.from_json(case.board)? }
     let g = gridsolver.Grid.new(p.rows * p.cols, p.values)
+    g.trouble = p.start.trouble.clone()
     for r in p.start.rules.items() { if case.only.len == 0 || gridsolver.readings.kind(r).starts_with(case.only) { g.add_rule(r.to_owned()) } }
     for one in p.start.guarantees.items() { g.add_guarantee(one.to_owned()) }
     for r in case.rules { g.add_rule(gridsolver.Rule { kind: kind(r), cells: gridsolver.Bits.of(r.cells) }) }
@@ -73,7 +74,7 @@ fn apply(step: str, p: gridsolver.Puzzle, mut g: gridsolver.Grid) fails { gridso
     match step {
         "rules" => gridsolver.apply_rules(p, mut g)?,
         "guarantees" => gridsolver.filter_guarantees(mut g)?,
-        "propagate" => { let _ = gridsolver.propagate(p, mut g) },
+        "propagate" => if gridsolver.propagate(p, mut g) == .Invalid { fail gridsolver.Contradiction {} },
         "unequal_pairs" => gridsolver.unequal_pairs(mut g),
         "cage_sums" => gridsolver.cage_sums(p, mut g),
         _ => gridsolver.house_sums(p, mut g)?,
@@ -95,11 +96,12 @@ fn kind(r: RuleCase) -> gridsolver.Kind {
         "Difference" => .Difference { target: n[0].to_i64() },
         "Product" => .Product { target: std.bigint.BigInt.from_u64(n[0]) },
         "Quotient" => .Quotient { target: n[0].to_i64() },
+        "Cage" => .Cage { ways: [n.slice(i * r.cells.len(), (i + 1) * r.cells.len()) for i in 0..n.len() / r.cells.len()] },
         "Less" => .Less { smaller: n[0], larger: n[1] },
+        "Line" => .Line { signs: [sign.to_i64() - 1 for sign in n] },
         "Unequal" => .Unequal { origin: n[0] },
         "ApartByTwo" => .ApartByTwo { origin: n[0] },
         "Street" => .Street,
-        "Count" => .Count { value: n[0], allowed: gridsolver.Bits.of(n[1..]) },
         _ => .Unsatisfiable { reason: r.kind.clone() },
     }
 }
@@ -116,7 +118,7 @@ fn describe(p: gridsolver.Puzzle, g: gridsolver.Grid) -> str {
     old_guarantees.sort()
     let parts: Vec<str> = [
         std.text.join(cells, " "), std.text.join(rules(g.rules.items()), "; "), std.text.join(old_rules, "; "),
-        std.text.join(guarantees(g.guarantees.items()), "; "), std.text.join(old_guarantees, "; "),
+        std.text.join(guarantees(g.guarantees.items()), "; "), std.text.join(old_guarantees, "; "), gridsolver.readings.list(g.trouble),
     ]
     std.text.join(parts, " | ")
 }

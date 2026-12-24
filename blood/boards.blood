@@ -94,28 +94,15 @@ pub fn str8ts(n: u64, black: Bits, given: Vec<u64>) -> Puzzle {
     p
 }
 
-/// A Slitherlink. Its cells are the edges, first the horizontal ones row by row, then the vertical
-/// ones; 1 leaves an edge out and 2 puts it into the loop.
+/// A Slitherlink. Its cells are the edges of the board; 1 leaves an edge out and 2 puts it into the loop.
 pub fn slitherlink(rows: u64, cols: u64, clues: Vec<Option<u64>>) -> Puzzle {
-    let across = (rows + 1) * cols
-    let count = across + rows * (cols + 1)
+    let edges = Edges.new(rows, cols, clues)
+    let count = edges.ends.len()
     let p = blank(.Slitherlink, 1, count, 2, .RulesOnly, Board { rows, cols, places: [], black: Bits.new(), clues: clues.clone() })
-    let wide = cols + 1
-    for e in 0..count {
-        let from = if e < across { e / cols * wide + e % cols } else { e - across }
-        p.ends.push((from, from + (if e < across { 1 } else { wide })))
-    }
-    for i in 0..clues.len() {
-        if clues[i] is .Some(n) {
-            let side = across + i / cols * wide + i % cols
-            p.start.add_rule(Rule { kind: .Count { value: 2, allowed: Bits.of([n]) }, cells: Bits.of([i, i + cols, side, side + 1]) })
-        }
-    }
-    for corner in 0..(rows + 1) * wide {
-        let edges = Bits.pick(count) { e => p.ends[e].0 == corner || p.ends[e].1 == corner }
-        p.corners.push(edges.items())
-        p.start.add_rule(Rule { kind: .Count { value: 2, allowed: Bits.of([0, 2]) }, cells: move edges })
-    }
     p.start.add_rule(Rule { kind: .Loop, cells: Bits.range(0, count) })
+    // Guesses start beside clues.
+    let clued = Bits.pick(clues.len()) { i => clues[i] is .Some(_) }
+    p.start.trouble = [Bits.of([one, other]).intersection(clued).len() for (one, other) in edges.beside]
+    p.edges = move edges
     p
 }

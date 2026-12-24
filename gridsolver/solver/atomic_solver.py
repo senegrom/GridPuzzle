@@ -278,10 +278,19 @@ class AtomicSolver:
         self._hidden_tuples(_MAX_HIDDEN_TUPLE)
         self.hidden_pair_checked_gts = set(self.grid.guarantees)
 
+    @property
+    def _in_trial(self) -> bool:
+        """Whether this is a value tried out, by a forcing chain or a guess.
+
+        There the solver only deduces: it tries no further values itself and
+        leaves out the expensive techniques that hardly ever find anything.
+        """
+        return bool(_solve_fc._in_forcing_chain) or len(self.upsteps) > 1
+
     def _generic_power_actions(self) -> Iterator[str]:
         """Run deductions that depend only on declared rules and guarantees."""
         grid = self.grid
-        in_forcing_chain = bool(_solve_fc._in_forcing_chain)
+        in_trial = self._in_trial
 
         yield self._act(
             "rulehelper_atmostonce",
@@ -298,32 +307,24 @@ class AtomicSolver:
             rulehelper_house_sums,
             grid,
         )
-        yield self._act(
-            "naked_tuples5",
-            remove_naked_tuples,
-            grid,
-            5,
-        )
-
-        yield self._act("forcing_chain", forcing_chain, grid)
-        yield self._act("hidden_tuples3", self._hidden_tuples, 3)
-        yield self._act(
-            "naked_tuples10",
-            remove_naked_tuples,
-            grid,
-            10,
-        )
-        yield self._act("hidden_tuples4", self._hidden_tuples, 4)
         yield self._act("naked_tuples", remove_naked_tuples, grid)
-        if not in_forcing_chain:
+
+        if not in_trial:
+            yield self._act("forcing_chain", forcing_chain, grid)
+        yield self._act("hidden_tuples3", self._hidden_tuples, 3)
+        yield self._act("hidden_tuples4", self._hidden_tuples, 4)
+        if not in_trial:
             yield self._act("hidden_tuples", self._hidden_tuples_max)
-        yield self._act("nishio", nishio, grid)
-        yield self._act("forcing_net", forcing_net, grid)
+            yield self._act("nishio", nishio, grid)
+            yield self._act("forcing_net", forcing_net, grid)
 
     def _solve_power_actions(self) -> Iterator[str]:
         grid = self.grid
         profile = getattr(grid, "technique_profile", TechniqueProfile.FULL)
         if profile is TechniqueProfile.RULES_ONLY:
+            return
+        if profile is TechniqueProfile.TUPLES:
+            yield self._act("naked_tuples", remove_naked_tuples, grid)
             return
         if profile is TechniqueProfile.GENERIC:
             yield from self._generic_power_actions()
@@ -331,10 +332,7 @@ class AtomicSolver:
         if profile is not TechniqueProfile.FULL:
             raise ValueError(f"Unknown technique profile {profile!r}")
 
-        # Expensive zero-hit tiers are skipped inside forcing-chain branches but
-        # retained at the outer level for full deductive power.
-        in_forcing_chain = bool(_solve_fc._in_forcing_chain)
-
+        in_trial = self._in_trial
         topology = CandidateTopology.build(grid)
         yield self._act(
             "locked_candidate",
@@ -365,12 +363,7 @@ class AtomicSolver:
             rulehelper_house_sums,
             grid,
         )
-        yield self._act(
-            "naked_tuples5",
-            remove_naked_tuples,
-            grid,
-            5,
-        )
+        yield self._act("naked_tuples", remove_naked_tuples, grid)
 
         yield self._act("xy_wing", xy_wing, grid)
         yield self._act("xyz_wing", xyz_wing, grid)
@@ -386,21 +379,14 @@ class AtomicSolver:
             als_analysis,
         )
         yield self._act("sue_de_coq", sue_de_coq, grid)
-        yield self._act("forcing_chain", forcing_chain, grid)
+        if not in_trial:
+            yield self._act("forcing_chain", forcing_chain, grid)
         yield self._act("hidden_tuples3", self._hidden_tuples, 3)
         yield self._act("fish2", fish, grid, 2)
-        yield self._act(
-            "naked_tuples10",
-            remove_naked_tuples,
-            grid,
-            10,
-        )
         yield self._act("hidden_tuples4", self._hidden_tuples, 4)
-        if not in_forcing_chain:
+        if not in_trial:
             yield self._act("fish3", fish, grid, 3)
             yield self._act("finned-fish2", finned_fish, grid, 2)
-        yield self._act("naked_tuples", remove_naked_tuples, grid)
-        if not in_forcing_chain:
             yield self._act("hidden_tuples", self._hidden_tuples_max)
         yield self._act(
             "aic",
@@ -408,8 +394,8 @@ class AtomicSolver:
             grid,
             topology,
         )
-        yield self._act("nishio", nishio, grid)
-        if not in_forcing_chain:
+        if not in_trial:
+            yield self._act("nishio", nishio, grid)
             yield self._act("fish", fish, grid, _MAX_FISH)
             yield self._act(
                 "finned-fish",
@@ -417,6 +403,6 @@ class AtomicSolver:
                 grid,
                 _MAX_FISH - 1,
             )
-        yield self._act("forcing_net", forcing_net, grid)
+            yield self._act("forcing_net", forcing_net, grid)
 _MAX_HIDDEN_TUPLE = 7
 _MAX_FISH = 4

@@ -40,6 +40,39 @@ test "a limit gives some of the solutions, always the same ones" {
     }
 }
 
+fn about(value: u64, cells: Vec<u64>) -> gridsolver.Guarantee { gridsolver.Guarantee { value, cells: gridsolver.Bits.of(cells) } }
+
+test "what is tried is where a value can be if that is less than a cell can hold" {
+    // Four cells for 1 to 4, and the second or the third holds a 4.
+    let p = gridsolver.rules_tests.open_cells(4, 4)
+    p.start.add_guarantee(about(4, [1, 2]))
+    assert gridsolver.branches(p, p.start, true) == ([(1, 4), (2, 4)], true)
+    // If both may hold it a solution can come up twice, so that a search for a few solutions tries the values of a cell.
+    assert gridsolver.branches(p, p.start, false) == ([(0, 1), (0, 2), (0, 3), (0, 4)], false)
+    p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: gridsolver.Bits.range(0, 3) })
+    assert gridsolver.branches(p, p.start, false) == ([(1, 4), (2, 4)], true)
+}
+
+test "among values with equally few places the one that takes most from their cells is tried" {
+    let g = gridsolver.rules_tests.open_cells(6, 6).start
+    for one in [about(3, [0, 1, 3]), about(2, [3, 4]), about(1, [0, 1])] { g.add_guarantee(one.clone()) }
+    assert (gridsolver.narrowest(g) is .Some(one)) && one.value == 1
+    g.restrict(0, gridsolver.Bits.of([1, 2, 3]))
+    assert (gridsolver.narrowest(g) is .Some(one)) && one.value == 2
+}
+
+test "a cell where trials failed is tried first" {
+    // Three cells for two values, beside a pair that can hold either.
+    let p = gridsolver.rules_tests.open_cells(5, 2)
+    p.profile = .RulesOnly
+    for pair in [[0u64, 1], [2, 3], [3, 4], [2, 4]] { p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: gridsolver.Bits.of(pair) }) }
+    let run = gridsolver.Run.new(gridsolver.Report.quiet())
+    let g = p.start.clone()
+    let left: u64 = 100
+    assert gridsolver.search(p, mut g, mut [], .None, 0, mut left, mut run, { _text => () }) == .Some([])
+    assert g.trouble[0] == 0 && g.trouble[gridsolver.tightest(p, g)] > 0
+}
+
 fn in_parallel(p: gridsolver.Puzzle, most: Option<u64>, workers: u64) -> Vec<Vec<u64>> needs { std.tasks.Tasks } fails { gridsolver.Unsound } {
     let run = gridsolver.Run.new(gridsolver.Report.quiet())
     let found = gridsolver.search_in_parallel(p, most, workers, mut run)

@@ -53,36 +53,12 @@ fn share_out(ways: Vec<Bits>, options: Vec<Bits>) -> Vec<Bits> {
 
 /// Adds to `shares` what each cell can have when the cells share out the values of `way`.
 fn share(way: Bits, options: Vec<Bits>, mut shares: Vec<Bits>) {
-    let cells = options.len()
-    // One way to share them out, if there is any.
-    let held: Vec<u64> = Vec.filled(cells, 0)
-    for i in 0..cells {
-        let tried = Bits.new()
-        if !seat(i, way, options, mut held, mut tried) { return }
+    let values = way.items()
+    let cells = [Bits.pick(options.len()) { i => options[i].contains(v) } for v in values]
+    let .Some(groups) = tight_groups(cells) else { return }
+    let taken = Bits.new()
+    for group in groups {
+        for item in group.items.each() { for i in cells[item].difference(taken).each() { shares[i].insert(values[item]) } }
+        taken.union_with(group.places)
     }
-    // Every other way comes from it by passing values on in rings: one cell takes the value of a second, which
-    // takes that of a third, and so on, until one takes the value of the first. `reach` tells for each cell
-    // whose values such steps lead to.
-    let reach = [Bits.pick(cells) { j => options[i].contains(held[j]) } for i in 0..cells]
-    for via in 0..cells {
-        let further = reach[via].clone()
-        for i in 0..cells { if reach[i].contains(via) { reach[i].union_with(further) } }
-    }
-    for i in 0..cells {
-        for j in 0..cells { if options[i].contains(held[j]) && reach[j].contains(i) { shares[i].insert(held[j]) } }
-    }
-}
-
-/// Gives cell `i` one of its options in `way`, for which other cells may have to take another one.
-fn seat(i: u64, way: Bits, options: Vec<Bits>, mut held: Vec<u64>, mut tried: Bits) -> bool {
-    for v in options[i].intersection(way).items() {
-        if tried.contains(v) { continue }
-        tried.insert(v)
-        let free = if held.find_index({ x => x == v }) is .Some(owner) { seat(owner, way, options, mut held, mut tried) } else { true }
-        if free {
-            held[i] = v
-            return true
-        }
-    }
-    false
 }

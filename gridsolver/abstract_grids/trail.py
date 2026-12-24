@@ -15,10 +15,10 @@ class PropagationDirtyState:
     guarantee_cells: set[int] = field(default_factory=set)
     rules: set[Any] = field(default_factory=set)
     guarantees: set[Any] = field(default_factory=set)
-    guarantee_rule_cells: set[int] = field(default_factory=set)
+    # Those that came since the rules last had their turn, even if gone again.
+    rule_guarantees: list[Any] = field(default_factory=list)
     all_rules: bool = True
     all_guarantees: bool = True
-    guarantee_relations: bool = True
 
     def copy(self) -> "PropagationDirtyState":
         return type(self)(
@@ -26,10 +26,9 @@ class PropagationDirtyState:
             guarantee_cells=self.guarantee_cells.copy(),
             rules=self.rules.copy(),
             guarantees=self.guarantees.copy(),
-            guarantee_rule_cells=self.guarantee_rule_cells.copy(),
+            rule_guarantees=self.rule_guarantees.copy(),
             all_rules=self.all_rules,
             all_guarantees=self.all_guarantees,
-            guarantee_relations=self.guarantee_relations,
         )
 
     def mark_cell(self, cell: int) -> None:

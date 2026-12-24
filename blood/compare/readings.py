@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import zlib
 
 sys.dont_write_bytecode = True
 a = argparse.ArgumentParser()
@@ -92,6 +93,7 @@ def describe(grid):
             map(cell, grid.known, grid._candidates, itertools.repeat(set(range(1, grid.max_elem + 1))))
         )
     )
+    parts.append(f"trouble: {listed(grid.trouble)}")
     return " | ".join(parts)
 
 
@@ -122,14 +124,18 @@ def kind(rule):
             return f"Product {rule.prod}"
         case "DivRule":
             return f"Quotient {rule.div}"
+        case "CageRule":
+            return f"Cage {len(rule.ways)} {zlib.crc32(';'.join(map(listed, rule.ways)).encode()):08x}"
         case "IneqRule":
             return f"Less {rule.lt_cell}<{rule.gt_cell}"
+        case "LineRule":
+            return f"Line {listed(rule.signs)}"
         case "ConsecutiveAdjacencyRule":
             return "Path"
-        case "AllowedValueCountRule":
-            return f"Count {rule.value} {listed(sorted(rule.allowed_counts))}"
-        case "SingleLoopRule":
+        case "BoardLoopRule":
             return "Loop"
+        case "PlacementsRule":
+            return f"Placements {listed(map(len, rule.placements))}"
         case "UnsatisfiableRule":
             return f"Unsatisfiable: {rule.reason}"
 

@@ -1,42 +1,61 @@
+import random
+
 import pytest
 
 from gridsolver.abstract_grids.grid import Grid
 from gridsolver.rules.rules import Guarantee, InvalidGrid
+from gridsolver.solver import solve_guarantees
 from gridsolver.solver.solve_guarantees import (
     filter_guarantees,
     update_from_guarantee,
 )
 
 
-def test_guarantee_filter_grouping_is_cached_and_invalidated():
+def test_the_filter_retires_what_a_guarantee_of_fewer_cells_implies(monkeypatch):
     grid = Grid(2)
     larger = Guarantee(1, frozenset({0, 1, 2}), 2, 2)
     smaller = Guarantee(1, frozenset({0, 1}), 2, 2)
-    grid.add_gtee_checked(larger)
-    grid.add_gtee_checked(smaller)
-
+    grid.add_gtees_checked((larger, smaller))
     filter_guarantees(grid)
-    cache = grid._guarantee_cache
-    assert larger in grid.guarantees_ia
+    assert grid.guarantees == {smaller}
 
+    # One that comes later is implied by an old one, and implies another.
+    superset = Guarantee(1, frozenset({0, 1, 3}), 2, 2)
+    subset = Guarantee(1, frozenset({1}), 2, 2)
+    grid.add_gtee_checked(superset)
     filter_guarantees(grid)
-    assert grid._guarantee_cache is cache
-    # The first deactivation invalidates the old grouping. With no guarantee
-    # additions, the event-driven filter does not rebuild a relation index it
-    # has no work for.
-    assert "filter_guarantees_by_value" not in grid._guarantee_cache
-
-    grid.add_gtee_checked(
-        Guarantee(2, frozenset({2, 3}), 2, 2)
-    )
-    assert grid._guarantee_cache is cache
-    assert not grid._guarantee_cache
-
+    assert superset in grid.guarantees_ia
+    grid.add_gtee_checked(subset)
+    monkeypatch.setattr(solve_guarantees, "update_from_guarantee", lambda grid, guarantee: None)
     filter_guarantees(grid)
-    assert grid._guarantee_cache is cache
-    assert set(
-        grid._guarantee_cache["filter_guarantees_by_value"]
-    ) == {1, 2}
+    assert grid.guarantees == {subset}
+
+    # Without a new one there is nothing to compare.
+    monkeypatch.setattr(solve_guarantees, "_superfluous", None)
+    grid._candidates[0].discard(2)
+    filter_guarantees(grid)
+
+
+def test_superfluous_guarantees_are_those_with_a_subset_of_the_same_value():
+    dice = random.Random(7)
+    for _ in range(200):
+        grid = Grid(1, 6, max_elem=3)
+        for _ in range(4):
+            grid.add_gtees_checked([
+                Guarantee(dice.randint(1, 3), frozenset(dice.sample(range(6), dice.randint(1, 6))), 1, 6)
+                for _ in range(dice.randint(0, 5))
+            ])
+            live = grid.guarantees.copy()
+            dirty = grid._trail_state.dirty
+            new = live if dirty.all_guarantees else dirty.guarantees
+            found = solve_guarantees._superfluous(live, new & live)
+            assert found == {
+                one for one in live
+                if any(other.val == one.val and other.cells < one.cells for other in live)
+            }
+            for one in found:
+                grid.deactivate_gtee(one)
+            grid.take_dirty_guarantees()
 
 
 def test_guarantee_update_shrinks_to_eligible_cells():

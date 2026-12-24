@@ -5,17 +5,16 @@ namespace gridsolver
 pub struct Run {
     pub report: Report
     pub stats: Stats
-    /// Within a branch of a forcing chain, which starts no further ones.
-    pub nested: bool
     /// The report mentions techniques that take longer than so many nanoseconds.
     pub patience: u64
     /// Try only the techniques with these labels, all of them if there are none.
     pub only: Vec<str>
 }
 
-pub fn Run.new(move report: Report) -> Run { Run { report: move report, stats: Stats.new(), nested: false, patience: 500_000_000, only: [] } }
+pub fn Run.new(move report: Report) -> Run { Run { report: move report, stats: Stats.new(), patience: 500_000_000, only: [] } }
 
-/// Applies rules and techniques until none finds anything. `steps` says where in the search this is.
+/// Applies rules and techniques until none finds anything. `steps` says where in the search this is: it has one number
+/// before the first trial, more within the trials of the search, and none within that of a technique.
 /// The guarantees that came before number `checked` need no search for hidden tuples among themselves.
 pub fn settle(p: Puzzle, mut g: Grid, steps: [u64], checked: u64, mut run: Run) -> Status {
     run.report.say(EVERYTHING, "Solving rule-based")
@@ -33,7 +32,7 @@ pub fn settle(p: Puzzle, mut g: Grid, steps: [u64], checked: u64, mut run: Run) 
         } else if g.is_solved() {
             break
         } else {
-            valid = try { hit = one_technique(p, mut g, mut seen, mut run)?; true } catch { Contradiction { .. } => false }
+            valid = try { hit = one_technique(p, mut g, steps.len != 1, mut seen, mut run)?; true } catch { Contradiction { .. } => false }
         }
         let .Some(what) = hit else { break }
         run.report.step(EVERYTHING, steps, "$count ($what)")
@@ -52,8 +51,6 @@ struct Round {
     topology: Topology
     /// What trials have come to.
     ends: Ends
-    /// Naked tuples of fewer sets of candidates than this have been looked for in vain.
-    sets: u64
     /// What several techniques need, once the first of them has asked for it: the almost locked sets, and for every
     /// value the places that may be fixed if one looks at this value alone.
     locked: Vec<AlmostLocked>
@@ -61,18 +58,18 @@ struct Round {
 }
 
 fn Round.new(p: Puzzle, g: Grid) -> Round {
-    Round { topology: if p.profile == .Full { Topology.new(p, g) } else { Topology.none() }, ends: Ends.new(), sets: 1, locked: [], fixed: [] }
+    Round { topology: if p.profile == .Full { Topology.new(p, g) } else { Topology.none() }, ends: Ends.new(), locked: [], fixed: [] }
 }
 
 fn Round.find_locked(mut round: Round, g: Grid) { if round.locked.is_empty() { round.locked = almost_locked_sets(round.topology, g) } }
 
 fn Round.find_fixed(mut round: Round, p: Puzzle, g: Grid) { if round.fixed.is_empty() { round.fixed = fixed_places(p, g, round.topology) } }
 
-/// Tries the techniques in turn until one changes something, and returns its name.
-fn one_technique(p: Puzzle, mut g: Grid, mut checked: u64, mut run: Run) -> Option<str> fails { Contradiction } {
+/// Tries the techniques in turn until one changes something, and returns its name. `trial` says whether this is one.
+fn one_technique(p: Puzzle, mut g: Grid, trial: bool, mut checked: u64, mut run: Run) -> Option<str> fails { Contradiction } {
     let (changes, before) = (g.changes, g.snapshot())
     let round = Round.new(p, g)
-    for t in p.profile.techniques(run.nested) {
+    for t in p.profile.techniques(trial) {
         if run.only.len() > 0 && !run.only.contains(t.label()) { continue }
         let started = std.perf.now_ns()
         let failed = try { t.apply(p, mut g, mut round, mut checked, mut run)?; false } catch { Contradiction { .. } => true }
@@ -119,10 +116,7 @@ fn Technique.apply(t: Technique, p: Puzzle, mut g: Grid, mut round: Round, mut c
             als_xy_wing(p, mut g, round.locked, mut run.report)?
         },
         .SueDeCoq => sue_de_coq(p, mut g, mut run.report)?,
-        .NakedTuples { most } => {
-            naked_tuples(p, mut g, round.sets, most, mut run.report)?
-            round.sets = most
-        },
+        .NakedTuples => naked_tuples(p, mut g, mut run.report)?,
         .HiddenTuples { most } => {
             hidden_tuples(p, mut g, most, checked, mut run.report)?
             if most == 7 { checked = g.checked() }

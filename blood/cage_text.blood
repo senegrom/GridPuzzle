@@ -15,7 +15,7 @@ fn read_cages(family: Family, text: str, layout: Layout) -> Puzzle fails { Unrea
     check_labels(p, entries, cages)?
     let kinds = read_kinds(p, entries, cages)?
     kinds.sort_by_key { one => one.0 }
-    for (cage, kind) in kinds { p.start.add_rule(Rule { kind: kind.clone(), cells: cages.values_view()[cage].clone() }) }
+    for (cage, kind) in kinds { p.add_cage(kind, cages.values_view()[cage]) }
     p
 }
 

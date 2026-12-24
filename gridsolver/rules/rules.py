@@ -15,7 +15,13 @@ type TCellCreator = Callable[["Rule"], Iterable[IdxType]]
 
 
 class InvalidGrid(Exception):
-    pass
+    """The grid has no solution; ``cells`` are those where it shows, if known."""
+
+    cells: tuple[int, ...] = ()   # also for a subclass with its own __init__
+
+    def __init__(self, *args: object, cells: Iterable[int] = ()) -> None:
+        super().__init__(*args)
+        self.cells = tuple(cells)
 
 
 class RuleAlwaysSatisfied(Exception):
@@ -105,6 +111,11 @@ class Rule(ABC):
     # subclass whose apply() body reads guarantees must set this to True.
     uses_guarantees = False
 
+    # False for a rule that only passes on known values and guarantees: after
+    # its first turn it has something to say only when a cell became known or
+    # a guarantee came. A subclass may look at more, so it says so for itself.
+    watches_candidates = True
+
     # Rules defined outside gridsolver get detached sandbox state during
     # propagation; built-ins run on the live containers. Computed once per
     # subclass so the propagation hot path pays one attribute read.
@@ -113,6 +124,7 @@ class Rule(ABC):
     def __init_subclass__(cls, **kwargs) -> None:
         super().__init_subclass__(**kwargs)
         cls._is_extension = not cls.__module__.startswith("gridsolver.")
+        cls.watches_candidates = cls.__dict__.get("watches_candidates", True)
 
     def __setattr__(self, name: str, value: object) -> None:
         if getattr(self, "_frozen", False):

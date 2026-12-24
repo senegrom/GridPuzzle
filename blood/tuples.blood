@@ -1,61 +1,34 @@
 /// Naked and hidden tuples.
 namespace gridsolver
 
-/// If the candidates of `n` cells of a group are `n` values between them, these cells use them all up:
-/// two cells with 1 and 2 leave neither to the rest of the group. Fewer values than cells are a contradiction.
-/// Combines at least `least` and fewer than `most` different sets of candidates.
-fn naked_tuples(p: Puzzle, mut g: Grid, least: u64, most: u64, mut r: Report) fails { Contradiction } {
+/// If `n` cells of a group have `n` values between them, these cells use them all up: two cells with 1 and 2 leave neither
+/// to the rest of the group. One matching finds the tuples of every size. A hidden tuple is a naked one of the other cells.
+fn naked_tuples(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
+    let before = g.candidates.clone()
     for group in g.groups() {
         let open = g.open_in(group).items()
-        if std.num.min(open.len(), most) <= least { continue }
-        // The different sets of candidates, and how many cells have each.
-        let sets: Vec<Bits> = []
-        let counts: Vec<u64> = []
-        for c in open {
-            let options = g.candidates[c]
-            if options.len() < 2 || options.len() >= open.len() { continue }
-            if sets.find_index({ one => one == options }) is .Some(i) { counts[i] += 1 } else { sets.push(options.clone()); counts.push(1) }
+        let .Some(tuples) = tight_groups([before[c].clone() for c in open]) else {
+            if r.on() { r.deduce("TooManyNakedTuple", p.set(group), "fewer values than cells - invalid") }
+            fail Contradiction {}
         }
-        let largest = counts.clone()
-        largest.sort()
-        let room: u64 = 0
-        for size in 1..std.num.min(open.len(), most) {
-            if size > sets.len() { break }
-            // So many cells can have candidates from `size` of the sets at most.
-            room = std.num.min(room + largest[sets.len() - size], open.len() - 1)
-            if size < least { continue }
-            let found: Vec<(Bits, u64)> = []
-            unions(sets, counts, size, Bits.new(), 0, room, mut found)
-            for (set, count) in found {
-                if size > 1 && count >= open.len() { continue }
-                if count > set.len() {
-                    for c in open {
-                        if !g.candidates[c].is_subset(set) { continue }
-                        if r.on() { r.deduce("TooManyNakedTuple@$size", p.set(group), "${values(set)} occuring too often - $count times - invalid") }
-                        g.empty(c)
-                        fail Contradiction {}
-                    }
+        let taken = Bits.new()
+        for i in 0..tuples.len() {
+            for item in tuples[i].items.each() {
+                let c = open[item]
+                // An earlier group may have taken some already.
+                let lost = g.candidates[c].intersection(taken)
+                if lost.is_empty() { continue }
+                for j in 0..i {
+                    let own = tuples[j].places
+                    if !r.on() || own.is_disjoint(lost) { continue }
+                    let holders = [open[k] for k in tuples[j].items.each()]
+                    let gone = values(own.intersection(lost))
+                    r.deduce("NakedTuple@${holders.len()}", p.at(c), "${values(own)} in ${p.list(holders)} - removed $gone from ${values(g.candidates[c])}")
                 }
-                for c in open {
-                    if g.candidates[c].is_subset(set) || g.candidates[c].is_disjoint(set) { continue }
-                    if r.on() { r.deduce("NakedTuple@$size", p.set(group), "$count times - removed ${values(set)} from ${values(g.candidates[c])}") }
-                    let _ = g.remove_all(c, set)?
-                }
+                let _ = g.remove_all(c, lost)?
             }
+            taken.union_with(tuples[i].places)
         }
-    }
-}
-
-/// Joins `more` of `sets` to `set`, in every way, and puts those into `found` that have no more values than cells.
-fn unions(sets: [Bits], counts: [u64], more: u64, set: Bits, count: u64, room: u64, mut found: Vec<(Bits, u64)>) {
-    if more == 0 {
-        if set.len() <= count { found.push((set.clone(), count)) }
-        return
-    }
-    for i in 0..sets.len {
-        if sets.len - i < more { return }
-        let joined = set.union(sets[i])
-        if joined.len() <= room { unions(sets[i + 1..], counts[i + 1..], more - 1, joined, count + counts[i], room, mut found) }
     }
 }
 

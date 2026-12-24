@@ -1,65 +1,45 @@
-import collections
-import itertools
-from typing import Set, Sequence, FrozenSet, Counter
-
 from gridsolver.abstract_grids.grid import Grid
+from gridsolver.rules.matching import tight_groups
 from gridsolver.rules.rules import InvalidGrid
 from gridsolver.solver.logger import CoordToString
 from gridsolver.solver.solver_log import lg as _lg
+from gridsolver.util import iter_bits
 
 
 # noinspection PyProtectedMember
-def remove_naked_tuples(grid: Grid, max_comb=1000):
-    unique_rule_cells = grid.unique_rule_cells
+def remove_naked_tuples(grid: Grid) -> None:
+    """Take the values of each naked tuple, cells with only as many values between them, from the rest of its group.
+
+    One matching per group finds the tuples of every size. A hidden tuple is
+    a naked one of the other cells.
+    """
     known = grid._known
     cands = grid._candidates
+    masks = grid.candidate_value_masks
     c = CoordToString(grid.rows)
 
-    for cells in unique_rule_cells:
-        unknown_cells = [cands[cell] for cell in cells if known[cell] == 0]
-        _multi_occur_check(len(unknown_cells), unknown_cells, max_comb, cells, c)
-
-
-def _multi_occur_check(len_unknown: int, candidates: Sequence[Set[int]], max_comb: int,
-                       cells: FrozenSet[int], c: CoordToString) -> None:
-    candidates_intg = [p for p in candidates if 1 < len(p) < len_unknown]
-    candidates_ct: Counter[FrozenSet[int]] = collections.Counter()
-    for p in candidates_intg:
-        candidates_ct.update({frozenset(p): 1})
-    pct_items = candidates_ct.items()
-
-    for key, count in pct_items:
-        _do_filter(key, count, candidates, 1, cells, c)
-
-    for comb_ct in range(2, min(len_unknown, max_comb)):
-        for combs in itertools.combinations(pct_items, comb_ct):
-            count = 0
-            key = set()
-            for keyx, countx in combs:
-                count += countx
-                key |= keyx
-                if countx > len(keyx):
-                    raise RuntimeError("This should be unreachable.")
-            if count >= len_unknown:
-                continue
-            _do_filter(key, count, candidates, comb_ct, cells, c)
-
-
-def _do_filter(key_, count_, candidates, comb_ct: int, cells: FrozenSet[int], c: CoordToString):
-    if count_ == (len_key := len(key_)):
-        for p in candidates:
-            if not p <= key_ and (p & key_):
-                _lg.on and _lg.logr(f"NakedTuple@{comb_ct}",
-                         f"{count_} times - removed {set(key_)} from {set(p)}",
-                         c(cells))
-                p -= key_
-            if not p:
-                raise InvalidGrid()
-    elif count_ > len_key:
-        for p in candidates:
-            if p <= key_:
-                _lg.on and _lg.logr(f"TooManyNakedTuple@{comb_ct}",
-                         f"{key_} occuring too often - {count_} times - invalid",
-                         c(cells))
-                p.clear()
-                raise InvalidGrid()
+    for cells in grid.unique_rule_cells:
+        unknown = sorted(cell for cell in cells if known[cell] == 0)
+        tuples = tight_groups([masks[cell] for cell in unknown])
+        if tuples is None:
+            _lg.on and _lg.logr("TooManyNakedTuple", "fewer values than cells - invalid", c(cells))
+            raise InvalidGrid()
+        taken = 0
+        for index, (members, values) in enumerate(tuples):
+            for member in members:
+                if not masks[unknown[member]] & taken:
+                    continue
+                possible = cands[unknown[member]]
+                lost = possible.intersection(iter_bits(taken))  # an earlier group may have taken some
+                for others, theirs in tuples[:index] if _lg.on else ():
+                    if gone := lost.intersection(iter_bits(theirs)):
+                        _lg.logr(
+                            f"NakedTuple@{len(others)}",
+                            f"{set(iter_bits(theirs))} in {c([unknown[other] for other in others])} - "
+                            f"removed {set(gone)} from {set(possible)}",
+                            c(unknown[member]),
+                        )
+                possible.difference_update(lost)
+                if not possible:
+                    raise InvalidGrid()
+            taken |= values

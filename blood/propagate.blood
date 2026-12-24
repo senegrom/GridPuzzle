@@ -41,9 +41,12 @@ pub fn settle_singles(mut g: Grid) fails { Contradiction } {
 fn apply_rules(p: Puzzle, mut g: Grid) fails { Contradiction } {
     for (number, heard) in g.take_due_rules() {
         g.news_from = heard
-        let rule = g.rules.at(number).to_owned()
         let found: Vec<Guarantee> = []
-        let effect = rule.apply(p, mut g, mut found)?
+        // A rule can be long. So it is not copied, but all of them step aside while it changes the grid.
+        let rules = std.mem.replace(mut g.rules, Ledger.new())
+        let outcome = try rules.at(number).apply(p, mut g, mut found)
+        g.rules = move rules
+        let .Ok(effect) = move outcome else { fail Contradiction {} }
         if !(effect is .Keep) { g.retire_rule(number) }
         if move effect is .Replaced { by } { g.add_rule(move by) }
         for one in move found { g.add_guarantee(move one) }

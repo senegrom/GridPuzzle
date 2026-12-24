@@ -1,0 +1,66 @@
+/// Items with a place of their own, against trying every way, and the naked tuples found by them.
+namespace gridsolver.matching_tests
+
+/// Every way to give each item one of its places, no two the same.
+fn ways(places: Vec<gridsolver.Bits>) -> Vec<Vec<u64>> {
+    let all: Vec<Vec<u64>> = [[]]
+    for some in places {
+        let longer: Vec<Vec<u64>> = []
+        for way in all {
+            for place in some.items() {
+                if way.contains(place) { continue }
+                let next = way.clone()
+                next.push(place)
+                longer.push(move next)
+            }
+        }
+        all = move longer
+    }
+    all
+}
+
+test "groups leave each item the places that some way gives it" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    for _ in 0..60u64 {
+        let count = 1 + rng.below(6)
+        let places = [gridsolver.Bits.of([rng.below(count), rng.below(count), rng.below(count)]) for _ in 0..1 + rng.below(count)]
+        let all = ways(places)
+        let .Some(groups) = gridsolver.tight_groups(places) else { assert all.is_empty(); continue }
+        let seated = groups.fold(0u64) { sum, group => sum + group.items.len() }
+        assert !all.is_empty() && seated == places.len()
+        let gone = gridsolver.Bits.new()
+        for i in 0..groups.len() {
+            let items = groups[i].items.items()
+            for item in items {
+                let taken = [way[item] for way in all]
+                assert places[item].difference(gone) == gridsolver.Bits.of(taken)
+            }
+            // Whatever way is taken, the group has the same places. Only the last one may have places to spare.
+            for way in all {
+                let taken = [way[item] for item in items]
+                assert i + 1 == groups.len() || gridsolver.Bits.of(taken) == groups[i].places
+            }
+            gone.union_with(groups[i].places)
+        }
+    }
+}
+
+/// What naked tuples leave to a group of cells, written as in [[gridsolver.rules_tests.row]], and what is told about them.
+fn tuples(text: str) -> (str, str) {
+    let p = gridsolver.rules_tests.row(text)
+    p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: gridsolver.Bits.range(0, p.cols) })
+    let g = p.start.clone()
+    let report = gridsolver.Report.new(1, false)
+    let possible = try { gridsolver.naked_tuples(p, mut g, mut report)?; true } catch { gridsolver.Contradiction { .. } => false }
+    (if possible { gridsolver.rules_tests.shown(p, g) } else { "impossible" }, report.take())
+}
+
+test "naked tuples of every size" {
+    // The first six cells need 1 to 6, though no two to five of them have as few values as they are.
+    assert tuples("12 23 34 45 56 16 . . .").0 == "12 23 34 45 56 16 789 789 789"
+    // The last three cells need 3 to 5, so that 1 and 2 are hidden in the first two.
+    assert tuples("1234 1235 345 345 345").0 == "12 12 345 345 345"
+    assert tuples("12 12 1234 345").0 == "12 12 34 345"
+    assert tuples("12 12 12 1234").0 == "impossible"
+    assert tuples("12 12 1234 34").1 == "NakedTuple@2 - (0, 2): {1, 2} in [(0, 0), (0, 1)] - removed {1, 2} from {1, 2, 3, 4}\n"
+}
