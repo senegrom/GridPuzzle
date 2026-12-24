@@ -610,7 +610,9 @@ async function confirmationRegressions(page, report) {
   });
   await page.reload();
   await ready(page);
-  const before = await page.evaluate(() => window.testState());
+  // Closing the camera leaves the page a solver, warm by now or not: no part of the board.
+  const board = async () => ({ ...(await page.evaluate(() => window.testState())), solverWarm: null });
+  const before = await board();
   await installControlledCamera(page);
   // The controlled camera goes back after the step (stepThenPutBack()).
   await stepThenPutBack(report, "camera after confirmation", async () => {
@@ -628,7 +630,7 @@ async function confirmationRegressions(page, report) {
         for (const fn of pending) await fn();
       });
       assert.equal(await page.evaluate(() => window.cameraTest.queued.length), 0);
-      assert.deepEqual(await page.evaluate(() => window.testState()), before,
+      assert.deepEqual(await board(), before,
         "opening confirmation preserves the board and its review flags");
       if (action === "back") await page.click("#confirm-back");
       else if (action === "escape") await page.keyboard.press("Escape");
