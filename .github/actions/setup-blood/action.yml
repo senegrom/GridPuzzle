@@ -9,7 +9,7 @@ runs:
     - shell: bash
       run: |
         version=0.0.21
-        bin=blood tar=tar
+        bin=blood tar=tar digest=sha256sum
         case "$RUNNER_OS-$RUNNER_ARCH" in
           Windows-X64)
             file=blood-$version-windows-x86_64.zip bin=blood/bin
@@ -19,12 +19,12 @@ runs:
             file=blood-$version-linux-x86_64.tar.gz
             sum=d04da5052614a835d88a8b8f8e6a49d1a0351bdb8d20b0428f71d397247ab53c ;;
           macOS-ARM64)
-            file=blood-$version-macos-arm64.tar.gz
+            file=blood-$version-macos-arm64.tar.gz digest="shasum -a 256"
             sum=6e9ab48ee402bbec2d22ac5fcf414ab01d2fe5faec5a52c6204df1d299245f5a ;;
         esac
         cd "$RUNNER_TEMP"
         mkdir blood
         curl -fsSL --retry 5 -o "$file" "https://github.com/anomalyco/blood/releases/download/v$version/$file"
-        echo "$sum  $file" | shasum -a 256 --check
+        echo "$sum  $file" | $digest --check
         "$tar" -xf "$file" -C blood
         echo "$PWD/$bin" >> "$GITHUB_PATH"
