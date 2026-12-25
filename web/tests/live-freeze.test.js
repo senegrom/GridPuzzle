@@ -51,10 +51,10 @@ function reading() {
 // records the images drawn into it and its clears. `solve` is "unique" (an
 // immediate unique solution), "deferred" (h.solveJobs) or a function.
 // `playing`: the settings say that Editing is set to Play (h.setPlaying).
-function simulation(t, { autoSolve = true, playing = false, solve = "unique", read = null, workerMs = 20 } = {}) {
+function simulation(t, { autoSolve = true, playing = false, solve = "unique", read = null, workerMs = 20, faint = false } = {}) {
   let time = 0, serial = 0, x = 120, y = 110, frozenTime = null, rejectAll = false, holdDetections = false, failVerify = 0;
   const timers = new Map(), nodes = new Map(), posts = [], draws = [], clears = [], created = [], workers = [];
-  const solveJobs = [], heldDetections = [], viewChanges = [];
+  const solveJobs = [], heldDetections = [], viewChanges = [], looks = [];
   const counts = { reads: 0, detects: 0, detectorCancels: 0, solves: 0 };
   const setTimer = (fn, ms) => { timers.set(++serial, { fn, at: time + ms }); return serial; };
   const clearTimer = (id) => { timers.delete(id); };
@@ -107,8 +107,9 @@ function simulation(t, { autoSolve = true, playing = false, solve = "unique", re
   const video = { videoWidth: SIZE, videoHeight: SIZE, get currentTime() { return (frozenTime ?? time) / 1000; } };
   const camera = createLiveCamera({ tracker, $, canvas: view, diagnostics, video,
     getSettings: () => ({ type: "latinsquare", rows: 4, cols: 4, boxRows: 2, boxCols: 2, enabled: true, autoSolve, playing }),
-    detector: { detect() {
-      counts.detects++;
+    detector: { detect(_input, { judged }) {
+      counts.detects++; looks.push({ at: time, closer: !!judged });
+      if (faint && !judged) return new Promise((resolve) => setTimer(() => resolve({ confidence: 0 }), 50)); // only a closer look finds the page
       if (holdDetections) { const job = deferred(); heldDetections.push(job); return job.promise; }
       return new Promise((resolve) => setTimer(() => resolve(found()), 50));
     }, cancel() { counts.detectorCancels++; } },
@@ -140,7 +141,7 @@ function simulation(t, { autoSolve = true, playing = false, solve = "unique", re
   }
   t.after(() => { camera.stop(); globalThis.document = previous; });
   camera.start();
-  return { camera, view, video, $, counts, timers, posts, draws, clears, created, writes, workers, solveJobs, heldDetections, viewChanges, diagnostics,
+  return { camera, view, video, $, counts, timers, posts, draws, clears, created, writes, workers, solveJobs, heldDetections, viewChanges, looks, diagnostics,
     advance, until, found,
     get now() { return time; }, get help() { return help; },
     raw: () => camera.diagnosticSource().image,
@@ -591,6 +592,16 @@ test("Clear right after a detection began detects again on the first frame it sc
   assert.equal(h.camera.stats.scheduling.discarded, 1, "after the first one, discarded");
   assert.ok(h.counts.detects > before, "the first frame scanned after Clear starts a detection");
   assert.ok(h.now - started < 300, `within 300 ms of the last one before the freeze (${h.now - started} ms)`);
+});
+
+test("after Clear a closer look comes only where the usual ones find no grid for a while, as after the start", async (t) => {
+  const h = simulation(t, { faint: true });
+  assert.ok(await h.until(() => frozenNow(h)), "a page that only the closer look finds is solved and frozen");
+  assert.ok(h.looks.at(-1).closer);
+  h.camera.resume(); const from = h.looks.length, at = h.now;
+  assert.ok(await h.until(() => frozenNow(h)), "and again after Clear");
+  const first = h.looks.slice(from).findIndex((look) => look.closer);
+  assert.ok(first >= 4 && h.looks[from + first].at - at >= 1500, JSON.stringify(h.looks.slice(from, from + first + 1)));
 });
 
 test("Clear discards the first frame the paused video reports, which can be the picture of the freeze", async (t) => {

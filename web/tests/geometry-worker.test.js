@@ -77,6 +77,18 @@ test("prepare transfers the warped image, mask and grayscale buffers", () => {
   assert.deepEqual(transfer, [result.image.data.buffer, result.mask.buffer, result.g.buffer]);
 });
 
+test("the worker gives a closer look every reading but the smaller copies: a lattice of dots", () => {
+  const size = 720, image = { width: size, height: size, data: new Uint8ClampedArray(size * size * 4).fill(255) };
+  for (let r = 0; r <= 7; r++) for (let c = 0; c <= 7; c++) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
+    const at = 4 * ((115 + r * 70 + y) * size + 115 + c * 70 + x);
+    if (x * x + y * y <= 17) image.data.fill(0, at, at + 3);
+  }
+  const judged = half(image), closer = send({ op: "detect", image, judged, thorough: true, rows: 7, cols: 7 }).message.result,
+    usual = send({ op: "detect", image: judged, thorough: false, rows: 7, cols: 7 }).message.result;
+  assert.deepEqual([closer.rows, closer.cols, closer.confidence >= .8], [7, 7, true], "found");
+  assert.ok(usual.confidence < .8, "and not the quick way");
+});
+
 test("failures reply with a message instead of throwing out of the worker", () => {
   assert.deepEqual(send({ op: "rotate", image: board() }).message, { error: "Unknown image task" });
   const crossed = [corners[0], corners[2], corners[1], corners[3]];
