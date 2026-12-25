@@ -1634,7 +1634,7 @@ detail in [LIVE_CAMERA.md](LIVE_CAMERA.md).
 | `app_review_regressions.cjs` | file download/import, camera-preference races, the frozen solution's Clear (tab order, a setting changed while frozen) and modal behaviour in the real UI; the shutter named by the words it shows, and keyboard focus visible on a selected board cell, in another colour, in the Cages and Inequalities tools | `live-acceptance` |
 | `browser_regressions.cjs` | generated OCR, perspective and review regressions on the production scanner | `build` |
 | `browser_smoke.cjs` | all twelve families through the real solver, offline reload with the origin stopped | `build` |
-| `detect_benchmark_regressions.cjs` | one corrupt image cannot discard the detection results around it; `--live` measures the live camera's quick path (a lattice of dots, a grid to the photograph's path, is none in its column); the real `detect_benchmark` command, in a process of its own, interrupted during a read (SIGINT, and SIGHUP on a browser whose close never settles; on Windows its handlers are called directly): it ends by itself with exit code 1, its report final (`interrupted`, the true `cleanupErrors`, `notRun` right) and no process Node started for it left running; SIGTERM twice on such a browser, the second during the clean-up: it ends with 143, its report as the run saved it before the clean-up (`interrupted`, `notRun` right), again with nothing left running (the server outlives a process that just exits only on Linux and macOS, so CI is what shows that) | inside `scanner_settings` |
+| `detect_benchmark_regressions.cjs` | one corrupt image cannot discard the detection results around it; `--live` measures the live camera's two looks (a lattice of dots, a grid to the photograph's path and to the closer look, is none to the usual one); the real `detect_benchmark` command, in a process of its own, interrupted during a read (SIGINT, and SIGHUP on a browser whose close never settles; on Windows its handlers are called directly): it ends by itself with exit code 1, its report final (`interrupted`, the true `cleanupErrors`, `notRun` right) and no process Node started for it left running; SIGTERM twice on such a browser, the second during the clean-up: it ends with 143, its report as the run saved it before the clean-up (`interrupted`, `notRun` right), again with nothing left running (the server outlives a process that just exits only on Linux and macOS, so CI is what shows that) | inside `scanner_settings` |
 | `editor_reread_regressions.cjs` | the cell dialog's re-read, Use proposal, Save and Undo, with controlled OCR completions (a UI test, not a measurement) | `live-acceptance` |
 | `external_replay_regressions.cjs` | three external pictures through automatic detection, tracking and real OCR: no wrong, missed or invented clue unflagged; the two clean pinned photographs must complete an 81-cell reading in each engine within 25 seconds, while the third may be declined and is recorded | `live` |
 | `harness_regressions.cjs` | the harness itself: a page that crashes while its suite waits (Chromium, through a CDP session's `Page.crash`), a page in a context the suite opened that crashes while the suite carries on, and a browser that goes away each fail the engine and lead its failure (in the report, the log and the error thrown), with the event, its time and the page's URL in `ended`; a page that is gone gets no screenshot, the suite's own page still there one; a suite's own failure on a page that is still there is led by nothing and gets its screenshot at once; a context the suite closes itself is no news; every engine runs after the first failure; uncaught errors thrown in the suite's page, in a tab it opens beside it and in a page in a context it opens each fail the engine though the suite carries on, all in `errors`, the other pages' with their URL; a close that never settles, with the browser left running or after it was closed past the harness, ends the run by itself all the same, in a process of its own: exit code 1, the timed-out close in `cleanupErrors` and on stderr, the next engine run and none of the processes Node started for the run left running | `live` |
@@ -1955,11 +1955,13 @@ still photograph's path (`findGrid`'s default), and prints per set how many
 grids were found with the right size and corners within 3% of the diagonal,
 how many were proposed from a smaller copy and how many of those as well, how
 many quads the line stage rejected, and the time per frame
-(`--engine webkit` switches browser). `--live` adds the live camera's own detection:
-`findGrid(image, { thorough: false })` on the same 640-pixel drawing, the
-size and path `web/live-camera.js` detects a frame with, as a third
-measurement per image and a third line per set ("live at 640");
-`web/GRID_DETECTION.md` explains the stages and records the measurements.
+(`--engine webkit` switches browser). `--live` adds the live camera's own detection,
+the sizes and paths `web/live-camera.js` looks at a frame with, as two more
+measurements per image and two more lines per set:
+`findGrid(image, { thorough: false })` on the same 640-pixel drawing ("live at
+640"), and the closer look, `findGrid(image, { copies: false })` at 960 pixels
+("live closer at 960"); `web/GRID_DETECTION.md` explains the stages and records
+the measurements.
 
 Both benchmarks share one checkpointing runner. The report is saved before
 start-up, after each image, before the clean-up of a run that ended early,

@@ -51,6 +51,7 @@ const cornersAt = (x, y) => [{ x, y }, { x: x + GRID, y }, { x: x + GRID, y: y +
 // the scanner's settings (automatic solving is off).
 function simulation(t, { frame: [W, H] = [700, 700], grid = [120, 110], settings = {} } = {}) {
   let time = 0, serial = 0, frozenTime = null, failing = false, replyMs = 20, missing = false, detectFails = false;
+  let faint = false, closerMs = 50, foundSize = 4; // see faint(), closerTakes() and size()
   const timers = new Map(), nodes = new Map(), ops = [], created = [], posts = [], detections = [], reads = [];
   const setTimer = (fn, ms) => { timers.set(++serial, { fn, at: time + ms }); return serial; };
   const clearTimer = (id) => { timers.delete(id); };
@@ -111,14 +112,15 @@ function simulation(t, { frame: [W, H] = [700, 700], grid = [120, 110], settings
   };
   const camera = createLiveCamera({ tracker, $, canvas: view, diagnostics, video,
     getSettings: () => ({ type: "latinsquare", rows: 4, cols: 4, boxRows: 2, boxCols: 2, enabled: true, autoSolve: false, ...settings }),
-    detector: { detect(input) {
-      // The camera hands detection its frame scaled to at most 640 pixels.
-      detections.push({ input, at: time });
-      const sx = (input.width - 1) / (W - 1), sy = (input.height - 1) / (H - 1), at = missing ? null : grid;
+    detector: { detect(input, options) {
+      // The camera hands detection its frame scaled to at most 640 pixels, or to 960 for a closer look.
+      const close = !!options.judged;
+      detections.push({ input, at: time, close, options, size: [input.width, input.height], judged: close && [options.judged.width, options.judged.height] });
+      const sx = (input.width - 1) / (W - 1), sy = (input.height - 1) / (H - 1), at = missing || (faint && !close) ? null : grid;
       if (detectFails) return new Promise((_resolve, reject) => setTimer(() => reject(Error("injected detector failure")), 50));
       return new Promise((resolve) => setTimer(() => resolve(at
-        ? { confidence: .99, rows: 4, cols: 4, sharpness: 200, corners: cornersAt(...at).map((p) => ({ x: p.x * sx, y: p.y * sy })) }
-        : { confidence: .2, rows: 0, cols: 0, sharpness: 10, corners: null }), 50));
+        ? { confidence: .99, rows: foundSize, cols: foundSize, sharpness: 200, corners: cornersAt(...at).map((p) => ({ x: p.x * sx, y: p.y * sy })) }
+        : { confidence: .2, rows: 0, cols: 0, sharpness: 10, corners: null }), close ? closerMs : 50));
     }, cancel() {} },
     reader: { read: () => { reads.push(time); return new Promise((resolve) => setTimer(() => resolve(reading()), 500)); }, cancel() {} },
     solver: { solve: () => new Promise(() => {}), cancel() {}, invalidate() {} },
@@ -153,10 +155,126 @@ function simulation(t, { frame: [W, H] = [700, 700], grid = [120, 110], settings
     replyDelay(ms) { replyMs = ms; },
     // The detector misses the grid that is still in view.
     miss(value) { missing = value; },
+    // The grid in view is one that only a closer look finds, and how long such a look takes.
+    faint(value) { faint = value; }, closerTakes(ms) { closerMs = ms; },
+    // The size of the grid that the detector finds.
+    size(value) { foundSize = value; },
     // The detector rejects every request (a failing geometry worker).
     failDetect(value) { detectFails = value; },
     reasons: () => diagnostics.snapshot().events.map((e) => e.reason) };
 }
+
+test("a look that finds no grid is followed by a closer one, and the look that finds the grid goes on", async (t) => {
+  // A phone's 1440 x 1920 stream: 1200 x 1600 snapshots. The page is faint.
+  const h = simulation(t, { frame: [1440, 1920] });
+  h.faint(true);
+  await h.advance(900);
+  const [first, second, third] = h.detections;
+  assert.deepEqual([first.close, first.size, first.options.thorough], [false, [480, 640], false], "the usual look comes first");
+  assert.deepEqual([second.close, second.size, second.options.thorough], [true, [720, 960], true], "then a closer one");
+  assert.deepEqual([second.judged, second.options.rows, second.options.cols], [[480, 640], 4, 4], "with the usual copy to judge its sharpness by");
+  assert.equal(second.at - first.at, 300, "in its turn");
+  assert.ok(third === undefined || third.close, "and it goes on, or the next look would lose the grid");
+  // The grid is lost: after two closer looks that find nothing the looks take turns again.
+  await h.until(() => h.camera.stats.detection === 0);
+  h.miss(true); const before = h.detections.length;
+  await h.advance(8000);
+  const since = h.detections.slice(before).map((d) => d.close);
+  assert.ok(since.length >= 6, `${since}`);
+  assert.deepEqual(since.slice(0, 6), [true, true, false, true, false, true], "one miss is forgiven, then the looks take turns");
+  // A page in full view again: the usual look finds it and goes on.
+  h.miss(false); h.faint(false);
+  await h.until(() => h.detections.at(-1).close === false && h.detections.length > before + since.length);
+  const found = h.detections.length; await h.advance(5000);
+  assert.ok(h.detections.length > found && h.detections.slice(found).every((d) => !d.close), "no closer look where the usual one finds the grid");
+  // Lost once more: the closer look has found nothing here, so it is forgiven nothing.
+  await h.until(() => h.camera.stats.detection === 0);
+  h.miss(true); const lost = h.detections.length;
+  await h.advance(8000);
+  assert.deepEqual(h.detections.slice(lost, lost + 5).map((d) => d.close), [false, true, false, true, false]);
+});
+
+test("while the view follows a grid that only the closer look found, no usual look comes in between", async (t) => {
+  // Each closer look takes 600 ms, so the next may come after 1.8 s: a usual one before would find nothing and hide the reading.
+  const h = simulation(t);
+  h.faint(true); h.closerTakes(600);
+  await h.until(() => h.reads.length > 0); await h.advance(1500);
+  const from = h.detections.length, said = h.writes.length;
+  await h.advance(15000);
+  const looks = h.detections.slice(from);
+  assert.ok(looks.length >= 4 && looks.every((d) => d.close), `only closer looks: ${looks.map((d) => d.close)}`);
+  assert.ok(looks.slice(1).every((d, i) => d.at - looks[i].at >= 4 * 600), "and in their time");
+  assert.ok(!h.writes.slice(said).includes(GUIDANCE), `nothing is lost: ${h.writes.slice(said)}`);
+  // One miss is forgiven: the next look is a closer one again, and finds it.
+  await h.until(() => h.camera.stats.detection === 0 && h.detections.length > from + looks.length);
+  await h.until(() => h.camera.stats.detection === 0); h.miss(true); const at = h.detections.length;
+  await h.until(() => h.detections.length > at && h.camera.stats.detection === 0); h.miss(false);
+  await h.advance(8000);
+  assert.ok(h.detections.length >= at + 3 && h.detections.slice(at).every((d) => d.close), `${h.detections.slice(at).map((d) => d.close)}`);
+  // Aimed elsewhere, the view follows nothing: the usual looks go on at once, however long the next closer one has to wait.
+  h.closerTakes(1500); const last = h.detections.length;
+  await h.until(() => h.detections.length > last && h.camera.stats.detection === 0);
+  h.aim(null); const away = h.detections.length;
+  await h.advance(4000);
+  assert.ok(h.detections.slice(away).filter((d) => !d.close).length >= 6, `${h.detections.slice(away).map((d) => d.close)}`);
+  // One of them finds a page: that ends the closer look's hold, and once this page is lost it is forgiven nothing.
+  h.faint(false); h.aim([60, 60]); h.closerTakes(50);
+  await h.until(() => h.help !== GUIDANCE && !h.detections.at(-1).close); await h.until(() => h.camera.stats.detection === 0);
+  h.miss(true); const lost = h.detections.length;
+  await h.advance(12000);
+  assert.deepEqual(h.detections.slice(lost, lost + 5).map((d) => d.close), [false, true, false, true, false]);
+});
+
+test("a closer look counts for the size in the controls or 9 x 9 only", async (t) => {
+  for (const [size, counts] of [[4, true], [9, true], [3, false], [8, false]]) {
+    const h = simulation(t, { settings: { type: "auto" } });
+    h.faint(true); h.size(size);
+    await h.advance(3000);
+    const looks = h.detections.map((d) => d.close);
+    assert.equal(h.help === GUIDANCE, !counts, `${size} x ${size}: ${h.help}`);
+    if (counts) assert.ok(looks.length >= 2 && looks.slice(1).every(Boolean), `${size} x ${size} is found, and the closer look goes on: ${looks}`);
+    else assert.ok(looks.length >= 8 && looks.every((close, i) => close === (i % 2 === 1)), `${size} x ${size} is no grid: ${looks}`);
+    h.camera.stop();
+  }
+});
+
+test("the usual look takes a grid of any size, as before", async (t) => {
+  const h = simulation(t, { settings: { type: "auto" } });
+  h.size(3); await h.advance(3000);
+  assert.notEqual(h.help, GUIDANCE); assert.ok(h.detections.length >= 2 && h.detections.every((d) => !d.close));
+});
+
+test("a camera that starts again starts with the usual look", async (t) => {
+  const h = simulation(t);
+  h.faint(true); await h.advance(2000);
+  assert.ok(h.detections.at(-1).close);
+  h.camera.stop(); const before = h.detections.length;
+  h.miss(true); h.camera.start(); await h.advance(2500);
+  assert.deepEqual(h.detections.slice(before, before + 5).map((d) => d.close), [false, true, false, true, false], "and with nothing to hold on to");
+});
+
+test("on a slow device closer looks take a quarter of the time at most, and the usual ones go on", async (t) => {
+  const h = simulation(t, { grid: null });
+  h.closerTakes(1200);
+  await h.advance(30000);
+  const close = h.detections.filter((d) => d.close), usual = h.detections.filter((d) => !d.close);
+  assert.ok(close.length >= 5, `${close.length} closer looks in 30 s`);
+  assert.ok(close.length * 1200 <= 30000 / 4 + 1200, `${close.length} closer looks of 1.2 s in 30 s`);
+  const gaps = close.slice(1).map((d, i) => d.at - close[i].at);
+  assert.ok(gaps.every((gap) => gap >= 4 * 1200), `three times as long between two: ${gaps.join(" ")}`);
+  assert.ok(usual.length >= 60, `${usual.length} usual looks`);
+});
+
+test("the closer look's canvas is made when it is first needed, and let go with the camera", async (t) => {
+  const h = simulation(t), own = () => h.created.filter(({ canvas: c }) => h.detections.some((d) => d.close && d.input === c)).length;
+  await h.advance(5000);
+  assert.equal(own(), 0); assert.ok(h.detections.length > 2 && h.detections.every((d) => !d.close));
+  const before = h.camera.stats.scratchPixels;
+  h.aim(null); await h.advance(5000);
+  assert.equal(own(), 1, "one canvas for all closer looks");
+  assert.equal(h.camera.stats.scratchPixels - before, 700 * 700, "counted with the others");
+  h.camera.stop(); assert.equal(h.camera.stats.scratchPixels, 0);
+});
 
 test("aiming at no grid samples one frame per detection, every 300 ms, and reads back no tracking pixels", async (t) => {
   // A phone's 1440 x 1920 stream: 1200 x 1600 snapshots, 960 x 1280 tracking pixels.

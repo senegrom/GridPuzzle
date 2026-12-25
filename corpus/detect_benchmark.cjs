@@ -1,8 +1,9 @@
 /* Detection-only measurement at the live camera's size (640) and the photo
    flow's (1600), both through findGrid's default, the still photograph's path
-   (thorough). --live adds the live camera's own detection as a third
-   measurement, `live`: the quick path (thorough: false) on the same 640-pixel
-   drawing, the size and path web/live-camera.js detects with.
+   (thorough). --live adds the live camera's own detection as two more
+   measurements: `live`, its usual look, the quick path (thorough: false) on the
+   same 640-pixel drawing; and `closer`, the look it takes where that finds no
+   grid, at 960 pixels with everything but the smaller copies.
    Uses the same checkpoint/cleanup lifecycle as the OCR benchmark.
    node corpus/detect_benchmark.cjs [--site _site] [--limit N] [--set names] [--live] [--out file.json]
    --set takes one name or a comma-separated list; each matches any set whose
@@ -17,6 +18,8 @@ const SCALES = [640, 1600];
 // live-camera.js locate(): a copy of the frame at most 640 pixels on its long
 // side, detected with { thorough: false }.
 const LIVE = Object.freeze({ scale: 640, thorough: false });
+// Its closer look: at most 960 pixels, everything but the smaller copies.
+const CLOSER = Object.freeze({ scale: 960, copies: false });
 
 function parseOptions(args) {
   const options = { corpus: process.env.PUZZLE_CORPUS || "E:/OneDrive/Coding/PuzzleCorpus",
@@ -56,7 +59,7 @@ function items(options) {
 
 // Runs in the page. One measurement per scale through findGrid's default and,
 // given `live`, one more the live camera's way, keyed "live".
-async function detectOne({ data, mime, corners, rows, cols, scales, live = null }) {
+async function detectOne({ data, mime, corners, rows, cols, scales, live = null, closer = null }) {
   const { findGrid } = await import("./geometry.js");
   const img = new Image();
   img.src = `data:${mime};base64,${data}`;
@@ -83,6 +86,7 @@ async function detectOne({ data, mime, corners, rows, cols, scales, live = null 
   const out = {};
   for (const max of scales) out[max] = measure(max);
   if (live) out.live = measure(live.scale, { thorough: live.thorough });
+  if (closer) out.closer = measure(closer.scale, { copies: closer.copies });
   return out;
 }
 
@@ -94,13 +98,13 @@ async function measureDetection(page, item, { live = false } = {}) {
       ![puzzle?.rows, puzzle?.cols].every(n => Number.isInteger(n) && n >= 1 && n <= 25))
     throw Error("Invalid detection target: expected four numeric corners and valid rows/columns");
   const r = await page.evaluate(detectOne, { data: fs.readFileSync(item.file).toString("base64"), mime: item.mime,
-    corners, rows: puzzle.rows, cols: puzzle.cols, scales: SCALES, ...(live ? { live: LIVE } : {}) });
+    corners, rows: puzzle.rows, cols: puzzle.cols, scales: SCALES, ...(live ? { live: LIVE, closer: CLOSER } : {}) });
   return { key: `${item.family}/${item.set}`, rows: puzzle.rows, cols: puzzle.cols, at640: r[640], at1600: r[1600],
-    ...(live ? { live: r.live } : {}) };
+    ...(live ? { live: r.live, closer: r.closer } : {}) };
 }
 
-// One summary row per set and scale; with `live`, one more per set for the
-// live camera's measurement, which says thorough: false.
+// One summary row per set and scale; with `live`, two more per set for the live
+// camera's looks: the usual one says thorough: false, the closer one copies: false.
 function summarizeDetection(results, { live = false } = {}) {
   const groups = new Map();
   for (const row of results) {
@@ -110,7 +114,8 @@ function summarizeDetection(results, { live = false } = {}) {
   }
   const median = values => values.length ? [...values].sort((a, b) => a - b)[values.length >> 1] : null;
   const columns = [...SCALES.map(scale => ({ scale, field: `at${scale}` })),
-    ...(live ? [{ scale: LIVE.scale, field: "live", path: { thorough: LIVE.thorough } }] : [])];
+    ...(live ? [{ scale: LIVE.scale, field: "live", path: { thorough: LIVE.thorough } },
+      { scale: CLOSER.scale, field: "closer", path: { copies: CLOSER.copies } }] : [])];
   return [...groups].sort().flatMap(([set, rows]) => columns.map(({ scale, field, path }) => {
     const ok = rows.filter(r => !r.error).map(r => r[field]), found = ok.filter(r => r.confidence >= .9);
     // Proposed: a size and corners from a smaller copy (web/geometry.js findGrid).
@@ -129,17 +134,17 @@ function runDetectionBenchmark({ items, options, signal }, dependencies) {
   return runBenchmark({ items, options, signal, output: options.out, base: BASE,
     measure: (page, item) => measureDetection(page, item, { live }),
     summarizeResults: results => summarizeDetection(results, { live }),
-    reportMetadata: { benchmark: "grid-detection", formatVersion: 2, scales: SCALES, ...(live ? { live: LIVE } : {}) } }, dependencies);
+    reportMetadata: { benchmark: "grid-detection", formatVersion: 2, scales: SCALES, ...(live ? { live: LIVE, closer: CLOSER } : {}) } }, dependencies);
 }
 
 async function main(args = process.argv.slice(2)) {
   const options = parseOptions(args), list = items(options);
   if (!list.length) { console.error("no corpus images with corner ground truth under", options.corpus); return 2; }
   console.log(`${list.length} selected images (including invalid targets for diagnosis)`
-    + (options.live ? `; the live camera's detection (thorough: false at ${LIVE.scale}) too` : ""));
+    + (options.live ? `; the live camera's detection (thorough: false at ${LIVE.scale}, and closer at ${CLOSER.scale}) too` : ""));
   const report = await interruptible("Detection benchmark", signal => runDetectionBenchmark({ items: list, options, signal }));
   for (const row of report.summary)
-    console.log(`${row.set} ${row.thorough === false ? "live " : ""}at ${row.scale}: ${row.good}/${row.images} good, ${row.found} found, `
+    console.log(`${row.set} ${row.thorough === false ? "live " : row.copies === false ? "live closer " : ""}at ${row.scale}: ${row.good}/${row.images} good, ${row.found} found, `
       + `${row.proposed} proposed (${row.proposedGood} good), ${row.quad} quad only, ${row.none} none, ${row.failed} failed; `
       + `median corner error ${row.medianCornerError ?? "-"}%, ${row.medianMs ?? "-"} ms`);
   if (report.failure) console.error(report.failure);
@@ -149,4 +154,4 @@ async function main(args = process.argv.slice(2)) {
 if (require.main === module) main().then(code => { process.exitCode = code; })
   .catch(error => { console.error(error); process.exitCode = 1; })
   .finally(() => exitIfUnclosed(module));
-module.exports = { items, detectOne, measureDetection, summarizeDetection, runDetectionBenchmark, parseOptions, main, LIVE };
+module.exports = { items, detectOne, measureDetection, summarizeDetection, runDetectionBenchmark, parseOptions, main, LIVE, CLOSER };

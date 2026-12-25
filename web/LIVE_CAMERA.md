@@ -532,7 +532,27 @@ matched, and bounded deterministic robust fitting of a projective transform for
 small translations, rotation and scale. Only then are the content checks below
 applied. Registration is not identity: a fitted rectangle alone never
 authorizes an overlay or captured metadata. Content sampling uses up to 1280
-pixels; detection keeps its 640-pixel budget.
+pixels; detection keeps its 640-pixel budget, but for its closer looks.
+
+### A closer look at a faint page
+
+Detection looks at a copy of the frame of at most 640 pixels, the quick way.
+Where that finds no grid, the next detection takes a closer look: 960 pixels,
+and the readings a photograph gets, but for the smaller copies
+([GRID_DETECTION.md](GRID_DETECTION.md), "A closer look", has the measurements).
+Faint and blurred pages are often found only there.
+
+- The looks take turns until one finds a grid, and that one goes on: a usual
+  look at such a page would find nothing and hide the outline and the reading.
+  While the view follows a grid that only the closer look found, the camera
+  waits for the next closer look. That one may miss the grid once.
+- After a closer look the next one waits three times as long as it took, so they
+  take a quarter of the time at most, however slow the device. Until then the
+  usual looks go on.
+- A closer look counts only where it finds the size in the controls, or 9 × 9.
+- It comes with the usual copy, and the frame's sharpness and the size of its
+  numbers are judged on that one: both depend on the scale, and the advice to
+  hold still or to move closer is set for 640 pixels.
 
 Each read stays anchored to its captured pixels, and verification compares with
 that anchor, never with a chain of drifting successor frames; background pixels
@@ -1420,7 +1440,10 @@ Unit tests (`node --test web/tests/*.test.js`):
   nothing and counts only those ticks in `performance.tick`, which also
   counts the ticks that only verify a tracked reading; detection gets the
   snapshot itself, and a copy only of a frame tracking verifies, whose copy
-  a detection finding no grid releases at once. Once nothing is left to
+  a detection finding no grid releases at once. Closer looks: they take turns
+  with the usual ones, go on where they found the grid, are forgiven one miss,
+  take a quarter of the time at most, count for two sizes only, and no usual
+  look comes between them while the view follows their grid. Once nothing is left to
   verify (a guide's grid aimed away, a failing detection, a lost reading
   retired) it is back to one snapshot per detection, and the back-off and
   the pause after tracking failures sample nothing. The scratch canvases

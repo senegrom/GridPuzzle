@@ -49,6 +49,8 @@ const REFINE_WAIT = 3000;
 // Verification replies in a row that come too late to adopt (lateReply) from
 // which the help line says that tracking cannot keep up (TOO_SLOW_HELP).
 const LATE_LIMIT = 3;
+// The longest side, in pixels, of the copies of a frame that detection gets: the usual one, and the closer look's.
+const LIVE_SIDE = 640, CLOSER_SIDE = 960;
 const TOO_SLOW_HELP = "This grid takes too long to track live on this device. Save a picture to read it in the editor.";
 const COUNTED = ["recognised", "uncertain", "unknown", "solution"];
 // The canvas's accessible name while it shows nothing: before any session
@@ -63,6 +65,11 @@ export function createLiveCamera({ $, video, canvas, getSettings,
   diagnostics = null, solverWorker = null, onSolverReleased = null, onViewChange = null,
   setTimer = setTimeout, clearTimer = clearTimeout, now = () => performance.now() }) {
   let active = false, detection = null, epoch = 0, lastDetect = -Infinity, trackAfter = -Infinity, anchorMs = 0;
+  // Whether the next detection takes a closer look (see locate), when the last
+  // one ended and how long it took. `holds`: above 0 where the closer look found
+  // the grid last, and how many misses in a row end that.
+  let closer = false, closerAt = -Infinity, closerMs = 0, holds = 0;
+  const rested = () => now() - closerAt >= 3 * closerMs;
   let ownVerifiedAt = -Infinity;
   // Verification frames of the camera's own readback lost in a row, for want
   // of a picture (live-tracker.js), since the last verification that
@@ -134,6 +141,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
     if (idle) onSolverReleased ? onSolverReleased(idle) : idle.terminate();
   }
   const contentCanvas = document.createElement("canvas"), detectCanvas = document.createElement("canvas");
+  let closerCanvas = null; // made for the first closer look: most scans need none
   const release = releaseImage;
   // The scratch canvases are sized only when the frames change size.
   // Assigning a canvas its size again resets it: WebKit and Chromium keep a
@@ -509,7 +517,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
   // `own`: detection got the snapshot itself, since nothing was verified on
   // it (otherwise it gets a copy of the frame tracking verifies).
   async function locate(image, settings, key, owner, own) {
-    const job = {}, at = now();
+    const job = {}, at = now(), close = closer && rested();
     detection = job; lastDetect = at;
     const current = () => active && owner === epoch && key === settingsKey && detection === job;
     // Grid detection is small, bounded geometry work. Do not let a stalled
@@ -520,19 +528,38 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       guidance("Grid detection timed out. Keep the grid steady — retrying…");
     }, 8000);
     try {
-      // Detection copies the pixels synchronously, so one canvas serves every call.
-      const small = detectCanvas, scale = Math.min(1, 640 / Math.max(image.width, image.height));
-      const width = Math.round(image.width * scale), height = Math.round(image.height * scale);
-      scratch(small, width, height).drawImage(image, 0, 0, width, height);
+      // Detection copies the pixels synchronously, so each canvas serves every call.
+      const draw = (canvas, side) => {
+        const scale = Math.min(1, side / Math.max(image.width, image.height));
+        const width = Math.round(image.width * scale), height = Math.round(image.height * scale);
+        scratch(canvas, width, height).drawImage(image, 0, 0, width, height);
+        return canvas;
+      };
       // A live frame is read the quick way: the last-resort readings cost
-      // more than the interval between frames, and a grid held in front of
-      // the camera is found without them.
+      // more than the interval between frames, and most grids held in front of
+      // the camera are found without them. A faint or blurred page often is
+      // not. So a look that finds no grid is followed by a closer one: more
+      // pixels, and every reading but the smaller copies. Looks take turns
+      // until one finds a grid, and that one goes on, or the next look would
+      // lose the grid again; a closer look may miss it once. However slow the
+      // device, closer looks take a quarter of the time at most: until then the
+      // usual ones go on, but not while the view follows a grid that only the
+      // closer look saw (tick). What closer looks find of another size than the
+      // controls' or 9 x 9 is hardly ever a grid (GRID_DETECTION.md, "A closer look").
+      const usual = draw(detectCanvas, LIVE_SIDE), small = close ? draw(closerCanvas ??= document.createElement("canvas"), CLOSER_SIDE) : usual;
       diagnostics?.event({stage:"detecting",reason:"started",background:session.busy || !!session.preview});
-      const found = await detector.detect(small, { thorough: false, rows: settings.rows, cols: settings.cols });
+      const found = await detector.detect(small, { thorough: close, rows: settings.rows, cols: settings.cols, ...(close && { judged: usual }) });
+      if (close) { closerAt = now(); closerMs = closerAt - at; }
       if (!current()) return;
       diagnostics?.geometry({ ...found, width: small.width, height: small.height, coordinateSpace: "detector-input" });
       const corners = found.corners?.map((p) => ({ x: p.x * (image.width - 1) / (small.width - 1), y: p.y * (image.height - 1) / (small.height - 1) }));
-      if (found.confidence < .8 || !validQuad(corners, image.width, image.height)) {
+      const sized = (rows, cols) => found.rows === rows && found.cols === cols;
+      const missed = found.confidence < .8 || !validQuad(corners, image.width, image.height) ||
+        (close && !sized(settings.rows, settings.cols) && !sized(9, 9));
+      if (!missed) holds = close ? 2 : 0;
+      else if (close && holds) holds--;
+      closer = missed ? !close || holds > 0 : close;
+      if (missed) {
         diagnostics?.event({stage:"detecting",reason:"no-grid"});
         lost("Keep the whole grid in view, in even light."); return;
       }
@@ -823,7 +850,10 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       const verify = verifyIds().length > 0;
       const tracked = !!session.preview ||
         ((session.busy || session.settled) && now() - ownVerifiedAt <= 2 * STALE_TRACK_AGE);
-      const detect = !detection && !pendingCandidate && (tracked ? now() >= trackAfter : now() - lastDetect >= 300);
+      // A usual look would only lose a grid that the closer look found, and hide
+      // what is shown: while the view follows it, the next closer look is waited for.
+      const waits = holds > 0 && !rested() && sampleAge() <= STALE_TRACK_AGE && Object.values(proofs).some(Boolean);
+      const detect = !detection && !pendingCandidate && !waits && (tracked ? now() >= trackAfter : now() - lastDetect >= 300);
       if (!verify && !detect) return;
       image = videoFrame(video); sampled = true;
       // Detection gets the snapshot itself unless tracking adopts it.
@@ -850,8 +880,8 @@ export function createLiveCamera({ $, video, canvas, getSettings,
     // until it did, the canvas still carried a frozen or captured picture's
     // state and label from the session before here (closed, or saved and
     // scanned again). The session's own are written all the same.
-    start() { if (active) return; active = true; epoch++; lastDetect = trackAfter = ownVerifiedAt = -Infinity; seenFrame = awaitingFirstFrame = pausedPicture = false; startedAt = now(); canvas.setAttribute?.("data-view", "live"); canvas.setAttribute?.("aria-label", PREVIEW_NAME); countCells(null, null); canvas.dataset.overlay = "none"; canvas.dataset.delayed = "0"; session.start(); recovery.reset(); solverPrepared = false; reader.prepare?.(); prepareSolver(); say(aiming()); scheduler.start(); },
-    stop() { active = false; epoch++; view = "live"; frozen = null; seenFrame = awaitingFirstFrame = pausedPicture = false; startedAt = -Infinity; scheduler.stop(); cancelDetection(); session.stop(); reader.cancel(); tracker.reset(); discardCandidate(); recovery.reset(); release(contentCanvas); release(detectCanvas); release(raw); dropScanned(); diagnostics?.overlay?.(null); lastPaint = null; solverPrepared = false; unmatchedCandidates = 0; raw = guide = guideFrame = displayed = solvedReading = null; settingsKey = ""; setting = null; dropProofs(); sampledAt = adoptedAt = laggedAt = -Infinity; showLegend(null); updateRestartControl(); },
+    start() { if (active) return; active = true; epoch++; lastDetect = trackAfter = ownVerifiedAt = closerAt = -Infinity; closer = false; closerMs = holds = 0; seenFrame = awaitingFirstFrame = pausedPicture = false; startedAt = now(); canvas.setAttribute?.("data-view", "live"); canvas.setAttribute?.("aria-label", PREVIEW_NAME); countCells(null, null); canvas.dataset.overlay = "none"; canvas.dataset.delayed = "0"; session.start(); recovery.reset(); solverPrepared = false; reader.prepare?.(); prepareSolver(); say(aiming()); scheduler.start(); },
+    stop() { active = false; epoch++; view = "live"; frozen = null; seenFrame = awaitingFirstFrame = pausedPicture = false; startedAt = -Infinity; scheduler.stop(); cancelDetection(); session.stop(); reader.cancel(); tracker.reset(); discardCandidate(); recovery.reset(); release(contentCanvas); release(detectCanvas); release(closerCanvas); closerCanvas = null; release(raw); dropScanned(); diagnostics?.overlay?.(null); lastPaint = null; solverPrepared = false; unmatchedCandidates = 0; raw = guide = guideFrame = displayed = solvedReading = null; settingsKey = ""; setting = null; dropProofs(); sampledAt = adoptedAt = laggedAt = -Infinity; showLegend(null); updateRestartControl(); },
     get view() { return view; },
     // Clear: discard the frozen picture and its reading and scan again from
     // nothing. The OCR engine, the geometry workers and an idle interpreter
@@ -900,7 +930,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
     // Numeric lifecycle counters only; no image or retained puzzle data.
     get stats() { return { active, view, detection: detection ? 1 : 0, candidate: pendingCandidate ? 1 : 0,
       retainedSources: Number(!!raw) + Number(!!pendingCandidate?.image) + Number(!!scanned),
-      scratchPixels: contentCanvas.width * contentCanvas.height + detectCanvas.width * detectCanvas.height,
+      scratchPixels: [contentCanvas, detectCanvas, closerCanvas].reduce((sum, c) => sum + (c ? c.width * c.height : 0), 0),
       tracking: tracker.stats, scheduling: scheduler.stats, recovery: recovery.stats }; },
     // The frozen frame is the verified frame of the frozen reading. Live, the
     // diagnostics get the newest picture. Without an adopted frame (none

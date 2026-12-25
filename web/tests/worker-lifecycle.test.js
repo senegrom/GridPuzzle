@@ -46,6 +46,17 @@ test("OCR cancellation terminates a child before initialization resolves", async
   assert.equal(terminated, 1);
   assert.equal(messages.at(-1).cancelled, true);
 });
+test("detection hands the worker the live frame's usual copy with a closer look, and only then", async (t) => {
+  const old = globalThis.Worker, sent = [];
+  globalThis.Worker = class { postMessage(m) { sent.push(m); queueMicrotask(() => this.onmessage({ data: { result: {} } })); } terminate() {} };
+  t.after(() => { globalThis.Worker = old; });
+  const canvas = (width, height) => ({ width, height, getContext: () => ({ getImageData: (_x, _y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(4) }) }) });
+  const scanner = new Scanner();
+  await scanner.detect(canvas(960, 720), { thorough: true, rows: 9, cols: 9, judged: canvas(640, 480) });
+  await scanner.detect(canvas(640, 480), { thorough: false, rows: 9, cols: 9 });
+  assert.deepEqual(sent.map((m) => [m.op, m.image.width, m.thorough, m.judged?.width]), [["detect", 960, true, 640], ["detect", 640, false, undefined]]);
+  assert.ok(!("judged" in sent[1]));
+});
 test("scan cancellation rejects a pending worker request immediately", async () => {
   const old = globalThis.Worker;
   let instance;

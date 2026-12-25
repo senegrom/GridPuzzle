@@ -542,9 +542,12 @@ export class Scanner {
   }
   // `thorough` runs the last-resort readings (inverted screens, continuous
   // runs, dot lattices). They cost a still photograph a fraction of a second
-  // and would stall a live preview, which sees an unframed grid every frame.
-  detect(canvas, { thorough = true, rows = null, cols = null } = {}) {
-    return this.geometry("detect", { image: imageOf(canvas), thorough, rows, cols });
+  // and would stall a live preview, which sees an unframed grid every frame,
+  // if every look had them: only its closer looks do.
+  // `judged`: the frame's usual copy, for the live camera's closer look: its
+  // sharpness is what the camera's advice goes by, and no smaller copies are tried.
+  detect(canvas, { thorough = true, rows = null, cols = null, judged = null } = {}) {
+    return this.geometry("detect", { image: imageOf(canvas), thorough, rows, cols, ...(judged && { judged: imageOf(judged) }) });
   }
   readCells(canvas, corners, found, cells, onProgress = () => {}, options = {}) {
     const { type, rows, cols } = found.puzzle;

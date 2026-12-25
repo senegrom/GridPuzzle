@@ -37,6 +37,29 @@ test("detect replies with corners inside the image, sharpness and quality, and t
   assert.deepEqual(transfer, []);
 });
 
+// Half the size: every pixel the mean of four.
+function half({ width, height, data }) {
+  const w = width >> 1, h = height >> 1, out = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) {
+    const at = 4 * (2 * y * width + 2 * x) + c;
+    out[4 * (y * w + x) + c] = (data[at] + data[at + 4] + data[at + 4 * width] + data[at + 4 * width + 4]) / 4;
+  }
+  return { width: w, height: h, data: out };
+}
+test("a closer look at a live frame finds the grid on its own copy and is judged on the usual one", () => {
+  // Marks in the cells, so that there is something to judge.
+  const image = board(720, 4, 80), usual = half(image);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) for (let y = 0; y < 50; y++) for (let x = 0; x < 12; x++)
+    image.data.fill(0, 4 * ((130 + r * 140 + y) * 720 + 144 + c * 140 + x), 4 * ((130 + r * 140 + y) * 720 + 144 + c * 140 + x) + 3);
+  const judged = half(image), closer = send({ op: "detect", image, judged, thorough: true, rows: 4, cols: 4 }).message.result,
+    plain = send({ op: "detect", image: judged, thorough: false, rows: 4, cols: 4 }).message.result, itself = send({ op: "detect", image, rows: 4, cols: 4 }).message.result;
+  assert.deepEqual([closer.rows, closer.cols], [4, 4]); assert.deepEqual(closer.corners, itself.corners, "corners in the closer copy's pixels");
+  assert.ok(closer.corners.some((p) => p.x > usual.width), JSON.stringify(closer.corners));
+  assert.equal(closer.sharpness, plain.sharpness); assert.notEqual(closer.sharpness, itself.sharpness);
+  assert.ok(plain.quality.assessable && Math.abs(closer.quality.cellPixels - plain.quality.cellPixels) < 1, `${closer.quality.cellPixels} ${plain.quality.cellPixels}`);
+  assert.ok(itself.quality.cellPixels > 1.8 * plain.quality.cellPixels, "which the closer copy would have doubled");
+});
+
 test("warp output is bounded to 32..1600 pixels a side and its buffer is transferred", () => {
   for (const [width, height, expected] of [[5000, 10, [1600, 32]], [300, 200, [300, 200]]]) {
     const { message, transfer } = send({ op: "warp", image: board(), corners, width, height });
