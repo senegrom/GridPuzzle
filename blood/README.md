@@ -7,7 +7,9 @@ of its own, in [`engine/`](../engine/README.md): smaller, and without the techni
 ## Use
 
     cd blood && mkdir out
-    blood build gridsolver.main.main --release -o out/gridsolver
+    blood build gridsolver.main.main --release --lto thin -o out/gridsolver
+
+`--lto thin` makes the solver a tenth faster.
 
     gridsolver --str "Sudoku::..29.6......1.83...96.7....9...5....2....9.31.1..8.5....8...........57.....7...2."
     gridsolver --file puzzle.clp --detail 1        tells every deduction
