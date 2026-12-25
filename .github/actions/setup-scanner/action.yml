@@ -1,9 +1,9 @@
 name: Set up the scanner suites
 description: >-
-  Python 3.14, Node 22 with the npm packages of package-lock.json, and the
-  self-hosted site built into _site (or one already downloaded, with build
-  set to "false"), for a job that runs in the Playwright image of the version
-  that package.json names. The image brings Chromium, WebKit and their system
+  Node 22 with the npm packages of package-lock.json, and the self-hosted
+  site built into _site (or one already downloaded, with build set to
+  "false"), for a job that runs in the Playwright image of the version that
+  package.json names. The image brings Chromium, WebKit and their system
   packages, so that no job waits on an apt mirror or a browser download.
 inputs:
   build:
@@ -15,23 +15,6 @@ inputs:
 runs:
   using: composite
   steps:
-    # setup-python takes Python from the runner's tool cache, built for the
-    # runner's Ubuntu release, so the image must be of that release as well:
-    # Ubuntu 26.04's Python cannot load ssl in the 24.04 image. The jobs mount
-    # the runner's os-release where a container finds its host's, and a job
-    # whose image (variant or digest) and runs-on disagree stops here, first.
-    - name: Check that the image's Ubuntu release is the runner's
-      shell: bash
-      run: |
-        image=$(. /etc/os-release && echo "$VERSION_CODENAME")
-        runner=$(. /run/host/os-release && echo "$VERSION_CODENAME") || {
-          echo "::error::no /run/host/os-release: run this job in the Playwright image, with the runner's /etc/os-release mounted there"; exit 1; }
-        [ "$image" = "$runner" ] || {
-          echo "::error::the image is Ubuntu $image and the runner Ubuntu $runner: change the image's variant and digest and runs-on together"; exit 1; }
-        echo "image and runner: Ubuntu $image"
-    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-      with:
-        python-version: "3.14"
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
         node-version: "22"

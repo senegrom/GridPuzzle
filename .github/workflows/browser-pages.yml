@@ -76,13 +76,8 @@ jobs:
     # minutes). They run as the runner's user, who owns the checkout, and
     # with the runner's DejaVu and Lato fonts, which the image lacks: the
     # suites draw DejaVu, and WebKit's serif and sans-serif are DejaVu;
-    # Lato only keeps the runner's font set. The image's Ubuntu, 24.04, is
-    # also the runners': setup-python takes Python from the runner's tool
-    # cache, built for the runner's release, and setup-scanner compares the
-    # image's release with the runner's os-release, mounted where a
-    # container finds its host's. Moving to 26.04 is one deliberate change
-    # of both, the image's -resolute variant (tag and digest) on ubuntu-26.04
-    # runners, not ubuntu-latest's.
+    # Lato only keeps the runner's font set. For the sake of those fonts the
+    # jobs name one Ubuntu and not ubuntu-latest, which moves by itself.
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
@@ -90,7 +85,6 @@ jobs:
       volumes:
         - /usr/share/fonts/truetype/dejavu:/usr/share/fonts/truetype/dejavu:ro
         - /usr/share/fonts/truetype/lato:/usr/share/fonts/truetype/lato:ro
-        - /etc/os-release:/run/host/os-release:ro
     timeout-minutes: 30
     outputs:
       # The artifact this attempt packs. A re-run keeps the artifacts of the
@@ -168,7 +162,6 @@ jobs:
       volumes:
         - /usr/share/fonts/truetype/dejavu:/usr/share/fonts/truetype/dejavu:ro
         - /usr/share/fonts/truetype/lato:/usr/share/fonts/truetype/lato:ro
-        - /etc/os-release:/run/host/os-release:ro
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -244,7 +237,6 @@ jobs:
       volumes:
         - /usr/share/fonts/truetype/dejavu:/usr/share/fonts/truetype/dejavu:ro
         - /usr/share/fonts/truetype/lato:/usr/share/fonts/truetype/lato:ro
-        - /etc/os-release:/run/host/os-release:ro
     timeout-minutes: 20
     strategy:
       fail-fast: false
