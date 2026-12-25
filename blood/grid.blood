@@ -14,6 +14,8 @@ pub struct Grid {
     hopeless: bool
     pub rules: Ledger<Rule>
     pub guarantees: Ledger<Guarantee>
+    /// For every cell the rules of different values about it, by their numbers.
+    groups_with: Vec<Bits>
     /// Cells that changed since the rules, and the guarantees, last had their turn.
     changed_for_rules: Bits
     changed_for_guarantees: Bits
@@ -53,7 +55,7 @@ pub fn Grid.new(cells: u64, values: u64) -> Grid {
         known: Vec.filled(cells, 0), candidates: Vec.filled(cells, Bits.range(1, values + 1)),
         open: all.clone(), places: [if v == 0 { Bits.new() } else { all.clone() } for v in 0..=values],
         singles: if values == 1 { all.clone() } else { Bits.new() }, hopeless: false,
-        rules: Ledger.new(), guarantees: Ledger.new(), changed_for_rules: Bits.new(), changed_for_guarantees: Bits.new(), settled: Bits.new(),
+        rules: Ledger.new(), guarantees: Ledger.new(), groups_with: Vec.filled(cells, Bits.new()), changed_for_rules: Bits.new(), changed_for_guarantees: Bits.new(), settled: Bits.new(),
         applied: 0, followed: 0, heard: 0, promised: Bits.new(), news_from: 0, sought: Vec.filled(8, 0), cages_seen: Set.new(),
         trouble: Vec.filled(cells, 0), changes: 0,
     }
@@ -62,17 +64,19 @@ pub fn Grid.new(cells: u64, values: u64) -> Grid {
 /// A copy to try something out on. It borrows the rules and guarantees there have been, so the grid rests until
 /// [[Grid.resume]] gets them back.
 pub fn Grid.trial(mut g: Grid) -> Grid {
-    let (rules, guarantees) = (g.rules.lend(), g.guarantees.lend())
+    let (rules, guarantees, groups_with) = (g.rules.lend(), g.guarantees.lend(), std.mem.take(mut g.groups_with))
     let copy = g.clone()
     copy.rules = move rules
     copy.guarantees = move guarantees
+    copy.groups_with = move groups_with
     copy
 }
 
 /// Ends a trial: the grid gets back what it lent, without what the trial has added, and knows where it met contradictions.
 pub fn Grid.resume(mut g: Grid, move trial: Grid) {
-    let Grid { rules, guarantees, trouble, .. } = move trial
+    let Grid { rules, guarantees, groups_with, trouble, .. } = move trial
     g.trouble = move trouble
+    g.groups_with = move groups_with
     g.rules.take_back(move rules)
     g.guarantees.take_back(move guarantees)
     while g.rules.has_additions() { let last = g.rules.at(g.rules.known() - 1).to_owned(); g.rules.forget(last) }
@@ -140,7 +144,13 @@ fn Grid.blame(mut g: Grid, cells: [u64]) fails { Contradiction } {
 /// Those of `cells` that are open.
 fn Grid.open_in(g: Grid, cells: Bits) -> Bits { cells.intersection(g.open) }
 
-pub fn Grid.add_rule(mut g: Grid, move rule: Rule) { if g.rules.add(move rule) { g.changes += 1 } }
+pub fn Grid.add_rule(mut g: Grid, move rule: Rule) {
+    let group = if rule.kind is .AtMostOnce { rule.cells.clone() } else { Bits.new() }
+    if g.rules.add(move rule) {
+        for c in group.each() { g.groups_with[c].insert(g.rules.known() - 1) }
+        g.changes += 1
+    }
+}
 
 pub fn Grid.add_guarantee(mut g: Grid, move one: Guarantee) {
     let first = one.cells.first()

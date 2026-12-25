@@ -35,6 +35,7 @@ fn apply_rules(p: Puzzle, mut g: Grid) fails { Contradiction } {
     let heard = std.mem.replace(mut g.heard, g.guarantees.known())
     let changed = std.mem.replace(mut g.changed_for_rules, Bits.new())
     let promised = std.mem.replace(mut g.promised, Bits.new())
+    let told = g.told_since(heard)
     let numbers = g.rules.numbers().to_owned()
     // A rule can be long. So it is not copied, but all of them step aside while they change the grid.
     let rules = std.mem.replace(mut g.rules, Ledger.new())
@@ -43,6 +44,11 @@ fn apply_rules(p: Puzzle, mut g: Grid) fails { Contradiction } {
         if n >= new { g.news_from = 0 } else {
             if rule.cells.is_disjoint(changed) && !(rule.heeds_guarantees() && !rule.cells.is_disjoint(promised)) { continue }
             g.news_from = heard
+            // Mostly a rule of different values has been told all there is to know, but for what this turn has brought.
+            if rule.kind is .AtMostOnce && !told.contains(n) {
+                g.news_from = g.heard
+                if rule.cells.is_disjoint(g.settled) && g.guarantees.known() == g.heard { continue }
+            }
         }
         let .Ok(effect) = try rule.apply(p, mut g) else { break false }
         if !(effect is .Keep) { let _ = rules.retire(n); g.changes += 1 }
@@ -51,6 +57,22 @@ fn apply_rules(p: Puzzle, mut g: Grid) fails { Contradiction } {
     g.settled = Bits.new()
     g.rules = move rules
     if !ok { fail Contradiction {} }
+}
+
+/// The rules of different values that learn something from a guarantee that came as number `from` or later: it lies within
+/// their cells, and others of these may hold the value too.
+fn Grid.told_since(g: Grid, from: u64) -> Bits {
+    let all = g.guarantees.entries()
+    let rules = g.rules.entries()
+    let told = Bits.new()
+    for n in g.guarantees.since(from) {
+        let one = all[n]
+        for r in g.groups_with[one.cells.first()].each() {
+            let cells = rules[r].cells
+            if one.cells.is_subset(cells) && !cells.intersection(g.places[one.value]).is_subset(one.cells) { told.insert(r) }
+        }
+    }
+    told
 }
 
 /// Every guarantee that is due, once: those about cells that have changed, and those that are new. One that another one with
