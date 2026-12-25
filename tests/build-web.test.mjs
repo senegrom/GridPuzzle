@@ -57,11 +57,11 @@ function repository(t) {
 const script = (root) => require(path.join(root, "scripts/build_web.cjs"));
 
 const COMMIT = "1".repeat(40), ID = "1".repeat(12);
-/* The site that the repository in `root` makes of `commit`: its folder, its lists, and the paths of its assets. */
+/* The site that the repository in `root` makes of `commit`, built as the command builds it: its folder, its lists, and the
+   paths of its assets. */
 function site(root, commit = COMMIT) {
-  const out = path.join(path.dirname(root), commit);
-  fs.mkdirSync(out, { recursive: true });
-  script(root).build(out, commit);
+  const out = path.join(path.dirname(root), "sites", commit), { build, replaceSite } = script(root);
+  replaceSite(out, (folder) => build(folder, commit));
   const [info, manifest] = ["build-info.json", "assets.json"].map((file) => JSON.parse(read(file, out)));
   return { out, info, manifest, paths: manifest.assets.map((asset) => asset.path) };
 }
@@ -73,19 +73,28 @@ const LICENCES = everyFile(path.join(ROOT, "third_party/licenses")).filter((file
 test("the site is made of the inputs that the build names, and lists every file that the app keeps offline", (t) => {
   const root = repository(t), { out, info, manifest, paths } = site(root);
   assert.deepEqual([info.commit, info.build, manifest.build], [COMMIT, ID, ID]);
-  assert.deepEqual(everyFile(out).filter((file) => !paths.includes(file)), [".nojekyll", "assets.json", "sw.js"]);
+  // GitHub's upload leaves out the two files whose names begin with a dot. On the list, they would keep the app from ever
+  // installing an update.
+  assert.deepEqual(everyFile(out).filter((file) => !paths.includes(file)), [".gridpuzzle-output", ".nojekyll", "assets.json", "sw.js"]);
   for (const asset of manifest.assets) {
     const data = fs.readFileSync(path.join(out, asset.path));
     assert.deepEqual([data.length, createHash("sha256").update(data).digest("hex")], [asset.bytes, asset.sha256], asset.path);
   }
   const solver = INPUTS.find((file) => file.endsWith("/solver.wasm"));
   assert.ok(fs.readFileSync(path.join(out, `solver.${ID}.wasm`)).equals(fs.readFileSync(path.join(root, solver))));
-  for (const file of ["index.html", "LICENSE.txt", `solver-worker.${ID}.js`, `vendor/${ID}/tesseract/worker.min.js`])
-    assert.ok(paths.includes(file), file);
-  // The loaders have their WebAssembly inside, and no worker asks for the cores with the older engine.
-  assert.deepEqual(paths.filter((file) => file.includes("/tesseract-core/")),
-    ["tesseract-core-lstm.wasm.js", "tesseract-core-simd-lstm.wasm.js"].map((file) => `vendor/${ID}/tesseract-core/${file}`));
-  assert.equal(read(`vendor/${ID}/tessdata/eng.traineddata.gz`, out), "4.0.0_best_int/eng.traineddata.gz of @tesseract.js-data/eng");
+  for (const file of ["index.html", `solver-worker.${ID}.js`]) assert.ok(paths.includes(file), file);
+  // What of the packages goes where. The two cores are loaders with their WebAssembly inside, and no worker asks for those
+  // with the older engine.
+  const vendor = `vendor/${ID}/`, vendored = paths.filter((file) => file.startsWith(vendor));
+  assert.deepEqual(vendored.map((file) => [file.slice(vendor.length), read(file, out)]), [
+    ["tessdata/eng.traineddata.gz", "4.0.0_best_int/eng.traineddata.gz of @tesseract.js-data/eng"],
+    ["tesseract/tesseract.min.js", "dist/tesseract.min.js of tesseract.js"],
+    ["tesseract/tesseract.min.js.LICENSE.txt", "dist/tesseract.min.js.LICENSE.txt of tesseract.js"],
+    ["tesseract/worker.min.js", "dist/worker.min.js of tesseract.js"],
+    ["tesseract/worker.min.js.LICENSE.txt", "dist/worker.min.js.LICENSE.txt of tesseract.js"],
+    ["tesseract-core/tesseract-core-lstm.wasm.js", "tesseract-core-lstm.wasm.js of tesseract.js-core"],
+    ["tesseract-core/tesseract-core-simd-lstm.wasm.js", "tesseract-core-simd-lstm.wasm.js of tesseract.js-core"],
+  ]);
 });
 
 test("whatever changes with a build is there and asked for under the build's own name alone", (t) => {
@@ -196,7 +205,9 @@ test("the site brings the licence texts of every part, and its notices name each
   for (const file of [...published, ...["tesseract", "worker"].map((name) => `vendor/${ID}/tesseract/${name}.min.js.LICENSE.txt`)])
     assert.ok(paths.includes(file) && notices.includes(`\n  ${file}\n`), file);
   for (const [name, { license }] of Object.entries(PACKAGES)) assert.match(notices, new RegExp(`^${name} \\d+\\.\\d+\\.\\d+: ${license}(;|$)`, "m"));
-  assert.match(notices, /^blood \d+\.\d+\.\d+: MIT; /m);
+  const { blood } = JSON.parse(read(INPUTS.find((file) => file.endsWith("/solver.json"))));
+  assert.ok(notices.includes(`\nblood ${blood}: MIT; `), blood);
+  assert.equal(read("LICENSE.txt", out), read("LICENSE"));
   // libjpeg's licence wants this sentence wherever only the compiled code is given on.
   assert.ok(notices.includes("this software is based in part on the work of the Independent JPEG Group"));
 });
@@ -245,6 +256,10 @@ test("a part without its licence, two texts under one name and another set of co
 
 test("node_modules must hold the versions of the lock file, which the site names", (t) => {
   const root = repository(t), manifest = path.join(root, "node_modules/tesseract.js/package.json");
+  const locked = JSON.parse(read("package-lock.json")).packages, { packages } = site(root).info;
+  assert.deepEqual(packages.map((entry) => entry.package), Object.keys(PACKAGES));
+  for (const { package: name, version, integrity } of packages)
+    assert.deepEqual([version, integrity], [locked[`node_modules/${name}`].version, locked[`node_modules/${name}`].integrity], name);
   fs.writeFileSync(manifest, JSON.stringify({ version: "5.0.0", license: "Apache-2.0" }));
   assert.throws(() => site(root), /tesseract\.js in node_modules is 5\.0\.0, not \d+\.\d+\.\d+: run npm ci --ignore-scripts/);
   fs.rmSync(path.join(root, "node_modules"), { recursive: true });
