@@ -54,6 +54,7 @@ const LIVE_SIDE = 640, CLOSER_SIDE = 960;
 // How long the usual looks find no grid before closer ones come in between: a
 // page held in full view is mostly found sooner, without any.
 const CLOSER_AFTER = 1500;
+const NO_GRID = "Keep the whole grid in view, in even light.";
 const TOO_SLOW_HELP = "This grid takes too long to track live on this device. Save a picture to read it in the editor.";
 const COUNTED = ["recognised", "uncertain", "unknown", "solution"];
 // The canvas's accessible name while it shows nothing: before any session
@@ -568,7 +569,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
         // nothing new, as long as the view follows it.
         if (held && Object.values(proofs).some(Boolean)) return;
         diagnostics?.event({stage:"detecting",reason:"no-grid"});
-        lost("Keep the whole grid in view, in even light."); return;
+        lost(NO_GRID); return;
       }
       if (close) closer = true; else noCloser(CLOSER_AFTER);
       held = close;
@@ -728,6 +729,11 @@ export function createLiveCamera({ $, video, canvas, getSettings,
             release(candidate.image); session.suspend(candidate.warning); say(candidate.warning);
           } else {
             session.observe(candidate); guideFrame = session.anchorFrame ?? guideFrame;
+            // Reading starts with the second find. After a closer look that can
+            // take seconds: once the page is outlined, the line that asked for it
+            // no longer holds. (While the session holds another page's frame,
+            // nothing is outlined yet.)
+            if (held && isCurrent(guideFrame) && $("camera-help").textContent === NO_GRID) say(aiming());
           }
         } else {
           release(candidate.image); session.suspend(""); unmatchedCandidates++;
