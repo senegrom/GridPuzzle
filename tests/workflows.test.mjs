@@ -64,10 +64,11 @@ function stepOf(job, text) {
   return steps[0];
 }
 
+const CHANGED_PATHS = "uses: ./.github/actions/changed-paths\n";
 /* The patterns that a workflow's changes job hands to the changed-paths action. */
 function changesPaths(name) {
-  const step = stepOf(jobsOf(name).changes, "uses: ./.github/actions/changed-paths\n");
-  return /^          paths: \|\n((?:            .*\n)+)/m.exec(step)[1].trim().split(/\s+/);
+  const [, patterns] = /^          paths: \|\n((?:            .*\n)+)/m.exec(stepOf(jobsOf(name).changes, CHANGED_PATHS));
+  return patterns.trim().split(/\s+/);
 }
 /* Whether a `paths` with these patterns selects a file, by GitHub's rules: `*` stops at a slash and `**` does not, and
    the last pattern that matches decides, one with a `!` against the file. */
@@ -113,8 +114,12 @@ test("a changes job decides whether the other jobs run, and a result job checks 
       const asks = needs.includes("changes") && jobs[id].includes("\n    if: needs.changes.outputs.relevant == 'true'\n");
       assert.ok(asks || (needs.length && needs.every((other) => gated.slice(0, i).includes(other))), `${name} ${id}`);
     }
-    assert.ok(changes.includes("fetch-depth: 2\n"), name);
-    assert.ok(changes.includes("relevant: ${{ github.event_name != 'pull_request' || steps.diff.outputs.relevant == 'true' }}\n"), name);
+    assert.ok(changes.includes("      relevant: ${{ github.event_name != 'pull_request' || steps.diff.outputs.relevant == 'true' }}\n"), name);
+    // Without an answer from the step of this id, a pull request would skip every suite and pass.
+    const asking = stepOf(changes, CHANGED_PATHS);
+    assert.match(asking, /^ *id: diff$/m, name);
+    assert.match(asking, /^ *if: github\.event_name == 'pull_request'$/m, name);
+    assert.ok(stepOf(changes, "uses: actions/checkout@").includes("\n          fetch-depth: 2\n"), name);
     assert.match(result, /^    if: always\(\)$/m, name);
     assert.deepEqual(needsOf(result), ["changes", ...gated], name);
     for (const line of ["CHANGES: ${{ needs.changes.result }}", "RELEVANT: ${{ needs.changes.outputs.relevant }}",
@@ -126,6 +131,7 @@ test("a changes job decides whether the other jobs run, and a result job checks 
 test("the result jobs hold one policy: they pass only when every job that the changes call for has succeeded", () => {
   const [steps, ...others] = new Set(GATED.map((name) => stepsOf(jobsOf(name).result).join("- ").replace(/RESULTS: .*/, "RESULTS:")));
   assert.deepEqual(others, []);
+  assert.doesNotMatch(steps, CONDITION);
   const ran = Array(3).fill("success"), skipped = Array(3).fill("skipped");
   for (const [changes, relevant, results, passes] of [
     ["success", "true", ran, true],
@@ -179,7 +185,8 @@ const SAMPLES = [...DOCUMENTS,
 
 test("the changed-paths action selects what a paths filter would", (t) => {
   const action = read(".github/actions/changed-paths/action.yml"), temporary = folder(t);
-  assert.ok(action.includes('        GIT_GLOB_PATHSPECS: "1"\n'));
+  for (const line of ["    value: ${{ steps.compare.outputs.relevant }}", "    - id: compare", '        GIT_GLOB_PATHSPECS: "1"'])
+    assert.ok(action.includes(`\n${line}\n`), line);
   for (const [name, changed] of Object.entries({ everything: SAMPLES, documents: DOCUMENTS })) {
     const cwd = path.join(temporary, name), output = path.join(temporary, "output"), selected = path.join(temporary, "selected");
     fs.mkdirSync(cwd);
