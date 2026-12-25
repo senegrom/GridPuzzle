@@ -9,7 +9,7 @@ const MOST_WAYS: u64 = 3000
 fn Puzzle.add_cage(mut p: Puzzle, kind: Kind, cells: Bits) {
     p.start.add_rule(Rule { kind: kind.clone(), cells: cells.clone() })
     if p.family != .Kenken { return }
-    if cage_ways(kind, cells.items(), p) is .Some(ways) { p.start.add_rule(Rule { kind: .Cage { ways }, cells: cells.clone() }) }
+    if cage_ways(kind, cells.items(), p) is .Some(ways) { p.start.add_rule(Rule { kind: Kind.cage(ways, cells.len(), p.values), cells: cells.clone() }) }
 }
 
 /// Every way to fill the cage, a value for each of its `cells` in turn, or nothing if there are too many.
@@ -57,26 +57,32 @@ fn in_reach(kind: Kind, way: Vec<u64>, missing: u64, most: u64) -> bool {
     }
 }
 
-/// The cells are filled in one of the `ways`. The arithmetic of a cage looks at one cell and the target; this rule also sees
-/// what the other cells can still be. If three cells multiply to 12 and two of them have only 3 and 4 left, the third is 1.
-fn apply_cage(cells: Bits, ways: Vec<Vec<u64>>, mut g: Grid) -> Effect fails { Contradiction } {
+/// The rule that so many cells are filled in one of the `ways`.
+fn Kind.cage(ways: Vec<Vec<u64>>, cells: u64, values: u64) -> Kind {
+    let using = Vec.filled(cells, Vec.filled(values + 1, Bits.new()))
+    for n in 0..ways.len() { for i in 0..cells { using[i][ways[n][i]].insert(n) } }
+    .Cage { using }
+}
+
+/// The arithmetic of a cage looks at one cell and the target; this rule also sees what the other cells can still be. If three
+/// cells multiply to 12 and two of them have only 3 and 4 left, the third is 1.
+fn apply_cage(cells: Bits, using: Vec<Vec<Bits>>, mut g: Grid) -> Effect fails { Contradiction } {
     let places = cells.items()
-    let used = Vec.filled(places.len(), Bits.new())
-    let always = Bits.new()
-    let left: u64 = 0
-    for way in ways {
-        let fits = for i in 0..places.len() { if !g.candidates[places[i]].contains(way[i]) { break false } } else { true }
-        if !fits { continue }
-        for i in 0..places.len() { used[i].insert(way[i]) }
-        let values = Bits.of(way)
-        if left == 0 { always = move values } else { always.intersection_with(values) }
-        left += 1
+    // The ways that are left: every cell can have the value they put there.
+    let left = Bits.new()
+    for i in 0..places.len() {
+        let fitting = Bits.new()
+        for v in g.candidates[places[i]].each() { fitting.union_with(using[i][v]) }
+        if i == 0 { left = move fitting } else { left.intersection_with(fitting) }
     }
-    if left == 0 { fail Contradiction {} }
-    for i in 0..places.len() { g.restrict(places[i], used[i]) }
-    if left == 1 { return .Satisfied }
+    if left.is_empty() { fail Contradiction {} }
+    for i in 0..places.len() { g.restrict(places[i], Bits.pick(using[i].len()) { v => !using[i][v].is_disjoint(left) }) }
+    if left.len() == 1 { return .Satisfied }
     // What every way uses has its place in this cage.
-    for v in always.each() {
+    for v in 1..using[0].len() {
+        let having = Bits.new()
+        for by_value in using { having.union_with(by_value[v]) }
+        if !left.is_subset(having) { continue }
         let takers = [c for c in places if g.candidates[c].contains(v)]
         g.add_guarantee(Guarantee { value: v, cells: Bits.of(takers) })
     }

@@ -14,30 +14,34 @@ pub struct Options {
 /// `tell` gets the report's text as it grows.
 pub fn solve(p: Puzzle, options: Options, mut run: Run, tell: |str| -> () fails E) -> Vec<Vec<u64>> fails { Unsound, E } {
     if options.most == .Some(0) { return [] }
-    // Every value of every house is guaranteed at first, and most of these guarantees come down to fewer cells once or twice.
-    let houses = p.start.rules.items().count { r => r.kind is .AtLeastOnce }
-    let room = 3 * p.values * houses
     let found: Option<Vec<Vec<u64>>> = .None
     if options.quick_steps > 0 && p.profile != .RulesOnly {
         let left = options.quick_steps
         run.profile = .Some(.Tuples)
-        let start = p.start.clone()
-        start.guarantees.expect(room)
-        found = search(p, mut start, mut [], options.most, 0, mut left, mut run, tell)?
+        found = search(p, mut p.begin(), mut [], options.most, 0, mut left, mut run, tell)?
         run.profile = .None
     }
     if found is .None {
         let left = std.u64.MAX
-        found = search(p, mut p.start.clone(), mut [], options.most, 0, mut left, mut run, tell)?
+        found = search(p, mut p.begin(), mut [], options.most, 0, mut left, mut run, tell)?
     }
     conclude(p, move found ?? [], options.most, mut run, tell)?
+}
+
+/// The state to start from. Every house guarantees every value, and most of these guarantees come down to fewer cells once or
+/// twice. There is room for all that, so that they need not move when there are more.
+fn Puzzle.begin(p: Puzzle) -> Grid {
+    let g = p.start.clone()
+    let houses = g.rules.items().count { r => r.kind is .AtLeastOnce }
+    g.guarantees.expect(3 * houses * p.values)
+    g
 }
 
 /// Searches like [[solve]], but works on up to `workers` of the first trials at once. Threads cannot tell
 /// anything on the way: what is in the report, and the solutions as they were found, are left to [[conclude]].
 pub fn search_in_parallel(p: Puzzle, most: Option<u64>, workers: u64, mut run: Run) -> Vec<Vec<u64>> needs { std.tasks.Tasks } {
     if most == .Some(0) { return [] }
-    let g = p.start.clone()
+    let g = p.begin()
     let status = settle(p, mut g, [0], 0, mut run)
     if status != .Open { return if status == .Solved { [g.known.clone()] } else { [] } }
     let (trials, _) = branches(p, g, most is .None)

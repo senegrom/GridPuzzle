@@ -175,7 +175,7 @@ fn random_rules(mut rng: std.rand.Rng) -> (gridsolver.Puzzle, gridsolver.Grid) {
             6 => {
                 let ways: Vec<Vec<u64>> = [[solution[c].to_u64() for c in cells.items()]]
                 for _ in 0..rng.below(4) { ways.push([1 + rng.below(5), 1 + rng.below(5)]) }
-                .Cage { ways }
+                gridsolver.Kind.cage(ways, 2, 5)
             },
             7 => {
                 // The row of the first cell, with some of its signs.
