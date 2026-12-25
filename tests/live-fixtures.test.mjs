@@ -2,6 +2,7 @@
 // this process stands in for the dataset's host, so no test needs the network.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -9,6 +10,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 const require = createRequire(import.meta.url);
 const SCRIPT = fileURLToPath(new URL("../scripts/fetch_live_fixtures.cjs", import.meta.url));
@@ -46,7 +48,7 @@ async function repository(t) {
     fs.writeFileSync(path.join(root, file), content);
   }
   return {
-    truth, served, asked: () => asked.splice(0).map((address) => address.slice(at.length)),
+    truth, served, command: path.join(root, "scripts/fetch.cjs"), asked: () => asked.splice(0).map((address) => address.slice(at.length)),
     written: path.join(root, "live-fixtures/fixtures.json"), stored: (name) => path.join(root, "live-fixtures/source", name),
     ...require(path.join(root, "scripts/fetch.cjs")),
   };
@@ -87,10 +89,12 @@ test("each picture comes from the fixed revision and is written beside what is k
 });
 
 test("a picture that has changed is refused, and neither kept nor written", async (t) => {
-  const { served, written, stored, run } = await repository(t);
+  const { served, command, written, stored, run } = await repository(t);
   served.set(names[1], Buffer.from("another"));
   await assert.rejects(run(), new RegExp(`^Error: ${names[1]} has SHA-256 ${sha256("another")}, not ${sha256(picture(names[1]))}$`));
   assert.ok(fs.existsSync(stored(names[0])) && !fs.existsSync(stored(names[1])) && !fs.existsSync(written));
+  // The job goes by how the command ends: a suite that finds no pictures skips them and passes.
+  assert.equal((await promisify(execFile)(process.execPath, [command]).catch((error) => error)).code, 1);
 });
 
 test("a stored picture is not downloaded again, but one that is damaged or gone is", async (t) => {
