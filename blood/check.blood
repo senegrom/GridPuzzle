@@ -48,7 +48,7 @@ fn Rule.holds(r: Rule, p: Puzzle, known: [u64]) -> bool {
             different.len() == held.len()
         },
         .Loop => is_one_loop(p, known),
-        .Placements { left } => [v for v in 1..=p.values].all { v => !p.fitting(left[v - 1], { c => known[c] == v }).is_empty() },
+        .Placements { left, .. } => [v for v in 1..=p.values].all { v => !p.avoiding(left[v - 1], Bits.pick(known.len) { c => known[c] != v }).is_empty() },
         .Unsatisfiable { .. } => false,
     }
 }

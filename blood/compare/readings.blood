@@ -83,7 +83,7 @@ fn kind(rule: gridsolver.Rule) -> str {
         .Street => "Street",
         .Path => "Path",
         .Loop => "Loop",
-        .Placements { left } => "Placements ${list([some.len() for some in left])}",
+        .Placements { left, .. } => "Placements ${list([some.len() for some in left])}",
         .Unsatisfiable { reason } => "Unsatisfiable: $reason",
     }
 }

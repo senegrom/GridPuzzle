@@ -44,7 +44,8 @@ pub fn pandiagonal_latin_square(n: u64) -> Puzzle {
     if n <= MOST_PANDIAGONAL {
         let (using, count) = list_placements(n)
         p.placements = move using
-        p.start.add_rule(Rule { kind: .Placements { left: Vec.filled(n, Bits.range(0, count)) }, cells: Bits.range(0, n * n) })
+        let every = Bits.range(0, n * n)
+        p.start.add_rule(Rule { kind: .Placements { left: Vec.filled(n, Bits.range(0, count)), places: Vec.filled(n, every.clone()) }, cells: every })
     }
     p
 }

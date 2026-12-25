@@ -8,55 +8,66 @@ namespace gridsolver
 /// For every cell of a board of `n` x `n` cells the placements that use it, which are numbered from 0, and how many
 /// placements there are.
 fn list_placements(n: u64) -> (Vec<Bits>, u64) {
+    let found: Vec<Vec<u64>> = []
+    place_rows(n, [0], (1, turn(1, 1, n), turn(1, n - 1, n)), mut found)
+    // The first row has its cell in the first column. The other placements are these ones moved sideways. The last one comes
+    // first, so that the sets need not grow.
     let using = Vec.filled(n * n, Bits.new())
-    let count: u64 = 0
-    place_rows(n, [0], mut using, mut count)
+    let count = found.len() * n
+    let left = count
+    while left > 0 {
+        left -= 1
+        for r in 0..n { using[(found[left / n][r] + left % n) % n * n + r].insert(left) }
+    }
     (using, count)
 }
 
-/// Completes a placement of which `cols` has the columns, one for every row so far, in every way.
-fn place_rows(n: u64, cols: Vec<u64>, mut using: Vec<Bits>, mut count: u64) {
-    let row = cols.len()
-    if row == n {
-        // The first row has its cell in the first column. The other placements are this one moved sideways.
-        for by in 0..n {
-            for r in 0..n { using[(cols[r] + by) % n * n + r].insert(count) }
-            count += 1
-        }
-        return
-    }
+/// Completes a placement of which `cols` has the columns, one for every row so far, in every way. `taken` has the columns
+/// that are no longer free in the next row: because of a cell above, and of one on a diagonal to the right and to the left.
+fn place_rows(n: u64, cols: Vec<u64>, taken: (u64, u64, u64), mut found: Vec<Vec<u64>>) {
+    if cols.len() == n { found.push(cols.clone()); return }
     for col in 0..n {
-        let free = for r in 0..row {
-            if col == cols[r] || (col + row) % n == (cols[r] + r) % n || (col + r) % n == (cols[r] + row) % n { break false }
-        } else { true }
-        if !free { continue }
+        let cell = 1u64 << col
+        if (taken.0 | taken.1 | taken.2) & cell > 0 { continue }
         let longer = cols.clone()
         longer.push(col)
-        place_rows(n, longer, mut using, mut count)
+        place_rows(n, longer, (taken.0 | cell, turn(taken.1 | cell, 1, n), turn(taken.2 | cell, n - 1, n)), mut found)
     }
 }
 
-/// Those of `some` placements that use no cell except where `may` allows it.
-fn Puzzle.fitting(p: Puzzle, some: Bits, may: |u64| -> bool) -> Bits {
-    let fitting = some.clone()
-    for c in 0..p.placements.len() { if !may(c) { fitting.difference_with(p.placements[c]) } }
-    fitting
+/// Moves some of `n` columns to the right. What leaves the board there comes in again from the left.
+fn turn(cols: u64, by: u64, n: u64) -> u64 { (cols << by | cols >> (n - by)) & ((1u64 << n) - 1) }
+
+/// Those of `some` placements that use none of `cells`.
+fn Puzzle.avoiding(p: Puzzle, some: Bits, cells: Bits) -> Bits {
+    let left = some.clone()
+    for c in cells.each() { left.difference_with(p.placements[c]) }
+    left
 }
 
-/// Every value stands on the cells of one of its placements, of which `left` has those left for each value. The rules of
+/// Every value stands on the cells of one of its placements, of which `left` has those left for each value. They use only
+/// the cells in `places`, where the value could be when they were listed, and each of these is used by some. The rules of
 /// rows, columns and diagonals look at one line at a time: a value can have a cell in each of them and still no place on
 /// the board as a whole.
-fn apply_placements(cells: Bits, left: Vec<Bits>, p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
+fn apply_placements(cells: Bits, left: Vec<Bits>, places: Vec<Bits>, p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
     let now: Vec<Bits> = []
+    let used: Vec<Bits> = []
     for v in 1..=p.values {
-        let fitting = p.fitting(left[v - 1]) { c => g.candidates[c].contains(v) }
+        let lost = Bits.new()
+        for c in places[v - 1].each() { if !g.candidates[c].contains(v) { lost.insert(c) } }
+        let fitting = p.avoiding(left[v - 1], lost)
         if fitting.is_empty() { fail Contradiction {} }
-        for c in cells.each() {
-            if !g.candidates[c].contains(v) || !p.placements[c].is_disjoint(fitting) { continue }
-            let _ = g.remove(c, v)?
+        let still = places[v - 1].difference(lost)
+        if fitting != left[v - 1] {
+            for c in still.items() {
+                if !p.placements[c].is_disjoint(fitting) { continue }
+                let _ = g.remove(c, v)?
+                let _ = still.remove(c)
+            }
         }
         now.push(move fitting)
+        used.push(move still)
     }
     if now.all({ some => some.len() == 1 }) { return .Satisfied }
-    if now == left { .Keep } else { .Replaced { by: Rule { kind: .Placements { left: move now }, cells: cells.clone() } } }
+    if now == left { .Keep } else { .Replaced { by: Rule { kind: .Placements { left: move now, places: move used }, cells: cells.clone() } } }
 }
