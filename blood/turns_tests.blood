@@ -1,0 +1,47 @@
+/// What the rules of loops and paths keep in the grid from one turn to the next spares work and changes nothing.
+namespace gridsolver.turns_tests
+
+/// The same state for rules that have not had a turn yet.
+fn forgotten(g: gridsolver.Grid) -> gridsolver.Grid {
+    let fresh = g.clone()
+    fresh.sides = gridsolver.Sides.none()
+    fresh.spots = gridsolver.Spots.none()
+    fresh.applied = 0
+    fresh
+}
+
+/// An item of `items` by chance.
+fn any(items: Vec<u64>, mut rng: std.rand.Rng) -> u64 { items[rng.below(items.len())] }
+
+/// Now and then the one or other number of a path that goes to and fro on a board of `size` x `size` cells.
+fn some_numbers(size: u64, mut rng: std.rand.Rng) -> Vec<u64> {
+    [if rng.below(6) > 0 { 0 } else if c / size % 2 == 0 { c + 1 } else { (c / size + 1) * size - c % size } for c in 0..size * size]
+}
+
+test "a turn that looks at what is new finds what a first turn does" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let nowhere = gridsolver.Bits.new()
+    let clues: Vec<Option<u64>> = [if rng.below(3) > 0 { .None } else { .Some(1 + rng.below(3)) } for _ in 0..30u64]
+    let boards = [
+        gridsolver.slitherlink(5, 6, clues), gridsolver.slitherlink(5, 6, Vec.filled(30, .None)),
+        gridsolver.path_puzzle(.Hidato, 6, 6, nowhere, some_numbers(6, mut rng)),
+        gridsolver.path_puzzle(.Numbrix, 6, 6, nowhere, some_numbers(6, mut rng)),
+        // With twelve columns the spots take more than two words.
+        gridsolver.path_puzzle(.Hidato, 12, 12, nowhere, some_numbers(12, mut rng)),
+    ]
+    for p in boards {
+        let g = p.start.clone()
+        let status = gridsolver.propagate(p, mut g)
+        assert status == gridsolver.propagate(p, mut forgotten(g)) || status == .Invalid
+        while status == .Open {
+            let cell = any(g.open.items(), mut rng)
+            let value = any(g.candidates[cell].items(), mut rng)
+            let fresh = forgotten(g)
+            g.assign(cell, value)
+            fresh.assign(cell, value)
+            status = gridsolver.propagate(p, mut g)
+            assert gridsolver.propagate(p, mut fresh) == status && fresh.trouble == g.trouble
+            assert status == .Invalid || (fresh.known == g.known && fresh.candidates == g.candidates)
+        }
+    }
+}
