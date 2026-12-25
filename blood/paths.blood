@@ -117,9 +117,6 @@ pub struct Spots {
     words: u64
     rows: Vec<u64>
     counts: Vec<u64>
-    /// In the same way the spots one step from at least one of these, and from at least two.
-    once: Vec<u64>
-    twice: Vec<u64>
     /// The numbers whose spots have changed since they were last held against those of their neighbours, and since the ways
     /// were last followed.
     for_neighbours: Bits
@@ -130,15 +127,14 @@ pub struct Spots {
 
 fn Spots.new(w: Paths, numbers: u64) -> Spots {
     let words = w.cells.len() / 64 + 1
-    let empty = Vec.filled((numbers + 2) * words, 0u64)
     Spots {
-        words, rows: empty.clone(), counts: Vec.filled(numbers + 2, 0), once: empty.clone(), twice: empty,
+        words, rows: Vec.filled((numbers + 2) * words, 0), counts: Vec.filled(numbers + 2, 0),
         for_neighbours: Bits.new(), for_ways: Bits.new(), shared: false,
     }
 }
 
 /// Of a puzzle that has no path.
-pub fn Spots.none() -> Spots { Spots { words: 0, rows: [], counts: [], once: [], twice: [], for_neighbours: Bits.new(), for_ways: Bits.new(), shared: false } }
+pub fn Spots.none() -> Spots { Spots { words: 0, rows: [], counts: [], for_neighbours: Bits.new(), for_ways: Bits.new(), shared: false } }
 
 @inline
 fn Spots.row(s: Spots, number: u64) -> [u64] { s.rows.view_of()[number * s.words..(number + 1) * s.words] }
@@ -183,26 +179,23 @@ fn Paths.beside(w: Paths, some: [u64], i: u64) -> (u64, u64) {
 /// The path comes from the number before and goes on to the number after, so these are in two
 /// different cells next to this one. The first number has none before it and the last none after it.
 fn keep_between_neighbours(p: Puzzle, mut s: Spots, mut g: Grid) fails { Contradiction } {
-    let words = s.words
     let changed = std.mem.replace(mut s.for_neighbours, Bits.new())
-    for v in changed.each() {
-        for i in 0..words {
-            let (one, two) = p.paths.beside(s.row(v), i)
-            s.once[v * words + i] = one
-            s.twice[v * words + i] = two
-        }
-    }
+    if changed.is_empty() { return }
+    let words = s.words
+    // All numbers are held against the spots that their neighbours had at the start.
+    let start = Spots { words, rows: s.rows.clone(), ..Spots.none() }
     let both = Vec.filled(words, 0u64)
     for v in 1..=p.values {
         if !changed.contains(v - 1) && !changed.contains(v) && !changed.contains(v + 1) { continue }
         for i in 0..words { both[i] = s.row(v - 1)[i] & s.row(v + 1)[i] }
         for i in 0..words {
-            let (before, after) = ((v - 1) * words + i, (v + 1) * words + i)
+            let (before, before_twice) = p.paths.beside(start.row(v - 1), i)
+            let (after, after_twice) = p.paths.beside(start.row(v + 1), i)
             let kept = s.row(v)[i]
-            if v > 1 { kept &= s.once[before] }
-            if v < p.values { kept &= s.once[after] }
+            if v > 1 { kept &= before }
+            if v < p.values { kept &= after }
             // A cell can be the one before or the one after, but not both.
-            let only = kept & ~(s.twice[before] | s.twice[after])
+            let only = kept & ~(before_twice | after_twice)
             if only != 0 { kept &= ~(only & p.paths.beside(both, i).0) }
             s.narrow(v, i, kept, p, mut g)?
         }
