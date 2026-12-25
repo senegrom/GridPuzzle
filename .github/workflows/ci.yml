@@ -131,15 +131,20 @@ jobs:
         working-directory: blood
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # They need no Blood; "Browser branch tests" runs them on Linux.
+      - name: The repository's own tests in Node
+        if: matrix.platform == 'Windows'
+        working-directory: .
+        run: node --test --test-timeout=60000 tests/*.test.mjs
       - uses: ./.github/actions/setup-blood
       - run: blood check
       - run: blood lint
       - run: blood test
       - name: Build the command line and use it outside the checkout
         run: |
-          blood build gridsolver.main.main --release -o "$RUNNER_TEMP/gridsolver.exe"
+          blood build gridsolver.main.main --release --lto thin -o "$RUNNER_TEMP/gridpuzzle.exe"
           cd "$RUNNER_TEMP"
-          expect() { local status=0; ./gridsolver.exe "${@:2}" || status=$?; [ "$status" = "$1" ]; }
+          expect() { local status=0; ./gridpuzzle.exe "${@:2}" || status=$?; [ "$status" = "$1" ]; }
           expect 0 --example t --detail 1
           expect 0 --str "Sudoku::123434122143432."
           expect 1 --str "Sudoku::12343412214343.3"

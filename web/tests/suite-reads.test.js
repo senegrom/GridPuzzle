@@ -309,9 +309,9 @@ describe('external_replay\'s stop of its replay, and its checks of what the stop
 const finish = (args, options) => new Promise((resolve) => execFile(process.execPath, args, { timeout: 45000, ...options },
   (error, stdout, stderr) => resolve({ code: error ? error.code ?? error.signal : 0, killed: error?.killed ?? false, stdout, stderr })));
 
-// What stands in for Python's server, which serve() starts: Node's, answering
-// every request, on a port the system picks, in this process's temporary
-// directory, outside the run's tree.
+// What stands in for the server that serve() starts: one that answers every
+// request, on a port the system picks, in this process's temporary directory,
+// outside the run's tree.
 const SERVER = `require("node:http").createServer((request, response) => response.end())
   .listen(0, "127.0.0.1", function () { console.log("port", this.address().port); });`;
 
@@ -503,8 +503,8 @@ const SUITES = {
 // WORDLESS, if named, throws what THROWN holds as JSON, a string or null,
 // which has no message as an error has (NO_MESSAGE is such a string), and
 // changes no other file's read; and the run says on stdout when the stand-in
-// for Python's server has stopped and when the suite writes RUN_REPORT, its
-// run's own report, so that a test sees which comes first.
+// for the server has stopped and when the suite writes RUN_REPORT, its run's
+// own report, so that a test sees which comes first.
 const GARBLE = 'not JSON', NO_MESSAGE = 'the disk has gone';
 const REPORT_FILES = `const fs = require("node:fs"), path = require("node:path"), children = require("node:child_process");
 const { UNREADABLE, GARBLED, WORDLESS, THROWN, RUN_REPORT } = process.env, { readFileSync, writeFileSync } = fs, { spawn } = children;

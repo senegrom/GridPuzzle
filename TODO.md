@@ -6,17 +6,12 @@ measurements in `benchmarks/README.md`; the trail invariants are in
 `TRAIL_DESIGN.md`; the technique profiles and their evidence in `DEVELOPMENT.md`.
 GridPuzzle requires Python 3.14 or newer.
 
-## OPEN: two searches that still do not finish (measured, left by choice)
+## OPEN: a search that still does not finish (measured, left by choice)
 
-Both are recorded in `benchmarks/solver_memory_pruning_2026-09-23.md`.
-
-- A 10x10 Hidato with only 1 and 100 given runs past 300 s CPU; the 8x8 board
-  with only its two ends takes 16.6 s. The layered walks and the matching
-  filter prune values, but not the geometric dead ends this board is full of,
-  so it needs a change of search strategy rather than more propagation.
-- A 25x25 Killer board of 12- and 13-cell row cages with no givens does not
-  finish within 300 s CPU. Since the byte-bounded partition cache it peaks at
-  68 MiB instead of 1,579 MiB, so what remains is search time.
+A 25x25 Killer board of 12- and 13-cell row cages with no givens does not
+finish within 300 s CPU. Since the byte-bounded partition cache it peaks at
+68 MiB instead of 1,579 MiB, so what remains is search time
+(`benchmarks/solver_memory_pruning_2026-09-23.md`).
 
 ## Rejected, with the measurements
 
@@ -60,8 +55,7 @@ Both are recorded in `benchmarks/solver_memory_pruning_2026-09-23.md`.
   2026-09-25 after it measured at parity with the process pool, 0.967x on
   free-threaded Python 3.14 (`benchmarks/thread_executor_314t_2026-09-24.md`);
   the forward-compatibility workflow still runs the bounded suite on that
-  build (all of it but the one test that runs ruff and those that need the
-  `corpus` extra).
+  build (all of it but the tests that need the `corpus` extra).
 - **Full AIC peer-edge rebuild**, **lazy chain logging**, **whole-object size
   guard**: see the rejected rows of `benchmarks/README.md`.
 

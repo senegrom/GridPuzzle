@@ -30,6 +30,20 @@ jobs:
       # Relevant application changes also run the complete deployment
       # acceptance workflow without publishing; master is the only publisher.
 
+  # What concerns the repository rather than the app, such as the web server the
+  # suites start. In web/tests a change of these tests would run the deployment
+  # gate. CI runs them on Windows too.
+  repository:
+    name: Repository tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+      - run: node --test --test-timeout=60000 tests/*.test.mjs
+
   # The tests of the changes and result jobs that decide whether the other
   # workflows' jobs run. Behind those jobs, a pull request that broke
   # changed-paths or a result job would skip the very tests that catch it, as

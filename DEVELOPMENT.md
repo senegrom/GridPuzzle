@@ -222,6 +222,8 @@ The default workflow:
   compiler that `blood/package.blood` names, solves puzzles with its command
   line outside the checkout, and builds the app's solver again on Linux: the
   file in the repository must be the one its sources make.
+- runs the repository's own tests in Node, `tests/*.test.mjs`, on Windows. On
+  Linux "Browser branch tests" runs them, on every pull request.
 
 Corpus modules that are intentionally excluded from every push carry the
 `slow` marker at module scope and are selected explicitly by extended CI. A
@@ -229,13 +231,9 @@ forward-compatibility workflow, weekly, on demand and on pull requests that
 change Python code, additionally runs the bounded suite on free-threaded
 Python 3.14, with the GIL required off, on Python 3.15 and on the Python 3.16
 prerelease, with warnings treated as errors. That begins after the installation,
-since pip's own deprecated calls are not this project's. The workflow leaves out
-one test, the one that runs ruff (the lint of the browser suites' static-server
-program in `tests/test_static_server.py`): those legs install whatever ruff is newest,
-and the two jobs of the CI workflow that choose their ruff run that test, the
-bounded suite's with the pinned ruff and the lowest-dependencies job with the
-lowest allowed. The tests of the corpus tools that need NumPy or Pillow skip on
-those legs, which install the `dev` extra alone.
+since pip's own deprecated calls are not this project's. The tests of the corpus
+tools that need NumPy or Pillow skip on those legs, which install the `dev` extra
+alone.
 
 A forward-compatibility leg tests a CPython before its final release by
 allowing prereleases, and says so in its label ("Python 3.16 prerelease").
@@ -301,9 +299,10 @@ the corpus matrix. The retained supported corpus consists of unique-solution
 puzzles, so either wrong solution count is a soundness regression. Every shard
 must also complete at least one uniquely solved case: an all-timeout or
 all-unsupported run cannot pass. Missing or empty corpus directories and zero
-`max_cases` fail rather than reporting a green no-op. Non-standard Mebane
-Slitherlink files with additional constraints remain explicitly classified,
-not silently solved as ordinary Slitherlink.
+`max_cases` fail rather than reporting a green no-op. A Slitherlink of Mebane's
+with additional constraints would be reported as `unsupported_variant`, not
+silently solved as an ordinary one; the corpus has none, only his 16 standard
+puzzles.
 
 There are **no timeout exemptions**. Until December 2026 Extended CI accepted
 five Slitherlinks that needed more than the 60 seconds of a case; now the

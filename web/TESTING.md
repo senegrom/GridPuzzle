@@ -22,7 +22,7 @@ Automatic classification is treated as a trust boundary: automatically identifie
 ## How the browser suites run
 
 Most suites in `scripts/` are built on `scripts/harness.cjs`: `serve()` starts
-Python's `http.server` for the built site on a port the system picks (under
+a static server for the built site on a port the system picks (under
 `/GridPuzzle/` through the `_preview` link when a suite needs the Pages path),
 `engines()` runs the suite in Chromium and WebKit on a fresh phone-sized
 context with the service worker blocked, collects the uncaught errors of every
@@ -34,59 +34,19 @@ two-root directory the paired suites use to compare the scanner with a pinned
 earlier one. The harness stops its servers and removes those folders as the
 process exits, on a signal too.
 
-The server is Python's own, started from a short program in place of `python
--m http.server` (`staticServer()` in `scripts/watch.cjs`; `serve()`,
-`detect_benchmark_regressions` and the corpus benchmark runner all start
-`python` with it): the same classes, the same first line, from which `serve()`
-reads the port, and the same answers, with one difference, the queue of
-connections that wait to be accepted. `http.server` asks for 5. A browser opens
-six connections to a host at once, each of the forty-odd requests of a page
-load is a connection of its own, since the server speaks HTTP/1.0, and a suite
-may have two pages. When the server loses the processor for a moment, a queue
-of 5 is full, and Windows refuses every further connection at once (Chromium
-hears of it within 4 to 6 ms; a plain socket, as the Python test's, some two
-seconds later, after Windows' own retries): the page
-never gets a module it asked for and never marks itself ready. Until November
-2026 the suites stopped that way on a loaded Windows machine, at a page load
-that "did not become ready" within its 20 s, in another phase each time and
-most often late in a run (Chromium takes a file from its cache while the file
-is fresh, for a tenth of its age, so on a site just built the early loads never
-reach the server). Measured with the server's process held still, on Python
-3.12.10 and 3.14.5 on Windows 11: of 6, 12, 64 and 128 connections opened at
-once, `python -m http.server` took 5 and refused the rest, the sixth of a
-browser's six among them, and the program took them all. Page loads that
-fetched every file from `python -m http.server` did not become ready in 8 of
-26 at 75 to 100% CPU and in 18 of 60 at 97 to 100%, in none of 54 at 45 to
-68%, and in none of 80 from a server with a deep queue at 98 to 100% (a Node
-server with a queue of 511; the review of #199). On 2026-11-15, with other work holding this machine at 80 to
-100% CPU, two of two runs of `live_camera` in Chromium on `python -m
-http.server` stopped at such a page load, and three of three with a queue of
-128 passed in full: one on the program, beside a whole unit-test run, in
-295 s, and two on `http.server` with its queue raised from outside. In the
-review of the change, the same day at 73 to 100% CPU, Chromium loaded the
-built site from the two servers in turn, each load in a context of its own:
-11 of 27 loads from `python -m http.server` did not become ready, with 44
-requests refused and no other failure, and none of 27 from the program, with
-no request failed.
-`tests/test_static_server.py` runs the program on every Python leg of CI: it
-passes the project's lint as the Python file it would be (it is text in a
-JavaScript module, which `ruff check .` does not see; this one test runs on
-the two CI jobs that choose their ruff, the pinned one and the lowest allowed,
-and the forward-compatibility legs, which install whatever ruff is newest and
-make a deprecation warning in any child process an error, leave it out by its
-name, which `tests/test_workflows.py` holds), names its port in the
-line `http.server` prints, each server getting a port of its own when asked
-for port 0, answers a page, a module, a WebAssembly file, the harness's
-`HEAD`, a missing file and a file the browser already has exactly as `python
--m http.server` does, in every header but the time of the answer, serves a
-port it is given, ends on an interrupt with exit code 0 as `http.server` does
-(where one can be sent to a single process, so not on Windows), and takes 64
-connections opened at once while its process is held, where on Windows
-`http.server`'s own queue does not; and no script starts a `python` of its own
-any other way, each of the three starts being held as it is written, options
-and all.
-`web/tests/static-server.test.js` has the arguments, the queue of 128, and
-that `serve()` starts `python` with exactly those.
+The server is a short Node program, the text of a function in
+`scripts/watch.cjs`, which `serve()`, `detect_benchmark_regressions` and the
+corpus benchmark runner start with `node -e` (`staticServer()`). Python's
+`http.server`, which the suites had before, lets five connections wait: when it
+lost the processor for a moment, Windows refused a browser's further
+connections at once, the page lacked a module, and the suite stopped at a page
+load that "did not become ready" (8 of 26 loads at 75 to 100% CPU). A Node
+server lets 232 wait on Windows 11, and none of 80 such loads failed. A browser
+also keeps its connections to it, where Python's server took a new one for each
+file. `tests/static-server.test.mjs` runs the server: what it answers, and to
+this machine alone, 64 connections at once while it cannot take them, and the
+corpus runner's start of it.
+`web/tests/static-server.test.js` runs `serve()` on it.
 
 A report starts as `{ browser, version, errors, ended, cleanupErrors }`, the
 suite adds what it measures, and `status` says `passed` or `failed`, with the
@@ -467,10 +427,10 @@ it is the first call to meet a lost browser. A browser that does not launch at
 all ends the run there, with exit code 1 and no report for that engine:
 nothing is up to hold it.
 `web/tests/harness-close.test.js` runs both scripts as they are with each call
-refused, on a stand-in Playwright and, for `browser_smoke`, a stand-in for
-Python's server on a port the system picks, since the pull-request job that
-runs the unit tests sets up neither Python nor Playwright, and the stale-build
-check on a stand-in browser.
+refused, on a stand-in Playwright, since the job that runs the unit tests sets
+up none, and, for `browser_smoke`, a stand-in for the server on a port the
+system picks, since the suite's own is fixed, and the stale-build check on a
+stand-in browser.
 
 A server holds a run as a browser does: with nothing left to stop it, the
 failure is printed and the process never ends, on CI until the job's limit. So
@@ -498,7 +458,7 @@ its report on disk at 10 s and was still alive at a 90 s bound, and
 `BROWSER_ENGINES=safari` printed its error and never ended.
 `web/tests/harness-close.test.js` runs every failure named here on the script as
 it is, in a process of its own with nothing else to hold it, on a stand-in for
-Python's server where it is Python's; one that does not end fails at the test's
+the server where `serve()` starts it; one that does not end fails at the test's
 bound.
 
 No order helps a close that never settles. With a WebKit child still holding the
@@ -1573,8 +1533,8 @@ to it. Three suites serve the site themselves: `ocr_latency` from its own Node
 server on port 8777, which can serve a second build beside it; `solver_update`
 from a Node server on a port the system picks, to control what each request
 returns; and `detect_benchmark_regressions` through the corpus benchmark
-runner, for which it starts the same Python server as `serve()` does on port
-8782. The stale-build check inside
+runner, for which it starts the same server as `serve()` does on port 8782.
+The stale-build check inside
 `photo_read` serves the built site from a Node server on a port the system
 picks too, as built and then as later deploys would serve it. `review_safety` and
 `structural_capture` do not run alone: `live_camera` and `review_safety` call
@@ -1582,7 +1542,7 @@ them with their page. The service-worker unit tests share
 `web/tests/service-worker-fixture.js`, an in-memory CacheStorage with the
 install, activate and fetch events driven by hand.
 
-The `Build and deploy phone scanner` workflow is the full Chromium/WebKit deployment gate. A push to master runs it only when it changes what the site or the gate reads: `web/`, `gridsolver/`, `LICENSE`, the vendored licence texts, the build and fixture scripts, the suites, the three corpus modules the scanner-settings suite loads, `Examples/BrowserScanner/`, the workflow and the setup-scanner action, documents excluded. A pull request that changes any of these meets the whole gate before merge. Master publishes only where the app came out changed ([README.md](README.md), "Build and deploy"). Every master deployment waits for `live-acceptance` on a separate runner, which downloads `scanner-static-build` from that run, checks its build identifier and runs the moving-feed and cross-feature suites on that exact artifact before Pages can publish, and for `live-camera`, which does the same for the live-camera suite beside it. `Scanner quality` runs the recognition suites, and the external-picture replay with the harness's own check, in two parallel jobs on pull requests that touch the scanner, and weekly on master, since no push runs them. `Browser branch tests` runs the unit tests and parse checks on every pull request, and the tests of the jobs that decide what runs (`pytest -m gate`), which must not sit behind those jobs. Normal Linux/Windows CI and forward compatibility remain independent. All five start on every pull request, so that their checks always report; in all but `Browser branch tests` a first job decides whether the rest needs to run.
+The `Build and deploy phone scanner` workflow is the full Chromium/WebKit deployment gate. A push to master runs it only when it changes what the site or the gate reads: `web/`, `engine/`, `LICENSE`, the vendored licence texts, the build and fixture scripts, the suites, the three corpus modules the scanner-settings suite loads, `Examples/BrowserScanner/`, the workflow and the setup-scanner action, documents excluded. A pull request that changes any of these meets the whole gate before merge. Master publishes only where the app came out changed ([README.md](README.md), "Build and deploy"). Every master deployment waits for `live-acceptance` on a separate runner, which downloads `scanner-static-build` from that run, checks its build identifier and runs the moving-feed and cross-feature suites on that exact artifact before Pages can publish, and for `live-camera`, which does the same for the live-camera suite beside it. `Scanner quality` runs the recognition suites, and the external-picture replay with the harness's own check, in two parallel jobs on pull requests that touch the scanner, and weekly on master, since no push runs them. `Browser branch tests` runs the unit tests and parse checks on every pull request, and the tests of the jobs that decide what runs (`pytest -m gate`), which must not sit behind those jobs. Normal Linux/Windows CI and forward compatibility remain independent. All five start on every pull request, so that their checks always report; in all but `Browser branch tests` a first job decides whether the rest needs to run.
 
 The five jobs that run suites (`build`, `live-acceptance`, both `live-camera` legs, `recognition` and `live`) run in the Playwright image of the version `.github/actions/setup-scanner` installs, `mcr.microsoft.com/playwright:v1.66.1-noble` pinned by digest, on `ubuntu-24.04` runners. The image brings Chromium, WebKit and their system packages, so no job installs packages with apt or downloads browsers; before, `npx playwright install --with-deps` waited on the runner's Ubuntu mirror in every job, once for 19 minutes of a 20-minute job. The jobs run as the runner's user and mount the runner's DejaVu and Lato fonts read-only, because the image lacks them: the suites draw DejaVu, and WebKit's serif, sans-serif and monospace are DejaVu (without them it drew those in WenQuanYi Zen Hei). setup-scanner stops without DejaVu; Lato is mounted only to keep the runner's font set, since nothing draws it, so a runner image without it stops nothing. With these fonts both engines drew, in the image of Playwright 1.63, what they had drawn under the old setup, pixel for pixel: a probe compared the eleven families the suites write their test pictures in, at every size the suites use, the fonts the app draws on its canvases, at their weights, and the page's own CSS fonts, with and without Lato. A Playwright update changes the version in setup-scanner and the image tag and digest in the five jobs together: `tests/test_workflows.py` checks that they agree, and setup-scanner stops in an image of another version. Its new engines can draw differently. From 1.63 to 1.64, a probe of the suites' text, the app's canvas text, the fixture photos' decoding and the canvas resampling found Chromium (153 to 156) unchanged pixel for pixel, and WebKit (26.6 to 27.2) unchanged except that canvas text set with `textBaseline = "middle"` now sits higher, with the same glyphs: the suites' text, which most suites set that way, by up to 7 px (FreeSans and FreeSerif up to 1 px either way), and the app's own by up to 2 px, since `app.js`, `photo-flow.js` and `live-overlay.js` draw the solution over the photo, the corner numbers and the live overlay's digits and legend the same way. The suites pass with that, but if Safari ships this WebKit change, those labels sit higher there too. The recognition suites still read every clue they read before (only some review flags moved). `live_recovery_regressions.cjs` failed in WebKit because its scene turned on its digits' exact pixel position: its blur reached into a structural strip of the content comparison, and the OCR read or flagged the blurred clue depending on where its strokes fell. It now draws its digits by their ink, blurs only the part of the retried clue's cell that no strip samples, with a Gaussian it computes itself, and keeps each decision it tests well inside its limit at any digit offset of up to 3 px, in both engines. WebKit 27.2 also reports a `style-src` violation for its own inline style on every `<select>`, once per page load, which `browser_smoke.cjs` ignores in WebKit only, up to that count on each select's line, so an inline style on such a line still fails in both engines. Playwright 1.64.1 kept 1.64.0's browser builds (Chromium 156.0.8078.4, WebKit 27.2), and its image is built from the same Dockerfile on the same Ubuntu base; it fixes two driver bugs, Electron's first window and Chromium 155+ aborting a preflighted cross-origin redirect while a route is registered. Playwright 1.65.0 moves Chromium to 158.0.8127.18 and keeps WebKit 27.2 in a newer build, in which the false `style-src` report for a `<select>`'s own inline style is fixed (microsoft/playwright#43416); `browser_smoke.cjs` keeps its allowance, which only tolerates such reports. Its image brings Node.js 26 instead of 24, which no suite runs on, since setup-scanner puts Node 22 first. No drawing probe compared its engines with 1.64.1's: the update rests on the suites passing in its image. Playwright 1.65.1 moves Chromium to 159.0.8154.6 and keeps 1.65.0's WebKit build. It fixes two driver bugs, a decorated class with a static field that failed to load under `useDefineForClassFields: false` and test locations one column off under Bun 1.4.4 and later, and its image now runs `apt-get upgrade` over its Ubuntu base for security fixes the base lacks. No drawing probe compared its engines with 1.65.0's either. Playwright 1.66.0 moves Chromium to 160.0.8195.19 and keeps WebKit 27.2 in a newer build. Of its breaking changes, only `locator.waitForFunction()`'s, which now waits for a promise its predicate returns, is near the suites, and they call only `page.waitForFunction()`, with plain predicates; they take no aria snapshots and set no cookies. Its image installs Node.js from nodejs.org rather than NodeSource, which no suite runs on either. No drawing probe compared its engines with 1.65.1's. Playwright 1.66.1 moves Chromium to 161.0.8219.4 and keeps WebKit 27.2 in a newer build, with bug fixes only. No drawing probe compared its engines with 1.66.0's either, but the `recognition` job read its pages exactly as before, flags included. The image's Ubuntu release must be the runners', since setup-python takes Python from the runner's tool cache (Ubuntu 26.04's Python cannot load `ssl` in the 24.04 image), so moving to Ubuntu 26.04 is one deliberate change: the image's `-resolute` variant, tag and digest, on `ubuntu-26.04` runners, not `ubuntu-latest`. The test can only read the tag, so setup-scanner's first step compares the image's release with the runner's, whose `/etc/os-release` the jobs mount at `/run/host/os-release`, and stops a job whose image and `runs-on` disagree.
 
@@ -1912,6 +1872,7 @@ bounds the loop with `t.signal.aborted`.
 - **Service worker and updates:** `runtime-update.test.js` changes the solver's and the OCR runtime's bytes across builds and checks online and offline routing, the solver's installation, activation races, cache cleanup and a tab that still runs a build with the Python solver; `offline-retry.test.js` drives the production service worker with controlled network failures and its own deadline clock; `install-deadline.test.js` bounds every installation phase and re-hashes a damaged stored shell entry before publishing; `stale-build.test.js` drives the worker of a page left on the previous build after a deploy (files it never stored come from a newer build's identical copies, never from bytes of another digest, and a file the deploy changed is reported gone; when the origin's list names another build, the worker asks the browser for that build's worker before it fetches a copy, once per build, also for files missed at the same time, never when nothing is missing, when a stored list names the copy, or when the origin's list names its own build or cannot be read, and a check that fails, throws or never answers changes nothing) and the OCR runtime's advice to update when OCR fails to load online (not offline, and not when a deadline expires); `offline-lifecycle.test.js`, `offline-update.test.js` and `offline-core-choice.test.js` cover preparation, updates (one found while the page is open reaches the banner through `updatefound`, and one found while a download or a read runs leaves it to finish, the advice naming it only once it is installed) and which Tesseract core is stored; `tests/test_web_runtime_build.py` verifies stamped URLs and complete manifest coverage without downloading dependencies.
 - **Workers and robustness:** `worker-lifecycle.test.js` covers OCR and scan cancellation and worker cleanup; `visible-deadlines.test.js` hides and shows a fake page on a mock clock: a Read's, an OCR job's, OCR loading's and image processing's deadlines and a cancelled OCR job's 2-second bound stop while the page is hidden and still stop a task stuck while it is visible, a deadline that fired never fires again, and the search limit keeps to the clock; `solver-worker.test.js` solves with the shipped solver, starts a fresh one after a fault, refuses a solution that breaks a rule and shares one load between a warm-up and the solve that follows; each module's own test file pins its individual fixes from the code reviews (for example `photo-flow.test.js` a captured still surviving page hide, Escape restoring focus and a clear reading left unsolved while Editing is set to Play, `capture-store.test.js` the saved-picture download reusing its object URL, and `controllers.test.js` a running task disabling Check and Hint).
 - **Corpus tooling:** `corpus-score.test.js`, `corpus-runner.test.js` and `corpus-detect-runner.test.js` cover semantic scoring (reversed, missing, invented and duplicate inequalities, singleton cages, member ordering, blocked and numbered-black topology, perfect-result gating, digit review apart from structural review) and the benchmark runners' checkpoints and failure handling (a report held open on Windows, the save before the clean-up of a run that ended early, interrupted or failed, the limit of each close, a page that crashes as Chromium or as WebKit reports it, or between two reads, and a page that throws, which `pageErrors` records however the run ends and which changes nothing else, included) and the detection report, with and without `--live`; `corpus-command.test.js` how the process of the real `detect_benchmark` command ends, on a stand-in for Playwright and the HTTP server (`corpus-command-stand-in.cjs`): the options of its launch, each signal during a read, an interrupt while the server starts, a second signal, also in the clean-up of a run that read every image or failed by itself, a browser that will not close, one that is only slow, a signal during its close, a final save that fails, a run with nothing left to end and a runner that calls `main()`; `corpus-benchmark.test.js` covers the photo-flow harness, `tests/test_corpus_benchmark_cli.py` the benchmark's option checks and how its process ends, on the same stand-in (through Node, since the command line stays out of the deployment's inputs), and `photo-flow.test.js` runs the benchmark's page reader and the photo flow on the same readings, which must flag the same digits; `tests/test_corpus_targets.py` validates stored witnesses against the native rules, `tests/test_corpus_source_layout.py` the collectors and `tests/test_corpus_rendering.py` the renderer (the sum-only Killer set included). None downloads images.
+- **The repository itself:** `tests/*.test.mjs`, beside the Python tests, where a change does not start the deployment gate as one in `web/tests/` does. `Browser branch tests` runs them on Linux on every pull request, and `CI` runs them on Windows. `static-server.test.mjs` has the suites' web server ("How the browser suites run").
 
 ## Offline test method
 

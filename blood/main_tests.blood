@@ -27,6 +27,7 @@ test "the exit status says how it went" {
             ("--str Sudoku::....", 2, "Cannot infer equal square Sudoku boxes from grid side 2"),
             ("--str LatinSquare::1... --file loop.txt", 2, "cannot be used with"),
             ("--example z", 2, "there is no example z"),
+            ("--version", 0, "gridpuzzle ${gridsolver.main.VERSION}"),
             ("--file nothing.txt", 2, "cannot read nothing.txt"),
             ("--example s --column-wise", 2, "--column-wise does not apply to --example input"),
             ("--file loop.txt --space-separated", 2, "--space-separated does not apply to CSP-Rules input"),
