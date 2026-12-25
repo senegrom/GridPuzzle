@@ -6,9 +6,10 @@ pub struct Grid {
     pub known: Vec<u64>
     /// What each cell may still hold.
     pub candidates: Vec<Bits>
-    /// The cells that are open, and for every value those of them that may hold it.
+    /// The cells that are open, and for every value those of them that may hold it, and the other cells that do hold it.
     pub open: Bits
     pub places: Vec<Bits>
+    holders: Vec<Bits>
     /// Cells with one candidate left that wait for their value, and whether some cell has none left at all.
     singles: Bits
     hopeless: bool
@@ -53,7 +54,7 @@ pub fn Grid.new(cells: u64, values: u64) -> Grid {
     let all = Bits.range(0, cells)
     Grid {
         known: Vec.filled(cells, 0), candidates: Vec.filled(cells, Bits.range(1, values + 1)),
-        open: all.clone(), places: [if v == 0 { Bits.new() } else { all.clone() } for v in 0..=values],
+        open: all.clone(), places: [if v == 0 { Bits.new() } else { all.clone() } for v in 0..=values], holders: Vec.filled(values + 1, Bits.new()),
         singles: if values == 1 { all.clone() } else { Bits.new() }, hopeless: false,
         rules: Ledger.new(), guarantees: Ledger.new(), groups_with: Vec.filled(cells, Bits.new()), changed_for_rules: Bits.new(), changed_for_guarantees: Bits.new(), settled: Bits.new(),
         applied: 0, followed: 0, heard: 0, promised: Bits.new(), news_from: 0, sought: Vec.filled(8, 0), cages_seen: Set.new(),
@@ -61,22 +62,27 @@ pub fn Grid.new(cells: u64, values: u64) -> Grid {
     }
 }
 
-/// A copy to try something out on. It borrows the rules and guarantees there have been, so the grid rests until
-/// [[Grid.resume]] gets them back.
+/// A copy to try something out on. It borrows what is long: the rules and guarantees there have been, `groups_with` and the
+/// holders. So the grid rests until [[Grid.resume]] gets them back.
 pub fn Grid.trial(mut g: Grid) -> Grid {
-    let (rules, guarantees, groups_with) = (g.rules.lend(), g.guarantees.lend(), std.mem.take(mut g.groups_with))
+    let (rules, guarantees) = (g.rules.lend(), g.guarantees.lend())
+    let (groups_with, holders) = (std.mem.take(mut g.groups_with), std.mem.take(mut g.holders))
     let copy = g.clone()
     copy.rules = move rules
     copy.guarantees = move guarantees
     copy.groups_with = move groups_with
+    copy.holders = move holders
     copy
 }
 
 /// Ends a trial: the grid gets back what it lent, without what the trial has added, and knows where it met contradictions.
 pub fn Grid.resume(mut g: Grid, move trial: Grid) {
-    let Grid { rules, guarantees, groups_with, trouble, .. } = move trial
+    let Grid { rules, guarantees, groups_with, holders, trouble, .. } = move trial
     g.trouble = move trouble
     g.groups_with = move groups_with
+    // The cells that the trial has filled are open here.
+    g.holders = move holders
+    for cells in mut g.holders { cells.difference_with(g.open) }
     g.rules.take_back(move rules)
     g.guarantees.take_back(move guarantees)
     while g.rules.has_additions() { let last = g.rules.at(g.rules.known() - 1).to_owned(); g.rules.forget(last) }
@@ -100,6 +106,7 @@ pub fn Grid.assign(mut g: Grid, cell: u64, value: u64) {
     let _ = g.open.remove(cell)
     g.settled.insert(cell)
     let _ = g.places[value].remove(cell)
+    g.holders[value].insert(cell)
     g.change(cell, g.candidates[cell].difference(Bits.of([value])))
 }
 

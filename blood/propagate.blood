@@ -114,8 +114,7 @@ fn follow(number: u64, mut g: Grid) fails { Contradiction } {
     let value = one.value
     let every = one.cells.is_subset(g.places[value])
     if every && one.cells.len() > 1 { return }
-    let held = for c in one.cells.each() { if g.known[c] == value { break true } } else { false }
-    if held {
+    if !one.cells.is_disjoint(g.holders[value]) {
         g.retire_guarantee(number)
         return
     }
