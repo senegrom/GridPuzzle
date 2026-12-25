@@ -40,11 +40,12 @@ corpus benchmark runner start with `node -e` (`staticServer()`). Python's
 `http.server`, which the suites had before, lets five connections wait: when it
 lost the processor for a moment, Windows refused a browser's further
 connections at once, the page lacked a module, and the suite stopped at a page
-load that "did not become ready" (8 of 26 loads at 75 to 100% CPU). Node lets
-511 wait, and none of 80 such loads failed. A browser also keeps its connections
-to it, where Python's server took a new one for each file.
-`tests/static-server.test.mjs` runs the server: what it answers, 64 connections
-at once while it cannot take them, and the corpus runner's start of it.
+load that "did not become ready" (8 of 26 loads at 75 to 100% CPU). A Node
+server lets 232 wait on Windows 11, and none of 80 such loads failed. A browser
+also keeps its connections to it, where Python's server took a new one for each
+file. `tests/static-server.test.mjs` runs the server: what it answers, and to
+this machine alone, 64 connections at once while it cannot take them, and the
+corpus runner's start of it.
 `web/tests/static-server.test.js` runs `serve()` on it.
 
 A report starts as `{ browser, version, errors, ended, cleanupErrors }`, the
