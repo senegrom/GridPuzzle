@@ -10,6 +10,8 @@ on:
       - "engine/**"
       - "LICENSE"
       - "third_party/licenses/**"
+      - "package.json"
+      - "package-lock.json"
       - "scripts/build_web.py"
       - "scripts/fetch_live_fixtures.py"
       - "scripts/*.cjs"
@@ -52,6 +54,8 @@ jobs:
             engine/**
             LICENSE
             third_party/licenses/**
+            package.json
+            package-lock.json
             scripts/build_web.py
             scripts/fetch_live_fixtures.py
             scripts/*.cjs
@@ -65,8 +69,8 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
-    # The scanner jobs run in the Playwright image of the version
-    # setup-scanner installs, pinned by digest: Chromium, WebKit and their
+    # The scanner jobs run in the Playwright image of the version that
+    # package.json names, pinned by digest: Chromium, WebKit and their
     # system packages come with it instead of from an apt mirror and
     # Playwright's CDN on every job (apt-get once took 19 of a job's 20
     # minutes). They run as the runner's user, who owns the checkout, and

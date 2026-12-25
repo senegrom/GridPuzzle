@@ -385,6 +385,8 @@ _SAMPLE_PATHS = (
     "scripts/build_web.py",
     "scripts/fetch_live_fixtures.py",
     "scripts/smoke_wheel.py",
+    "package.json",
+    "package-lock.json",
     "corpus/score.cjs",
     "corpus/benchmark-runner.cjs",
     "corpus/detect_benchmark.cjs",
@@ -533,10 +535,11 @@ def _files(path: str) -> set[str]:
 def _scanner_inputs(workflow: str, *modules: str) -> set[str]:
     """The repository files a workflow of scanner jobs reads.
 
-    The workflow and setup-scanner, the build's `ROOT / "..."` inputs (the
-    jobs build the site, or download one built from them), the scripts the
-    jobs run and `modules`, every relative module those load, and the
-    fixture directories the suites name. A module counts as loaded when
+    The workflow and setup-scanner, the two files that its `npm ci` reads, the
+    build's `ROOT / "..."` inputs (the jobs build the site, or download one
+    built from them), the scripts the jobs run and `modules`, every relative
+    module those load, and the fixture directories the suites name. A module
+    counts as loaded when
     require() or createRequire(import.meta.url)() names it by a literal
     relative path; one loaded by a path built at run time, such as
     require(path.join(__dirname, "x.cjs")), is missed, so scripts load
@@ -546,6 +549,7 @@ def _scanner_inputs(workflow: str, *modules: str) -> set[str]:
     text = _workflow(workflow) + action.read_text(encoding="utf-8")
     inputs = _files(f".github/workflows/{workflow}")
     inputs |= _files(".github/actions/setup-scanner")
+    inputs |= {"package.json", "package-lock.json"}
     build = (_ROOT / "scripts" / "build_web.py").read_text(encoding="utf-8")
     for name in re.findall(r'ROOT / "([^"]+)"', build):
         inputs |= _files(name)
@@ -595,6 +599,8 @@ def test_the_deployment_redeploys_on_what_it_reads_and_nothing_else():
         "corpus/score.cjs",
         "Examples/BrowserScanner/Newspaper/ground-truth.json",
         "LICENSE",
+        "package-lock.json",
+        "package.json",
         "scripts/fetch_live_fixtures.py",
         "scripts/harness.cjs",
     ):
@@ -644,6 +650,8 @@ def test_scanner_quality_runs_on_what_its_suites_read():
     for path in (
         ".github/actions/setup-scanner/action.yml",
         "Examples/BrowserScanner/Newspaper/ground-truth.json",
+        "package-lock.json",
+        "package.json",
         "scripts/build_web.py",
         "scripts/external_replay_regressions.cjs",
         "scripts/fetch_live_fixtures.py",
@@ -772,16 +780,14 @@ _UBUNTU_RELEASES = {"noble": "24.04", "resolute": "26.04"}
 
 def test_the_scanner_jobs_run_in_the_playwright_image_of_the_pinned_version():
     """setup-scanner installs nothing with apt: the browsers and their system
-    packages come with the Playwright image, which must be of the version the
-    action installs and pinned by digest. The runners have the image's Ubuntu
+    packages come with the Playwright image, which must be of the version
+    package.json names and pinned by digest. The runners have the image's Ubuntu
     release, not ubuntu-latest's, since setup-python takes Python from the
     runner's tool cache, built for the runner's release. The tag names that
     release, but only the image itself shows that the digest is of it, so
     setup-scanner compares the two releases when the job runs."""
-    from scripts.check_runtime_pins import playwright_pin
-
     action = (_GITHUB / "actions" / "setup-scanner" / "action.yml").read_text(encoding="utf-8")
-    version = playwright_pin(action)
+    version = json.loads((_ROOT / "package.json").read_text(encoding="utf-8"))["devDependencies"]["playwright"]
     assert "--with-deps" not in action and "apt-get" not in action and "install-deps" not in action
     assert "/ms-playwright/.docker-info" in action
     jobs = {
@@ -830,18 +836,17 @@ def test_the_scanner_jobs_run_in_the_playwright_image_of_the_pinned_version():
 
 
 @pytest.mark.gate  # it reads a document, whose own pull request runs no other suite
-def test_the_testing_guide_installs_playwright_as_setup_scanner_does():
-    """The repository has no package.json at its root, so npm has nothing to
-    install from there, and the Playwright version lives in setup-scanner
-    alone. Every npm command web/TESTING.md gives (to run the suites from an
-    export) is therefore the one setup-scanner runs, with the version left
-    to that action."""
+def test_the_testing_guide_installs_the_npm_packages_as_setup_scanner_does():
+    """npm ci installs the versions of the lock file and changes neither it nor
+    package.json, and --ignore-scripts keeps the packages' own scripts from
+    running. `npm install` does none of that, so every npm command that
+    web/TESTING.md gives is the one setup-scanner runs."""
     action = (_GITHUB / "actions" / "setup-scanner" / "action.yml").read_text(encoding="utf-8")
-    install = re.search(r"^ +(npm install .*\bplaywright@)\d+\.\d+\.\d+$", action, re.M)
-    assert install, "setup-scanner installs no Playwright with npm"
+    (install,) = re.findall(r"^ +run: (npm .+)$", action, re.M)
+    assert install == "npm ci --ignore-scripts"
     guide = (_ROOT / "web" / "TESTING.md").read_text(encoding="utf-8")
     commands = [" ".join(command.split()) for command in re.findall(r"`(npm [^`]*)`", guide)]
-    assert commands == [f"{install.group(1)}<that version>"]
+    assert commands == [install]
 
 
 def test_the_external_pictures_come_from_the_cache_when_it_holds_them():

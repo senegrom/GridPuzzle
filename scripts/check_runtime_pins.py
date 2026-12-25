@@ -1,17 +1,6 @@
-"""Compare the runtime pins that Dependabot does not track with their releases.
+"""Compare the forward-compatibility legs with the releases of CPython.
 
-Two checks, which the weekly "Runtime pins" workflow runs as separate jobs:
-
-npm: the browser runtime's npm pins, read where the build and the browser
-suites use them: the PACKAGES versions in scripts/build_web.py and the
-Playwright version in .github/actions/setup-scanner/action.yml. Dependabot
-reads neither. Each pin is compared with its package's `latest` dist-tag. A
-pin behind it fails, unless scripts/runtime_pin_deferrals.toml acknowledges
-that exact release with a reason; then the reason is printed as a notice. A
-release newer than the acknowledged one fails again, so every new version
-gets considered.
-
-python: the forward-compatibility legs in
+The weekly "Runtime pins" workflow holds the legs in
 .github/workflows/forward-compatibility.yml, and FINAL_RELEASES below,
 against actions/python-versions' versions-manifest.json, the list of CPython
 builds setup-python installs. A leg that allows prereleases fails once its
@@ -19,33 +8,24 @@ version has a final release, which setup-python installs instead; a CPython
 newer than every leg fails, since a new leg is due; and FINAL_RELEASES fails
 where it disagrees with the manifest.
 
-A source that cannot be read fails its check with an error naming it.
-Standard library only; run from the repository root, with no argument for
-both checks:
+A manifest that cannot be read fails the check with an error naming it.
+Standard library only; run from the repository root:
 
-    python scripts/check_runtime_pins.py [npm | python]
+    python scripts/check_runtime_pins.py
 """
 
 from __future__ import annotations
 
-import argparse
-import ast
 import json
 import re
 import sys
-import tomllib
 from http.client import HTTPException
 from pathlib import Path
 from typing import NamedTuple
 from urllib.error import HTTPError
-from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-BUILD = Path("scripts/build_web.py")
-SETUP_SCANNER = Path(".github/actions/setup-scanner/action.yml")
-DEFERRALS = Path("scripts/runtime_pin_deferrals.toml")
 FORWARD_COMPATIBILITY = Path(".github/workflows/forward-compatibility.yml")
-REGISTRY = "https://registry.npmjs.org/-/package/{}/dist-tags"
 # setup-python reads this file through the GitHub API, and from this URL
 # when the API fails.
 PYTHON_VERSIONS = "https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json"
@@ -56,15 +36,15 @@ PYTHON_VERSIONS = "https://raw.githubusercontent.com/actions/python-versions/mai
 # published 3.15.0 on 2026-10-10, and weekly run 38544326268 then set up
 # "CPython (3.15.0)" for the leg still labelled "Python 3.15 prerelease". So
 # a leg allows prereleases exactly when its version is not here, which
-# tests/test_workflows.py checks on every pull request. The weekly python
-# check holds this record to the manifest: it fails while a version here has
+# tests/test_workflows.py checks on every pull request. The weekly check
+# holds this record to the manifest: it fails while a version here has
 # no final release, or a version a leg tests has one and is not here.
 FINAL_RELEASES = frozenset({"3.14", "3.15"})
 _RECORD = "FINAL_RELEASES in scripts/check_runtime_pins.py"
 
 
 class SourceError(Exception):
-    """A source that a check reads could not be read or understood."""
+    """The manifest could not be read or understood."""
 
 
 def fetch_json(url: str) -> object:
@@ -79,103 +59,6 @@ def fetch_json(url: str) -> object:
         if isinstance(error, HTTPError):
             error.close()  # it holds the error response
         raise SourceError(f"could not read {url}: {error}") from error
-
-
-def build_pins(source: str) -> dict[str, str]:
-    """The versions in build_web.py's PACKAGES literal, without importing it."""
-    for node in ast.parse(source).body:
-        if isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == "PACKAGES" for target in node.targets
-        ):
-            packages = ast.literal_eval(node.value)
-            return {name: version for name, (version, _integrity) in packages.items()}
-    raise ValueError(f"{BUILD} defines no PACKAGES literal")
-
-
-def playwright_pin(source: str) -> str:
-    """The one `playwright@x.y.z` the setup action installs."""
-    versions = set(re.findall(r"\bplaywright@(\d+\.\d+\.\d+)\b", source))
-    if len(versions) != 1:
-        raise ValueError(f"{SETUP_SCANNER} pins {sorted(versions) or 'no'} Playwright versions, not one")
-    return versions.pop()
-
-
-def read_pins() -> dict[str, str]:
-    pins = build_pins(BUILD.read_text(encoding="utf-8"))
-    pins["playwright"] = playwright_pin(SETUP_SCANNER.read_text(encoding="utf-8"))
-    return pins
-
-
-def read_deferrals(text: str) -> dict[str, dict[str, str]]:
-    """The acknowledged releases by package: {name: {version, reason}}."""
-    entries = tomllib.loads(text).get("deferred", [])
-    deferrals = {}
-    for entry in entries:
-        if set(entry) != {"package", "version", "reason"} or not all(
-            isinstance(value, str) and value.strip() for value in entry.values()
-        ):
-            raise ValueError(f"a deferral needs a package, a version and a reason: {entry}")
-        if entry["package"] in deferrals:
-            raise ValueError(f"{entry['package']} is deferred twice")
-        release(entry["version"])
-        deferrals[entry["package"]] = {"version": entry["version"], "reason": entry["reason"]}
-    return deferrals
-
-
-def release(version: str) -> tuple[int, int, int]:
-    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
-    if not match:
-        raise ValueError(f"{version!r} is not a plain x.y.z release")
-    major, minor, patch = map(int, match.groups())
-    return major, minor, patch
-
-
-def latest(name: str) -> str:
-    """The package's `latest` dist-tag on the npm registry."""
-    url = REGISTRY.format(quote(name, safe="@"))
-    tags = fetch_json(url)
-    if not isinstance(tags, dict) or not isinstance(tags.get("latest"), str):
-        raise SourceError(f"{url} names no latest release")
-    return tags["latest"]
-
-
-def assess(
-    pins: dict[str, str], newest: dict[str, str], deferrals: dict[str, dict[str, str]]
-) -> list[tuple[str, str]]:
-    """(level, message) findings; any "error" fails the check."""
-    findings = []
-    for name in sorted(set(deferrals) - set(pins)):
-        findings.append(("error", f"{DEFERRALS} defers {name}, which nothing pins"))
-    for name, pinned in sorted(pins.items()):
-        available, deferral = newest[name], deferrals.get(name)
-        if release(available) > release(pinned):
-            if deferral and deferral["version"] == available:
-                findings.append(("notice", f"{name} {pinned} stays behind {available}: {deferral['reason']}"))
-            elif deferral:
-                findings.append((
-                    "error",
-                    f"{name} {available} is out; the pin is {pinned} and {DEFERRALS} "
-                    f"acknowledges only {deferral['version']}",
-                ))
-            else:
-                findings.append(("error", f"{name} is pinned at {pinned}; npm's latest is {available}"))
-        elif release(available) < release(pinned):
-            findings.append(("warning", f"{name} is pinned at {pinned}, ahead of npm's latest {available}"))
-        if deferral and release(deferral["version"]) <= release(pinned):
-            findings.append((
-                "warning",
-                f"{DEFERRALS} still defers {name} {deferral['version']}, but the pin is {pinned}; remove it",
-            ))
-    return findings
-
-
-def check_npm() -> list[tuple[str, str]]:
-    pins = read_pins()
-    deferrals = read_deferrals(DEFERRALS.read_text(encoding="utf-8"))
-    newest = {name: latest(name) for name in pins}
-    for name, pinned in sorted(pins.items()):
-        print(f"{name:26} pinned {pinned:10} latest {newest[name]}")
-    return assess(pins, newest, deferrals)
 
 
 class Leg(NamedTuple):
@@ -243,8 +126,8 @@ def cpython_releases(manifest: object) -> dict[tuple[int, int], list[str]]:
 
 def assess_python(
     legs: list[Leg], releases: dict[tuple[int, int], list[str]], record: frozenset[str]
-) -> list[tuple[str, str]]:
-    """(level, message) findings, as assess() reports them."""
+) -> list[str]:
+    """What is wrong, each with the change to make."""
 
     def final(version: str) -> str | None:
         """The newest final release of a feature release, if it has one."""
@@ -254,12 +137,11 @@ def assess_python(
     for leg in legs:
         released = final(leg.version)
         if leg.prereleases and released:
-            findings.append((
-                "error",
+            findings.append(
                 f"{leg.label} allows prereleases, but CPython {released} is out and setup-python installs "
                 f"it instead: in {FORWARD_COMPATIBILITY.as_posix()}, set the leg's allow-prereleases to false and "
-                'drop "prerelease" from its label',
-            ))
+                'drop "prerelease" from its label'
+            )
     newest = max(releases)
     if newest > max(feature(leg.version) for leg in legs):
         version, name = releases[newest][0], "{}.{}".format(*newest)
@@ -273,16 +155,15 @@ def assess_python(
                 f'add a leg "Python {name}" to {FORWARD_COMPATIBILITY.as_posix()} with python-version "{name}" '
                 f"and allow-prereleases: false, and add {name} to {_RECORD}"
             )
-        findings.append(("error", f"CPython {version} is newer than every forward-compatibility leg: {due}"))
+        findings.append(f"CPython {version} is newer than every forward-compatibility leg: {due}")
     for version in sorted(record | {leg.version for leg in legs}, key=feature):
         released = final(version)
         if version in record and not released:
-            findings.append((
-                "error",
-                f"{_RECORD} lists {version}, but actions/python-versions has no final CPython {version}: remove it",
-            ))
+            findings.append(
+                f"{_RECORD} lists {version}, but actions/python-versions has no final CPython {version}: remove it"
+            )
         elif version not in record and released:
-            findings.append(("error", f"CPython {released} is out, but {_RECORD} lacks {version}: add it"))
+            findings.append(f"CPython {released} is out, but {_RECORD} lacks {version}: add it")
     return findings
 
 
@@ -294,7 +175,7 @@ def accepted(leg: Leg, version: str) -> bool:
     return "-" not in version or (leg.prereleases and version.startswith(f"{leg.version}.0-"))
 
 
-def check_python() -> list[tuple[str, str]]:
+def check() -> list[str]:
     legs = compatibility_legs(FORWARD_COMPATIBILITY.read_text(encoding="utf-8"))
     releases = cpython_releases(fetch_json(PYTHON_VERSIONS))
     for leg in legs:
@@ -306,24 +187,15 @@ def check_python() -> list[tuple[str, str]]:
     return assess_python(legs, releases, FINAL_RELEASES)
 
 
-CHECKS = {"npm": check_npm, "python": check_python}
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("check", nargs="?", choices=list(CHECKS), help="run only this check (default: both)")
-    chosen = parser.parse_args(argv).check
-    findings = []
-    for name, check in CHECKS.items():
-        if chosen in (None, name):
-            try:
-                findings += check()
-            except SourceError as error:
-                findings.append(("error", str(error)))
-    for level, message in findings:
+def main() -> int:
+    try:
+        findings = check()
+    except SourceError as error:
+        findings = [str(error)]
+    for message in findings:
         # GitHub turns these lines into annotations on the run.
-        print(f"::{level}::{message}")
-    return 1 if any(level == "error" for level, _ in findings) else 0
+        print(f"::error::{message}")
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

@@ -1,0 +1,13 @@
+{
+  "name": "gridpuzzle",
+  "private": true,
+  "description": "What the phone app ships from npm (scripts/build_web.cjs) and what its browser suites run in",
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "tesseract.js": "6.0.1",
+    "tesseract.js-core": "6.0.0"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}
