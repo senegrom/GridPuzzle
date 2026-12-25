@@ -90,6 +90,18 @@ test "techniques that try things out run before the first guess only" {
     for label in ["forcing_chain", "nishio", "forcing_net"] { assert (run.stats.rows.get_cloned_str(label) ?? gridsolver.Tally {}).tries == 1 }
 }
 
+test "a trial looks for hidden tuples among the guarantees that its level has not looked at" {
+    // Four trials down two hidden pairs come up at once. The original tells the one with a new guarantee first.
+    let p = gridsolver.latin_square(6)
+    p.fill([0, 6, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 1, 0, 0, 0, 0, 0, 6, 0, 1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 5, 0, 2])
+    let run = gridsolver.Run.new(gridsolver.Report.new(999, false))
+    run.only = ["hidden_tuples3"]
+    let log = ""
+    let _ = gridsolver.solve(p, gridsolver.Options { most: .Some(1) }, mut run) { text => log.push(text) }?
+    let pairs = [line.clone() for line in std.text.split(log, "\n") if line.starts_with("HiddenTuple@2")]
+    assert pairs.len() == 4 && pairs[0].contains("(1, 0): {2, 4, 5, 6} vs {2, 4}") && pairs[2].contains("(4, 0): {1, 2, 5, 6} vs {1, 2}")
+}
+
 /// So many paths lead from a corner through all places of a square of 5 x 5.
 test "a search that starts over loses no solution and tells none twice" {
     let cells = Vec.filled(25, 0u64)

@@ -110,7 +110,7 @@ fn search(p: Puzzle, mut g: Grid, steps: [u64], most: Option<u64>, left: u64, mu
     let s = Progress { found: Set.new(), most: most ?? std.u64.MAX, left, failures: 0, limit: if most is .None { std.u64.MAX } else { FAILURES } }
     let way = steps.to_vec()
     way.push(0)
-    while !explore(p, mut g, mut way, mut s, mut run, tell)? {
+    while !explore(p, mut g, mut way, 0, mut s, mut run, tell)? {
         if s.left == 0 || std.tasks.scope_cancelled() { return .None }
         run.report.say(1, "Starting over after ${s.limit} failures")
         s.failures = 0
@@ -120,18 +120,19 @@ fn search(p: Puzzle, mut g: Grid, steps: [u64], most: Option<u64>, left: u64, mu
 }
 
 /// Adds the solutions from the state `g`: deduces, guesses, and when that is done strikes the guess out and goes on. `steps`
-/// is the way here: how many trials there were before this one at each depth. Says whether it got to the end.
-fn explore(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, mut s: Progress, mut run: Run, tell: |str| -> () fails E) -> bool fails E {
+/// is the way here: how many trials there were before this one at each depth. `checked` is for [[settle]]. Says whether it got
+/// to the end.
+fn explore(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, checked: u64, mut s: Progress, mut run: Run, tell: |str| -> () fails E) -> bool fails E {
     let depth = steps.len()
-    let checked: u64 = 0
+    let seen = checked
     loop {
         if s.left == 0 || s.failures >= s.limit || std.tasks.scope_cancelled() { return false }
         s.left -= 1
-        let status = settle(p, mut g, steps, checked, mut run)
+        let status = settle(p, mut g, steps, seen, mut run)
         tell(run.report.take())?
         if status == .Solved { let _ = s.found.insert(g.known.clone()) }
         if status != .Open { return true }
-        checked = g.checked()
+        seen = g.checked()
         let (trials, guaranteed) = branches(p, g, true)
         let (cell, value) = trials[0]
         let guess = "[${cell % p.rows},${cell / p.rows}] == $value"
@@ -140,7 +141,7 @@ fn explore(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, mut s: Progress, mut run
         let trial = g.trial()
         trial.assign(cell, value)
         steps.push(0)
-        let done = explore(p, mut trial, mut steps, mut s, mut run, tell)?
+        let done = explore(p, mut trial, mut steps, seen, mut s, mut run, tell)?
         g.resume(move trial)
         let _ = steps.try_pop()
         steps[depth - 1] += 1
