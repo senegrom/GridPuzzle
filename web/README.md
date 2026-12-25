@@ -226,7 +226,7 @@ cancelling the file picker supersedes nothing.
   "type": "str8ts",
   "rows": 4,
   "cols": 4,
-  "cells": [1, null, "#", 4, 2, 3, 4, 1, 3, 4, 1, 2, 4, 1, 2, 3],
+  "cells": [2, null, "#", 1, 3, 4, 1, 2, 4, 1, 2, 3, 1, 2, 3, 4],
   "black": [2],
   "cages": [],
   "inequalities": [],
