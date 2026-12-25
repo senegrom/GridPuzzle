@@ -228,6 +228,21 @@ for (const enabled of [true, false])
     assert.ok(await h.until(() => h.help === GUIDANCE, 3000)); assert.match(looks(h, away), /^u+$/);
   });
 
+test("once a closer look has found the page the help line no longer asks for it, though the reading starts later", async (t) => {
+  const h = simulation(t);
+  h.faint(true); h.closerTakes(600);
+  await h.until(() => h.detections.at(-1)?.close); assert.equal(h.help, GUIDANCE);
+  assert.ok(await h.until(() => h.view.dataset.overlay === "outline")); assert.equal(h.reads.length, 0);
+  assert.equal(h.help, AIMING);
+  const said = h.writes.length, at = h.now;
+  assert.ok(await h.until(() => h.reads.length > 0)); assert.ok(h.now - at > 1500, `${h.now - at}`);
+  assert.deepEqual(h.writes.slice(said).filter((line) => [AIMING, GUIDANCE].includes(line)), [], "said once, and usual looks that miss the page do not bring the old line back");
+  // A page that the usual look finds is read a moment later: the line goes on to the reading.
+  const clear = simulation(t, { grid: null }); await clear.advance(1000); assert.equal(clear.help, GUIDANCE);
+  const before = clear.writes.length; clear.aim([120, 110]); assert.ok(await clear.until(() => clear.reads.length > 0));
+  assert.ok(!clear.writes.slice(before).includes(AIMING), `${clear.writes.slice(before)}`);
+});
+
 test("a closer look counts for the size in the controls or 9 x 9 only", async (t) => {
   for (const [size, counts] of [[4, true], [9, true], [3, false], [8, false]]) {
     const h = simulation(t, { settings: { type: "auto" } });

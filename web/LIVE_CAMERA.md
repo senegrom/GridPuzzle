@@ -552,6 +552,9 @@ usual looks have found none for a second and a half, closer ones come in between
 - A closer look is an extra. One that fails, or has no answer after four seconds,
   is as if it had not been: nothing is hidden, the help line says nothing of it,
   and a usual look is next.
+- The first closer look that finds a page outlines it, and the help line asks to
+  hold the grid steady instead of asking for the grid; the second starts the
+  reading, on a slow device seconds later.
 - While the view follows a grid that only the closer look found, a usual look
   that misses it changes nothing. The closer look's own miss counts.
 - A closer look counts only where it finds the size in the controls, or 9 × 9.
