@@ -22,7 +22,7 @@ Automatic classification is treated as a trust boundary: automatically identifie
 ## How the browser suites run
 
 Most suites in `scripts/` are built on `scripts/harness.cjs`: `serve()` starts
-Python's `http.server` for the built site on a port the system picks (under
+a static server for the built site on a port the system picks (under
 `/GridPuzzle/` through the `_preview` link when a suite needs the Pages path),
 `engines()` runs the suite in Chromium and WebKit on a fresh phone-sized
 context with the service worker blocked, collects the uncaught errors of every
@@ -34,59 +34,18 @@ two-root directory the paired suites use to compare the scanner with a pinned
 earlier one. The harness stops its servers and removes those folders as the
 process exits, on a signal too.
 
-The server is Python's own, started from a short program in place of `python
--m http.server` (`staticServer()` in `scripts/watch.cjs`; `serve()`,
-`detect_benchmark_regressions` and the corpus benchmark runner all start
-`python` with it): the same classes, the same first line, from which `serve()`
-reads the port, and the same answers, with one difference, the queue of
-connections that wait to be accepted. `http.server` asks for 5. A browser opens
-six connections to a host at once, each of the forty-odd requests of a page
-load is a connection of its own, since the server speaks HTTP/1.0, and a suite
-may have two pages. When the server loses the processor for a moment, a queue
-of 5 is full, and Windows refuses every further connection at once (Chromium
-hears of it within 4 to 6 ms; a plain socket, as the Python test's, some two
-seconds later, after Windows' own retries): the page
-never gets a module it asked for and never marks itself ready. Until November
-2026 the suites stopped that way on a loaded Windows machine, at a page load
-that "did not become ready" within its 20 s, in another phase each time and
-most often late in a run (Chromium takes a file from its cache while the file
-is fresh, for a tenth of its age, so on a site just built the early loads never
-reach the server). Measured with the server's process held still, on Python
-3.12.10 and 3.14.5 on Windows 11: of 6, 12, 64 and 128 connections opened at
-once, `python -m http.server` took 5 and refused the rest, the sixth of a
-browser's six among them, and the program took them all. Page loads that
-fetched every file from `python -m http.server` did not become ready in 8 of
-26 at 75 to 100% CPU and in 18 of 60 at 97 to 100%, in none of 54 at 45 to
-68%, and in none of 80 from a server with a deep queue at 98 to 100% (a Node
-server with a queue of 511; the review of #199). On 2026-11-15, with other work holding this machine at 80 to
-100% CPU, two of two runs of `live_camera` in Chromium on `python -m
-http.server` stopped at such a page load, and three of three with a queue of
-128 passed in full: one on the program, beside a whole unit-test run, in
-295 s, and two on `http.server` with its queue raised from outside. In the
-review of the change, the same day at 73 to 100% CPU, Chromium loaded the
-built site from the two servers in turn, each load in a context of its own:
-11 of 27 loads from `python -m http.server` did not become ready, with 44
-requests refused and no other failure, and none of 27 from the program, with
-no request failed.
-`tests/test_static_server.py` runs the program on every Python leg of CI: it
-passes the project's lint as the Python file it would be (it is text in a
-JavaScript module, which `ruff check .` does not see; this one test runs on
-the two CI jobs that choose their ruff, the pinned one and the lowest allowed,
-and the forward-compatibility legs, which install whatever ruff is newest and
-make a deprecation warning in any child process an error, leave it out by its
-name, which `tests/test_workflows.py` holds), names its port in the
-line `http.server` prints, each server getting a port of its own when asked
-for port 0, answers a page, a module, a WebAssembly file, the harness's
-`HEAD`, a missing file and a file the browser already has exactly as `python
--m http.server` does, in every header but the time of the answer, serves a
-port it is given, ends on an interrupt with exit code 0 as `http.server` does
-(where one can be sent to a single process, so not on Windows), and takes 64
-connections opened at once while its process is held, where on Windows
-`http.server`'s own queue does not; and no script starts a `python` of its own
-any other way, each of the three starts being held as it is written, options
-and all.
-`web/tests/static-server.test.js` has the arguments, the queue of 128, and
-that `serve()` starts `python` with exactly those.
+The server is a short Node program, the text of a function in
+`scripts/watch.cjs`, which `serve()`, `detect_benchmark_regressions` and the
+corpus benchmark runner start with `node -e` (`staticServer()`). Python's
+`http.server`, which the suites had before, lets five connections wait: when it
+lost the processor for a moment, Windows refused a browser's further
+connections at once, the page lacked a module, and the suite stopped at a page
+load that "did not become ready" (8 of 26 loads at 75 to 100% CPU). Node lets
+511 wait, and none of 80 such loads failed. A browser also keeps its connections
+to it, where Python's server took a new one for each file.
+`tests/static-server.test.mjs` runs the server: what it answers, 64 connections
+at once while it cannot take them, and the corpus runner's start of it.
+`web/tests/static-server.test.js` runs `serve()` on it.
 
 A report starts as `{ browser, version, errors, ended, cleanupErrors }`, the
 suite adds what it measures, and `status` says `passed` or `failed`, with the
@@ -467,10 +426,10 @@ it is the first call to meet a lost browser. A browser that does not launch at
 all ends the run there, with exit code 1 and no report for that engine:
 nothing is up to hold it.
 `web/tests/harness-close.test.js` runs both scripts as they are with each call
-refused, on a stand-in Playwright and, for `browser_smoke`, a stand-in for
-Python's server on a port the system picks, since the pull-request job that
-runs the unit tests sets up neither Python nor Playwright, and the stale-build
-check on a stand-in browser.
+refused, on a stand-in Playwright, since the job that runs the unit tests sets
+up none, and, for `browser_smoke`, a stand-in for the server on a port the
+system picks, since the suite's own is fixed, and the stale-build check on a
+stand-in browser.
 
 A server holds a run as a browser does: with nothing left to stop it, the
 failure is printed and the process never ends, on CI until the job's limit. So
@@ -498,7 +457,7 @@ its report on disk at 10 s and was still alive at a 90 s bound, and
 `BROWSER_ENGINES=safari` printed its error and never ended.
 `web/tests/harness-close.test.js` runs every failure named here on the script as
 it is, in a process of its own with nothing else to hold it, on a stand-in for
-Python's server where it is Python's; one that does not end fails at the test's
+the server where `serve()` starts it; one that does not end fails at the test's
 bound.
 
 No order helps a close that never settles. With a WebKit child still holding the
@@ -1573,8 +1532,8 @@ to it. Three suites serve the site themselves: `ocr_latency` from its own Node
 server on port 8777, which can serve a second build beside it; `solver_update`
 from a Node server on a port the system picks, to control what each request
 returns; and `detect_benchmark_regressions` through the corpus benchmark
-runner, for which it starts the same Python server as `serve()` does on port
-8782. The stale-build check inside
+runner, for which it starts the same server as `serve()` does on port 8782.
+The stale-build check inside
 `photo_read` serves the built site from a Node server on a port the system
 picks too, as built and then as later deploys would serve it. `review_safety` and
 `structural_capture` do not run alone: `live_camera` and `review_safety` call

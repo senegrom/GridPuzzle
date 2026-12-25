@@ -255,11 +255,10 @@ test('a runner that calls a suite\'s run() or requires it keeps its process afte
 
 // What browser_smoke's static server is on the stand-in below, with serve()
 // running as it is on the port this prints: the suite's own port is fixed, so
-// another run on a shared host can hold it, and the pull-request job that runs
-// these tests sets up no Python. It runs in this process's temporary directory,
-// outside any one run's tree and TEMP, which go after the run: a suite that gave
-// up on a browser exits without waiting for its server, and Windows will not
-// remove a live process's working directory.
+// another run on a shared host can hold it. It runs in this process's temporary
+// directory, outside any one run's tree and TEMP, which go after the run: a
+// suite that gave up on a browser exits without waiting for its server, and
+// Windows will not remove a live process's working directory.
 const SERVER = `require("node:http").createServer((request, response) => response.end())
   .listen(0, "127.0.0.1", function () { console.log("port", this.address().port); });`;
 
@@ -511,7 +510,7 @@ describe('the stale-build check, on a browser that will not open its context or 
 const script = (name) => fileURLToPath(new URL(`../../scripts/${name}.cjs`, import.meta.url));
 
 // The offline-install check inside photo_read serves a folder of its own from
-// Python, the server the harness starts: here, the stand-in. Its page answers
+// the server the harness starts: here, the stand-in. Its page answers
 // all the check asks, unless PAGE_FAILS, which fails its first step, or
 // LAST_FAILS, which loses the saved puzzle its last step looks for; with
 // CLOSE_FAILS its context's close rejects, as it does when it is the first
@@ -560,7 +559,7 @@ function apart(directory) {
 }
 
 // How a process ends that runs the script `name` as it is, in `directory`, with
-// the stand-in for Python's server.
+// the stand-in for the server.
 function scripted(name, directory, env) {
   const preload = path.join(directory, 'spawn.cjs');
   fs.writeFileSync(preload, SPAWN);
@@ -692,7 +691,7 @@ describe('what a run started does not outlive its failure', { concurrency: true 
 // process of its own, on a stand-in for Playwright whose browsers each keep
 // that process alive until they close, as a live browser's pipes do, so that a
 // close that holds the suite holds its process to the test's bound; nothing
-// else holds it. Each process loads LIMITS first: the stand-in for Python's
+// else holds it. Each process loads LIMITS first: the stand-in for the
 // server, and its timers of CLOSE_LIMIT's length last a tenth of a second, as
 // in the checks' processes above, and are counted, the count printed as the
 // process exits. Each engine's browser close sets such a timer too, so the
@@ -1119,9 +1118,9 @@ describe('structural_capture, on the second tab its storage probe closes', { con
 /* A suite on the harness that hears a signal once it has made a folder of its
    own (temporaryDirectory()), its server serves that folder and the harness
    has made it a temporary directory too (baselineSite()), and would otherwise
-   carry on for three seconds and end by itself. Its server is the stand-in for
-   Python's, detached, so that on Windows too only the harness's clean-up ends
-   it (libuv's job object ends a process's other children with it there); it
+   carry on for three seconds and end by itself. Its server is the stand-in,
+   detached, so that on Windows too only the harness's clean-up ends it
+   (libuv's job object ends a process's other children with it there); it
    ends itself after a minute should that clean-up not come. A server's stop
    and a folder's removal each print a line as they come, at once, so that the
    order of the clean-up shows. */
@@ -1331,8 +1330,9 @@ children.spawn = (command, args, options) => {
 };
 `;
 
-// A spawn whose server exits at once, as Python's does when it cannot serve,
-// so that a run on it fails by itself. It says what the server was to serve.
+// A spawn whose server exits at once, as the real one does when its port is
+// taken, so that a run on it fails by itself. It says what the server was to
+// serve.
 const EXITS = `const children = require("node:child_process"), { spawn } = children;
 children.spawn = (command, args, options) => {
   console.log("serving", args.at(-1));

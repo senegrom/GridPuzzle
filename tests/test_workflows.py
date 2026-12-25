@@ -1058,30 +1058,16 @@ def test_the_forward_compatibility_legs_hold_this_project_to_its_warnings_and_no
     assert max(installs) < strict < min(runs)
 
 
-# The one bounded test the forward-compatibility legs leave out.
-_LINT_TEST = "tests/test_static_server.py::test_the_program_passes_the_projects_lint"
-
-
-def test_the_forward_compatibility_legs_leave_the_ruff_test_to_the_jobs_that_choose_their_ruff():
-    """tests/test_static_server.py lints the browser suites' static-server
-    program with ruff, by the project's rules. The forward-compatibility legs
-    install whatever ruff is newest, and a deprecation warning in any child
-    process is an error there: a new ruff that flags the program, or one whose
-    start a prerelease Python warns about, would fail a leg on a pull request
-    that touched neither (the owner's choice of November 2026: leave it out
-    there). They deselect that one test, by an id that pytest must still
-    collect and that must take just that test away: a wrong id deselects
-    nothing, without a word. The two CI jobs that choose their ruff, the
-    pinned one and the lowest allowed, deselect nothing, and lint the tree
-    with it as well. Each of the three jobs has one step that runs pytest,
-    whose command is held to its end: nothing else narrows what a job runs,
-    and no second step runs the lint test on the legs after all."""
+def test_nothing_narrows_the_bounded_suite_and_only_a_chosen_ruff_lints():
+    """Each of the three jobs that run the bounded suite has one step that does,
+    whose command is held to its end: nothing else narrows what a job runs. The
+    two CI jobs that choose their ruff, the pinned one and the lowest allowed,
+    lint the tree with it. The forward-compatibility legs install whatever ruff
+    is newest, which can flag what a pull request never touched: no step there
+    runs it."""
     job = _jobs(_workflow("forward-compatibility.yml"))["compatibility"]
-    assert _pytest_command(job) == f'python -X dev -m pytest -q tests -m "not slow" --deselect {_LINT_TEST} --durations=10'
+    assert _pytest_command(job) == 'python -X dev -m pytest -q tests -m "not slow" --durations=10'
     assert [line for line in job.splitlines() if "ruff" in line and not line.lstrip().startswith("#")] == []
-    whole = _collect("tests/test_static_server.py")
-    assert _LINT_TEST in whole
-    assert _collect("tests/test_static_server.py", "--deselect", _LINT_TEST) == whole - {_LINT_TEST}
     ci = _jobs(_workflow("ci.yml"))
     assert _pytest_command(ci["core"]) == 'python -X dev -m pytest -q tests -m "not slow" --durations=10'
     assert _pytest_command(ci["lower-bounds"]) == 'python -X dev -m pytest -q tests -m "not slow"'

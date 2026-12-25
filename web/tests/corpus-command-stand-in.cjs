@@ -4,7 +4,7 @@
    tests/test_corpus_benchmark_cli.py. A tree of the test's own holds this file
    as node_modules/playwright/index.js, and the command starts with --require
    on it, so that it is in place before the runner takes spawn. No browser, no
-   Python and no fixed port: `python` starts nothing, and every request answers.
+   server and no fixed port: spawn starts nothing, and every request answers.
 
    COMMAND_PLAN, a JSON object, says what happens:
      unanswered  a signal raised as the HTTP server is first asked, which
@@ -53,9 +53,8 @@ const raise = (name) => (process.platform === "win32" || os.constants.signals[na
   ? setImmediate(() => process.emit(name, name)) : process.kill(process.pid, name));
 process.on("exit", (code) => console.log("exit handlers ran with", code));
 
-const { spawn } = childProcess;
-childProcess.spawn = (command, ...rest) => (command !== "python" ? spawn(command, ...rest)
-  : Object.assign(new EventEmitter(), { kill() { note("server killed"); return true; } }));
+// The one process that a corpus command starts is its server.
+childProcess.spawn = () => Object.assign(new EventEmitter(), { kill() { note("server killed"); return true; } });
 let asked = 0;
 globalThis.fetch = async () => {
   if (!plan.unanswered) return { ok: true };

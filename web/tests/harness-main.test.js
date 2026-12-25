@@ -15,8 +15,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // module is the entry point; and that the harness and watch.cjs read the
 // entry point through a require function made at the call, not through the
 // deprecated process.mainModule, with no deprecation warning. Stand-in
-// suites run in processes of their own; loading the harness needs neither
-// Playwright nor Python.
+// suites run in processes of their own; loading the harness needs no
+// Playwright.
 const inScripts = (name) => fileURLToPath(new URL(`../../scripts/${name}`, import.meta.url));
 const harness = inScripts('harness.cjs'), watchModule = inScripts('watch.cjs');
 const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
