@@ -294,9 +294,10 @@ the corpus matrix. The retained supported corpus consists of unique-solution
 puzzles, so either wrong solution count is a soundness regression. Every shard
 must also complete at least one uniquely solved case: an all-timeout or
 all-unsupported run cannot pass. Missing or empty corpus directories and zero
-`max_cases` fail rather than reporting a green no-op. Non-standard Mebane
-Slitherlink files with additional constraints remain explicitly classified,
-not silently solved as ordinary Slitherlink.
+`max_cases` fail rather than reporting a green no-op. A Slitherlink of Mebane's
+with additional constraints would be reported as `unsupported_variant`, not
+silently solved as an ordinary one; the corpus has none, only his 16 standard
+puzzles.
 
 There are **no timeout exemptions**. Until December 2026 Extended CI accepted
 five Slitherlinks that needed more than the 60 seconds of a case; now the
