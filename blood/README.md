@@ -7,7 +7,9 @@ of its own, in [`engine/`](../engine/README.md): smaller, and without the techni
 ## Use
 
     cd blood && mkdir out
-    blood build gridsolver.main.main --release --lto full -o out/gridsolver
+    blood build gridsolver.main.main --release --lto thin -o out/gridsolver
+
+`--lto thin` makes the solver a tenth faster.
 
     gridsolver --str "Sudoku::..29.6......1.83...96.7....9...5....2....9.31.1..8.5....8...........57.....7...2."
     gridsolver --file puzzle.clp --detail 1        tells every deduction
@@ -15,8 +17,7 @@ of its own, in [`engine/`](../engine/README.md): smaller, and without the techni
     gridsolver --json puzzle.json                  the web app's data, answered in JSON
 
 `gridsolver --help` lists all options. The exit status is 0 if the puzzle has a solution, 1 if it has none, 2 if the input is
-wrong, and 3 if the solver itself fails. `--lto full` makes the solver an eighth faster and costs some seconds of building;
-neither a profile (`--pgo`) nor code for the latest processors adds to that.
+wrong, and 3 if the solver itself fails.
 
 Puzzles are written like this:
 
