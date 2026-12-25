@@ -337,11 +337,12 @@ middle on the everyday scenes):
 
 Other second looks were tried on the 278 missed pages with originals of 960 pixels
 or more, where this one finds 107. A wider ink window (51 or 75 pixels) at 640,
-three quarters or half of the size, and the quick way at 960 or 1,280 pixels find
-10 to 64 each, and all together 17 that this one misses, two of them wrong. A
-closer look at 1,280 pixels does find more: 77 of the 174 pages that have as many,
-against 68, one of them with a corner 5.5 % off. It takes a sixth more time, and
-1.8 times the pixels are read back from the frame, so the camera stays at 960.
+three quarters or half of the size, and the quick way at 960 or (on the 174 pages
+that have as many) 1,280 pixels find 10 to 64 each, and all together 17 that this
+one misses, two of them wrong. A closer look at 1,280 pixels does find more: 77 of
+those 174, against 68, one of them with a corner 5.5 % off. It takes a ninth more
+time, and 1.8 times the pixels are read back from the frame, so the camera stays
+at 960.
 
 Twenty of the added Sudokus were held in front of the whole pipeline (Chromium, a
 canvas stream that sways by a pixel, real recognition): 17 were read, with 711 of 866

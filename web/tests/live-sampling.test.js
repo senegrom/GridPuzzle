@@ -263,6 +263,19 @@ test("on a slow device closer looks take a quarter of the time at most, and the 
   const gaps = close.slice(1).map((d, i) => d.at - close[i].at);
   assert.ok(gaps.every((gap) => gap >= 4 * 1200), `three times as long between two: ${gaps.join(" ")}`);
   assert.ok(usual.length >= 60, `${usual.length} usual looks`);
+  // A grid that a usual look finds for a moment meanwhile does not shorten that rest.
+  const from = h.detections.length; await h.until(() => h.detections.length > from && h.detections.at(-1).close); const last = h.detections.at(-1).at;
+  await h.advance(1300); h.aim([120, 110]); await h.advance(400); h.aim(null); const then = h.detections.length;
+  assert.ok(await h.until(() => h.detections.length > then && h.detections.at(-1).close)); assert.ok(h.detections.at(-1).at - last >= 4 * 1200, `${h.detections.at(-1).at - last}`);
+});
+
+test("a usual look that finds the grid ends the closer ones also where slow anchors keep detections far apart", async (t) => {
+  const h = simulation(t, { grid: null });
+  h.closerTakes(600); h.replyDelay(300);
+  await h.until(() => h.detections.at(-1)?.close); await h.advance(1300);
+  h.aim([120, 110]); const from = h.detections.length;
+  await h.advance(30000);
+  const found = h.detections.slice(from); assert.ok(found.some((d, i) => i && d.at - found[i - 1].at > 1500), "far apart"); assert.match(looks(h, from), /^u{3,}$/);
 });
 
 for (const [name, wrong, took] of [["runs out of time", (h) => h.closerTakes(60000), 4000], ["fails", (h) => { h.closerTakes(500); h.closerFails(true); }, 500]]) {
@@ -285,6 +298,15 @@ for (const [name, wrong, took] of [["runs out of time", (h) => h.closerTakes(600
     assert.match(looks(h, from), /C.*u.*C/); assert.deepEqual(h.writes.slice(said), []); assert.equal(h.reads.length, 1);
   });
 }
+
+test("a closer look whose picture cannot be drawn does not keep the usual ones out", async (t) => {
+  // Its canvas gives no context: a browser may refuse one when the memory for canvases is short.
+  const h = simulation(t, { frame: [1200, 900], grid: null }), make = globalThis.document.createElement;
+  globalThis.document.createElement = () => { const c = make(), own = c.getContext; c.getContext = (...args) => c.width === 960 ? null : own(...args); return c; };
+  await h.advance(10000);
+  assert.ok(h.detections.length >= 15 && h.detections.every((d) => !d.close), `${looks(h)}`);
+  h.aim([400, 300]); assert.ok(await h.until(() => h.reads.length > 0, 3000), "a clear page is read");
+});
 
 test("a closer look that was under way while the phone slept does not keep the next ones away for as long", async (t) => {
   const h = simulation(t, { grid: null });

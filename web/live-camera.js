@@ -52,7 +52,7 @@ const LATE_LIMIT = 3;
 // The longest side, in pixels, of the copies of a frame that detection gets: the usual one, and the closer look's.
 const LIVE_SIDE = 640, CLOSER_SIDE = 960;
 // How long the usual looks find no grid before closer ones come in between: a
-// page in full view is mostly found sooner, and never waits for a closer look.
+// page held in full view is mostly found sooner, without any.
 const CLOSER_AFTER = 1500;
 const TOO_SLOW_HELP = "This grid takes too long to track live on this device. Save a picture to read it in the editor.";
 const COUNTED = ["recognised", "uncertain", "unknown", "solution"];
@@ -521,6 +521,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
   async function locate(image, settings, key, owner, own) {
     const job = {}, at = now(), close = closer && at >= closerFrom, limit = close ? 4000 : 8000;
     detection = job; lastDetect = at;
+    if (close) closer = false; // whatever becomes of it, also if its picture cannot be drawn: a usual look is next
     const current = () => active && owner === epoch && key === settingsKey && detection === job;
     // Grid detection is small, bounded geometry work. Do not let a stalled
     // worker hold the live view hostage to the scanner's longer OCR timeout.

@@ -542,9 +542,10 @@ usual looks have found none for a second and a half, closer ones come in between
 960 pixels, and the readings a photograph gets, but for the smaller copies
 ([GRID_DETECTION.md](GRID_DETECTION.md), "A closer look", has the measurements).
 
-- A page in full view is mostly found sooner than that and never waits for a
-  closer look. A usual look that finds the grid ends the closer ones, until the
-  grid has been lost for as long again.
+- A page held in full view is mostly found sooner than that, without any closer
+  look; one that comes later waits at most for the end of a closer look under
+  way. A usual look that finds the grid ends the closer ones, until the grid has
+  been lost for as long again.
 - After a closer look the next one waits three times as long as it took: they
   take a quarter of the time at most, however slow the device, and the usual
   looks fill the rest.
@@ -558,9 +559,10 @@ usual looks have found none for a second and a half, closer ones come in between
   numbers are judged on that one: both depend on the scale, and the advice to
   hold still or to move closer is set for 640 pixels.
 
-What this costs and brings, in the tests' simulation (the page comes into view at
-40 moments of the looks' turn; times until its reading starts, middle / slowest
-tenth; the camera without closer looks never reads the faint page):
+What this costs and brings, in a simulation like the tests' (usual looks of 50, 150
+and 250 ms; the page comes into view at 40 moments of the looks' turn; times until
+its reading starts, middle / slowest tenth; without closer looks the faint page is
+never read):
 
 | a closer look takes | clear page, without them | clear page, with them | faint page |
 | --- | --- | --- | --- |
