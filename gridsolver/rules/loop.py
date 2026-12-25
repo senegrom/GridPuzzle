@@ -1,5 +1,6 @@
 """One closed loop along the lines of a board: the whole of Slitherlink in one rule."""
 
+from collections import Counter
 from collections.abc import Iterable, MutableSequence, Sequence
 from functools import cache
 from itertools import product
@@ -154,6 +155,12 @@ class BoardLoopRule(Rule):
             if len(candidates[line]) > 1 and (closed or pieces > 1 and partner.get(first) == second):
                 candidates[line].discard(2)
         return False, None, None
+
+    def weights(self, candidates: tuple[set[int], ...]) -> list[int]:
+        """Per line how much there is to learn from it: for how many areas at least it tells at once on which side they are."""
+        groups = [number >> 1 for number in self._sides(candidates)]
+        sizes = Counter(groups)
+        return [min(sizes[groups[first]], sizes[groups[second]]) for first, second in self._areas]
 
     def _sides(self, candidates: tuple[set[int], ...]) -> list[int]:
         """Per area 2 * group, plus 1 if opposite to the group's first area."""

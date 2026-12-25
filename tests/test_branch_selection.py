@@ -1,25 +1,30 @@
-"""Branch choice: MRV, then contradictions, then peer pressure with the implicit global peer scope.
+"""Branch choice: few candidates and many failures, then peer pressure with the implicit global peer scope.
 
 Implicit global peers reproduce the exact explicit branch order, follow rule
 changes and rollback, never materialise a clique on large Slitherlink
-boards, and MRV ties prefer the cell where more contradictions came up or
-guesses failed, then the one with more candidate pressure. A value with fewer
-places than any cell has candidates is guessed instead, in a capped search
-only where its places exclude each other.
+boards. The cell with the fewest candidates comes first, where contradictions
+that came up and guesses that failed make up for more candidates; ties prefer
+the cell with more candidate pressure. The place of a value is guessed instead
+if that ranks better, in parallel capped searches only where its places
+exclude each other. A search in which many guesses fail starts over.
 """
 
+import logging
 import pickle
 import random
 
 import pytest
 
 from gridsolver.abstract_grids.grid import Grid, TechniqueProfile
+from gridsolver.grid_classes.latins_square import LatinSquare
+from gridsolver.grid_classes.path_puzzles import Numbrix
 from gridsolver.grid_classes.slitherlink import Slitherlink
 from gridsolver.rules.rules import Guarantee
 from gridsolver.rules.topology import AllowedValueCountRule
 from gridsolver.rules.uneq import UneqRule
 from gridsolver.rules.unique import ElementsAtMostOnce
 from gridsolver.solver import solver
+from gridsolver.solver.atomic_solver import collect_power_stats
 from gridsolver.solver.solver import _atomic_pass_or_branches, _solve_full
 
 
@@ -38,7 +43,7 @@ def _reference_branch_choice(grid):
             len(possible & grid._candidates[peer])
             for peer in peers if grid._known[peer] == 0
         )
-        choices.append(((len(possible), -grid.trouble[cell], -pressure, cell), cell))
+        choices.append(((len(possible) / (16 + grid.trouble[cell]), -pressure, cell), cell))
     if not choices:
         raise ValueError("No cell has more than one candidate")
     return min(choices)[1]
@@ -182,6 +187,35 @@ def test_failed_guesses_are_counted_at_their_cell():
     for pair in ((0, 1), (2, 3), (3, 4), (2, 4)):
         grid.add_rule_checked(ElementsAtMostOnce(grid, pair))
     assert _solve_full(grid, [], -1, set()) == set()
-    assert grid.known == (0,) * 5
-    assert grid.trouble[2:] != [0, 0, 0]
-    assert grid.get_smallest_candidate_set_gt1()[0] == max(range(5), key=lambda cell: (grid.trouble[cell], -cell))
+    assert grid.trouble[:2] == [0, 0] != grid.trouble[2:4]
+    assert {cell for cell, _ in grid.failures} == {cell for cell in range(5) if grid.trouble[cell]}
+
+
+def test_failed_guesses_make_up_for_more_options():
+    # The first cell has three values and the second two, and a 1 has three places and a 3 two.
+    grid = Grid(1, 4, max_elem=3)
+    grid.get_candidates(1).discard(3)
+    grid.add_gtees_checked((_guarantee(grid, 1, (0, 2, 3)), _guarantee(grid, 3, (2, 3))))
+    for _ in range(7):
+        grid.note_failure(0, 1)
+    assert (grid.get_smallest_candidate_set_gt1()[0], grid.get_smallest_guarantee().val) == (1, 3)
+    for _ in range(2):
+        grid.note_failure(0, 1)
+    assert (grid.get_smallest_candidate_set_gt1()[0], grid.get_smallest_guarantee().val) == (0, 1)
+
+
+def test_techniques_that_try_values_out_run_before_the_first_guess_only():
+    with collect_power_stats() as stats:
+        assert len(solver.solve(LatinSquare(3), log_level=solver.QUIET)) == 12
+    assert stats.tries["forcing_chain"] == stats.tries["nishio"] == stats.tries["forcing_net"] == 1
+
+
+def test_a_search_that_starts_over_loses_no_solution(caplog):
+    # So many paths lead from a corner through all cells of a 5 x 5 square.
+    path = Numbrix(5, 5)
+    path[0] = 1
+    with caplog.at_level(logging.DEBUG, "gridsolver"):
+        found = solver.solve(path, log_level=1, max_sols=1000)
+    assert "Starting over after 100 failures" in caplog.messages and "Starting over after 200 failures" in caplog.messages
+    assert len(found) == 824
+    assert found == solver.solve(path, log_level=solver.QUIET)

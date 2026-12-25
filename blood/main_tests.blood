@@ -58,7 +58,7 @@ test "how much is told" {
         assert told("--plain --detail 0") == solutions && told("--plain --detail -1001") == solutions
         assert told("--detail -1002") == ""
         let trials = told("--plain --detail 1")
-        assert trials.contains("Step [0] - Trial [1,0] == 2 with 0 previous solutions\n") && trials.contains("Step [1] - Trial [1,0] == 3 with 1 previous solutions\n")
+        assert trials.contains("Step [0] - Trial [1,0] == 2 with 0 previous solutions\n") && trials.contains("Step [1] - Struck out [1,0] == 2\n")
         assert told("--plain --detail -1000") == trials
         let everything = told("--plain --verbose")
         assert everything.len() > trials.len() && told("--plain --detail -1") == everything && told("--plain --detail 1000") == everything

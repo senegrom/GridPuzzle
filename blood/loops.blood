@@ -170,6 +170,12 @@ fn Sides.new(b: Edges) -> Sides {
 /// Of a puzzle that has no loop.
 pub fn Sides.none() -> Sides { Sides { side: [], next: [], last: [], sizes: [], waiting: [], waits: [], ways: [], open: [], pieces: 0, closed: 0, first: 0, other_end: [] } }
 
+/// How much there is to learn from an edge: for how many areas at least it tells at once on which side they are.
+fn Sides.weight(s: Sides, b: Edges, e: u64) -> u64 {
+    if s.side.is_empty() { return 0 }
+    std.num.min(s.sizes[s.side[b.beside[e].0] / 2], s.sizes[s.side[b.beside[e].1] / 2])
+}
+
 /// Two areas are on different sides if `apart` is 1, and on the same side if it is 0. Returns whether they can be.
 fn Sides.join(mut s: Sides, b: Edges, one: u64, other: u64, apart: u64) -> bool {
     let change = s.side[one] ^ s.side[other] ^ apart

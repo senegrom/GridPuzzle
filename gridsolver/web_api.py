@@ -36,8 +36,8 @@ _ALLOWED = {'version', 'type', 'rows', 'cols', 'boxRows', 'boxCols',
 # start. A reading that missed one clue usually leaves several solutions. The
 # techniques cannot choose between them, and tried it for half a minute and
 # more, where the rules find two within a few steps (DEVELOPMENT.md, "The
-# quick search"). Of 3,801 boards, read well or badly, the hardest took 381.
-QUICK_STEPS = 500
+# quick search"). Of 3,801 boards, read well or badly, the hardest took 970.
+QUICK_STEPS = 1000
 
 
 class InvalidPuzzleError(ValueError):

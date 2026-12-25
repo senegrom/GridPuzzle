@@ -320,6 +320,22 @@ def test_guesses_start_beside_clues_and_go_where_contradictions_came_up():
     assert grid.deepcopy().trouble == grid.trouble, "a solve works on a copy"
 
 
+def test_a_guess_is_made_where_it_tells_most():
+    # The four cells on the left are on one side, and so are those on the right.
+    # The line between them tells about four cells, and all others about one.
+    grid = Slitherlink([[None] * 4] * 2)
+    for line in [("V", row, col) for row in (0, 1) for col in (1, 3)] + [("H", 1, col) for col in range(4)]:
+        grid[line] = OFF
+
+    def guess():
+        return grid.cell_to_key[grid.get_smallest_candidate_set_gt1()[0]]
+    assert propagate_basic(grid) is SolveStatus.NONE
+    assert guess() == ("V", 0, 2)
+    for _ in range(4):
+        grid.note_failure(0, OFF)
+    assert guess() == ("H", 0, 0), "a line where many guesses failed comes first"
+
+
 class OneOf(Rule):
     """A user's rule: at most one of its lines is used. Its hash can be another one on every run, as that of a string is."""
 

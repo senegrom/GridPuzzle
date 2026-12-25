@@ -63,11 +63,15 @@ sets.
 
 ### What a rollback keeps
 
-`Grid.trouble`, the count of contradictions per cell that orders the guesses
-(`DEVELOPMENT.md`), is not journalled: what a failed trial showed is there for
-the next one. It is no part of the puzzle's state, and grid equality leaves it
-out. A clone gets its own copy, so every process-pool task starts from the
-counts of the root, whichever worker runs it.
+`Grid.trouble` and `Grid.failures`, the counts of contradictions and of failed
+guesses that order the guesses (`DEVELOPMENT.md`), are not journalled: what a
+failed trial showed is there for the next one. They are no part of the puzzle's
+state, and grid equality leaves them out. A clone gets its own copy, so every
+process-pool task starts from the counts of the root, whichever worker runs it.
+
+A guess that is done is struck out outside its own scope, one level up. What is
+struck out before the first guess belongs to no scope and stays, also when the
+search starts over.
 
 ### Structural caches
 

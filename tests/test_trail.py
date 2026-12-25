@@ -172,13 +172,17 @@ def test_recursive_search_uses_trail_instead_of_deepcopy(monkeypatch):
         lambda self: iter(()),
     )
 
+    # The search strikes out what it is done with before its first guess, which
+    # stays; so it runs inside a scope of its own here.
+    mark = grid.trail_mark()
     solutions = solver._solve_full(grid, steps, 3, set())
+    assert [frame.token for frame in grid._trail_state.marks] == [mark]
+    grid.trail_undo(mark)
 
     assert len(solutions) == 3
     assert _state(grid) == before
     assert steps == []
     assert grid._trail_state.entries == []
-    assert not grid._trail_state.marks
 
 
 

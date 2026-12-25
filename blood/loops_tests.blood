@@ -204,7 +204,7 @@ test "guesses start beside clues and go where contradictions came up" {
     for place in [6u64, 17, 18] { clues[place] = .Some(2) }
     let p = gridsolver.slitherlink(5, 5, clues)
     let g = p.start.clone()
-    let first = gridsolver.tightest(p, g)
+    let first = gridsolver.best_cell(p, g)
     assert around(p, 17).contains(first) && around(p, 18).contains(first)
     // With three edges less a 2 is impossible.
     for _ in 0..2u64 {
@@ -213,14 +213,30 @@ test "guesses start beside clues and go where contradictions came up" {
         assert gridsolver.propagate(p, mut trial) == .Invalid
         g.resume(move trial)
     }
-    assert around(p, 6).contains(gridsolver.tightest(p, g))
+    assert around(p, 6).contains(gridsolver.best_cell(p, g))
+}
+
+test "a guess is made where it tells most" {
+    // The four places on the left are on one side, and so are those on the right. The edge between them tells about four
+    // places, and all others about one.
+    let (p, _) = read("""
+        +   +   +   +   +
+            X       X
+        + X + X + X + X +
+            X       X
+        +   +   +   +   +
+        """)
+    let g = p.start.clone()
+    assert gridsolver.propagate(p, mut g) == .Open && gridsolver.best_cell(p, g) == 14
+    // But an edge where many guesses failed comes first.
+    for _ in 0..4u64 { g.note_failure(0, 1) }
+    assert gridsolver.best_cell(p, g) == 0
 }
 
 test "a board cut in two needs no long search" {
     let clues: Vec<Option<u64>> = [if i % 17 == 8 { .Some(0) } else if i == 72 || i == 80 { .Some(3) } else { .None } for i in 0..136u64]
     let p = gridsolver.slitherlink(8, 17, clues)
     let run = gridsolver.Run.new(gridsolver.Report.quiet())
-    let left: u64 = 100
-    let found = gridsolver.search(p, mut p.start.clone(), mut [], .Some(1), 0, mut left, mut run, { _text => () })
+    let found = gridsolver.search(p, mut p.start.clone(), [], .Some(1), 100, mut run, { _text => () })
     assert found == .Some([])
 }

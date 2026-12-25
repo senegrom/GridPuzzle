@@ -13,9 +13,9 @@ pub struct Run {
 
 pub fn Run.new(move report: Report) -> Run { Run { report: move report, stats: Stats.new(), patience: 500_000_000, only: [] } }
 
-/// Applies rules and techniques until none finds anything. `steps` says where in the search this is: it has one number
-/// before the first trial, more within the trials of the search, and none within that of a technique.
-/// The guarantees that came before number `checked` need no search for hidden tuples among themselves.
+/// Applies rules and techniques until none finds anything. `steps` says where in the search this is: it is [0] before the
+/// first trial, and empty within the trial of a technique. From the first trial on, techniques that are slow or try things out
+/// themselves are left out. The guarantees that came before number `checked` need no search for hidden tuples among themselves.
 pub fn settle(p: Puzzle, mut g: Grid, steps: [u64], checked: u64, mut run: Run) -> Status {
     run.report.say(EVERYTHING, "Solving rule-based")
     run.report.show(EVERYTHING, p, g)
@@ -32,7 +32,7 @@ pub fn settle(p: Puzzle, mut g: Grid, steps: [u64], checked: u64, mut run: Run) 
         } else if g.is_solved() {
             break
         } else {
-            valid = try { hit = one_technique(p, mut g, steps.len != 1, mut seen, mut run)?; true } catch { Contradiction { .. } => false }
+            valid = try { hit = one_technique(p, mut g, steps != [0], mut seen, mut run)?; true } catch { Contradiction { .. } => false }
         }
         let .Some(what) = hit else { break }
         run.report.step(EVERYTHING, steps, "$count ($what)")

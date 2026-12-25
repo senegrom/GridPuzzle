@@ -56,21 +56,50 @@ test "what is tried is where a value can be if that is less than a cell can hold
 test "among values with equally few places the one that takes most from their cells is tried" {
     let g = gridsolver.rules_tests.open_cells(6, 6).start
     for one in [about(3, [0, 1, 3]), about(2, [3, 4]), about(1, [0, 1])] { g.add_guarantee(one.clone()) }
-    assert (gridsolver.narrowest(g) is .Some(one)) && one.value == 1
+    assert (gridsolver.best_value(g) is .Some(one)) && one.value == 1
     g.restrict(0, gridsolver.Bits.of([1, 2, 3]))
-    assert (gridsolver.narrowest(g) is .Some(one)) && one.value == 2
+    assert (gridsolver.best_value(g) is .Some(one)) && one.value == 2
 }
 
-test "a cell where trials failed is tried first" {
+test "failed guesses are counted at their cell" {
     // Three cells for two values, beside a pair that can hold either.
     let p = gridsolver.rules_tests.open_cells(5, 2)
     p.profile = .RulesOnly
     for pair in [[0u64, 1], [2, 3], [3, 4], [2, 4]] { p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: gridsolver.Bits.of(pair) }) }
     let run = gridsolver.Run.new(gridsolver.Report.quiet())
     let g = p.start.clone()
-    let left: u64 = 100
-    assert gridsolver.search(p, mut g, mut [], .None, 0, mut left, mut run, { _text => () }) == .Some([])
-    assert g.trouble[0] == 0 && g.trouble[gridsolver.tightest(p, g)] > 0
+    assert gridsolver.search(p, mut g, [], .None, 100, mut run, { _text => () }) == .Some([])
+    assert g.trouble[0] + g.trouble[1] == 0 && g.trouble[2] + g.trouble[3] + g.trouble[4] > 0
+}
+
+test "failed guesses make up for more options" {
+    // The first cell has three values and the second two, and a 1 has three places and a 3 two.
+    let p = gridsolver.rules_tests.open_cells(4, 3)
+    p.start.restrict(1, gridsolver.Bits.of([1, 2]))
+    p.start.add_guarantee(about(1, [0, 2, 3]))
+    p.start.add_guarantee(about(3, [2, 3]))
+    for _ in 0..7u64 { p.start.note_failure(0, 1) }
+    assert gridsolver.best_cell(p, p.start) == 1 && ((gridsolver.best_value(p.start) is .Some(one)) && one.value == 3)
+    for _ in 0..2u64 { p.start.note_failure(0, 1) }
+    assert gridsolver.best_cell(p, p.start) == 0 && ((gridsolver.best_value(p.start) is .Some(one)) && one.value == 1)
+}
+
+test "techniques that try things out run before the first guess only" {
+    let run = gridsolver.Run.new(gridsolver.Report.quiet())
+    assert gridsolver.solve(gridsolver.latin_square(3), gridsolver.Options {}, mut run, { _text => () })?.len() == 12
+    for label in ["forcing_chain", "nishio", "forcing_net"] { assert (run.stats.rows.get_cloned_str(label) ?? gridsolver.Tally {}).tries == 1 }
+}
+
+/// So many paths lead from a corner through all places of a square of 5 x 5.
+test "a search that starts over loses no solution and tells none twice" {
+    let cells = Vec.filled(25, 0u64)
+    cells[0] = 1
+    let p = gridsolver.path_puzzle(.Numbrix, 5, 5, gridsolver.Bits.new(), cells)
+    let run = gridsolver.Run.new(gridsolver.Report.new(1, false))
+    let log = ""
+    let found = gridsolver.solve(p, gridsolver.Options { most: .Some(1000) }, mut run) { text => log.push(text) }?
+    assert log.contains("Starting over after 100 failures") && log.contains("Starting over after 200 failures")
+    assert found.len() == 824 && found == all(p, gridsolver.Options {})?
 }
 
 fn in_parallel(p: gridsolver.Puzzle, most: Option<u64>, workers: u64) -> Vec<Vec<u64>> needs { std.tasks.Tasks } fails { gridsolver.Unsound } {

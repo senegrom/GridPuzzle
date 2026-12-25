@@ -13,6 +13,8 @@ struct Options {
     /// Every deduction and trial, but no grids.
     level: u64 = 999
     lines: u64 = 2000
+    /// Search by the rules and naked tuples alone first, for so many steps.
+    quick: u64 = 0
 }
 
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
@@ -25,6 +27,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
             "--only" => { i += 1; o.only = std.text.split(args[i], ",") },
             "--name" => { i += 1; o.name = args[i].clone() },
             "--lines" => { i += 1; o.lines = std.num.parse_u64(args[i]) ?? o.lines },
+            "--quick" => { i += 1; o.quick = std.num.parse_u64(args[i]) ?? o.quick },
             "--root" => o.root = true,
             "--full" => o.full = true,
             "--grids" => o.level = gridsolver.EVERYTHING,
@@ -59,7 +62,7 @@ fn trace(file: str, o: Options) needs { std.sys.Fs, std.sys.Stdio } fails { std.
             lines = line_breaks(text)
             if status == .Solved { "1" } else { "0" }
         } else {
-            try { "${gridsolver.solve(p, gridsolver.Options { most: .Some(2) }, mut run) { part =>
+            try { "${gridsolver.solve(p, gridsolver.Options { most: .Some(2), quick_steps: o.quick }, mut run) { part =>
                 text.push(part)
                 lines += line_breaks(part)
                 if lines >= o.lines { fail Enough {} }
