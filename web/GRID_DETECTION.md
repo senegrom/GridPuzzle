@@ -287,12 +287,58 @@ the outline, the widening, the inverted line stage and the
 partial lattice; a still photograph also gets the extra outline candidates,
 the continuous-run profile, the inverted outline pass, the dot lattice, the
 smaller copies and the check of where the second settling warp puts the border.
+(Where that finds nothing, the live camera takes a closer look: below.)
 Measured on the app photographs at the live scale, a frame with a quad and
 no grid takes 68 ms in the middle and 218 at its worst the quick way,
 against 53 and 192 before this change and 120 and 794 with everything on;
 the live path still finds more grids than before (1008 of 1398 against 986),
 and the photograph finds 1056. `node corpus/detect_benchmark.cjs --live`
 measures both ways on the same 640-pixel drawing of each corpus image.
+
+### A closer look
+
+A page that the quick way misses at 640 pixels is missed again on every frame,
+however long the camera is held over it. So a live frame without a grid is
+followed by a closer look (`web/live-camera.js` `locate()`): at most 960 pixels,
+and everything but the smaller copies (`copies: false`). It counts only where it
+finds the size that the controls hold, or 9 x 9. How the two looks take turns is
+in [LIVE_CAMERA.md](LIVE_CAMERA.md).
+
+Measured on 2,456 images of ten sets (2026-12-25; both looks as the camera takes
+them, in Node, on pictures made smaller by Pillow, bilinear; found means a
+confidence of 0.8, as the camera asks):
+
+| set | images | the usual look finds | the closer look adds |
+|---|---:|---:|---:|
+| lexski-mixed | 1,398 | 1,017 | 115 |
+| rozet-handwritten, newspaper | 409 | 361 | 33 |
+| wichtounet-solved, solved-extra, originals | 251 | 193 | 12 |
+| wichtounet-newspaper | 203 | 193 | 1 |
+| kuleuven-assistant | 83 | 38 | 1 |
+| janko-slitherlink, its size in the controls | 111 | 0 | 88 |
+| one Futoshiki from a newspaper | 1 | 0 | 0 |
+| all | 2,456 | 1,802 | 250 |
+
+All 250 have the right size. Where the true corners are on record (204 of them),
+the worst corner is off by 0.2 % of the grid's side in the middle, 1.1 % for the
+worst tenth and 3.6 % at most. 14 finds of another size (3 x 3, 5 x 9, 8 x 9) were
+all wrong, hence the rule. On 512 pages that the usual look finds, the closer one
+finds the grid too, on every one, with the right size and place on 493 (the usual
+look on 491). In 81 photographs of everyday scenes neither saw a grid. A closer look takes
+79 ms of processor time in the middle, 203 for the slowest tenth and 610 at most, on
+the machine used.
+
+Other second looks were tried on up to 278 of the missed pages: a wider ink window
+(51 or 75 pixels) at 640, three quarters and half of the size, and the quick way at
+960 and 1,280 pixels. Each finds fewer, and together they add almost nothing to
+this one; the copy of half the size also puts the corners 2 % off in the middle.
+
+Twenty of the added Sudokus were held in front of the whole pipeline (Chromium, a
+canvas stream that sways by a pixel, real recognition): 17 were read, with 711 of 866
+printed clues right. Of the cells read wrong, 247 were marked for review and 5 were
+not, four of them on one page; read as still photographs, the same twenty have 4
+such. Of the first ten of them, the camera without closer looks read three within
+two and a half minutes each, the one with them nine.
 
 ## Measured
 
