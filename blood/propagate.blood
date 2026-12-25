@@ -3,7 +3,7 @@ namespace gridsolver
 
 /// Follows the rules and guarantees until they say nothing new.
 pub fn propagate(p: Puzzle, mut g: Grid) -> Status {
-    while !g.has_empty_cell() {
+    while !g.hopeless {
         let before = g.changes
         let ok = try { pass(p, mut g)?; true } catch { Contradiction { .. } => false }
         if !ok { return .Invalid }
@@ -12,77 +12,56 @@ pub fn propagate(p: Puzzle, mut g: Grid) -> Status {
     g.status()
 }
 
-pub fn Grid.has_empty_cell(g: Grid) -> bool {
-    for c in g.candidates { if c.is_empty() { return true } }
-    false
-}
-
 /// Every single, rule and guarantee that is due, once.
 pub fn pass(p: Puzzle, mut g: Grid) fails { Contradiction } {
-    settle_singles(mut g)?
+    settle_singles(mut g)
     apply_rules(p, mut g)?
     filter_guarantees(mut g)?
 }
 
 /// A cell with one candidate left holds it.
-pub fn settle_singles(mut g: Grid) fails { Contradiction } {
-    for c in 0..g.known.len() {
-        let v = g.known[c]
-        if v > 0 {
-            g.keep(c, Bits.of([v]))?
-        } else if g.candidates[c].len() == 1 {
-            let only = g.candidates[c].first()
-            g.assign(c, only)
-        }
+pub fn settle_singles(mut g: Grid) {
+    let cells = std.mem.replace(mut g.singles, Bits.new())
+    for c in cells.each() {
+        let only = g.candidates[c].first()
+        g.assign(c, only)
     }
 }
 
-/// Every rule that is due, once.
+/// Every rule that may have something new to say, once.
 fn apply_rules(p: Puzzle, mut g: Grid) fails { Contradiction } {
-    for (number, heard) in g.take_due_rules() {
-        g.news_from = heard
-        let found: Vec<Guarantee> = []
-        // A rule can be long. So it is not copied, but all of them step aside while it changes the grid.
-        let rules = std.mem.replace(mut g.rules, Ledger.new())
-        let outcome = try rules.at(number).apply(p, mut g, mut found)
-        g.rules = move rules
-        let .Ok(effect) = move outcome else { fail Contradiction {} }
-        if !(effect is .Keep) { g.retire_rule(number) }
-        if move effect is .Replaced { by } { g.add_rule(move by) }
-        for one in move found { g.add_guarantee(move one) }
-    }
-}
-
-/// The numbers of the rules that may have something new to say, each with how many guarantees it has heard of.
-fn Grid.take_due_rules(mut g: Grid) -> Vec<(u64, u64)> {
-    let due: Vec<(u64, u64)> = []
-    for n in g.rules.numbers() {
-        let rule = g.rules.at(n)
-        if n >= g.applied {
-            due.push((n, 0))
-        } else if !rule.cells.is_disjoint(g.changed_for_rules) || (rule.heeds_guarantees() && !rule.cells.is_disjoint(g.promised)) {
-            due.push((n, g.heard))
+    // What happens from now on is for the next turn.
+    let new = std.mem.replace(mut g.applied, g.rules.known())
+    let heard = std.mem.replace(mut g.heard, g.guarantees.known())
+    let changed = std.mem.replace(mut g.changed_for_rules, Bits.new())
+    let promised = std.mem.replace(mut g.promised, Bits.new())
+    let numbers = g.rules.numbers().to_owned()
+    // A rule can be long. So it is not copied, but all of them step aside while they change the grid.
+    let rules = std.mem.replace(mut g.rules, Ledger.new())
+    let ok = for n in numbers.each() {
+        let rule = rules.at(n)
+        if n >= new { g.news_from = 0 } else {
+            if rule.cells.is_disjoint(changed) && !(rule.heeds_guarantees() && !rule.cells.is_disjoint(promised)) { continue }
+            g.news_from = heard
         }
-    }
-    g.applied = g.rules.known()
-    g.heard = g.guarantees.known()
-    g.changed_for_rules = Bits.new()
-    g.promised = Bits.new()
-    due
+        let found: Vec<Guarantee> = []
+        let .Ok(effect) = try rule.apply(p, mut g, mut found) else { break false }
+        if !(effect is .Keep) { let _ = rules.retire(n); g.changes += 1 }
+        if move effect is .Replaced { by } { if rules.add(move by) { g.changes += 1 } }
+        for one in move found { g.add_guarantee(move one) }
+    } else { true }
+    g.rules = move rules
+    if !ok { fail Contradiction {} }
 }
 
 /// Every guarantee that is due, once.
 fn filter_guarantees(mut g: Grid) fails { Contradiction } {
     for number in g.superfluous() { g.retire_guarantee(number) }
-    for number in g.take_due_guarantees() { follow(number, mut g)? }
-}
-
-/// The numbers of the guarantees about cells that have changed, and of those that are new.
-fn Grid.take_due_guarantees(mut g: Grid) -> Vec<u64> {
-    let due = [n for n in g.guarantees.numbers() if n >= g.followed || !g.guarantees.at(n).cells.is_disjoint(g.changed_for_guarantees)]
-    g.followed = g.guarantees.known()
-    g.changed_for_guarantees = Bits.new()
-    due
+    // Those about cells that have changed are due, and those that are new. What happens now is for the next turn.
+    let new = std.mem.replace(mut g.followed, g.guarantees.known())
+    let changed = std.mem.replace(mut g.changed_for_guarantees, Bits.new())
+    let numbers = g.guarantees.numbers().to_owned()
+    for n in numbers.each() { if n >= new || !g.guarantees.at(n).cells.is_disjoint(changed) { follow(n, mut g)? } }
 }
 
 /// If only one cell is left for the value of a guarantee, that cell holds it. If a few are left, a guarantee of
@@ -92,7 +71,8 @@ fn follow(number: u64, mut g: Grid) fails { Contradiction } {
     let value = one.value
     let every = one.cells.is_subset(g.places[value])
     if every && one.cells.len() > 1 { return }
-    if !every && (one.cells.items().any { c => g.known[c] == value }) {
+    let held = for c in one.cells.each() { if g.known[c] == value { break true } } else { false }
+    if held {
         g.retire_guarantee(number)
         return
     }
@@ -109,19 +89,23 @@ fn follow(number: u64, mut g: Grid) fails { Contradiction } {
 /// The numbers of the guarantees that another one with the same value and fewer cells makes superfluous. That takes
 /// a new one, for the others have been compared with each other before.
 fn Grid.superfluous(g: Grid) -> Vec<u64> {
-    let new: Vec<Vec<u64>> = Vec.filled(g.places.len(), [])
-    for n in g.guarantees.since(g.followed) { new[g.guarantees.at(n).value].push(n) }
-    let found: Vec<u64> = []
-    for n in g.guarantees.numbers() {
+    // For every value the new ones, each with its size, the small ones first.
+    let new: Vec<Vec<(u64, u64)>> = Vec.filled(g.places.len(), [])
+    for n in g.guarantees.since(g.followed) {
         let one = g.guarantees.at(n)
-        for m in new[one.value] {
-            let other = g.guarantees.at(m)
-            if other.cells.is_subset(one.cells) {
-                if m != n { found.push(n) }
-            } else if one.cells.is_subset(other.cells) {
-                found.push(m)
-            }
+        new[one.value].push((one.cells.len(), n))
+    }
+    for some in mut new { some.sort() }
+    let found: Vec<u64> = []
+    for n in g.guarantees.numbers().each() {
+        let one = g.guarantees.at(n)
+        if new[one.value].is_empty() { continue }
+        let size = one.cells.len()
+        for (least, m) in new[one.value] {
+            if least >= size { break }
+            if g.guarantees.at(m).cells.is_subset(one.cells) { found.push(n); break }
         }
+        if n < g.followed { for (_, m) in new[one.value] { if one.cells.is_subset(g.guarantees.at(m).cells) { found.push(m) } } }
     }
     found
 }

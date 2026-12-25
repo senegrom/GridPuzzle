@@ -42,7 +42,7 @@ fn hidden_tuples(p: Puzzle, mut g: Grid, most: u64, checked: u64, mut r: Report)
         return
     }
     while size > 1 {
-        let few = [n for n in g.guarantees.numbers() if g.guarantees.at(n).cells.len() <= size]
+        let few = [n for n in g.guarantees.numbers().each() if g.guarantees.at(n).cells.len() <= size]
         for i in 0..few.len() {
             let one = g.guarantees.at(few[i])
             let from = if checked == 0 { i + 1 } else { 0 }
@@ -90,7 +90,7 @@ fn Grid.fitting(g: Grid, chosen: Bits, cells: Bits, rest: [u64], size: u64) -> V
 /// `new` or later. Every tuple is made up of tuples whose values hang together by cells they share, so it is enough
 /// to look for these, which are far fewer.
 fn any_hidden_tuple(g: Grid, new: u64, size: u64) -> bool {
-    let left = [n for n in g.guarantees.numbers() if g.guarantees.at(n).cells.len() <= size]
+    let left = [n for n in g.guarantees.numbers().each() if g.guarantees.at(n).cells.len() <= size]
     for start in g.guarantees.since(new) {
         let one = g.guarantees.at(start)
         if one.cells.len() > size { continue }

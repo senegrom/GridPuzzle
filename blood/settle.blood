@@ -22,14 +22,14 @@ pub fn settle(p: Puzzle, mut g: Grid, steps: [u64], checked: u64, mut run: Run) 
     let seen = checked
     let count: u64 = 0
     let valid = true
-    while valid && !g.has_empty_cell() {
+    while valid && !g.hopeless {
         let before = g.changes
         let hit: Option<str> = .None
         valid = try { pass(p, mut g)?; true } catch { Contradiction { .. } => false }
         if !valid { break }
         if g.changes != before {
             hit = .Some("basic")
-        } else if g.is_solved() {
+        } else if g.status() == .Solved {
             break
         } else {
             valid = try { hit = one_technique(p, mut g, steps.len != 1, mut seen, mut run)?; true } catch { Contradiction { .. } => false }
@@ -79,7 +79,7 @@ fn one_technique(p: Puzzle, mut g: Grid, trial: bool, mut checked: u64, mut run:
         if took > run.patience { run.report.took("${t.label()} took ${took.to_f64() / 1e9}s.") }
         if failed { fail Contradiction {} }
         if changed {
-            settle_singles(mut g)?
+            settle_singles(mut g)
             return .Some(t.label())
         }
     }

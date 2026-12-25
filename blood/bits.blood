@@ -113,6 +113,10 @@ fn push_word(mut found: Vec<u64>, word: u64, from: u64) {
 @inline
 pub fn Bits.each(s: Bits) -> Walk { Walk { set: s, at: 0, left: s.low } }
 
+/// The same for the numbers from `from` on.
+@inline
+pub fn Bits.each_from(s: Bits, from: u64) -> Walk { Walk { set: s, at: from / 64, left: s.word(from / 64) >> (from % 64) << (from % 64) } }
+
 /// A walk over the numbers of a set: the word it is at, and what is left of that.
 @derive(Copy)
 pub struct Walk { set: view Bits, at: u64, left: u64 }

@@ -6,13 +6,13 @@ namespace gridsolver
 
 pub struct Ledger<T> {
     all: Set<T>
-    /// The numbers of those in force, in ascending order.
-    current: Vec<u64>
+    /// The numbers of those in force.
+    current: Bits
     /// How many there were when a trial borrowed them.
     lent: u64
 }
 
-pub fn Ledger.new<T>() -> Ledger<T> { Ledger { all: Set.new(), current: [], lent: 0 } }
+pub fn Ledger.new<T>() -> Ledger<T> { Ledger { all: Set.new(), current: Bits.new(), lent: 0 } }
 
 /// How many there have been.
 @inline
@@ -35,17 +35,14 @@ pub fn Ledger.at<T>(l: Ledger<T>, number: u64) -> view T {
 
 /// The numbers of those in force.
 @inline
-pub fn Ledger.numbers<T>(l: Ledger<T>) -> [u64] { l.current }
+pub fn Ledger.numbers<T>(l: Ledger<T>) -> view Bits { l.current }
 
 /// The numbers of those in force that came as number `from` or later.
-pub fn Ledger.since<T>(l: Ledger<T>, from: u64) -> [u64] {
-    let first = l.current.len()
-    while first > 0 && l.current[first - 1] >= from { first -= 1 }
-    l.current.view_of()[first..]
-}
+@inline
+pub fn Ledger.since<T>(l: Ledger<T>, from: u64) -> Walk { l.current.each_from(from) }
 
 /// Those in force, in the order they came.
-pub fn Ledger.items<T>(l: Ledger<T>) -> Vec<view T> { [move l.at(n) for n in l.current] }
+pub fn Ledger.items<T>(l: Ledger<T>) -> Vec<view T> { [move l.at(n) for n in l.current.each()] }
 
 /// Whether it is in force or has been.
 pub fn Ledger.knows<T: Eq + Hash>(l: Ledger<T>, one: T) -> bool { l.all.contains(one) }
@@ -54,14 +51,12 @@ pub fn Ledger.knows<T: Eq + Hash>(l: Ledger<T>, one: T) -> bool { l.all.contains
 pub fn Ledger.add<T: Eq + Hash>(mut l: Ledger<T>, move one: T) -> bool {
     let next = l.all.len()
     if !l.all.insert(move one) { return false }
-    l.current.push(next)
+    l.current.insert(next)
     true
 }
 
 /// Puts the one with this number out of force and says whether it was in force.
-pub fn Ledger.retire<T>(mut l: Ledger<T>, number: u64) -> bool {
-    try { let _ = l.current.remove_copy(l.current.binary_search(number)?)?; true } catch { std.NotFound { .. } => false }
-}
+pub fn Ledger.retire<T>(mut l: Ledger<T>, number: u64) -> bool { l.current.remove(number) }
 
 /// A copy to try something out on. What has been retired outgrows everything else, and only the ledger at
 /// work needs it: the copy takes it along until [[Ledger.take_back]], instead of doubling it.

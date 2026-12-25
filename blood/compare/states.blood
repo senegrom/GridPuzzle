@@ -111,7 +111,7 @@ fn describe(p: gridsolver.Puzzle, g: gridsolver.Grid) -> str {
     let every = gridsolver.Bits.range(1, p.values + 1)
     let cells = ["$c=${g.known[c]}:${gridsolver.readings.list(g.candidates[c].items())}" for c in 0..g.known.len() if g.known[c] > 0 || g.candidates[c] != every]
     // The order in which rules and guarantees retired says nothing.
-    let (rules_left, guarantees_left) = (gridsolver.Bits.of(g.rules.numbers()), gridsolver.Bits.of(g.guarantees.numbers()))
+    let (rules_left, guarantees_left) = (g.rules.numbers(), g.guarantees.numbers())
     let old_rules = rules([move g.rules.at(n) for n in 0..g.rules.known() if !rules_left.contains(n)])
     old_rules.sort()
     let old_guarantees = guarantees([move g.guarantees.at(n) for n in 0..g.guarantees.known() if !guarantees_left.contains(n)])

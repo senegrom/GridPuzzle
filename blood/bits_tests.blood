@@ -16,6 +16,8 @@ test "sets agree with a plain list of flags" (seed: u64) {
     }
     assert a.items() == [i for i in 0..size if in_a[i]]
     assert [i for i in a.each()] == a.items()
+    let from = rng.below(size + 100)
+    assert [i for i in a.each_from(from)] == [i for i in a.items() if i >= from]
     assert a.len() == a.items().len()
     assert a.is_empty() || a.first() == a.items()[0]
     assert a.last() == if a.is_empty() { 0 } else { a.items()[a.len() - 1] }

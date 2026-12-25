@@ -9,6 +9,9 @@ pub struct Grid {
     /// The cells that are open, and for every value those of them that may hold it.
     pub open: Bits
     pub places: Vec<Bits>
+    /// Cells with one candidate left that wait for their value, and whether some cell has none left at all.
+    singles: Bits
+    hopeless: bool
     pub rules: Ledger<Rule>
     pub guarantees: Ledger<Guarantee>
     /// Cells that changed since the rules, and the guarantees, last had their turn.
@@ -47,6 +50,7 @@ pub fn Grid.new(cells: u64, values: u64) -> Grid {
     Grid {
         known: Vec.filled(cells, 0), candidates: Vec.filled(cells, Bits.range(1, values + 1)),
         open: all.clone(), places: [if v == 0 { Bits.new() } else { all.clone() } for v in 0..=values],
+        singles: if values == 1 { all.clone() } else { Bits.new() }, hopeless: false,
         rules: Ledger.new(), guarantees: Ledger.new(), changed_for_rules: Bits.new(), changed_for_guarantees: Bits.new(),
         applied: 0, followed: 0, heard: 0, promised: Bits.new(), news_from: 0, sought: Vec.filled(8, 0), cages_seen: Set.new(),
         trouble: Vec.filled(cells, 0), changes: 0,
@@ -76,6 +80,7 @@ pub fn Grid.resume(mut g: Grid, move trial: Grid) {
 /// `cell` loses the candidates in `lost`, or if there are none, it gets its value.
 fn Grid.change(mut g: Grid, cell: u64, lost: Bits) {
     g.candidates[cell].difference_with(lost)
+    if g.candidates[cell].is_empty() { g.hopeless = true } else if g.known[cell] == 0 && g.candidates[cell].len() == 1 { g.singles.insert(cell) }
     for v in lost.each() { let _ = g.places[v].remove(cell) }
     g.changed_for_rules.insert(cell)
     g.changed_for_guarantees.insert(cell)
@@ -162,21 +167,7 @@ pub fn Grid.snapshot(g: Grid) -> Snapshot {
     }
 }
 
-pub fn Grid.is_solved(g: Grid) -> bool {
-    for c in 0..g.known.len() { if g.known[c] == 0 || !g.candidates[c].contains(g.known[c]) { return false } }
-    true
-}
-
-pub fn Grid.is_valid(g: Grid) -> bool {
-    for c in 0..g.known.len() {
-        if g.candidates[c].is_empty() || (g.known[c] > 0 && !g.candidates[c].contains(g.known[c])) { return false }
-    }
-    true
-}
-
-pub fn Grid.status(g: Grid) -> Status {
-    if !g.is_valid() { .Invalid } else if g.is_solved() { .Solved } else { .Open }
-}
+pub fn Grid.status(g: Grid) -> Status { if g.hopeless { .Invalid } else if g.open.is_empty() { .Solved } else { .Open } }
 
 /// The cells of every rule that makes its cells differ.
 pub fn Grid.groups(g: Grid) -> Vec<Bits> { [r.cells.clone() for r in g.rules.items() if r.is_group()] }
