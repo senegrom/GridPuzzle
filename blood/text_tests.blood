@@ -26,6 +26,7 @@ test "a puzzle is the same in text and in JSON" {
         ("Kenken::aab cab ccd: d+3 c+6 b-1 a*6", "'kenken','rows':3,'cols':3,'cells':[_,_,_,_,_,_,_,_,_],'cages':[
             {'cells':[0,1,4],'target':6,'op':'*'},{'cells':[2,5],'target':1,'op':'-'},{'cells':[3,6,7],'target':6},{'cells':[8],'target':3}]"),
         ("Kenken::aabb:a/2b:1", "'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[0,1],'target':2,'op':'/'},{'cells':[2,3],'target':1,'op':'/'}]"),
+        ("Kenken::aa00:a+30+3", "'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[0,1],'target':3},{'cells':[2,3],'target':3}]"),
         ("(solve Hidato topological 3 8 1 . . . B . . . 8)", "'hidato','rows':3,'cols':3,'cells':[1,_,_,_,'#',_,_,_,8]"),
         ("(solve Numbrix topological 2 4 . 2 . 4)", "'numbrix','rows':2,'cols':2,'cells':[_,2,_,4]"),
         // First the rows from the second on, then the columns from the second on, each with its totals.
@@ -39,6 +40,86 @@ test "a puzzle is the same in text and in JSON" {
     }
 }
 
+/// The words in this order, with any white space between them, or some of the usual kind here and there if they are `single`
+/// characters.
+fn spread(words: Vec<str>, single: bool, mut rng: std.rand.Rng) -> str {
+    let blanks = [" ", "\t", "\n", "\r\n", "  ", "\u{b}", "\u{c}", "\u{2003}"]
+    let text = ""
+    for word in words {
+        text.push(word)
+        if !single { text.push(blanks[rng.below(8)]) } else if rng.below(3) == 0 { text.push(blanks[rng.below(5)]) }
+    }
+    text
+}
+
+/// A small board as text, with the entries of its cages in any order.
+fn notation(b: gridsolver.witness_tests.Printed, layout: gridsolver.Layout, mut rng: std.rand.Rng) -> str {
+    let order = [if layout.by_columns { i % b.rows * b.cols + i / b.rows } else { i } for i in 0..b.numbers.len()]
+    let numbers = [if b.numbers[i] is .Some(number) { "$number" } else if b.black.contains(i) { "B" } else { "." } for i in order]
+    match b.family {
+        "hidato" | "numbrix" => "(solve ${b.family} topological ${b.rows} ${b.most()} ${spread(numbers, false, mut rng)})",
+        "slitherlink" => "(solve ${b.rows} ${b.cols} ${spread(numbers, false, mut rng)})",
+        "kakuro" => {
+            // First the rows and then the columns, without the first ones. A total stands on the black place before its run.
+            let text = "(solve ${b.rows}"
+            for down in [false, true] {
+                for line in 1..b.rows {
+                    for i in 0..b.rows {
+                        let place = if down { i * b.cols + line } else { line * b.cols + i }
+                        let step = if down { b.cols } else { 1 }
+                        let run = b.groups.find { run => run.places[0] == place + step && run.places[1] == place + 2 * step }
+                        text.push(if run is .Some(run) { " ${run.target}" } else { " ${numbers[place]}" })
+                    }
+                    text.push(if line == b.rows - 1 { " //" } else { " /" })
+                }
+            }
+            "$text)"
+        },
+        "kenken" | "killersudoku" => {
+            let letters = [std.text.from_scalar('a' + i.to_u32()) for i in 0..b.groups.len()]
+            let labels = [letters[b.groups.find_index({ cage => cage.places.contains(i) }) ?? 0].clone() for i in order]
+            let entries = ["${letters[i]}${if b.family == "kenken" { b.groups[i].sign.clone() } else { "" }}${b.groups[i].target}" for i in 0..b.groups.len()]
+            rng.shuffle(mut entries)
+            "${b.family}::${spread(labels, !layout.spaced, mut rng)}:${spread(entries, true, mut rng)}"
+        },
+        _ => {
+            if b.family == "futoshiki" {
+                for (one, other) in b.neighbours() { numbers.push(if b.signs.contains((one, other)) { "<" } else if b.signs.contains((other, one)) { ">" } else { "-" }) }
+            }
+            "${b.family}::${spread(numbers, !layout.spaced, mut rng)}"
+        },
+    }
+}
+
+test "a puzzle is the same however it is written" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let families = ["sudoku", "killersudoku", "futoshiki", "kenken", "latinsquare", "diagonallatinsquare", "pandiagonallatinsquare", "hidato", "numbrix", "kakuro", "slitherlink"]
+    for family in families {
+        for _ in 0..4u64 {
+            let b = gridsolver.witness_tests.random_board(family, mut rng)
+            // Only a Slitherlink need not be square, and boxes have to be.
+            if b.box_rows != b.box_cols || (b.rows != b.cols && family != "slitherlink") { continue }
+            // Nor is there a way to write a number into a cage or a run.
+            if !b.groups.is_empty() { b.numbers = Vec.filled(b.numbers.len(), .None) }
+            let layout = gridsolver.Layout { by_columns: (family == "sudoku" || family.ends_with("square")) && rng.below(2) == 0, spaced: rng.below(2) == 0 }
+            let read = gridsolver.read_puzzle(notation(b, layout, mut rng), layout)?
+            assert gridsolver.readings.describe(read) == gridsolver.readings.describe(gridsolver.draw_tests.from_json(b.json())?)
+        }
+    }
+}
+
+test "a large board with a cage for every cell" {
+    for (class, n, size) in [("Kenken", 32u64, 1u64), ("KillerSudoku", 36, 6)] {
+        let whole = gridsolver.search_tests.arithmetic(n, size)
+        // Any character that is no digit can be a label.
+        let labels = [std.text.from_scalar(0x4e00 + place.to_u32()) for place in 0..n * n]
+        let entries = ["${labels[place]}${if class == "Kenken" { "+" } else { "" }}${whole[place]}" for place in 0..n * n]
+        let p = gridsolver.read_puzzle("$class::${std.text.join(labels, "")}:${std.text.join(entries, "")}", ROWS)?
+        let found = gridsolver.search_tests.all(p, gridsolver.Options {})?
+        assert found.len() == 1 && [found[0][p.cell(place)] for place in 0..n * n] == whole
+    }
+}
+
 test "how values are laid out" {
     assert values("latinsquare::1 23\n.3.\t...", ROWS) == "1 2 3 0 3 0 0 0 0"
     assert values("latinsquare::1 23\n.3.\t...", COLUMNS) == "1 0 0 2 3 0 3 0 0"
@@ -49,6 +130,10 @@ test "how values are laid out" {
     assert values("LATINSQUARE::123456789abc$open", ROWS) == expected
     assert values(" LatinSquare ::123456789ABC$open", ROWS) == expected
     assert values("LatinSquare::$twelve${std.text.repeat(" .", 11 * 12)}", SPACED) == expected
+    assert values("Futoshiki::12..----", COLUMNS) == "1 0 2 0"
+    // In a Tatham form an A stands for 27 places without a clue and a Z for 52.
+    let loopy = gridsolver.read_puzzle("(solve-tatham 8 10 \"A1Z\")", ROWS)?.board.clues
+    assert loopy.find_index({ clue => clue is .Some(_) }) == .Some(27) && loopy[27] == .Some(1)
     // Cells are counted down the columns, so by columns the cage `a` has the first two.
     let text = gridsolver.readings.describe(gridsolver.read_puzzle("Kenken::aabb:a+3b+3", ROWS)?)
     assert text.contains("Sum 3 in 0,2") && text.contains("Sum 3 in 1,3")
@@ -60,6 +145,7 @@ test "a file may have comments, and any kind of line ends" {
     let file = "\u{feff}# LatinSquare::2222\r\n; more\r\nLatinSquare::\r\n  12\r\n#..\r\n  .1\r\n"
     assert shown(gridsolver.read_file(file, ROWS)?) == "1 2 0 1"
     assert shown(gridsolver.read_file(file.replace("\r\n", "\r"), ROWS)?) == "1 2 0 1"
+    assert shown(gridsolver.read_file("; a mark below\n\u{feff}LatinSquare::12.1", ROWS)?) == "1 2 0 1"
     // Without a file around it, a # is a value like any other.
     assert values("LatinSquare::12\n#..1", ROWS) == "Cannot parse puzzle input with class LatinSquare: Cannot infer Latin-square side length from non-square length 6"
 }
@@ -67,18 +153,26 @@ test "a file may have comments, and any kind of line ends" {
 test "where a solve form is" {
     let forms = [
         "(solve 1 1 4)", "(SOLVE-tatham 1 1 \"4\")", "Mellon rating = 5\n(solve 1 1 4) and more", "(solve 1 1 4 ; three)\n)", "; (solve 1 1 1)\n(solve 1 1 4)", "\"(solve 1 1 1)\" (solve 1 1 4)",
+        "Source: a\n(solve 1 1 4)", "; a::b\nrated 5 ; c::d\n(solve 1 1 4)", "(solve 1 1 4)\nLatinSquare::1", "\u{feff}# (solve 1 1 1)\n(solve 1 1\n# )\n4)",
     ]
     for text in forms {
         assert gridsolver.is_csp_rules(text)
         assert gridsolver.read_puzzle(text, ROWS)?.board.clues == [.Some(4)]
     }
-    for text in ["(solver 1 1 4)", "# (solve 1 1 4)", "Sudoku::1 (solve 1 1 4)", "\"(solve 1 1 4)\"", "4"] { assert !gridsolver.is_csp_rules(text) }
+    let others = [
+        "(solver 1 1 4)", "# (solve 1 1 4)", "Sudoku::1 (solve 1 1 4)", "\"(solve 1 1 4)\"", "4", "Source: a::b\n(solve 1 1 4)", "Rated\n(solve 1 1 4)\nLatinSquare::1",
+        "Rated \"a::b\"\n(solve 1 1 4)", "4 ; (solve 1 1 4)",
+    ]
+    for text in others { assert !gridsolver.is_csp_rules(text) }
 }
 
 test "refused texts say why, the first fault first" {
     let cases: Vec<(str, str)> = [
         ("1234", "Puzzle string contains no :: class separator"),
         ("Soduku::1", "Puzzle class 'soduku' is not supported; choose one of diagonallatinsquare, futoshiki, kenken, killersudoku, latinsquare, pandiagonallatinsquare, sudoku"),
+        ("Rated\nSudoku::1", "Puzzle class 'rated\\nsudoku' is not supported; choose one of diagonallatinsquare, futoshiki, kenken, killersudoku, latinsquare, pandiagonallatinsquare, sudoku"),
+        ("Sudoku::", "Cannot parse puzzle input with class Sudoku: rows_in_box must be positive"),
+        ("LatinSquare::", "Cannot parse puzzle input with class LatinSquare: rows must be positive"),
         ("Sudoku::12.", "Cannot parse puzzle input with class Sudoku: Cannot infer Sudoku side length from non-square length 3"),
         ("Sudoku::12.4", "Cannot parse puzzle input with class Sudoku: Cannot infer equal square Sudoku boxes from grid side 2"),
         ("LatinSquare::13?.", "Cannot parse puzzle input with class LatinSquare: Grid value 3 is outside 0..2"),
@@ -90,20 +184,54 @@ test "refused texts say why, the first fault first" {
         ("Kenken::aabb:a+3", "Cannot parse puzzle input with class Kenken: Missing KenKen cage definition for 'b'"),
         ("Kenken::aabb:a+3b3", "Cannot parse puzzle input with class Kenken: Not supported operator '3'"),
         ("Kenken::aabb:a+3b+5", "Cannot parse puzzle input with class Kenken: KenKen string format invalid"),
+        // A cage that is not there, a difference between three cells, a quotient of 0, a dot, and a digit of another kind.
+        ("Kenken::aabb:a+3b+3c+1", "Cannot parse puzzle input with class Kenken: KenKen string format invalid"),
+        ("Kenken::aaab:a-1b+2", "Cannot parse puzzle input with class Kenken: KenKen string format invalid"),
+        ("Kenken::aabb:a/0b+3", "Cannot parse puzzle input with class Kenken: KenKen string format invalid"),
+        ("Kenken::aaaa:a+0.6", "Cannot parse puzzle input with class Kenken: KenKen string format invalid"),
+        ("Kenken::a:a+\u{b2}", "Cannot parse puzzle input with class Kenken: KenKen string format invalid"),
+        ("KillerSudoku::a:a\u{b2}", "Cannot parse puzzle input with class KillerSudoku: KillerSudoku string format invalid"),
+        ("KillerSudoku::a:b1", "Cannot parse puzzle input with class KillerSudoku: Missing Killer Sudoku cage definition for 'a'"),
         ("(solve 2 2 . . .", "CSP-Rules solve form is not closed"),
+        ("(solve-it 1 1 4)", "Unsupported CSP-Rules command 'solve-it'"),
+        ("(solve)", "Empty CSP-Rules solve form"),
+        ("(solve 1)", "Slitherlink solve form is missing its dimensions"),
+        ("(solve 0 0)", "Slitherlink clue grid must not be empty"),
         ("(solve 2 2 . . .)", "Expected 4 Slitherlink clues, got 3"),
         ("(solve 2 2 . . . 5)", "Slitherlink clue 5 at (1, 1) is outside 0..4"),
         ("(solve 1 1 #4)", "Expected Slitherlink clue, got '#4'"),
         ("(solve-tatham 1 3 \"a!\")", "Unsupported character '!' in Tatham encoding"),
+        ("(solve-tatham 1 1)", "Tatham solve form requires rows, columns, and encoding"),
+        ("(solve-tatham 1 1 4x)", "Malformed quoted Tatham encoding"),
+        ("(solve-tatham 0 1 \"4\")", "Tatham dimensions must be positive"),
+        ("(solve-tatham 1 1 4)", "Tatham encoding must be text"),
+        ("(solve-tatham 1 1 \"\")", "Tatham encoding must not be empty"),
+        ("(solve-tatham 1 2 \"4\")", "Tatham encoding expands to 1 clues, expected 2"),
+        ("(solve Numbrix topological 1)", "Path solve form is missing its header"),
+        ("(solve Numbrix geometric 1 1 .)", "Only the CSP-Rules topological path model is supported"),
+        ("(solve Numbrix topological 2 4 . . .)", "Expected 4 path cells, got 3"),
+        ("(solve Numbrix topological 0 0)", "Path board must not be empty"),
+        ("(solve Numbrix topological 1 1 2)", "Path clue 2 at (0, 0) exceeds the 1-cell path domain"),
+        ("(solve Hidato topological 1 0 B)", "At least one playable path cell is required"),
         ("(solve Numbrix topological 2 4 1 . . B)", "Numbrix does not support blocked cells"),
         ("(solve Hidato topological 2 4 1 . . B)", "Header declares 4 playable cells, board contains 3"),
         ("(solve Hidato topological 2 3 1 1 . B)", "Duplicate path clue 1 at (0, 0) and (0, 1)"),
         ("(solve 3 5 . . / 4 . . // 3 . . / 6 . b //)", "Horizontal and vertical Kakuro sections disagree on white cells"),
         ("(solve 2 5 . // 5 . //)", "Kakuro runs must contain at least two cells"),
+        ("(solve 3 5 . //)", "Expected 3 Kakuro tokens per row, got 2"),
+        ("(solve 2 5 . // .)", "Kakuro rows must end in / or //"),
+        ("(solve 2 5 . //)", "Kakuro input must contain horizontal and vertical sections"),
+        ("(solve 2 5 . / 5 . // 5 . //)", "A size-2 Kakuro needs 1 rows in each section"),
+        ("(solve 2 x . // 5 . //)", "Kakuro sections may contain only B, ., and integer clues"),
+        ("(solve 2 . 5 // 5 . //)", "Horizontal Kakuro clue 5 at (1, 1) has no run"),
+        ("(solve 2 5 . // . 5 //)", "Vertical Kakuro clue 5 at (1, 1) has no run"),
         ("(solve 3 5 . . / 4 . . // b . . / 6 . . //)",
             "Every Kakuro white cell must belong to exactly one horizontal and one vertical run; invalid coverage: (1, 1):H1/V0, (2, 1):H1/V0"),
     ]
     for (text, message) in cases { assert values(text, ROWS) == message }
+    assert values("Kenken::aa aa aa aa:aa+6", SPACED).ends_with("KenKen compact dictionaries require single-character labels")
+    assert values("LatinSquare::1.2 . . .", SPACED).ends_with("Cannot parse grid value '1.2'")
+    assert values("Futoshiki::....<---", COLUMNS).ends_with("row_wise=False is only supported for payloads without inequality symbols; transposing the inequality sections is not implemented")
     // Characters that would not show are written as escapes, and a quote chooses the other kind of quotes.
     assert values("LatinSquare::\u{200b}", ROWS).ends_with("Cannot parse grid value '\\u200b'")
     assert values("LatinSquare::'", ROWS).ends_with("Cannot parse grid value \"'\"")

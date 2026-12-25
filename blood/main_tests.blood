@@ -9,15 +9,22 @@ fn run(args: Vec<str>) -> (u8, str, str) needs { std.sys.Env, std.sys.Env.TestCo
 test "the exit status says how it went" {
     provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.tasks.PoolTasks } {
         std.sys.write_text("loop.txt", "a comment\n(solve 1 1 4)\n")?
+        std.sys.Fs.write("binary", [0xff])?
         let cases: Vec<(str, u8, str)> = [
             ("--str LatinSquare::1...", 0, "Solution 0"),
             ("--str LatinSquare::11..", 1, "No solution found."),
+            // Two cells cannot come to 100, but the puzzle can be asked for.
+            ("--str (solve\t3\t100\t.\t.\t/\t4\t.\t.\t//\t4\t.\t.\t/\t5\t.\t.\t//)", 1, "No solution found."),
             // No solution was asked for, so none is missing.
             ("--str LatinSquare::11.. --max-solutions 0", 0, "Took"),
             ("--str 1... --class latinsquare", 0, "Solution 0"),
             // Of an option that is given twice the last one counts.
             ("--str LatinSquare::11.. --max-solutions 0 --max-solutions 1", 1, "No solution found."),
             ("--file loop.txt", 0, "+---+\n| 4 |\n+---+"),
+            ("--str (solve\t1\t1\t4)", 0, "+---+\n| 4 |\n+---+"),
+            // Only with 1 to 3 in the first column is there such a row, and only with spaces is 01 one value.
+            ("--str LatinSquare::123...... --column-wise --plain", 0, "┃132┃"),
+            ("--str LatinSquare::01\t02\t.\t. --space-separated --plain", 0, "┃12┃"),
             ("--str 1...", 2, "(pass --class to parse bare value strings)"),
             ("--str Sudoku::....", 2, "Cannot infer equal square Sudoku boxes from grid side 2"),
             ("--str LatinSquare::1... --file loop.txt", 2, "cannot be used with"),
@@ -26,6 +33,10 @@ test "the exit status says how it went" {
             ("--file nothing.txt", 2, "cannot read nothing.txt"),
             ("--example s --column-wise", 2, "--column-wise does not apply to --example input"),
             ("--file loop.txt --space-separated", 2, "--space-separated does not apply to CSP-Rules input"),
+            ("--str (solve\t1\t1\t4) --column-wise", 2, "--column-wise does not apply to CSP-Rules input"),
+            ("--file binary", 2, "binary is not text in UTF-8"),
+            ("--file ", 2, "cannot read"),
+            ("--str LatinSquare::1... --processes -1", 2, "--processes"),
             ("--file loop.txt --class sudoku", 2, "--class only applies to --str input"),
             ("--str LatinSquare::1... --max-solutions -2", 2, "--max-solutions must be -1 or more"),
         ]
@@ -37,6 +48,11 @@ test "the exit status says how it went" {
         }
         let (status, _, errors) = run([])
         assert status == 2 && errors.contains("give one puzzle")
+        // The hint is only for values that do not say what they are.
+        for text in ["Sudoku::....", "Soduku::1", "(solve 1 1 9)", "Rated\n(solve 1 1 9)"] {
+            let (refused, _, why) = run(["--str", text.clone()])
+            assert refused == 2 && !why.contains("--class")
+        }
     }
 }
 
@@ -58,6 +74,7 @@ test "how much is told" {
         assert told("--plain --detail -1000") == trials
         let everything = told("--plain --verbose")
         assert everything.len() > trials.len() && told("--plain --detail -1") == everything && told("--plain --detail 1000") == everything
+        assert told("--plain --max-solutions 1").starts_with("Step [1] - Reached max_sols == 1\nSolution 0\n")
         // Only colours set the rest apart.
         assert !everything.contains("\x1b") && told("--verbose").contains("\x1b[34mSolution 0\x1b[0m")
     }
