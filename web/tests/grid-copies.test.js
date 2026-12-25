@@ -53,8 +53,11 @@ test("a copy counts only where it finds the size asked for, or the usual one", (
   for (const [rows, cols] of [[6, 9], [9, 6]]) assert.deepEqual(said(findGrid(page, { rows, cols })), [6, 0, 0.45]);
   assert.deepEqual(said(findGrid(bowed(14), { rows: 6, cols: 6 })), [9, 9, 0.7], "9 x 9 is the usual size, whatever the last photograph left in the controls");
 });
-test("a live frame gets no second try", () => {
-  assert.deepEqual(said(findGrid(bowed(14), { thorough: false, rows: 9, cols: 9 })), [9, 0, 0.45]);
+test("a live frame gets no smaller copies, and its closer look none either", () => {
+  const image = bowed(14);
+  assert.deepEqual(said(findGrid(image, { thorough: false, rows: 9, cols: 9 })), [9, 0, 0.45]);
+  assert.deepEqual(said(detect({ image, judged: bowed(14), thorough: true, rows: 9, cols: 9 })), [9, 0, 0.45], "what they propose is under the live camera's bar");
+  assert.deepEqual(said(detect({ image, thorough: true, rows: 9, cols: 9 })), [9, 9, 0.7], "as a photograph gets them");
 });
 test("the worker hands over the size asked for, and measures no quality of a photograph's crop without a grid", () => {
   const image = bowed(12, { cells: 6 });

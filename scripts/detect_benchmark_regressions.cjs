@@ -146,21 +146,23 @@ module.exports = async function detectionFailure(engineName, png) {
     assert.deepEqual(watched?.errors ?? [], [], `${engineName}: uncaught page errors in the detection check`);
     assert.equal(report.status, "complete"); assert.equal(report.completedImages, 4);
     assert.deepEqual(report.live, { scale: 640, thorough: false });
+    assert.deepEqual(report.closer, { scale: 960, copies: false });
     const row = (set, name) => report.results.find(r => r.set === set && r.name === name);
     const summary = set => report.summary.filter(s => s.set === set);
     // The corrupt image fails alone, in every column.
     assert.ok(row("decode-failure", "0.png").at640); assert.ok(row("decode-failure", "1.png").error);
     assert.ok(row("decode-failure", "2.png").at1600); assert.ok(row("decode-failure", "2.png").live);
     assert.deepEqual(summary("sudoku/decode-failure").map(s => [s.scale, s.thorough, s.images, s.failed]),
-      [[640, undefined, 3, 1], [1600, undefined, 3, 1], [640, false, 3, 1]]);
-    // The dots are a grid to the photograph's path at both scales and none to
-    // the live camera's, which has no dot lattice.
+      [[640, undefined, 3, 1], [1600, undefined, 3, 1], [640, false, 3, 1], [960, undefined, 3, 1]]);
+    // The dots are a grid to the photograph's path at both scales and to the live
+    // camera's closer look, and none to its usual one, which has no dot lattice.
     const lattice = row("dot-lattice", "0.png");
     for (const at of [lattice.at640, lattice.at1600])
       assert.ok(at.confidence >= .9 && at.sizeOk && at.error <= 3, `the photograph's path reads the dots: ${JSON.stringify(at)}`);
-    assert.ok(lattice.live.confidence < .9 && !lattice.live.sizeOk, `the live camera's path reads no dots: ${JSON.stringify(lattice.live)}`);
+    assert.ok(lattice.live.confidence < .9 && !lattice.live.sizeOk, `the live camera's usual look reads no dots: ${JSON.stringify(lattice.live)}`);
+    assert.ok(lattice.closer.confidence >= .9 && lattice.closer.sizeOk, `its closer look reads them: ${JSON.stringify(lattice.closer)}`);
     assert.deepEqual(summary("slitherlink/dot-lattice").map(s => [s.scale, s.thorough, s.good]),
-      [[640, undefined, 1], [1600, undefined, 1], [640, false, 0]]);
+      [[640, undefined, 1], [1600, undefined, 1], [640, false, 0], [960, undefined, 1]]);
     assert.deepEqual(report.cleanupErrors, []);
     assert.deepEqual(report.pageErrors, []);
     assert.deepEqual(checkpoints, [0,1,2,3,4,4]);

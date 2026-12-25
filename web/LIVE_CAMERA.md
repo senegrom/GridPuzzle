@@ -532,7 +532,43 @@ matched, and bounded deterministic robust fitting of a projective transform for
 small translations, rotation and scale. Only then are the content checks below
 applied. Registration is not identity: a fitted rectangle alone never
 authorizes an overlay or captured metadata. Content sampling uses up to 1280
-pixels; detection keeps its 640-pixel budget.
+pixels; detection keeps its 640-pixel budget, but for its closer looks.
+
+### A closer look at a faint page
+
+Detection looks at a copy of the frame of at most 640 pixels, the quick way. A
+faint or blurred page often shows no grid there, on any frame. So where these
+usual looks have found none for a second and a half, closer ones come in between:
+960 pixels, and the readings a photograph gets, but for the smaller copies
+([GRID_DETECTION.md](GRID_DETECTION.md), "A closer look", has the measurements).
+
+- A page held in full view is mostly found sooner than that, without any closer
+  look; one that comes later waits at most for the end of a closer look under
+  way. A usual look that finds the grid ends the closer ones, until the grid has
+  been lost for as long again.
+- After a closer look the next one waits three times as long as it took: they
+  take a quarter of the time at most, however slow the device, and the usual
+  looks fill the rest.
+- A closer look is an extra. One that fails, or has no answer after four seconds,
+  is as if it had not been: nothing is hidden, the help line says nothing of it,
+  and a usual look is next.
+- While the view follows a grid that only the closer look found, a usual look
+  that misses it changes nothing. The closer look's own miss counts.
+- A closer look counts only where it finds the size in the controls, or 9 × 9.
+- It comes with the usual copy, and the frame's sharpness and the size of its
+  numbers are judged on that one: both depend on the scale, and the advice to
+  hold still or to move closer is set for 640 pixels.
+
+What this costs and brings, in a simulation like the tests' (usual looks of 50, 150
+and 250 ms; the page comes into view at 40 moments of the looks' turn; times until
+its reading starts, middle / slowest tenth; without closer looks the faint page is
+never read):
+
+| a closer look takes | clear page, without them | clear page, with them | faint page |
+| --- | --- | --- | --- |
+| 80 ms | 0.6 / 0.7 s | 0.6 / 0.7 s | 1.2 / 1.4 s |
+| 0.5 s | 0.7 / 0.8 s | 0.7 / 1.0 s | 4.0 / 4.6 s |
+| 1 s | 0.9 / 1.0 s | 0.9 / 1.6 s | 7.1 / 9.0 s |
 
 Each read stays anchored to its captured pixels, and verification compares with
 that anchor, never with a chain of drifting successor frames; background pixels
@@ -1420,7 +1456,11 @@ Unit tests (`node --test web/tests/*.test.js`):
   nothing and counts only those ticks in `performance.tick`, which also
   counts the ticks that only verify a tracked reading; detection gets the
   snapshot itself, and a copy only of a frame tracking verifies, whose copy
-  a detection finding no grid releases at once. Once nothing is left to
+  a detection finding no grid releases at once. Closer looks: they start where the
+  usual ones have found nothing for a second and a half, take a quarter of the
+  time at most, count for two sizes only, and end where a usual one finds the
+  grid; one that fails or runs out of time changes nothing, and neither does a
+  usual one that misses a grid only they find. Once nothing is left to
   verify (a guide's grid aimed away, a failing detection, a lost reading
   retired) it is back to one snapshot per detection, and the back-off and
   the pause after tracking failures sample nothing. The scratch canvases

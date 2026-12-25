@@ -8,7 +8,7 @@ import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { findGrid } from "../geometry.js";
 const require = createRequire(import.meta.url);
-const { runDetectionBenchmark, summarizeDetection, items: discover, parseOptions, LIVE } = require("../../corpus/detect_benchmark.cjs");
+const { runDetectionBenchmark, summarizeDetection, items: discover, parseOptions, LIVE, CLOSER } = require("../../corpus/detect_benchmark.cjs");
 // The scanner_settings gate's picture; loading the gate needs no Playwright.
 const { dotLattice } = require("../../scripts/detect_benchmark_regressions.cjs");
 
@@ -46,9 +46,9 @@ function harness(t, faults = {}, args = []) {
         if (faults.decode) throw Error("image decode rejected");
       }
       const measurement = { ms: 12, confidence: .94, rows: 9, cols: 9, error: 1, sizeOk: true };
-      // The live camera's quick path finds the quad but no lattice.
+      // The live camera's usual look finds the quad but no lattice, the closer one the grid.
       const quick = { ms: 5, confidence: .45, rows: 0, cols: 0, error: 2, sizeOk: false };
-      return { 640: measurement, 1600: measurement, ...(data.live ? { live: quick } : {}) };
+      return { 640: measurement, 1600: measurement, ...(data.live ? { live: quick, closer: measurement } : {}) };
     } });
   const context = Object.assign(new EventEmitter(), {
     pages: () => [], async newPage() { this.emit("page", page); return page; },
@@ -82,30 +82,32 @@ test("without --live the report keeps its fields: the photograph's path at both 
   for (const s of r.summary)
     assert.deepEqual(Object.keys(s), ["set", "scale", "images", "failed", "good", "found", "proposed", "proposedGood", "quad", "none", "medianCornerError", "medianMs"]);
 });
-test("--live also measures the live camera's detection: thorough: false at 640 pixels", async t => {
+test("--live also measures the live camera's detection: thorough: false at 640 pixels, and its closer look at 960", async t => {
   const h = harness(t, {}, ["--live"]), r = await h.run();
   assert.equal(r.status, "complete"); assert.equal(r.formatVersion, 2); assert.equal(r.options.live, true);
-  assert.deepEqual(r.live, { scale: 640, thorough: false }); assert.deepEqual(r.scales, [640, 1600]);
+  assert.deepEqual(r.live, { scale: 640, thorough: false }); assert.deepEqual(r.closer, { scale: 960, copies: false });
+  assert.deepEqual(r.scales, [640, 1600]);
   assert.equal(h.payloads.length, 3);
-  assert.ok(h.payloads.every(data => data.live.scale === 640 && data.live.thorough === false));
+  assert.ok(h.payloads.every(data => data.live.scale === 640 && data.live.thorough === false && data.closer.scale === 960 && data.closer.copies === false));
   for (const row of r.results) {
     assert.equal(row.at640.confidence, .94); assert.equal(row.at1600.confidence, .94);
-    assert.deepEqual(row.live, { ms: 5, confidence: .45, rows: 0, cols: 0, error: 2, sizeOk: false });
+    assert.deepEqual(row.live, { ms: 5, confidence: .45, rows: 0, cols: 0, error: 2, sizeOk: false }); assert.equal(row.closer.confidence, .94);
   }
-  // The photograph's rows as before, then one row per set for the live camera.
-  assert.deepEqual(r.summary.map(s => [s.scale, s.thorough]), [[640, undefined], [1600, undefined], [640, false]]);
+  // The photograph's rows as before, then two rows per set for the live camera.
+  assert.deepEqual(r.summary.map(s => [s.scale, s.thorough, s.copies]),
+    [[640, undefined, undefined], [1600, undefined, undefined], [640, false, undefined], [960, undefined, false]]);
   assert.deepEqual(r.summary[2], { set: "sudoku/fixture", scale: 640, thorough: false, images: 3, failed: 0, good: 0,
     found: 0, proposed: 0, proposedGood: 0, quad: 3, none: 0, medianCornerError: null, medianMs: 5 });
-  assert.ok(r.summary.slice(0, 2).every(s => s.good === 3 && !("thorough" in s)));
+  assert.ok(r.summary.slice(0, 2).every(s => s.good === 3 && !("thorough" in s) && !("copies" in s)));
   assert.deepEqual(h.saved(), r); assert.deepEqual(h.closed, ["context", "browser", "server"]);
 });
 test("--live: a failed image counts as failed in the live camera's row too", async t => {
   const h = harness(t, { decode: true }, ["--live"]), r = await h.run();
   assert.equal(r.status, "complete"); assert.ok(r.results[1].error); assert.equal("live" in r.results[1], false);
-  assert.ok(r.results[0].live && r.results[2].live);
-  assert.equal(r.summary.length, 3);
+  assert.ok(r.results[0].live && r.results[2].live && r.results[2].closer);
+  assert.equal(r.summary.length, 4);
   assert.ok(r.summary.every(s => s.images === 3 && s.failed === 1));
-  assert.deepEqual(r.summary.map(s => s.good), [2, 2, 0]); assert.equal(r.summary[2].quad, 2);
+  assert.deepEqual(r.summary.map(s => s.good), [2, 2, 0, 2]); assert.equal(r.summary[2].quad, 2);
 });
 for (const fault of ["decode", "malformed", "target-shape"])
   test(`${fault}: a later detection input failure preserves earlier and later measurements`, async t => {
@@ -158,11 +160,13 @@ test("invalid detection command options fail explicitly", () => {
 });
 test("--live measures at the size and in the way web/live-camera.js detects a frame", () => {
   // locate(): a copy of the frame at most LIVE.scale pixels on its long side,
-  // detected with { thorough: false }. Change both together.
+  // detected with { thorough: false }; the closer look, one of CLOSER.scale with
+  // every reading but the smaller copies. Change both together.
   const camera = fs.readFileSync(new URL("../live-camera.js", import.meta.url), "utf8");
-  assert.deepEqual(LIVE, { scale: 640, thorough: false });
-  assert.match(camera, new RegExp(`scale = Math\\.min\\(1, ${LIVE.scale} / Math\\.max\\(image\\.width, image\\.height\\)\\)`));
-  assert.match(camera, /detector\.detect\(small, \{ thorough: false\b/);
+  assert.deepEqual(LIVE, { scale: 640, thorough: false }); assert.deepEqual(CLOSER, { scale: 960, copies: false });
+  assert.match(camera, new RegExp(`LIVE_SIDE = ${LIVE.scale}, CLOSER_SIDE = ${CLOSER.scale};`));
+  assert.match(camera, /scale = Math\.min\(1, side \/ Math\.max\(image\.width, image\.height\)\)/);
+  assert.match(camera, /detector\.detect\(small, \{ thorough: close, .*\(close && \{ judged: usual \}\)/);
 });
 test("the gate's lattice of dots is a PNG the photograph's path reads and the live camera's does not", () => {
   // Decoded here as a browser would: chunks with valid CRCs, one IDAT of

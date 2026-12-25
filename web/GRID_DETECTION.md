@@ -1,8 +1,8 @@
 # Grid detection
 
 Detection has two stages in `web/geometry.js`, both run in the geometry
-worker on a copy of the frame no larger than 640 pixels (the live camera) or
-1600 pixels (a loaded photograph).
+worker on a copy of the frame no larger than 640 pixels (the live camera; 960
+for its closer look) or 1600 pixels (a loaded photograph).
 
 1. **Outline.** The adaptive ink mask (window 25, bias 12, ceiling 215) is
    split into connected components; the largest one that is big enough and
@@ -287,6 +287,7 @@ the outline, the widening, the inverted line stage and the
 partial lattice; a still photograph also gets the extra outline candidates,
 the continuous-run profile, the inverted outline pass, the dot lattice, the
 smaller copies and the check of where the second settling warp puts the border.
+(Where that finds nothing, the live camera takes a closer look: below.)
 Measured on the app photographs at the live scale, a frame with a quad and
 no grid takes 68 ms in the middle and 218 at its worst the quick way,
 against 53 and 192 before this change and 120 and 794 with everything on;
@@ -294,18 +295,77 @@ the live path still finds more grids than before (1008 of 1398 against 986),
 and the photograph finds 1056. `node corpus/detect_benchmark.cjs --live`
 measures both ways on the same 640-pixel drawing of each corpus image.
 
+### A closer look
+
+A page that the quick way misses at 640 pixels is usually missed again on the
+next frames, however long the camera is held over it. So where the usual looks
+have found no grid for a second and a half, closer ones come in between
+(`web/live-camera.js` `locate()`): at most 960 pixels, and everything but the
+smaller copies (`copies: false`). They count only where they find the size that
+the controls hold, or 9 x 9. How the two take turns is in
+[LIVE_CAMERA.md](LIVE_CAMERA.md).
+
+Measured on 2,456 images of ten sets (2026-12-25; both looks as the camera takes
+them, in Node, on pictures made smaller by Pillow, bilinear; found means a
+confidence of 0.8, as the camera asks):
+
+| set | images | the usual look finds | the closer look adds |
+|---|---:|---:|---:|
+| lexski-mixed | 1,398 | 1,017 | 115 |
+| rozet-handwritten, newspaper | 409 | 361 | 33 |
+| wichtounet-solved, solved-extra, originals | 251 | 193 | 12 |
+| wichtounet-newspaper | 203 | 193 | 1 |
+| kuleuven-assistant | 83 | 38 | 1 |
+| janko-slitherlink, its size in the controls | 111 | 0 | 88 |
+| one Futoshiki from a newspaper | 1 | 0 | 0 |
+| all | 2,456 | 1,802 | 250 |
+
+All 250 have the right size. Where the true corners are on record (204 of them),
+the worst corner is off by 0.2 % of the grid's side in the middle, 1.1 % for the
+worst tenth and 3.6 % at most. 14 finds of another size, such as 3 x 3 or 8 x 9,
+were all wrong, hence the rule. On 512 pages that the usual look finds, the closer
+one finds the grid too, on every one, with the right size and place on 493 (the
+usual look on 491). In 81 photographs of everyday scenes neither saw a grid.
+
+Its processor time, on the machine used (the usual look takes 63 ms in the
+middle on the everyday scenes):
+
+| a closer look at | middle | slowest tenth | most |
+|---|---:|---:|---:|
+| 654 pages that the usual look misses | 109 ms | 265 ms | 610 ms |
+| 81 everyday scenes | 156 ms | 360 ms | 719 ms |
+
+Other second looks were tried on the 278 missed pages with originals of 960 pixels
+or more, where this one finds 107. A wider ink window (51 or 75 pixels) at 640,
+three quarters or half of the size, and the quick way at 960 or (on the 174 pages
+that have as many) 1,280 pixels find 10 to 64 each, and all together 17 that this
+one misses, two of them wrong. A closer look at 1,280 pixels does find more: 77 of
+those 174, against 68, one of them with a corner 5.5 % off. It takes a ninth more
+time, and 1.8 times the pixels are read back from the frame, so the camera stays
+at 960.
+
+Twenty of the added Sudokus were held in front of the whole pipeline (Chromium, a
+canvas stream that sways by a pixel, real recognition). The grid of 17 was found, 1
+to 5 s after the camera opened, and read, with 712 of 866 printed clues right. Of
+the cells read wrong, 231 were marked for review and 5 were not, four of them on
+one page; read as still photographs, the same twenty have 4 such. None went on to
+its solution in the half minute after its first reading: on pages this poor some
+clues stay marked. Of the first ten, the camera without closer looks read three
+within two and a half minutes each, the one with them nine.
+
 ## Measured
 
 Good detections (grid found, right size, corners within 3% of the diagonal)
 per corpus set, before and after the change, at 640 pixels (the live camera's
 size) through the still photograph's path, `findGrid`'s default
-(`thorough`), which `corpus/detect_benchmark.cjs` runs. The live camera
-detects with `thorough: false`, without the photograph's extra readings (see
+(`thorough`), which `corpus/detect_benchmark.cjs` runs. The live camera's usual
+look has `thorough: false`, without the photograph's extra readings (see
 "A live frame and a photograph"), so it finds fewer grids; with no dot lattice
 it finds no Slitherlink render (none of the 111 at 640 pixels, where this path
-finds 85). The benchmark's `--live` measures that path as well; on 2026-10-20
-it found none of the 111 (31 quads without a lattice, 80 nothing), where the
-photograph's path found 85 at 640 and 91 at 1600 pixels.
+finds 85). The benchmark's `--live` measures both of the live camera's looks as
+well; on 2026-10-20 the usual one found none of the 111 (31 quads without a
+lattice, 80 nothing), where the photograph's path found 85 at 640 and 91 at 1600
+pixels.
 
 | Set | Original | Line stage | + outline stage | + black cells, skew, settling | + widening, edge map, phase | + polarity, candidates, runs, dots | + pitch refinement, three mechanisms removed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -402,8 +462,8 @@ map was a second full line stage on every failed estimate.
 - `corpus/detect_benchmark.cjs` reproduces the measurement over every corpus
   image with corner ground truth, at 640 and 1600 pixels through the still
   photograph's path, in a few minutes; it is a measurement, not a gate, and
-  with `--live` it also measures the live camera's `thorough: false` path at
-  640 pixels.
+  with `--live` it also measures the live camera's two looks: `thorough: false`
+  at 640 pixels, and `copies: false` at 960.
   `web/tests/grid-lines.test.js` pins each rule above
   on synthetic warps, and `web/tests/grid-size-range.test.js` checks the
   lattice stage and complete detection for every size from 3 to 25 at three
