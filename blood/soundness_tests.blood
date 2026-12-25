@@ -27,8 +27,8 @@ fn keeps(g: gridsolver.Grid, way: Vec<u64>) -> bool {
 fn compare(p: gridsolver.Puzzle, rule: gridsolver.Rule, exact: bool) needs { std.test.Asserts } {
     let good = ways(p.start).filter { way => rule.holds(p, way) && keeps(p.start, way) }
     let g = p.start.clone()
-    let found: Vec<gridsolver.Guarantee> = []
-    let effect = gridsolver.rules_tests.turn(rule, p, mut g, mut found)
+    let effect = gridsolver.rules_tests.turn(rule, p, mut g)
+    let found = [g.guarantees.at(n).to_owned() for n in g.guarantees.since(p.start.guarantees.known())]
     assert effect is .Some(_) || good.is_empty()
     assert !exact || effect is .None || !good.is_empty()
     let .Some(what) = effect else { return }
@@ -75,7 +75,7 @@ fn some_kind(which: u64, cells: u64, values: u64, mut rng: std.rand.Rng) -> grid
         8 => .Unequal { origin: rng.below(cells) },
         9 => .ApartByTwo { origin: rng.below(cells) },
         10 => .Street,
-        11 => .Cage { ways: [[1 + rng.below(values) for _ in 0..cells] for _ in 0..small] },
+        11 => gridsolver.Kind.cage([[1 + rng.below(values) for _ in 0..cells] for _ in 0..small], cells, values),
         12 => .Line { signs: [rng.below(3).to_i64() - 1 for _ in 1..cells] },
         _ => .Unsatisfiable { reason: "test" },
     }

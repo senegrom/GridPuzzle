@@ -5,11 +5,17 @@ namespace gridsolver
 fn square(family: Family, n: u64) -> Puzzle {
     let places = [c % n * n + c / n for c in 0..n * n]
     let p = blank(family, n, n, n, .Full, Board { rows: n, cols: n, places, black: Bits.new(), clues: [] })
-    let lines: Vec<Bits> = []
-    for r in 0..n { lines.push(Bits.pick(n * n) { c => c % n == r }) }
-    for i in 0..n { lines.push(Bits.range(i * n, i * n + n)) }
+    let lines = parts(n) { c => c % n }
+    lines.append_move(parts(n) { c => c / n })
     p.add_houses(lines)
     p
+}
+
+/// Divides the cells into `n` parts. `part` tells the number of the part a cell belongs to.
+fn parts(n: u64, part: |u64| -> u64) -> Vec<Bits> {
+    let all = Vec.filled(n, Bits.new())
+    for c in 0..n * n { all[part(c)].insert(c) }
+    all
 }
 
 /// Each of `houses` holds every value once.
@@ -37,9 +43,8 @@ pub fn pandiagonal_latin_square(n: u64) -> Puzzle {
     let p = square(.PandiagonalLatinSquare, n)
     // Fish and the like look for what the placements of a value say already.
     p.profile = .Generic
-    let lines: Vec<Bits> = []
-    for i in 0..n { lines.push(Bits.pick(n * n) { c => (c / n + i) % n == c % n }) }
-    for i in 0..n { lines.push(Bits.pick(n * n) { c => c % n == n - 1 - (c / n + i) % n }) }
+    let lines = parts(n) { c => (c % n + n - c / n) % n }
+    lines.append_move(parts(n) { c => (2 * n - 1 - c % n - c / n) % n })
     p.add_houses(lines)
     if n <= MOST_PANDIAGONAL {
         let (using, count) = list_placements(n)
@@ -56,9 +61,7 @@ pub fn sudoku(family: Family, box_rows: u64, box_cols: u64) -> Puzzle {
     let p = square(family, n)
     p.box_rows = box_rows
     p.box_cols = box_cols
-    let boxes = Vec.filled(n, Bits.new())
-    for c in 0..n * n { boxes[c / n / box_cols * (n / box_rows) + c % n / box_rows].insert(c) }
-    p.add_houses(boxes)
+    p.add_houses(parts(n) { c => c / n / box_cols * box_cols + c % n / box_rows })
     p
 }
 

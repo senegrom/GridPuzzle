@@ -85,6 +85,7 @@ test "refused data says why, the first fault first" {
         ("{'type':'latinsquare','rows':2,'cols':2,'cells':[1,2,_,3]}", "Cell 4 must be between 1 and 2"),
         ("{'type':'latinsquare','rows':2,'cols':2,'cells':[1,1.0,_,_]}", "Cell 2 must be an integer"),
         ("{'type':'sudoku','rows':4,'cols':4,'cells':[_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_]}", "Box dimensions must tile the board and contain one of each value"),
+        ("{'type':'sudoku','rows':2,'cols':2,'cells':[1,_,_,_]}", "boxRows must be between 1 and 2"),
         ("{'type':'hidato','rows':1,'cols':3,'cells':[2,_,2]}", "Duplicate path clue 2 at (0, 0) and (0, 2)"),
         ("{'type':'futoshiki','rows':2,'cols':2,'cells':[_,_,_,_],'inequalities':[{'less':0,'greater':3}]}", "Futoshiki inequality cells (0, 0) and (1, 1) must be orthogonally adjacent"),
         ("{'type':'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[0,3],'target':1}]}", "Cage cells must be orthogonally connected"),

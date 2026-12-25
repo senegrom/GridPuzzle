@@ -9,9 +9,11 @@ pub struct Run {
     pub patience: u64
     /// Try only the techniques with these labels, all of them if there are none.
     pub only: Vec<str>
+    /// The techniques to use instead of those the puzzle asks for.
+    profile: Option<Profile>
 }
 
-pub fn Run.new(move report: Report) -> Run { Run { report: move report, stats: Stats.new(), patience: 500_000_000, only: [] } }
+pub fn Run.new(move report: Report) -> Run { Run { report: move report, stats: Stats.new(), patience: 500_000_000, only: [], profile: .None } }
 
 /// Applies rules and techniques until none finds anything. `steps` says where in the search this is: it is [0] before the
 /// first trial, and empty within the trial of a technique. From the first trial on, techniques that are slow or try things out
@@ -22,27 +24,31 @@ pub fn settle(p: Puzzle, mut g: Grid, steps: [u64], checked: u64, mut run: Run) 
     let seen = checked
     let count: u64 = 0
     let valid = true
-    while valid && !g.has_empty_cell() {
+    while valid && !g.hopeless {
         let before = g.changes
         let hit: Option<str> = .None
         valid = try { pass(p, mut g)?; true } catch { Contradiction { .. } => false }
         if !valid { break }
         if g.changes != before {
             hit = .Some("basic")
-        } else if g.is_solved() {
+        } else if g.status() == .Solved {
             break
         } else {
             valid = try { hit = one_technique(p, mut g, steps != [0], mut seen, mut run)?; true } catch { Contradiction { .. } => false }
         }
         let .Some(what) = hit else { break }
-        run.report.step(EVERYTHING, steps, "$count ($what)")
-        run.report.show(EVERYTHING, p, g)
+        if run.report.tells(EVERYTHING) {
+            run.report.step(EVERYTHING, steps, "$count ($what)")
+            run.report.show(EVERYTHING, p, g)
+        }
         count += 1
     }
     let status: Status = if valid { g.status() } else { .Invalid }
-    let name = match status { .Open => "NONE", .Solved => "SOLVED", .Invalid => "INVALID" }
-    run.report.say(EVERYTHING, "Done after $count steps: \tSolveStatus.$name")
-    run.report.show(EVERYTHING, p, g)
+    if run.report.tells(EVERYTHING) {
+        let name = match status { .Open => "NONE", .Solved => "SOLVED", .Invalid => "INVALID" }
+        run.report.say(EVERYTHING, "Done after $count steps: \tSolveStatus.$name")
+        run.report.show(EVERYTHING, p, g)
+    }
     status
 }
 
@@ -57,8 +63,8 @@ struct Round {
     fixed: Vec<Bits>
 }
 
-fn Round.new(p: Puzzle, g: Grid) -> Round {
-    Round { topology: if p.profile == .Full { Topology.new(p, g) } else { Topology.none() }, ends: Ends.new(), locked: [], fixed: [] }
+fn Round.new(p: Puzzle, g: Grid, profile: Profile) -> Round {
+    Round { topology: if profile == .Full { Topology.new(p, g) } else { Topology.none() }, ends: Ends.new(), locked: [], fixed: [] }
 }
 
 fn Round.find_locked(mut round: Round, g: Grid) { if round.locked.is_empty() { round.locked = almost_locked_sets(round.topology, g) } }
@@ -68,8 +74,9 @@ fn Round.find_fixed(mut round: Round, p: Puzzle, g: Grid) { if round.fixed.is_em
 /// Tries the techniques in turn until one changes something, and returns its name. `trial` says whether this is one.
 fn one_technique(p: Puzzle, mut g: Grid, trial: bool, mut checked: u64, mut run: Run) -> Option<str> fails { Contradiction } {
     let (changes, before) = (g.changes, g.snapshot())
-    let round = Round.new(p, g)
-    for t in p.profile.techniques(trial) {
+    let profile = run.profile ?? p.profile
+    let round = Round.new(p, g, profile)
+    for t in profile.techniques(trial) {
         if run.only.len() > 0 && !run.only.contains(t.label()) { continue }
         let started = std.perf.now_ns()
         let failed = try { t.apply(p, mut g, mut round, mut checked, mut run)?; false } catch { Contradiction { .. } => true }
@@ -79,7 +86,7 @@ fn one_technique(p: Puzzle, mut g: Grid, trial: bool, mut checked: u64, mut run:
         if took > run.patience { run.report.took("${t.label()} took ${took.to_f64() / 1e9}s.") }
         if failed { fail Contradiction {} }
         if changed {
-            settle_singles(mut g)?
+            settle_singles(mut g)
             return .Some(t.label())
         }
     }

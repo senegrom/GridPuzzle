@@ -6,7 +6,7 @@ fn forgotten(g: gridsolver.Grid) -> gridsolver.Grid {
     let fresh = g.clone()
     fresh.sides = gridsolver.Sides.none()
     fresh.spots = gridsolver.Spots.none()
-    fresh.applied = 0
+    fresh.rules_turn.rules = 0
     fresh
 }
 

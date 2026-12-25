@@ -20,7 +20,7 @@ test "each thing comes once, and what is retired never comes back" (seed: u64) {
         assert ledger.retired() == known.len() - in_force.len()
         assert ledger.knows(one(value)) == known.contains(value)
         assert [g.value for g in ledger.items()] == in_force
-        assert [ledger.at(n).value for n in ledger.numbers()] == in_force
+        assert [ledger.at(n).value for n in ledger.numbers().each()] == in_force
         let from = rng.below(known.len() + 1)
         assert [ledger.at(n).value for n in ledger.since(from)] == [v for v in in_force if known.slice(from, known.len()).contains(v)]
     }

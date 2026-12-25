@@ -31,23 +31,22 @@ fn shown(p: gridsolver.Puzzle, g: gridsolver.Grid) -> str {
     std.text.join(words, " ")
 }
 
-/// Lets a rule have its turn. Returns nothing if that shows a contradiction. New guarantees go into `found`.
-fn turn(rule: gridsolver.Rule, p: gridsolver.Puzzle, mut g: gridsolver.Grid, mut found: Vec<gridsolver.Guarantee>) -> Option<gridsolver.Effect> {
-    try { .Some(rule.apply(p, mut g, mut found)?) } catch { gridsolver.Contradiction { .. } => .None }
+/// Lets a rule have its turn. Returns nothing if that shows a contradiction.
+fn turn(rule: gridsolver.Rule, p: gridsolver.Puzzle, mut g: gridsolver.Grid) -> Option<gridsolver.Effect> {
+    try { .Some(rule.apply(p, mut g)?) } catch { gridsolver.Contradiction { .. } => .None }
 }
 
 /// What a rule makes of a state, and what becomes of the rule.
 fn outcome(p: gridsolver.Puzzle, rule: gridsolver.Rule) -> str {
     let g = p.start.clone()
-    let found: Vec<gridsolver.Guarantee> = []
-    let end = match turn(rule, p, mut g, mut found) {
+    let end = match turn(rule, p, mut g) {
         .None => ", impossible",
         .Some(.Keep) => "",
         .Some(.Satisfied) => ", satisfied",
         .Some(.Spent) => ", spent",
         .Some(.Replaced { by }) => ", then ${gridsolver.readings.kind(by)} in ${gridsolver.readings.list(by.cells.items())}",
     }
-    let promises = [", a ${one.value} in ${gridsolver.readings.list(one.cells.items())}" for one in found]
+    let promises = [", a ${g.guarantees.at(n).value} in ${gridsolver.readings.list(g.guarantees.at(n).cells.items())}" for n in g.guarantees.since(p.start.guarantees.known())]
     "${shown(p, g)}$end${std.text.join(promises, "")}"
 }
 

@@ -4,24 +4,30 @@ namespace gridsolver
 /// If `n` cells of a group have `n` values between them, these cells use them all up: two cells with 1 and 2 leave neither
 /// to the rest of the group. One matching finds the tuples of every size. A hidden tuple is a naked one of the other cells.
 fn naked_tuples(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
+    // A group in which nothing has changed since the last time has nothing to tell.
+    let now = g.now()
+    let last = std.mem.replace(mut g.tuples_turn, move now)
+    let rules = g.rules.entries()
+    let groups = [rules[n].cells.clone() for n in g.rules.numbers().each() if rules[n].is_group() && (n >= last.rules || !rules[n].cells.is_disjoint(last.changed))]
     let before = g.candidates.clone()
-    for group in g.groups() {
-        let open = g.open_in(group).items()
-        let .Some(tuples) = tight_groups([before[c].clone() for c in open]) else {
+    let m = Matching.new(before.len(), p.values + 1)
+    for group in groups {
+        if !m.split(g.open_in(group), before) {
             if r.on() { r.deduce("TooManyNakedTuple", p.set(group), "fewer values than cells - invalid") }
             fail Contradiction {}
         }
+        let tuples = m.groups
+        if tuples.len() < 2 { continue }
         let taken = Bits.new()
         for i in 0..tuples.len() {
-            for item in tuples[i].items.each() {
-                let c = open[item]
+            for c in tuples[i].items.each() {
                 // An earlier group may have taken some already.
                 let lost = g.candidates[c].intersection(taken)
                 if lost.is_empty() { continue }
                 for j in 0..i {
                     let own = tuples[j].places
                     if !r.on() || own.is_disjoint(lost) { continue }
-                    let holders = [open[k] for k in tuples[j].items.each()]
+                    let holders = tuples[j].items.items()
                     let gone = values(own.intersection(lost))
                     r.deduce("NakedTuple@${holders.len()}", p.at(c), "${values(own)} in ${p.list(holders)} - removed $gone from ${values(g.candidates[c])}")
                 }
@@ -42,7 +48,7 @@ fn hidden_tuples(p: Puzzle, mut g: Grid, most: u64, checked: u64, mut r: Report)
         return
     }
     while size > 1 {
-        let few = [n for n in g.guarantees.numbers() if g.guarantees.at(n).cells.len() <= size]
+        let few = g.small_guarantees(size)
         for i in 0..few.len() {
             let one = g.guarantees.at(few[i])
             let from = if checked == 0 { i + 1 } else { 0 }
@@ -77,20 +83,27 @@ fn hide(chosen: Bits, cells: Bits, rest: [u64], size: u64, p: Puzzle, mut g: Gri
 
 /// The guarantees among `rest` for other values than `chosen` that make `cells` no more than `size`.
 fn Grid.fitting(g: Grid, chosen: Bits, cells: Bits, rest: [u64], size: u64) -> Vec<u64> {
+    let all = g.guarantees.entries()
     let room = size - cells.len()
     let found: Vec<u64> = []
     for n in rest {
-        let one = g.guarantees.at(n)
+        let one = all[n]
         if !chosen.contains(one.value) && one.cells.count_outside(cells) <= room { found.push(n) }
     }
     found
+}
+
+/// The numbers of the guarantees of up to `size` cells.
+fn Grid.small_guarantees(g: Grid, size: u64) -> Vec<u64> {
+    let all = g.guarantees.entries()
+    [n for n in g.guarantees.numbers().each() if all[n].cells.len() <= size]
 }
 
 /// Whether there is a tuple of up to `size` values with something to remove, one of which was guaranteed as number
 /// `new` or later. Every tuple is made up of tuples whose values hang together by cells they share, so it is enough
 /// to look for these, which are far fewer.
 fn any_hidden_tuple(g: Grid, new: u64, size: u64) -> bool {
-    let left = [n for n in g.guarantees.numbers() if g.guarantees.at(n).cells.len() <= size]
+    let left = g.small_guarantees(size)
     for start in g.guarantees.since(new) {
         let one = g.guarantees.at(start)
         if one.cells.len() > size { continue }

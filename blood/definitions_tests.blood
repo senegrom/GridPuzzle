@@ -29,7 +29,7 @@ fn small_board(mut rng: std.rand.Rng) -> gridsolver.Puzzle {
 fn with_diagonals() -> gridsolver.Puzzle {
     let p = gridsolver.pandiagonal_latin_square(5)
     p.profile = .Full
-    for n in p.start.rules.numbers().to_vec() { if p.start.rules.at(n).kind is .Placements { .. } { p.start.retire_rule(n) } }
+    for n in p.start.rules.numbers().items() { if p.start.rules.at(n).kind is .Placements { .. } { p.start.retire_rule(n) } }
     p
 }
 
@@ -39,7 +39,7 @@ fn random_state(p: gridsolver.Puzzle, mut rng: std.rand.Rng) -> gridsolver.Grid 
     loop {
         let g = p.start.clone()
         if rng.below(4) == 0 {
-            for n in g.rules.numbers().to_vec() { if g.rules.at(n).kind is .AtLeastOnce && rng.below(2) == 0 { g.retire_rule(n) } }
+            for n in g.rules.numbers().items() { if g.rules.at(n).kind is .AtLeastOnce && rng.below(2) == 0 { g.retire_rule(n) } }
         }
         let rate = 2 + rng.below(8)
         for c in 0..g.known.len() { for v in 1..=p.values { if rng.below(rate) == 0 && g.candidates[c].len() > 1 { let _ = g.remove(c, v) ?? false } } }
@@ -175,7 +175,7 @@ fn random_rules(mut rng: std.rand.Rng) -> (gridsolver.Puzzle, gridsolver.Grid) {
             6 => {
                 let ways: Vec<Vec<u64>> = [[solution[c].to_u64() for c in cells.items()]]
                 for _ in 0..rng.below(4) { ways.push([1 + rng.below(5), 1 + rng.below(5)]) }
-                .Cage { ways }
+                gridsolver.Kind.cage(ways, 2, 5)
             },
             7 => {
                 // The row of the first cell, with some of its signs.

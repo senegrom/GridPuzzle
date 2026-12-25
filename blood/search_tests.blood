@@ -87,7 +87,7 @@ test "failed guesses make up for more options" {
 test "techniques that try things out run before the first guess only" {
     let run = gridsolver.Run.new(gridsolver.Report.quiet())
     assert gridsolver.solve(gridsolver.latin_square(3), gridsolver.Options {}, mut run, { _text => () })?.len() == 12
-    for label in ["forcing_chain", "nishio", "forcing_net"] { assert (run.stats.rows.get_cloned_str(label) ?? gridsolver.Tally {}).tries == 1 }
+    for label in ["forcing_chain", "nishio", "forcing_net"] { assert run.stats.rows.any { row => row.0.label() == label && row.1.tries == 1 } }
 }
 
 test "a trial looks for hidden tuples among the guarantees that its level has not looked at" {

@@ -16,19 +16,28 @@ pub fn solve(p: Puzzle, options: Options, mut run: Run, tell: |str| -> () fails 
     if options.most == .Some(0) { return [] }
     let found: Option<Vec<Vec<u64>>> = .None
     if options.quick_steps > 0 && p.profile != .RulesOnly {
-        let plain = p.clone()
-        plain.profile = .Tuples
-        found = search(plain, mut p.start.clone(), [], options.most, options.quick_steps, mut run, tell)?
+        run.profile = .Some(.Tuples)
+        found = search(p, mut p.begin(), [], options.most, options.quick_steps, mut run, tell)?
+        run.profile = .None
     }
-    if found is .None { found = search(p, mut p.start.clone(), [], options.most, std.u64.MAX, mut run, tell)? }
+    if found is .None { found = search(p, mut p.begin(), [], options.most, std.u64.MAX, mut run, tell)? }
     conclude(p, move found ?? [], options.most, mut run, tell)?
+}
+
+/// The state to start from. Every house guarantees every value, and most of these guarantees come down to fewer cells once or
+/// twice. There is room for all that, so that they need not move when there are more.
+fn Puzzle.begin(p: Puzzle) -> Grid {
+    let g = p.start.clone()
+    let houses = g.rules.items().count { r => r.kind is .AtLeastOnce }
+    g.guarantees.expect(3 * houses * p.values)
+    g
 }
 
 /// Searches like [[solve]], but works on up to `workers` of the first trials at once. Threads cannot tell
 /// anything on the way: what is in the report, and the solutions as they were found, are left to [[conclude]].
 pub fn search_in_parallel(p: Puzzle, most: Option<u64>, workers: u64, mut run: Run) -> Vec<Vec<u64>> needs { std.tasks.Tasks } {
     if most == .Some(0) { return [] }
-    let g = p.start.clone()
+    let g = p.begin()
     let status = settle(p, mut g, [0], 0, mut run)
     if status != .Open { return if status == .Solved { [g.known.clone()] } else { [] } }
     let (trials, _) = branches(p, g, most is .None)
@@ -110,7 +119,7 @@ fn search(p: Puzzle, mut g: Grid, steps: [u64], most: Option<u64>, left: u64, mu
     let s = Progress { found: Set.new(), most: most ?? std.u64.MAX, left, failures: 0, limit: if most is .None { std.u64.MAX } else { FAILURES } }
     let way = steps.to_vec()
     way.push(0)
-    while !explore(p, mut g, mut way, 0, mut s, mut run, tell)? {
+    while !explore(p, mut g, mut way, mut s, mut run, tell)? {
         if s.left == 0 || std.tasks.scope_cancelled() { return .None }
         run.report.say(1, "Starting over after ${s.limit} failures")
         s.failures = 0
@@ -119,44 +128,71 @@ fn search(p: Puzzle, mut g: Grid, steps: [u64], most: Option<u64>, left: u64, mu
     .Some(s.found.items_view().to_vec())
 }
 
-/// Adds the solutions from the state `g`: deduces, guesses, and when that is done strikes the guess out and goes on. `steps`
-/// is the way here: how many trials there were before this one at each depth. `checked` is for [[settle]]. Says whether it got
-/// to the end.
-fn explore(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, checked: u64, mut s: Progress, mut run: Run, tell: |str| -> () fails E) -> bool fails E {
-    let depth = steps.len()
-    let seen = checked
+/// A state that waits for what comes of its guess.
+struct Waiting {
+    g: Grid
+    cell: u64
+    value: u64
+    /// How many solutions there were before.
+    before: u64
+    /// For [[settle]].
+    checked: u64
+}
+
+/// Adds the solutions from the state `g`: deduces, guesses, and when a guess is done strikes it out and goes on. `steps` is
+/// the way here: how many trials there were before this one at each depth. Says whether it got to the end.
+///
+/// The states on the way wait in a list. A call for every guess would need more stack than a web page has, because a large
+/// board with few clues takes hundreds of guesses in a row.
+fn explore(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, mut s: Progress, mut run: Run, tell: |str| -> () fails E) -> bool fails E {
+    let waiting: Vec<Waiting> = []
+    let checked: u64 = 0
     loop {
-        if s.left == 0 || s.failures >= s.limit || std.tasks.scope_cancelled() { return false }
-        s.left -= 1
-        let status = settle(p, mut g, steps, seen, mut run)
-        tell(run.report.take())?
-        if status == .Solved { let _ = s.found.insert(g.known.clone()) }
-        if status != .Open { return true }
-        seen = g.checked()
-        let (trials, guaranteed) = branches(p, g, true)
-        let (cell, value) = trials[0]
-        let guess = "[${cell % p.rows},${cell / p.rows}] == $value"
-        let before = s.found.len()
-        run.report.step(depth, steps, "Trial${if guaranteed { " (guarantee)" } else { "" }} $guess with $before previous solutions")
-        let trial = g.trial()
-        trial.assign(cell, value)
-        steps.push(0)
-        let done = explore(p, mut trial, mut steps, seen, mut s, mut run, tell)?
-        g.resume(move trial)
-        let _ = steps.try_pop()
-        steps[depth - 1] += 1
-        if !done { return false }
-        if s.found.len() == before {
-            g.note_failure(cell, value)
-            s.failures += 1
+        let stopped = s.left == 0 || s.failures >= s.limit || std.tasks.scope_cancelled()
+        if !stopped {
+            s.left -= 1
+            let status = settle(p, mut g, steps, checked, mut run)
+            tell(run.report.take())?
+            if status == .Solved { let _ = s.found.insert(g.known.clone()) }
+            if status == .Open {
+                checked = g.checked()
+                let (trials, guaranteed) = branches(p, g, true)
+                let (cell, value) = trials[0]
+                let before = s.found.len()
+                let depth = steps.len()
+                if run.report.tells(depth) {
+                    run.report.step(depth, steps, "Trial${if guaranteed { " (guarantee)" } else { "" }} [${cell % p.rows},${cell / p.rows}] == $value with $before previous solutions")
+                }
+                let trial = g.trial()
+                trial.assign(cell, value)
+                waiting.push(Waiting { g: std.mem.replace(mut g, move trial), cell, value, before, checked })
+                steps.push(0)
+                continue
+            }
         }
-        if s.found.len() >= s.most {
-            run.report.say(0, "Step ${numbers(steps)} - Reached max_sols == ${s.most}")
-            return true
+        // Nothing is left to do here: back to the last guess that leaves something to try.
+        loop {
+            let .Some(last) = waiting.try_pop() else { return !stopped }
+            let Waiting { g: above, cell, value, before, checked: seen } = move last
+            let trial = std.mem.replace(mut g, move above)
+            g.resume(move trial)
+            let _ = steps.try_pop()
+            let depth = steps.len()
+            steps[depth - 1] += 1
+            if stopped { continue }
+            if s.found.len() == before {
+                g.note_failure(cell, value)
+                s.failures += 1
+            }
+            if s.found.len() >= s.most {
+                run.report.say(0, "Step ${numbers(steps)} - Reached max_sols == ${s.most}")
+                continue
+            }
+            if run.report.tells(depth) { run.report.step(depth, steps, "Struck out [${cell % p.rows},${cell / p.rows}] == $value") }
+            g.restrict(cell, g.candidates[cell].difference(Bits.of([value])))
+            checked = seen
+            if !g.candidates[cell].is_empty() { break }
         }
-        run.report.step(depth, steps, "Struck out $guess")
-        g.restrict(cell, g.candidates[cell].difference(Bits.of([value])))
-        if g.candidates[cell].is_empty() { return true }
     }
 }
 
@@ -188,7 +224,7 @@ fn Grid.rank_value(g: Grid, one: Guarantee) -> f64 {
 /// the smallest value and the earliest cells.
 fn best_value(g: Grid) -> Option<view Guarantee> {
     let best: Option<(f64, u64, u64)> = .None
-    for n in g.guarantees.numbers() {
+    for n in g.guarantees.numbers().each() {
         let one = g.guarantees.at(n)
         let own = g.rank_value(one)
         if best is .Some((least, _, _)) && own > least { continue }
@@ -222,7 +258,7 @@ fn best_cell(p: Puzzle, g: Grid) -> u64 {
 /// How often the candidates of `cell` are among those of the open cells that share a rule with it.
 fn Grid.wishes(g: Grid, cell: u64) -> u64 {
     let peers = Bits.new()
-    for n in g.rules.numbers() {
+    for n in g.rules.numbers().each() {
         let cells = g.rules.at(n).cells
         if cells.contains(cell) { peers.union_with(cells) }
     }

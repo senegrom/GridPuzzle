@@ -24,7 +24,7 @@ fn follow_rules(p: gridsolver.Puzzle, mut g: gridsolver.Grid) -> gridsolver.Stat
 /// Tries a technique and says whether it met no contradiction.
 fn attempt(technique: gridsolver.Technique, p: gridsolver.Puzzle, mut g: gridsolver.Grid) -> bool {
     let run = gridsolver.Run.new(gridsolver.Report.quiet())
-    try { technique.apply(p, mut g, mut gridsolver.Round.new(p, g), mut 0, mut run)?; true } catch { gridsolver.Contradiction { .. } => false }
+    try { technique.apply(p, mut g, mut gridsolver.Round.new(p, g, p.profile), mut 0, mut run)?; true } catch { gridsolver.Contradiction { .. } => false }
 }
 
 /// What the position's cells lose to `technique` after the rules have nothing more to say.
@@ -41,7 +41,7 @@ test "locked candidates" {
     // The 1 of row 1 is on the right, so it is the 1 of the box there. The rules find this themselves, unless all
     // they say is that no value occurs twice.
     let p = gridsolver.sudoku(.Sudoku, 2, 2)
-    for n in p.start.rules.numbers().to_vec() { if p.start.rules.at(n).kind is .AtLeastOnce { p.start.retire_rule(n) } }
+    for n in p.start.rules.numbers().items() { if p.start.rules.at(n).kind is .AtLeastOnce { p.start.retire_rule(n) } }
     assert taken(p, .LockedCandidate, "
         .     .     .     .
         234   234   .     .
@@ -278,7 +278,7 @@ fn random_board(mut rng: std.rand.Rng) -> gridsolver.Puzzle {
         p.start.restrict(c, gridsolver.Bits.pick(p.values + 1) { v => v == solution[c] || (v > 0 && rng.below(100) < rate) })
     }
     // Without these rules the locked candidates are left to the technique.
-    if rng.below(4) == 0 { for n in p.start.rules.numbers().to_vec() { if p.start.rules.at(n).kind is .AtLeastOnce { p.start.retire_rule(n) } } }
+    if rng.below(4) == 0 { for n in p.start.rules.numbers().items() { if p.start.rules.at(n).kind is .AtLeastOnce { p.start.retire_rule(n) } } }
     p
 }
 

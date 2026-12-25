@@ -49,7 +49,7 @@ fn state_of(case: Case) -> (gridsolver.Puzzle, gridsolver.Grid) fails { gridsolv
     g.trouble = p.start.trouble.clone()
     for r in p.start.rules.items() { if case.only.len == 0 || gridsolver.readings.kind(r).starts_with(case.only) { g.add_rule(r.to_owned()) } }
     for one in p.start.guarantees.items() { g.add_guarantee(one.to_owned()) }
-    for r in case.rules { g.add_rule(gridsolver.Rule { kind: kind(r), cells: gridsolver.Bits.of(r.cells) }) }
+    for r in case.rules { g.add_rule(gridsolver.Rule { kind: kind(r, p.values), cells: gridsolver.Bits.of(r.cells) }) }
     for one in case.guarantees { g.add_guarantee(gridsolver.Guarantee { value: one.value, cells: gridsolver.Bits.of(one.cells) }) }
     for i in 0..case.at.len() {
         let c = case.at[i]
@@ -86,7 +86,7 @@ fn blank(case: Case) -> gridsolver.Puzzle {
     gridsolver.blank(.Sudoku, case.rows, case.cols, case.values, .Full, move board)
 }
 
-fn kind(r: RuleCase) -> gridsolver.Kind {
+fn kind(r: RuleCase, values: u64) -> gridsolver.Kind {
     let n = r.numbers
     match r.kind {
         "AtMostOnce" => .AtMostOnce,
@@ -96,7 +96,7 @@ fn kind(r: RuleCase) -> gridsolver.Kind {
         "Difference" => .Difference { target: n[0].to_i64() },
         "Product" => .Product { target: std.bigint.BigInt.from_u64(n[0]) },
         "Quotient" => .Quotient { target: n[0].to_i64() },
-        "Cage" => .Cage { ways: [n.slice(i * r.cells.len(), (i + 1) * r.cells.len()) for i in 0..n.len() / r.cells.len()] },
+        "Cage" => gridsolver.Kind.cage([n.slice(i * r.cells.len(), (i + 1) * r.cells.len()) for i in 0..n.len() / r.cells.len()], r.cells.len(), values),
         "Less" => .Less { smaller: n[0], larger: n[1] },
         "Line" => .Line { signs: [sign.to_i64() - 1 for sign in n] },
         "Unequal" => .Unequal { origin: n[0] },
@@ -111,7 +111,7 @@ fn describe(p: gridsolver.Puzzle, g: gridsolver.Grid) -> str {
     let every = gridsolver.Bits.range(1, p.values + 1)
     let cells = ["$c=${g.known[c]}:${gridsolver.readings.list(g.candidates[c].items())}" for c in 0..g.known.len() if g.known[c] > 0 || g.candidates[c] != every]
     // The order in which rules and guarantees retired says nothing.
-    let (rules_left, guarantees_left) = (gridsolver.Bits.of(g.rules.numbers()), gridsolver.Bits.of(g.guarantees.numbers()))
+    let (rules_left, guarantees_left) = (g.rules.numbers(), g.guarantees.numbers())
     let old_rules = rules([move g.rules.at(n) for n in 0..g.rules.known() if !rules_left.contains(n)])
     old_rules.sort()
     let old_guarantees = guarantees([move g.guarantees.at(n) for n in 0..g.guarantees.known() if !guarantees_left.contains(n)])

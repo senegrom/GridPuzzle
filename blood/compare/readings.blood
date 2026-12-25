@@ -71,7 +71,9 @@ fn kind(rule: gridsolver.Rule) -> str {
         .Difference { target } => "Difference $target",
         .Product { target } => "Product $target",
         .Quotient { target } => "Quotient $target",
-        .Cage { ways } => {
+        .Cage { using } => {
+            let count = using[0].fold(0u64) { count, some => count + some.len() }
+            let ways = [[(for v in 1..by_value.len() { if by_value[v].contains(n) { break v } } else { 0 }) for by_value in using] for n in 0..count]
             let listed = std.text.join([list(way) for way in ways], ";")
             let bytes: [u8] = listed
             "Cage ${ways.len()} ${std.text.fmt_hex_u64(std.hash.crc32(bytes).to_u64(), 8)}"
