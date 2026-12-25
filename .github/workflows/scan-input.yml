@@ -37,6 +37,7 @@ jobs:
             scripts/watch.cjs
             package.json
             package-lock.json
+            scripts/build_web.cjs
             scripts/build_web.py
             scripts/fetch_live_fixtures.py
             Examples/BrowserScanner/**

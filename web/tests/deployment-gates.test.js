@@ -54,7 +54,7 @@ test('master deployment waits for moving-camera acceptance of the exact built ar
   assert.match(gate,/name: scanner-static-build/,id);
   assert.match(gate,/GITHUB_SHA\.slice\(0,12\)/,id);
   for (const name of names) assert.ok(gate.includes(`node scripts/${name}_regressions.cjs`),`${id}: ${name}`);
-  assert.doesNotMatch(gate,/build_web\.py/,'test the artifact rather than a separate rebuild');
+  assert.doesNotMatch(gate,/build_web/,'test the artifact rather than a separate rebuild');
  }
  // live-camera is one job per engine: each leg installs and tests only its
  // engine, one failing leg does not cancel the other, and each leg uploads

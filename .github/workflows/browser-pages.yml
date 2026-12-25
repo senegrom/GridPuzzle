@@ -97,7 +97,7 @@ jobs:
       # attempts before it, also of a build that failed in a suite, and
       # deploy-pages refuses a run that has two of the name it looks for.
       pages: github-pages-${{ github.run_attempt }}
-      # What the app is, whichever commit it was built from (build_web.py).
+      # What the app is, whichever commit it was built from (build_web.cjs).
       content: ${{ steps.site.outputs.content }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

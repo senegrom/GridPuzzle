@@ -8,19 +8,20 @@ Recognition and the solver ([engine/](../engine/README.md)) run on-device. Photo
 
 ## Build and deploy
 
-Requirements: Python 3.14+, Node.js 22+, and network access while building the pinned browser packages.
+Requirements: Python 3.14+, Node.js 22+, and network access while `npm ci` fetches the pinned browser packages.
 
 ```sh
 python -m pip install -e '.[dev]'
 python -m pytest -q tests -m 'not slow'
-node --test --test-timeout=60000 web/tests/*.test.js
-python scripts/build_web.py
+node --test --test-timeout=60000 web/tests/*.test.js tests/*.test.mjs
+npm ci --ignore-scripts
+node scripts/build_web.cjs
 python -m http.server 8000 --directory _site
 ```
 
 Camera permissions require localhost or HTTPS. The existing `Build and deploy phone scanner` workflow is the single expensive deployment gate: it builds `_site`, runs the browser unit tests (on pushes and manual runs; on pull requests `Browser branch tests` runs them), packs that build as the Pages artifact, executes the real Chromium/mobile-WebKit solver and OCR acceptance suites on it (including the real-newspaper fixtures), and, on master, deploys the packed artifact once every suite has passed, through the repository's `github-pages` environment. It publishes only a changed app, since every publication asks each installed app to update: a build whose content digest is the one online is tested and not published, unless the run was started by hand. And it never publishes an older commit: re-running an old run stops there once a newer commit has reached master. The Python test suite runs in the separate `CI` workflow, which the deployment does not wait for.
 
-The app is a multi-file static site, not a Python server. The solver, OCR, English training data and icons are self-hosted. The build ships `engine/solver.wasm` as it is in the repository; `scripts/build_engine.py` builds that file from its source. The build verifies every npm tarball against a pinned SHA-512 integrity value before unpacking it and ships only the LSTM Tesseract cores the bundled model uses. `build-info.json` records the exact source commit, the content digest (of the build script and every shipped file but this one and `assets.json`, which that script writes last, with the build id taken out) and package integrity metadata; `assets.json` records SHA-256 digests.
+The app is a multi-file static site, not a Python server. The solver, OCR, English training data and icons are self-hosted. The build ships `engine/solver.wasm` as it is in the repository; `scripts/build_engine.py` builds that file from its source. The npm packages come from `npm ci`, which checks each against its SHA-512 in `package-lock.json`, and the build ships only the LSTM Tesseract cores the bundled model uses. `build-info.json` records the exact source commit, the content digest (of the build script and every shipped file but this one and `assets.json`, which that script writes last, with the build id taken out) and package integrity metadata; `assets.json` records SHA-256 digests.
 
 ## Features
 

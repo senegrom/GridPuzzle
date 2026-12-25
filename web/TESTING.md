@@ -1637,12 +1637,12 @@ outside every checkout: inside one, the build takes that checkout's `HEAD` for
 its build id without a word.
 Three things differ from a checkout:
 
-- **The build id.** An export has no `.git`, and `scripts/build_web.py` takes
+- **The build id.** An export has no `.git`, and `scripts/build_web.cjs` takes
   the build id from `git rev-parse HEAD`, so there it stops with "not a git
   repository". Give it the git directory of a checkout whose `HEAD` is the
   exported commit, which `git -C <checkout> rev-parse --absolute-git-dir`
   prints (for a worktree, its directory under the repository's
-  `.git/worktrees/`): `GIT_DIR=<that directory> python scripts/build_web.py`.
+  `.git/worktrees/`): `GIT_DIR=<that directory> node scripts/build_web.cjs`.
   Nothing is written there, and the site carries the commit's own build id,
   as a checkout's build does (`build-info.json` names the commit). Without
   such a checkout, run `git init` in the export and commit once (`git -c

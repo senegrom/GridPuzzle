@@ -267,6 +267,7 @@ def _publishes(tmp_path: Path, *, event="push", newest=f"573 {_COMMIT}", content
 
 
 _NEEDS_BASH = pytest.mark.skipif(_bash() is None, reason="needs the bash GitHub runs the script with")
+_NEEDS_NODE = pytest.mark.skipif(shutil.which("node") is None, reason="asks scripts/build_web.cjs for its inputs")
 
 
 @_NEEDS_BASH
@@ -382,6 +383,7 @@ _SAMPLE_PATHS = (
     "scripts/harness.cjs",
     "scripts/live_camera_regressions.cjs",
     "scripts/nested/deep.cjs",
+    "scripts/build_web.cjs",
     "scripts/build_web.py",
     "scripts/fetch_live_fixtures.py",
     "scripts/smoke_wheel.py",
@@ -532,26 +534,31 @@ def _files(path: str) -> set[str]:
     }
 
 
+def _site_inputs() -> list[str]:
+    """What the site is made of, as scripts/build_web.cjs itself says: files
+    and folders, the two that npm ci reads among them."""
+    script = "console.log(JSON.stringify(require('./scripts/build_web.cjs').INPUTS))"
+    run = subprocess.run(["node", "-e", script], cwd=_ROOT, capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
 def _scanner_inputs(workflow: str, *modules: str) -> set[str]:
     """The repository files a workflow of scanner jobs reads.
 
-    The workflow and setup-scanner, the two files that its `npm ci` reads, the
-    build's `ROOT / "..."` inputs (the jobs build the site, or download one
-    built from them), the scripts the jobs run and `modules`, every relative
-    module those load, and the fixture directories the suites name. A module
-    counts as loaded when
-    require() or createRequire(import.meta.url)() names it by a literal
-    relative path; one loaded by a path built at run time, such as
-    require(path.join(__dirname, "x.cjs")), is missed, so scripts load
-    their modules by literal paths.
+    The workflow and setup-scanner, what the site is made of (the jobs build
+    it, or download one that was built), the scripts the jobs run and
+    `modules`, every relative module those load, and the fixture directories
+    the suites name. A module counts as loaded when require() or
+    createRequire(import.meta.url)() names it by a literal relative path; one
+    loaded by a path built at run time, such as
+    require(path.join(__dirname, "x.cjs")), is missed, so scripts load their
+    modules by literal paths.
     """
     action = _GITHUB / "actions" / "setup-scanner" / "action.yml"
     text = _workflow(workflow) + action.read_text(encoding="utf-8")
     inputs = _files(f".github/workflows/{workflow}")
     inputs |= _files(".github/actions/setup-scanner")
-    inputs |= {"package.json", "package-lock.json"}
-    build = (_ROOT / "scripts" / "build_web.py").read_text(encoding="utf-8")
-    for name in re.findall(r'ROOT / "([^"]+)"', build):
+    for name in _site_inputs():
         inputs |= _files(name)
     pending = re.findall(r"(?:node|python) (scripts/[\w.-]+)", text)
     pending += modules
@@ -587,6 +594,7 @@ def test_the_deployment_gates_pull_requests_use_its_push_paths():
     assert _changes_paths(text) == _push_paths(text)
 
 
+@_NEEDS_NODE
 def test_the_deployment_redeploys_on_what_it_reads_and_nothing_else():
     paths = _push_paths(_workflow("browser-pages.yml"))
     inputs = {path for path in _deployment_inputs() if not path.endswith(".md")}
@@ -601,6 +609,7 @@ def test_the_deployment_redeploys_on_what_it_reads_and_nothing_else():
         "LICENSE",
         "package-lock.json",
         "package.json",
+        "scripts/build_web.cjs",
         "scripts/fetch_live_fixtures.py",
         "scripts/harness.cjs",
     ):
@@ -640,6 +649,7 @@ def test_every_change_that_runs_scanner_quality_runs_the_deployment_gate():
 _SCANNER_QUALITY_UNUSED = ("engine/**", "LICENSE", "third_party/licenses/**")
 
 
+@_NEEDS_NODE
 def test_scanner_quality_runs_on_what_its_suites_read():
     """Four of its suites run in no other workflow, so a pull request that
     changes only a module one of them loads, a fixture it names or a script
@@ -652,7 +662,7 @@ def test_scanner_quality_runs_on_what_its_suites_read():
         "Examples/BrowserScanner/Newspaper/ground-truth.json",
         "package-lock.json",
         "package.json",
-        "scripts/build_web.py",
+        "scripts/build_web.cjs",
         "scripts/external_replay_regressions.cjs",
         "scripts/fetch_live_fixtures.py",
         "scripts/harness.cjs",
