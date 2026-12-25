@@ -536,7 +536,7 @@ export class Scanner {
       worker.onmessageerror = () => end(Error("Could not receive image processing results."));
       try {
         // Pixel buffers are fresh per request: transfer them instead of copying.
-        worker.postMessage(payload, payload.image?.data?.buffer ? [payload.image.data.buffer] : []);
+        worker.postMessage(payload, [payload.image, payload.judged].map((image) => image?.data?.buffer).filter(Boolean));
       } catch (error) { end(error); }
     });
   }

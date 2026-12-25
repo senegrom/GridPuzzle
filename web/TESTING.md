@@ -2182,10 +2182,11 @@ run the commands on a stand-in.
 
 The detection benchmark writes a `formatVersion` 2 object rather than a bare
 array: per-image measurements sit in `results` (`at640` and `at1600`), with a
-per-set, per-scale `summary`. With `--live` each result also has `live`, the
-summary has one more row per set, which says `thorough: false`, and the
-report's `live` field records what that column measured
-(`{ "scale": 640, "thorough": false }`); without it the report is as it was,
+per-set, per-scale `summary`. With `--live` each result also has `live` and
+`closer`, the summary has two more rows per set, which say `thorough: false` and
+`copies: false`, and the report's fields of these names record what the columns
+measured (`{ "scale": 640, "thorough": false }` and
+`{ "scale": 960, "copies": false }`); without it the report is as it was,
 its `options` saying `"live": false`. The numeric `error` inside each
 measurement is corner error; a top-level row
 `error` is an input or execution failure, excluded from the success metrics

@@ -47,8 +47,8 @@ test("OCR cancellation terminates a child before initialization resolves", async
   assert.equal(messages.at(-1).cancelled, true);
 });
 test("detection hands the worker the live frame's usual copy with a closer look, and only then", async (t) => {
-  const old = globalThis.Worker, sent = [];
-  globalThis.Worker = class { postMessage(m) { sent.push(m); queueMicrotask(() => this.onmessage({ data: { result: {} } })); } terminate() {} };
+  const old = globalThis.Worker, sent = [], handed = [];
+  globalThis.Worker = class { postMessage(m, transfer) { sent.push(m); handed.push(transfer); queueMicrotask(() => this.onmessage({ data: { result: {} } })); } terminate() {} };
   t.after(() => { globalThis.Worker = old; });
   const canvas = (width, height) => ({ width, height, getContext: () => ({ getImageData: (_x, _y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(4) }) }) });
   const scanner = new Scanner();
@@ -56,6 +56,7 @@ test("detection hands the worker the live frame's usual copy with a closer look,
   await scanner.detect(canvas(640, 480), { thorough: false, rows: 9, cols: 9 });
   assert.deepEqual(sent.map((m) => [m.op, m.image.width, m.thorough, m.judged?.width]), [["detect", 960, true, 640], ["detect", 640, false, undefined]]);
   assert.ok(!("judged" in sent[1]));
+  assert.deepEqual(handed, [[sent[0].image.data.buffer, sent[0].judged.data.buffer], [sent[1].image.data.buffer]], "without copying the pixels");
 });
 test("scan cancellation rejects a pending worker request immediately", async () => {
   const old = globalThis.Worker;

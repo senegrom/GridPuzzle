@@ -297,12 +297,13 @@ measures both ways on the same 640-pixel drawing of each corpus image.
 
 ### A closer look
 
-A page that the quick way misses at 640 pixels is missed again on every frame,
-however long the camera is held over it. So a live frame without a grid is
-followed by a closer look (`web/live-camera.js` `locate()`): at most 960 pixels,
-and everything but the smaller copies (`copies: false`). It counts only where it
-finds the size that the controls hold, or 9 x 9. How the two looks take turns is
-in [LIVE_CAMERA.md](LIVE_CAMERA.md).
+A page that the quick way misses at 640 pixels is usually missed again on the
+next frames, however long the camera is held over it. So where the usual looks
+have found no grid for a second and a half, closer ones come in between
+(`web/live-camera.js` `locate()`): at most 960 pixels, and everything but the
+smaller copies (`copies: false`). They count only where they find the size that
+the controls hold, or 9 x 9. How the two take turns is in
+[LIVE_CAMERA.md](LIVE_CAMERA.md).
 
 Measured on 2,456 images of ten sets (2026-12-25; both looks as the camera takes
 them, in Node, on pictures made smaller by Pillow, bilinear; found means a
@@ -321,17 +322,26 @@ confidence of 0.8, as the camera asks):
 
 All 250 have the right size. Where the true corners are on record (204 of them),
 the worst corner is off by 0.2 % of the grid's side in the middle, 1.1 % for the
-worst tenth and 3.6 % at most. 14 finds of another size (3 x 3, 5 x 9, 8 x 9) were
-all wrong, hence the rule. On 512 pages that the usual look finds, the closer one
-finds the grid too, on every one, with the right size and place on 493 (the usual
-look on 491). In 81 photographs of everyday scenes neither saw a grid. A closer look takes
-79 ms of processor time in the middle, 203 for the slowest tenth and 610 at most, on
-the machine used.
+worst tenth and 3.6 % at most. 14 finds of another size, such as 3 x 3 or 8 x 9,
+were all wrong, hence the rule. On 512 pages that the usual look finds, the closer
+one finds the grid too, on every one, with the right size and place on 493 (the
+usual look on 491). In 81 photographs of everyday scenes neither saw a grid.
 
-Other second looks were tried on up to 278 of the missed pages: a wider ink window
-(51 or 75 pixels) at 640, three quarters and half of the size, and the quick way at
-960 and 1,280 pixels. Each finds fewer, and together they add almost nothing to
-this one; the copy of half the size also puts the corners 2 % off in the middle.
+Its processor time, on the machine used (the usual look takes 63 ms in the
+middle on the everyday scenes):
+
+| a closer look at | middle | slowest tenth | most |
+|---|---:|---:|---:|
+| 654 pages that the usual look misses | 109 ms | 265 ms | 610 ms |
+| 81 everyday scenes | 156 ms | 360 ms | 719 ms |
+
+Other second looks were tried on the 278 missed pages with originals of 960 pixels
+or more, where this one finds 107. A wider ink window (51 or 75 pixels) at 640,
+three quarters or half of the size, and the quick way at 960 or 1,280 pixels find
+10 to 64 each, and all together 17 that this one misses, two of them wrong. A
+closer look at 1,280 pixels does find more: 77 of the 174 pages that have as many,
+against 68, one of them with a corner 5.5 % off. It takes a sixth more time, and
+1.8 times the pixels are read back from the frame, so the camera stays at 960.
 
 Twenty of the added Sudokus were held in front of the whole pipeline (Chromium, a
 canvas stream that sways by a pixel, real recognition): 17 were read, with 711 of 866

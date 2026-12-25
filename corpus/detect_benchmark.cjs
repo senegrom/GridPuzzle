@@ -58,7 +58,7 @@ function items(options) {
 }
 
 // Runs in the page. One measurement per scale through findGrid's default and,
-// given `live`, one more the live camera's way, keyed "live".
+// given `live` and `closer`, one each the live camera's ways, under these names.
 async function detectOne({ data, mime, corners, rows, cols, scales, live = null, closer = null }) {
   const { findGrid } = await import("./geometry.js");
   const img = new Image();
