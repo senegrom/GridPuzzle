@@ -46,9 +46,8 @@ fn Puzzle.avoiding(p: Puzzle, some: Bits, cells: Bits) -> Bits {
 }
 
 /// Every value stands on the cells of one of its placements, of which `left` has those left for each value. They use only
-/// the cells in `places`, where the value could be when they were listed, and each of these is used by some. The rules of
-/// rows, columns and diagonals look at one line at a time: a value can have a cell in each of them and still no place on
-/// the board as a whole.
+/// the cells in `places`, where the value could be when they were listed. The rules of rows, columns and diagonals look at
+/// one line at a time: a value can have a cell in each of them and still no place on the board as a whole.
 fn apply_placements(cells: Bits, left: Vec<Bits>, places: Vec<Bits>, p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
     let now: Vec<Bits> = []
     let used: Vec<Bits> = []
@@ -58,13 +57,7 @@ fn apply_placements(cells: Bits, left: Vec<Bits>, places: Vec<Bits>, p: Puzzle, 
         let fitting = p.avoiding(left[v - 1], lost)
         if fitting.is_empty() { fail Contradiction {} }
         let still = places[v - 1].difference(lost)
-        if fitting != left[v - 1] {
-            for c in still.items() {
-                if !p.placements[c].is_disjoint(fitting) { continue }
-                let _ = g.remove(c, v)?
-                let _ = still.remove(c)
-            }
-        }
+        if fitting != left[v - 1] { for c in still.each() { if p.placements[c].is_disjoint(fitting) { let _ = g.remove(c, v)? } } }
         now.push(move fitting)
         used.push(move still)
     }
