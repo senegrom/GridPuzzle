@@ -345,11 +345,13 @@ time, and 1.8 times the pixels are read back from the frame, so the camera stays
 at 960.
 
 Twenty of the added Sudokus were held in front of the whole pipeline (Chromium, a
-canvas stream that sways by a pixel, real recognition): 17 were read, with 711 of 866
-printed clues right. Of the cells read wrong, 247 were marked for review and 5 were
-not, four of them on one page; read as still photographs, the same twenty have 4
-such. Of the first ten of them, the camera without closer looks read three within
-two and a half minutes each, the one with them nine.
+canvas stream that sways by a pixel, real recognition). The grid of 17 was found, 1
+to 5 s after the camera opened, and read, with 712 of 866 printed clues right. Of
+the cells read wrong, 231 were marked for review and 5 were not, four of them on
+one page; read as still photographs, the same twenty have 4 such. None went on to
+its solution in the half minute after its first reading: on pages this poor some
+clues stay marked. Of the first ten, the camera without closer looks read three
+within two and a half minutes each, the one with them nine.
 
 ## Measured
 
