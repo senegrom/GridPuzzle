@@ -21,7 +21,7 @@ const LICENCES = "third_party/licenses";
 
 /* The files and folders of the repository that the site is made of, beside
    this script. The workflows that test and publish it start on a change of
-   any of them, which tests/test_workflows.py checks. */
+   any of them, which a test checks. */
 const INPUTS = ["package.json", "package-lock.json", "web", `${SOLVER}/solver.wasm`, `${SOLVER}/solver.json`, "LICENSE", LICENCES];
 
 // What of the site comes from npm, in the order of the notices file.
