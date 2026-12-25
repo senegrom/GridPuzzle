@@ -67,7 +67,8 @@ jobs:
           exe=; if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
           folder=gridpuzzle-$SYSTEM
           mkdir "$folder"
-          (cd blood && blood build gridsolver.main.main --release --lto thin --target "$TARGET" -o "../$folder/gridpuzzle$exe")
+          # As fast as with --lto thin, which makes Apple's linker crash for Intel Macs.
+          (cd blood && blood build gridsolver.main.main --release --lto full --target "$TARGET" -o "../$folder/gridpuzzle$exe")
           cp LICENSE "$folder/"
           for text in LICENSE THIRD-PARTY-NOTICES UNICODE-LICENSE.txt; do cp "third_party/licenses/blood/$text" "$folder/blood-$text"; done
           if [ "$RUNNER_OS" = Linux ]; then cp third_party/licenses/emscripten/musl-COPYRIGHT "$folder/"; fi
