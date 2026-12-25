@@ -1,5 +1,8 @@
 # Vendored third-party licence texts
 
+The ready-made programs (`.github/workflows/programs.yml`) come with the texts in `blood/`, because parts of Blood's library are
+compiled into them, and on Linux with musl's.
+
 `scripts/build_web.py` ships a licence text for every browser dependency it
 self-hosts, and refuses to build when a pinned package has none. Most packages
 bring their own licence file. The texts here fill the gaps for the ones that do

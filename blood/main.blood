@@ -1,6 +1,9 @@
 /// The command line.
 namespace gridsolver.main
 
+/// The version of the ready-made programs (.github/workflows/programs.yml).
+const VERSION: str = "1.0.0"
+
 @derive(cli.Command)
 @cli.Command(about: "Solves a grid puzzle", after_help: "Exit status: 0 when the puzzle has a solution, 1 when it has none, 2 when the input is wrong, 3 when the solver itself fails.")
 struct Arguments {
@@ -49,7 +52,7 @@ pub fn main() -> u8 needs { std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Stdio 
 /// has none, 2 when the input is wrong, and 3 when the solver itself fails. An answer in JSON is always 0,
 /// because it says itself how it went.
 fn start(in_colour: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } {
-    cli.run_as<Arguments>("gridsolver", "") { args =>
+    cli.run_as<Arguments>("gridpuzzle", "gridpuzzle $VERSION") { args =>
         try { carry_out(args, in_colour && !args.plain)? } catch {
             gridsolver.Unreadable { message } => give_up(2, message)
             gridsolver.Unsound { message } => give_up(3, "the solver found a wrong solution: $message")
@@ -59,7 +62,7 @@ fn start(in_colour: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, 
 }
 
 fn give_up(status: u8, why: str) -> u8 needs { std.sys.Stdio } {
-    std.sys.Stdio.eprintln("gridsolver: error: $why")
+    std.sys.Stdio.eprintln("gridpuzzle: error: $why")
     status
 }
 

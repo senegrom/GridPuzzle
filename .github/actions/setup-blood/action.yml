@@ -9,17 +9,22 @@ runs:
     - shell: bash
       run: |
         version=0.0.21
-        if [ "$RUNNER_OS" = Windows ]; then
-          file=blood-$version-windows-x86_64.zip bin=blood/bin
-          tar=/c/Windows/System32/tar.exe # reads ZIP files, unlike Git Bash's
-          sum=14a9f40f751ad9c623b910f37febeb1b6077b25432b237b0650890751e27f664
-        else
-          file=blood-$version-linux-x86_64.tar.gz bin=blood tar=tar
-          sum=d04da5052614a835d88a8b8f8e6a49d1a0351bdb8d20b0428f71d397247ab53c
-        fi
+        bin=blood tar=tar
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Windows-X64)
+            file=blood-$version-windows-x86_64.zip bin=blood/bin
+            tar=/c/Windows/System32/tar.exe # reads ZIP files, unlike Git Bash's
+            sum=14a9f40f751ad9c623b910f37febeb1b6077b25432b237b0650890751e27f664 ;;
+          Linux-X64)
+            file=blood-$version-linux-x86_64.tar.gz
+            sum=d04da5052614a835d88a8b8f8e6a49d1a0351bdb8d20b0428f71d397247ab53c ;;
+          macOS-ARM64)
+            file=blood-$version-macos-arm64.tar.gz
+            sum=6e9ab48ee402bbec2d22ac5fcf414ab01d2fe5faec5a52c6204df1d299245f5a ;;
+        esac
         cd "$RUNNER_TEMP"
         mkdir blood
         curl -fsSL --retry 5 -o "$file" "https://github.com/anomalyco/blood/releases/download/v$version/$file"
-        echo "$sum  $file" | sha256sum --check
+        echo "$sum  $file" | shasum -a 256 --check
         "$tar" -xf "$file" -C blood
         echo "$PWD/$bin" >> "$GITHUB_PATH"
