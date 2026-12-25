@@ -42,23 +42,19 @@ fn union_of(sets: Vec<Bits>) -> Bits {
 fn share_out(ways: Vec<Bits>, options: Vec<Bits>) -> Vec<Bits> {
     let shares = Vec.filled(options.len(), Bits.new())
     let unsure = union_of(options)
+    // For every value the cells that can have it.
+    let cells = Vec.filled(union_of(ways).union(unsure).last() + 1, Bits.new())
+    for i in 0..options.len() { for v in options[i].each() { cells[v].insert(i) } }
+    let m = Matching.new(cells.len(), options.len())
     for way in ways {
-        if way.is_disjoint(unsure) { continue }
-        share(way, options, mut shares)
+        if way.is_disjoint(unsure) || !m.split(way, cells) { continue }
+        let taken = Bits.new()
+        for group in m.groups {
+            for v in group.items.each() { for i in cells[v].difference(taken).each() { shares[i].insert(v) } }
+            taken.union_with(group.places)
+        }
         unsure = Bits.new()
         for i in 0..options.len() { unsure.union_with(options[i].difference(shares[i])) }
     }
     shares
-}
-
-/// Adds to `shares` what each cell can have when the cells share out the values of `way`.
-fn share(way: Bits, options: Vec<Bits>, mut shares: Vec<Bits>) {
-    let values = way.items()
-    let cells = [Bits.pick(options.len()) { i => options[i].contains(v) } for v in values]
-    let .Some(groups) = tight_groups(cells) else { return }
-    let taken = Bits.new()
-    for group in groups {
-        for item in group.items.each() { for i in cells[item].difference(taken).each() { shares[i].insert(values[item]) } }
-        taken.union_with(group.places)
-    }
 }

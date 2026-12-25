@@ -5,23 +5,23 @@ namespace gridsolver
 /// to the rest of the group. One matching finds the tuples of every size. A hidden tuple is a naked one of the other cells.
 fn naked_tuples(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
     let before = g.candidates.clone()
+    let m = Matching.new(before.len(), p.values + 1)
     for group in g.groups() {
-        let open = g.open_in(group).items()
-        let .Some(tuples) = tight_groups([before[c].clone() for c in open]) else {
+        if !m.split(g.open_in(group), before) {
             if r.on() { r.deduce("TooManyNakedTuple", p.set(group), "fewer values than cells - invalid") }
             fail Contradiction {}
         }
+        let tuples = m.groups
         let taken = Bits.new()
         for i in 0..tuples.len() {
-            for item in tuples[i].items.each() {
-                let c = open[item]
+            for c in tuples[i].items.each() {
                 // An earlier group may have taken some already.
                 let lost = g.candidates[c].intersection(taken)
                 if lost.is_empty() { continue }
                 for j in 0..i {
                     let own = tuples[j].places
                     if !r.on() || own.is_disjoint(lost) { continue }
-                    let holders = [open[k] for k in tuples[j].items.each()]
+                    let holders = tuples[j].items.items()
                     let gone = values(own.intersection(lost))
                     r.deduce("NakedTuple@${holders.len()}", p.at(c), "${values(own)} in ${p.list(holders)} - removed $gone from ${values(g.candidates[c])}")
                 }
