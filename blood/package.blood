@@ -1,6 +1,6 @@
 Package {
     name: "gridsolver"
-    version: "0.1.0"
     toolchain: "0.0.21"
-    ffi: Ffi {}
+    // Part of the program, since not every Windows has the DLL.
+    ffi: Ffi { windows: Link { libs: ["libvcruntime"] } }
 }

@@ -1,0 +1,171 @@
+name: Ready-made programs
+
+# Builds the command line for every system and tries each program on a machine
+# of its kind. For a tag such as v1.0.0 it publishes them as a release, with
+# the tag's message as its text; otherwise it only builds and tries.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/programs.yml"
+      - ".github/actions/setup-blood/**"
+      - "blood/main.blood"
+      - "blood/package.blood"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: programs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build for ${{ matrix.system }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: windows-x86_64
+            os: windows-latest
+            target: windows-x64
+          # With a C library of its own, so that it runs on every Linux.
+          - system: linux-x86_64
+            os: ubuntu-26.04
+            target: x86_64-unknown-linux-musl
+          - system: macos-arm64
+            os: macos-15
+            target: macos-arm64
+          # Blood does not run on Intel Macs, but builds programs for them.
+          - system: macos-x86_64
+            os: macos-15
+            target: macos-x64
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-blood
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy musl-dev
+      # CI does this on Linux and Windows.
+      - if: matrix.system == 'macos-arm64'
+        working-directory: blood
+        run: blood test
+      - name: Build and pack
+        env:
+          SYSTEM: ${{ matrix.system }}
+          TARGET: ${{ matrix.target }}
+          MACOSX_DEPLOYMENT_TARGET: "13.0"
+        run: |
+          # Every PC since about 2009, not only those with AVX2, and as fast.
+          case "$SYSTEM" in *x86_64) export BLOOD_CPU=x86-64-v2 ;; esac
+          exe=; if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
+          folder=gridpuzzle-$SYSTEM
+          mkdir "$folder"
+          (cd blood && blood build gridsolver.main.main --release --lto full --target "$TARGET" -o "../$folder/gridpuzzle$exe")
+          cp LICENSE "$folder/"
+          for text in LICENSE THIRD-PARTY-NOTICES UNICODE-LICENSE.txt; do cp "third_party/licenses/blood/$text" "$folder/blood-$text"; done
+          if [ "$RUNNER_OS" = Linux ]; then cp third_party/licenses/emscripten/musl-COPYRIGHT "$folder/"; fi
+          if [ "$RUNNER_OS" = Windows ]; then 7z a "$folder.zip" "$folder"; else tar -czf "$folder.tar.gz" "$folder"; fi
+          ls -l "$folder"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: gridpuzzle-${{ matrix.system }}
+          path: gridpuzzle-${{ matrix.system }}.*
+          if-no-files-found: error
+
+  try:
+    name: Try ${{ matrix.system }} on ${{ matrix.os }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: windows-x86_64
+            os: windows-2022
+          - system: linux-x86_64
+            os: ubuntu-22.04
+          - system: macos-arm64
+            os: macos-26
+          - system: macos-x86_64
+            os: macos-15-intel
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: gridpuzzle-${{ matrix.system }}
+      - name: Unpack, and solve every example
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then 7z x "gridpuzzle-$SYSTEM.zip"; else tar -xzf "gridpuzzle-$SYSTEM.tar.gz"; fi
+          # This machine has the DLL, but a Windows of its own does not.
+          if [ "$RUNNER_OS" = Windows ] && grep -qai vcruntime "gridpuzzle-$SYSTEM/gridpuzzle.exe"; then exit 1; fi
+          PATH="$PWD/gridpuzzle-$SYSTEM:$PATH"
+          gridpuzzle --version
+          expect() { local status=0; gridpuzzle "${@:2}" || status=$?; [ "$status" = "$1" ]; }
+          expect 0 --example m --detail 1
+          expect 1 --str "Sudoku::12343412214343.3"
+          expect 2 --str "Sudoku::1234"
+          echo '{"type": "latinsquare", "rows": 2, "cols": 2, "cells": [1, null, null, null]}' > puzzle.json
+          gridpuzzle --json puzzle.json | grep '"unique"'
+          find Examples -name '*.clp' -o -name '*.sdk' -o -name '*.pzl' | LC_ALL=C sort > examples.txt
+          [ "$(wc -l < examples.txt)" -gt 200 ]
+          while IFS= read -r file; do
+            # In the files of large boards spaces separate the numbers, which has to be said.
+            gridpuzzle --plain --file "$file" > answer.txt 2> /dev/null || gridpuzzle --plain --space-separated --file "$file" > answer.txt
+            [ "$(grep -c '^Solution ' answer.txt)" = 1 ]
+            echo "$file"; grep -v '^Took ' answer.txt
+          done < examples.txt > "answers-$SYSTEM.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: answers-${{ matrix.system }}
+          path: answers-${{ matrix.system }}.txt
+          if-no-files-found: error
+
+  compare:
+    name: Every program gives the same answers
+    needs: try
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: answers-*
+          merge-multiple: true
+      - run: |
+          sha256sum answers-*.txt
+          for answers in answers-*.txt; do cmp "$answers" answers-linux-x86_64.txt; done
+
+  publish:
+    name: Publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: gridpuzzle-*
+          merge-multiple: true
+      - name: Publish the version that the tag names
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tar -xzf gridpuzzle-linux-x86_64.tar.gz
+          [ "$(gridpuzzle-linux-x86_64/gridpuzzle --version)" = "gridpuzzle ${GITHUB_REF_NAME#v}" ]
+          sha256sum gridpuzzle-*.zip gridpuzzle-*.tar.gz > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "GridPuzzle ${GITHUB_REF_NAME#v}" --notes-from-tag gridpuzzle-*.zip gridpuzzle-*.tar.gz SHA256SUMS.txt

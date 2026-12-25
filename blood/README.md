@@ -6,15 +6,18 @@ of its own, in [`engine/`](../engine/README.md): smaller, and without the techni
 
 ## Use
 
+Ready-made programs for Windows, Linux and macOS are on the [release page](https://github.com/senegrom/GridPuzzle/releases/latest). To build it
+yourself (on Windows with `.exe` at the end of the name):
+
     cd blood && mkdir out
-    blood build gridsolver.main.main --release -o out/gridsolver
+    blood build gridsolver.main.main --release -o out/gridpuzzle
 
-    gridsolver --str "Sudoku::..29.6......1.83...96.7....9...5....2....9.31.1..8.5....8...........57.....7...2."
-    gridsolver --file puzzle.clp --detail 1        tells every deduction
-    gridsolver --example t --verbose               a built-in puzzle, every step with its grid
-    gridsolver --json puzzle.json                  the web app's data, answered in JSON
+    gridpuzzle --str "Sudoku::..29.6......1.83...96.7....9...5....2....9.31.1..8.5....8...........57.....7...2."
+    gridpuzzle --file puzzle.clp --detail 1        tells every deduction
+    gridpuzzle --example t --verbose               a built-in puzzle, every step with its grid
+    gridpuzzle --json puzzle.json                  the web app's data, answered in JSON
 
-`gridsolver --help` lists all options. The exit status is 0 if the puzzle has a solution, 1 if it has none, 2 if the input is
+`gridpuzzle --help` lists all options. The exit status is 0 if the puzzle has a solution, 1 if it has none, 2 if the input is
 wrong, and 3 if the solver itself fails.
 
 Puzzles are written like this:

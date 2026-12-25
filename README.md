@@ -15,6 +15,21 @@ An installed package provides the same command as `gridpuzzle` (`gridpuzzle -m g
 
 Try `python run.py -s ..29.6......1.83...96.7....9...5....2....9.31.1..8.5....8...........57.....7...2. -c sudoku` to solve a Sudoku from an arbitrary string.
 
+## Ready-made programs
+
+The [release page](https://github.com/senegrom/GridPuzzle/releases/latest) has the solver as a program for Windows and Linux (x86-64) and for macOS 13 and later (Apple chips and Intel). Download the file for your system and unpack it. The program needs nothing else:
+
+```bash
+gridpuzzle --class sudoku --str ..29.6......1.83...96.7....9...5....2....9.31.1..8.5....8...........57.....7...2.
+gridpuzzle --file puzzle.clp --detail 1    # tells every deduction
+gridpuzzle --example t --verbose           # a built-in puzzle, every step with its grid
+gridpuzzle --help
+```
+
+The programs are not signed, so Windows asks before the first start. A Mac refuses a program that a browser has downloaded until `xattr -d com.apple.quarantine gridpuzzle` is run in its folder.
+
+They are built from [blood/](blood/README.md) on GitHub, and each has solved every puzzle in `Examples/` on a machine of its kind before it is published (`.github/workflows/programs.yml`). They know every option below but `--module` and `--colour`; `--plain` leaves the colours out.
+
 ## Phone app
 
 The same solver runs in the browser as an installable, camera-first web app at https://senegrom.github.io/GridPuzzle/. It photographs a printed puzzle, straightens it, reads the clues with on-device OCR, lets you review them, and solves on the phone; nothing leaves it. Its solver is a separate, small and fast one in [engine/](engine/README.md), written in Blood and compiled to WebAssembly, which must give the same answers as the Python solver here (`tests/test_engine.py`). A play mode lets you enter your own answers, check them against the solution and take hints. The sources live in `web/`, the build in `scripts/build_web.py`, and the Python side of the data boundary in `gridsolver/web_api.py`; `web/README.md` and `web/TESTING.md` describe the design, the recognition trust model and the acceptance tests. Every push to `master` that changes the app, the solver or their acceptance suites rebuilds the site, runs the Chromium and WebKit acceptance suites against the real solver and OCR, and deploys; a pull request that changes them runs the same suites first.
