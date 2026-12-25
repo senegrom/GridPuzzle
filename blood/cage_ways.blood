@@ -59,7 +59,7 @@ fn in_reach(kind: Kind, way: Vec<u64>, missing: u64, most: u64) -> bool {
 
 /// The cells are filled in one of the `ways`. The arithmetic of a cage looks at one cell and the target; this rule also sees
 /// what the other cells can still be. If three cells multiply to 12 and two of them have only 3 and 4 left, the third is 1.
-fn apply_cage(cells: Bits, ways: Vec<Vec<u64>>, mut g: Grid, mut found: Vec<Guarantee>) -> Effect fails { Contradiction } {
+fn apply_cage(cells: Bits, ways: Vec<Vec<u64>>, mut g: Grid) -> Effect fails { Contradiction } {
     let places = cells.items()
     let used = Vec.filled(places.len(), Bits.new())
     let always = Bits.new()
@@ -78,7 +78,7 @@ fn apply_cage(cells: Bits, ways: Vec<Vec<u64>>, mut g: Grid, mut found: Vec<Guar
     // What every way uses has its place in this cage.
     for v in always.each() {
         let takers = [c for c in places if g.candidates[c].contains(v)]
-        found.push(Guarantee { value: v, cells: Bits.of(takers) })
+        g.add_guarantee(Guarantee { value: v, cells: Bits.of(takers) })
     }
     .Keep
 }

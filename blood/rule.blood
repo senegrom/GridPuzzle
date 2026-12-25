@@ -83,20 +83,20 @@ pub fn Rule.heeds_guarantees(r: Rule) -> bool {
 /// Whether its cells hold different values.
 pub fn Rule.is_group(r: Rule) -> bool { r.kind is .AtMostOnce | .SumAtMostOnce { .. } }
 
-/// Takes from the candidates what the rule forbids. New guarantees go into `found`.
-pub fn Rule.apply(r: Rule, p: Puzzle, mut g: Grid, mut found: Vec<Guarantee>) -> Effect fails { Contradiction } {
+/// Takes from the candidates what the rule forbids, and adds the guarantees it gives.
+pub fn Rule.apply(r: Rule, p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
     match r.kind {
         .AtMostOnce => apply_at_most_once(r.cells, mut g)?,
         .AtLeastOnce => {
-            for value in 1..=p.values { found.push(Guarantee { value, cells: r.cells.clone() }) }
+            for value in 1..=p.values { g.add_guarantee(Guarantee { value, cells: r.cells.clone() }) }
             .Spent
         },
         .Sum { target } => apply_sum(r.cells, target, p, mut g)?,
-        .SumAtMostOnce { target } => apply_sum_at_most_once(r.cells, target, mut g, mut found)?,
+        .SumAtMostOnce { target } => apply_sum_at_most_once(r.cells, target, mut g)?,
         .Difference { target } => apply_difference(r.cells, target, mut g)?,
         .Product { target } => apply_product(r.cells, target, p, mut g)?,
         .Quotient { target } => apply_quotient(r.cells, target, mut g)?,
-        .Cage { ways } => apply_cage(r.cells, ways, mut g, mut found)?,
+        .Cage { ways } => apply_cage(r.cells, ways, mut g)?,
         .Less { smaller, larger } => apply_less(smaller, larger, p, mut g)?,
         .Line { signs } => apply_line(r.cells, signs, mut g)?,
         .Unequal { origin } => apply_unequal(r.cells, origin, mut g)?,

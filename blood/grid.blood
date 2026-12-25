@@ -17,6 +17,8 @@ pub struct Grid {
     /// Cells that changed since the rules, and the guarantees, last had their turn.
     changed_for_rules: Bits
     changed_for_guarantees: Bits
+    /// Cells that got their value since the last turn of the rules.
+    settled: Bits
     /// How many rules there had been when the rules last had their turn, and how many guarantees when these had theirs.
     /// Those that came later wait for their first turn.
     applied: u64
@@ -51,7 +53,7 @@ pub fn Grid.new(cells: u64, values: u64) -> Grid {
         known: Vec.filled(cells, 0), candidates: Vec.filled(cells, Bits.range(1, values + 1)),
         open: all.clone(), places: [if v == 0 { Bits.new() } else { all.clone() } for v in 0..=values],
         singles: if values == 1 { all.clone() } else { Bits.new() }, hopeless: false,
-        rules: Ledger.new(), guarantees: Ledger.new(), changed_for_rules: Bits.new(), changed_for_guarantees: Bits.new(),
+        rules: Ledger.new(), guarantees: Ledger.new(), changed_for_rules: Bits.new(), changed_for_guarantees: Bits.new(), settled: Bits.new(),
         applied: 0, followed: 0, heard: 0, promised: Bits.new(), news_from: 0, sought: Vec.filled(8, 0), cages_seen: Set.new(),
         trouble: Vec.filled(cells, 0), changes: 0,
     }
@@ -92,6 +94,7 @@ pub fn Grid.assign(mut g: Grid, cell: u64, value: u64) {
     if g.known[cell] == value { return }
     g.known[cell] = value
     let _ = g.open.remove(cell)
+    g.settled.insert(cell)
     let _ = g.places[value].remove(cell)
     g.change(cell, g.candidates[cell].difference(Bits.of([value])))
 }
@@ -195,14 +198,13 @@ pub fn Grid.guaranteed(g: Grid, p: Puzzle) -> Vec<Vec<Bits>> {
     places
 }
 
-/// The guarantees within `cells` that are news to the rule at work, those that start in earlier cells first.
+/// The guarantees that are news to the rule at work and `tell` it something, those that start in earlier cells first.
 /// The others were there when it had its last turn, and have had their effect.
-fn Grid.news_within(g: Grid, cells: Bits) -> Vec<Guarantee> {
+@inline(always)
+fn Grid.news(g: Grid, tell: |Guarantee| -> bool) -> Vec<Guarantee> {
+    let all = g.guarantees.entries()
     let found: Vec<Guarantee> = []
-    for n in g.guarantees.since(g.news_from) {
-        let one = g.guarantees.at(n)
-        if one.cells.is_subset(cells) { found.push(one.to_owned()) }
-    }
-    found.sort_by_key { one => one.cells.first() }
+    for n in g.guarantees.since(g.news_from) { if tell(all[n]) { found.push(all[n].clone()) } }
+    if found.len() > 1 { found.sort_by_key { one => one.cells.first() } }
     found
 }

@@ -93,7 +93,7 @@ fn match_up(cell: u64, other: u64, mut g: Grid, fits: |u64, u64| -> bool) fails 
 /// Different values that add up to the target. Only few combinations do: two cells with the sum 4 hold 1 and
 /// 3. A cell keeps a value if the cells can share out one of the combinations so that this cell gets that
 /// value and every other cell gets one of its own candidates. What occurs in all combinations is guaranteed.
-fn apply_sum_at_most_once(cells: Bits, target: i64, mut g: Grid, mut found: Vec<Guarantee>) -> Effect fails { Contradiction } {
+fn apply_sum_at_most_once(cells: Bits, target: i64, mut g: Grid) -> Effect fails { Contradiction } {
     let (held, open) = settle_known(cells, mut g)?
     let rest = target - g.sum_in(cells)
     if open.len() <= 1 { return finish(cells, open, rest, 0, mut g)? }
@@ -116,7 +116,7 @@ fn apply_sum_at_most_once(cells: Bits, target: i64, mut g: Grid, mut found: Vec<
     for i in 0..places.len() { g.keep(places[i], shares[i])? }
     for v in all.items() {
         let takers = [c for c in places if g.candidates[c].contains(v)]
-        found.push(Guarantee { value: v, cells: Bits.of(takers) })
+        g.add_guarantee(Guarantee { value: v, cells: Bits.of(takers) })
     }
     if held.is_empty() { .Keep } else { .Replaced { by: Rule { kind: .SumAtMostOnce { target: rest }, cells: move open } } }
 }

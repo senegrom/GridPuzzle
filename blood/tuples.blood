@@ -42,7 +42,7 @@ fn hidden_tuples(p: Puzzle, mut g: Grid, most: u64, checked: u64, mut r: Report)
         return
     }
     while size > 1 {
-        let few = [n for n in g.guarantees.numbers().each() if g.guarantees.at(n).cells.len() <= size]
+        let few = g.small_guarantees(size)
         for i in 0..few.len() {
             let one = g.guarantees.at(few[i])
             let from = if checked == 0 { i + 1 } else { 0 }
@@ -77,20 +77,27 @@ fn hide(chosen: Bits, cells: Bits, rest: [u64], size: u64, p: Puzzle, mut g: Gri
 
 /// The guarantees among `rest` for other values than `chosen` that make `cells` no more than `size`.
 fn Grid.fitting(g: Grid, chosen: Bits, cells: Bits, rest: [u64], size: u64) -> Vec<u64> {
+    let all = g.guarantees.entries()
     let room = size - cells.len()
     let found: Vec<u64> = []
     for n in rest {
-        let one = g.guarantees.at(n)
+        let one = all[n]
         if !chosen.contains(one.value) && one.cells.count_outside(cells) <= room { found.push(n) }
     }
     found
+}
+
+/// The numbers of the guarantees of up to `size` cells.
+fn Grid.small_guarantees(g: Grid, size: u64) -> Vec<u64> {
+    let all = g.guarantees.entries()
+    [n for n in g.guarantees.numbers().each() if all[n].cells.len() <= size]
 }
 
 /// Whether there is a tuple of up to `size` values with something to remove, one of which was guaranteed as number
 /// `new` or later. Every tuple is made up of tuples whose values hang together by cells they share, so it is enough
 /// to look for these, which are far fewer.
 fn any_hidden_tuple(g: Grid, new: u64, size: u64) -> bool {
-    let left = [n for n in g.guarantees.numbers().each() if g.guarantees.at(n).cells.len() <= size]
+    let left = g.small_guarantees(size)
     for start in g.guarantees.since(new) {
         let one = g.guarantees.at(start)
         if one.cells.len() > size { continue }

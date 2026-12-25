@@ -27,9 +27,14 @@ pub fn Ledger.retired<T>(l: Ledger<T>) -> u64 { l.all.len() - l.current.len() }
 
 pub fn Ledger.is_empty<T>(l: Ledger<T>) -> bool { l.current.is_empty() }
 
+/// All there have been, each at its number.
+@inline
+pub fn Ledger.entries<T>(l: Ledger<T>) -> [T] { l.all.items_view() }
+
+/// The one with this number. A loop over many of them asks for all the [[Ledger.entries]] at once, which is faster.
 @inline
 pub fn Ledger.at<T>(l: Ledger<T>, number: u64) -> view T {
-    let all = l.all.items_view()
+    let all = l.entries()
     all[number]
 }
 
