@@ -27,32 +27,33 @@ function filesOf(start) {
 // extended.yml runs on some pull requests only, so nobody may require its checks.
 const GATED = ["ci.yml", "browser-pages.yml", "scan-input.yml", "forward-compatibility.yml"];
 const ON_EVERY_PULL_REQUEST = [...GATED, "browser-tests.yml"];
-const WORKFLOWS = fs.readdirSync(path.join(ROOT, ".github/workflows")).filter((name) => /\.ya?ml$/.test(name));
+const isYaml = (name) => /\.ya?ml$/.test(name);
+const WORKFLOWS = fs.readdirSync(path.join(ROOT, ".github/workflows")).filter(isYaml);
 const workflow = (name) => read(`.github/workflows/${name}`);
 
-/* The settings of an event that starts a workflow, one a line and without comments: none if there are no lines below the
-   event, and undefined if it does not start the workflow. */
+/* The settings of an event that starts a workflow, one a line and without comments: none if the event stands alone, and
+   undefined if it does not start the workflow. */
 function settingsOf(name, event) {
   const [, events] = /^on:\n((?: .*\n|\n)+)/m.exec(workflow(name));
-  const found = new RegExp(`^  ${event}:(?: *#.*)?\\n((?:    .*\\n| *#.*\\n|\\n)*)`, "m").exec(events);
-  return found?.[1].split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
+  const found = new RegExp(`^  ${event}:(.*\\n(?:    .*\\n| *#.*\\n|\\n)*)`, "m").exec(events);
+  return found?.[1].split("\n").map((line) => line.replace(/(^|\s)#.*/, "").trim()).filter(Boolean);
 }
-/* The patterns in an event's `paths`. */
+/* The patterns in an event's `paths`, with or without quotes. */
 function pathsOf(name, event) {
   const [, list] = /^paths:\n((?:- .*\n)+)/m.exec(`${settingsOf(name, event).join("\n")}\n`);
-  return [...list.matchAll(/^- "(.*)"$/gm)].map(([, pattern]) => pattern);
+  return list.trim().split("\n").map((line) => line.replace(/^- (["']?)(.*)\1$/, "$2"));
 }
 
 /* A workflow's jobs by their ids, each as the text of its definition. */
 function jobsOf(name) {
-  const [, ...parts] = workflow(name).split(/^jobs:$/m)[1].split(/^  ([\w-]+):$/m), jobs = {};
+  const [, ...parts] = workflow(name).split(/^jobs:$/m)[1].split(/^  ([\w-]+): *(?:#.*)?$/m), jobs = {};
   for (let i = 0; i < parts.length; i += 2) jobs[parts[i]] = parts[i + 1];
   return jobs;
 }
 const EVERY_JOB = WORKFLOWS.flatMap((name) => Object.entries(jobsOf(name)).map(([id, job]) => ({ name: `${name} ${id}`, job })));
 const needsOf = (job) => /^    needs: \[?([\w, -]+)\]?$/m.exec(job)?.[1].split(/, */) ?? [];
-// What can keep a job, or one of its steps, from running, or its failure from being one.
-const CONDITION = /^ +(needs|if|continue-on-error):/m;
+// What can keep a job, or one of its steps, from running.
+const CONDITION = /^ *(- )?(needs|if):/m;
 /* The jobs that a changes job gates: all but it, the result job and those that run on master alone. */
 const gatedOf = (jobs) => Object.keys(jobs)
   .filter((id) => !["changes", "result"].includes(id) && !jobs[id].includes("\n    if: github.ref == 'refs/heads/master'\n"));
@@ -65,10 +66,10 @@ function stepOf(job, text) {
 }
 
 const CHANGED_PATHS = "uses: ./.github/actions/changed-paths\n";
-/* The patterns that a workflow's changes job hands to the changed-paths action. */
+/* The patterns that a workflow's changes job hands to the changed-paths action, which takes each line for one. */
 function changesPaths(name) {
-  const [, patterns] = /^          paths: \|\n((?:            .*\n)+)/m.exec(stepOf(jobsOf(name).changes, CHANGED_PATHS));
-  return patterns.trim().split(/\s+/);
+  const [, patterns] = /^          paths: \|\n((?:            .*\n|\n)+)/m.exec(stepOf(jobsOf(name).changes, CHANGED_PATHS));
+  return patterns.trim().split(/\s*\n\s*/);
 }
 /* Whether a `paths` with these patterns selects a file, by GitHub's rules: `*` stops at a slash and `**` does not, and
    the last pattern that matches decides, one with a `!` against the file. */
@@ -151,6 +152,12 @@ test("the result jobs hold one policy: they pass only when every job that the ch
   }
 });
 
+test("no job and no step may fail unnoticed", () => {
+  // With continue-on-error a suite could fail and its job pass, and a changes job that got no answer would say that
+  // nothing needs to run.
+  for (const file of filesOf(".github").filter(isYaml)) assert.doesNotMatch(read(file), /^ *(- )?continue-on-error:/m, file);
+});
+
 test("these tests run on every pull request, whatever it changes, and in CI on Linux and Windows", () => {
   const command = "run: node --test --test-timeout=60000 tests/*.test.mjs\n";
   // Behind a changes job, a pull request that breaks one, changed-paths or a result job would skip the very tests that
@@ -185,8 +192,8 @@ const SAMPLES = [...DOCUMENTS,
 
 test("the changed-paths action selects what a paths filter would", (t) => {
   const action = read(".github/actions/changed-paths/action.yml"), temporary = folder(t);
-  for (const line of ["    value: ${{ steps.compare.outputs.relevant }}", "    - id: compare", '        GIT_GLOB_PATHSPECS: "1"'])
-    assert.ok(action.includes(`\n${line}\n`), line);
+  for (const line of ["  relevant:", "    value: ${{ steps.compare.outputs.relevant }}", "    - id: compare",
+    "        PATHS: ${{ inputs.paths }}", '        GIT_GLOB_PATHSPECS: "1"']) assert.ok(action.includes(`\n${line}\n`), line);
   for (const [name, changed] of Object.entries({ everything: SAMPLES, documents: DOCUMENTS })) {
     const cwd = path.join(temporary, name), output = path.join(temporary, "output"), selected = path.join(temporary, "selected");
     fs.mkdirSync(cwd);
@@ -315,7 +322,7 @@ test("the scanner jobs run in the Playwright image of the version in package.jso
   const action = read(`${SCANNER_ACTION}/action.yml`), { playwright } = JSON.parse(read("package.json")).devDependencies;
   assert.doesNotMatch(action, /--with-deps|apt-get|install-deps/);
   assert.ok(action.includes("/ms-playwright/.docker-info"));
-  const jobs = EVERY_JOB.filter(({ job }) => job.includes(`uses: ./${SCANNER_ACTION}\n`));
+  const jobs = EVERY_JOB.filter(({ job }) => job.includes(`uses: ./${SCANNER_ACTION}`));
   assert.deepEqual(jobs.map(({ name }) => name).sort(), ["browser-pages.yml build", "browser-pages.yml live-acceptance",
     "browser-pages.yml live-camera", "scan-input.yml live", "scan-input.yml recognition"]);
   const container = /^    container:\n      image: (.+)\n      options: (.+)\n      volumes:\n((?:        - .+\n)+)/m;
@@ -371,7 +378,7 @@ test("every action is pinned by its commit, with its version, and in a folder wh
   const looksIn = [...entry.matchAll(/^      - "([^"]+)"$/gm)].map(([, pattern]) => pattern);
   // "/" is .github/workflows to it.
   const sources = [...WORKFLOWS.map((name) => ["/", workflow(name)]),
-    ...filesOf(".github/actions").filter((file) => file.endsWith(".yml")).map((file) => [`/${path.posix.dirname(file)}`, read(file)])];
+    ...filesOf(".github/actions").filter(isYaml).map((file) => [`/${path.posix.dirname(file)}`, read(file)])];
   const pinning = new Set();
   for (const [where, text] of sources)
     for (const [, action] of text.matchAll(/^ *(?:- )?uses: (?!\.\/)(.*)$/gm)) {
@@ -461,4 +468,5 @@ test("only the deployment publishes, and it decides in the same job, before it d
   assert.ok(stepOf(build, "id: site\n").includes('readFileSync("_site/build-info.json", "utf8")).content'));
   assert.ok(configure.includes("\n      site: ${{ steps.pages.outputs.base_url }}\n"));
   assert.ok(deploy.includes("\n      actions: read\n"), "to ask for the newest run");
+  assert.ok(deploy.includes("\n    environment:\n      name: github-pages\n"), "it accepts deployments from master alone");
 });
