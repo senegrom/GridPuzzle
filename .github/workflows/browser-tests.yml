@@ -30,9 +30,14 @@ jobs:
       # Relevant application changes also run the complete deployment
       # acceptance workflow without publishing; master is the only publisher.
 
-  # What concerns the repository rather than the app, such as the web server the
-  # suites start. In web/tests a change of these tests would run the deployment
-  # gate. CI runs them on Windows too.
+  # What concerns the repository rather than the app: its workflows, the build of
+  # the site, the web server the suites start. Among these are the tests of the
+  # changes and result jobs that decide whether the other workflows' jobs run.
+  # Behind those jobs, a pull request that broke changed-paths or a result job
+  # would skip the very tests that catch it, as one that changes documents alone
+  # would skip the test that reads them; so they run here, where nothing decides.
+  # In web/tests a change of them would run the deployment gate. CI runs them on
+  # Linux and Windows too.
   repository:
     name: Repository tests
     runs-on: ubuntu-latest
@@ -43,24 +48,3 @@ jobs:
         with:
           node-version: '22'
       - run: node --test --test-timeout=60000 tests/*.test.mjs
-
-  # The tests of the changes and result jobs that decide whether the other
-  # workflows' jobs run. Behind those jobs, a pull request that broke
-  # changed-paths or a result job would skip the very tests that catch it, as
-  # one that changes documents alone would skip the test that reads them; they
-  # need only pytest, so they run here, where nothing decides.
-  gates:
-    name: Workflow gate tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version-file: .github/actions/setup-project/.python-version
-      - name: Changes-job, changed-paths and result-job tests
-        env:
-          PIP_DISABLE_PIP_VERSION_CHECK: "1"
-        run: |
-          python -m pip install --constraint .github/actions/setup-project/constraints.txt pytest
-          python -m pytest -q -m gate tests/test_workflows.py

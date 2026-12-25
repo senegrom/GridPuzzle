@@ -6,7 +6,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 // The photo-flow reading rules of corpus/benchmark.cjs live in the runner, which the deployment's gate
 // already reads; the CLI itself stays out of it, so editing it does not redeploy the app (its option
-// checks are tested in tests/test_corpus_benchmark_cli.py).
+// checks are tested in tests/corpus-benchmark-cli.test.mjs).
 const { selectImages, previewSize, readingCorners, photoFlowReview, photoFlowMeasure, photoFlowHarness, photoFlowMetadata, summarize, summaryLine } =
   createRequire(import.meta.url)("../../corpus/benchmark-runner.cjs");
 const { SCORE_VERSION } = createRequire(import.meta.url)("../../corpus/score.cjs");

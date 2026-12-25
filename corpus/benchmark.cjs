@@ -40,7 +40,7 @@ const BASE = "http://127.0.0.1:8780/";
 // The command line, kept here and out of the runner, which the deployment's
 // gate reads: editing it does not redeploy the app. An unknown option, a
 // missing or malformed value is an error, never a silent fall-back to the
-// whole corpus in Chromium. tests/test_corpus_benchmark_cli.py checks it.
+// whole corpus in Chromium. tests/corpus-benchmark-cli.test.mjs checks it.
 const OPTIONS = ["corpus", "family", "set", "variant", "list", "limit", "engine", "site", "out"];
 function parseOptions(args, env = process.env) {
   const options = { corpus: env.PUZZLE_CORPUS || "E:/OneDrive/Coding/PuzzleCorpus",
