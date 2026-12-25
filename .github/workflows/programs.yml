@@ -11,6 +11,7 @@ on:
       - ".github/workflows/programs.yml"
       - ".github/actions/setup-blood/**"
       - "blood/main.blood"
+      - "blood/package.blood"
   workflow_dispatch:
 
 permissions:
@@ -108,6 +109,8 @@ jobs:
           SYSTEM: ${{ matrix.system }}
         run: |
           if [ "$RUNNER_OS" = Windows ]; then 7z x "gridpuzzle-$SYSTEM.zip"; else tar -xzf "gridpuzzle-$SYSTEM.tar.gz"; fi
+          # This machine has the DLL, but a Windows of its own does not.
+          if [ "$RUNNER_OS" = Windows ] && grep -qai vcruntime "gridpuzzle-$SYSTEM/gridpuzzle.exe"; then exit 1; fi
           PATH="$PWD/gridpuzzle-$SYSTEM:$PATH"
           gridpuzzle --version
           expect() { local status=0; gridpuzzle "${@:2}" || status=$?; [ "$status" = "$1" ]; }
