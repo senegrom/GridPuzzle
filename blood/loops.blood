@@ -204,11 +204,12 @@ fn Sides.draw(mut s: Sides, b: Edges, e: u64) {
 /// Takes in the edges that have been decided, and what they and the demands say about the sides. Returns the edges that show
 /// a contradiction, if there is one.
 fn Sides.learn(mut s: Sides, b: Edges, g: Grid) -> Option<Vec<u64>> {
+    let drawn: Vec<u64> = []
     for e in std.mem.take(mut s.open) {
         let options = g.candidates[e]
         if options.len() > 1 { s.open.push(e); continue }
         if options.is_empty() || !s.join(b, b.beside[e].0, b.beside[e].1, options.first() - 1) { return .Some([e]) }
-        if options.first() == DRAWN { s.draw(b, e) }
+        if options.first() == DRAWN { drawn.push(e) }
     }
     while s.waiting.try_pop() is .Some(d) {
         s.waits[d] = false
@@ -236,6 +237,8 @@ fn Sides.learn(mut s: Sides, b: Edges, g: Grid) -> Option<Vec<u64>> {
             }
         }
     }
+    // Only now it is certain that no more than two of them meet at a corner.
+    for e in drawn { s.draw(b, e) }
     .None
 }
 

@@ -145,6 +145,14 @@ test "boards without a loop" {
         H     0     H
         +   +   +   +
         """)
+    // It does not touch itself.
+    assert impossible("""
+        +===+   +
+        H   H
+        +===+===+
+            H   H
+        +   +===+
+        """)
 }
 
 /// All loops along the edges of `p` that agree with its clues. Each is the border of some places.
