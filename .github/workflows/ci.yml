@@ -107,6 +107,54 @@ jobs:
       - name: Discover and run every bounded test
         run: python -X dev -m pytest -q tests -m "not slow"
 
+  # The same solver in Blood. The scripts in blood/compare hold the two against
+  # each other, not this job.
+  blood:
+    name: Blood / ${{ matrix.platform }}
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Not ubuntu-latest: this image has the LLVM 21 that the app's solver
+          # was built with (last step).
+          - platform: Linux
+            os: ubuntu-26.04
+          - platform: Windows
+            os: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: blood
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-blood
+      - run: blood check
+      - run: blood lint
+      - run: blood test
+      - name: Build the command line and use it outside the checkout
+        run: |
+          blood build gridsolver.main.main --release -o "$RUNNER_TEMP/gridsolver.exe"
+          cd "$RUNNER_TEMP"
+          expect() { local status=0; ./gridsolver.exe "${@:2}" || status=$?; [ "$status" = "$1" ]; }
+          expect 0 --example t --detail 1
+          expect 0 --str "Sudoku::123434122143432."
+          expect 1 --str "Sudoku::12343412214343.3"
+          expect 2 --str "Sudoku::1234"
+      - name: Build the app's solver again and compare
+        if: matrix.platform == 'Linux'
+        working-directory: engine
+        env:
+          BLOOD_CC: /usr/bin/clang-21
+          BLOOD_WASM_LD: /usr/bin/wasm-ld-21
+          BLOOD_CPU: -mno-simd128
+        run: |
+          blood build gridpuzzle --target wasm32-unknown-unknown --emit cdylib --opt s -o "$RUNNER_TEMP/solver.wasm"
+          cmp "$RUNNER_TEMP/solver.wasm" solver.wasm
+
   # The check to require. A job skipped by `if:` reports success, but a
   # matrix job skipped before it expands never reports its entries' names,
   # and a failed changes job would skip everything after it. This job always
@@ -114,7 +162,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, core, lower-bounds]
+    needs: [changes, core, lower-bounds, blood]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -122,7 +170,7 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           RELEVANT: ${{ needs.changes.outputs.relevant }}
-          RESULTS: ${{ needs.core.result }} ${{ needs.lower-bounds.result }}
+          RESULTS: ${{ needs.core.result }} ${{ needs.lower-bounds.result }} ${{ needs.blood.result }}
         run: |
           echo "changes: $CHANGES, relevant: $RELEVANT, jobs: $RESULTS"
           [ "$CHANGES" = success ]

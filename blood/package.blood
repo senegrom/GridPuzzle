@@ -1,5 +1,6 @@
 Package {
     name: "gridsolver"
     version: "0.1.0"
+    toolchain: "0.0.21"
     ffi: Ffi {}
 }
