@@ -77,7 +77,7 @@ pub fn Grid.resume(mut g: Grid, move trial: Grid) {
     while g.guarantees.has_additions() { let last = g.guarantees.at(g.guarantees.known() - 1).to_owned(); g.guarantees.forget(last) }
 }
 
-/// `cell` loses the candidates in `lost`, or if there are none, it gets its value.
+/// `cell` loses the candidates in `lost`.
 fn Grid.change(mut g: Grid, cell: u64, lost: Bits) {
     g.candidates[cell].difference_with(lost)
     if g.candidates[cell].is_empty() { g.hopeless = true } else if g.known[cell] == 0 && g.candidates[cell].len() == 1 { g.singles.insert(cell) }
@@ -89,13 +89,11 @@ fn Grid.change(mut g: Grid, cell: u64, lost: Bits) {
 
 /// `cell` holds `value`. If that was no longer a candidate, the cell is left without any.
 pub fn Grid.assign(mut g: Grid, cell: u64, value: u64) {
-    if g.known[cell] != value {
-        g.known[cell] = value
-        let _ = g.open.remove(cell)
-        for v in g.candidates[cell].each() { let _ = g.places[v].remove(cell) }
-        g.change(cell, Bits.new())
-    }
-    g.restrict(cell, Bits.of([value]))
+    if g.known[cell] == value { return }
+    g.known[cell] = value
+    let _ = g.open.remove(cell)
+    let _ = g.places[value].remove(cell)
+    g.change(cell, g.candidates[cell].difference(Bits.of([value])))
 }
 
 /// Takes `value` from the candidates of `cell` and says whether it was one.

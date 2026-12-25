@@ -24,7 +24,7 @@ fn follow_rules(p: gridsolver.Puzzle, mut g: gridsolver.Grid) -> gridsolver.Stat
 /// Tries a technique and says whether it met no contradiction.
 fn attempt(technique: gridsolver.Technique, p: gridsolver.Puzzle, mut g: gridsolver.Grid) -> bool {
     let run = gridsolver.Run.new(gridsolver.Report.quiet())
-    try { technique.apply(p, mut g, mut gridsolver.Round.new(p, g), mut 0, mut run)?; true } catch { gridsolver.Contradiction { .. } => false }
+    try { technique.apply(p, mut g, mut gridsolver.Round.new(p, g, p.profile), mut 0, mut run)?; true } catch { gridsolver.Contradiction { .. } => false }
 }
 
 /// What the position's cells lose to `technique` after the rules have nothing more to say.

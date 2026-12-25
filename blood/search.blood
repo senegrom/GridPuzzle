@@ -16,10 +16,10 @@ pub fn solve(p: Puzzle, options: Options, mut run: Run, tell: |str| -> () fails 
     if options.most == .Some(0) { return [] }
     let found: Option<Vec<Vec<u64>>> = .None
     if options.quick_steps > 0 && p.profile != .RulesOnly {
-        let plain = p.clone()
-        plain.profile = .Tuples
         let left = options.quick_steps
-        found = search(plain, mut p.start.clone(), mut [], options.most, 0, mut left, mut run, tell)?
+        run.profile = .Some(.Tuples)
+        found = search(p, mut p.start.clone(), mut [], options.most, 0, mut left, mut run, tell)?
+        run.profile = .None
     }
     if found is .None {
         let left = std.u64.MAX
@@ -107,7 +107,10 @@ fn search(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, most: Option<u64>, checke
         let depth = steps.len()
         for i in 0..trials.len() {
             let (cell, value) = trials[i]
-            run.report.step(depth, steps, "Trial${if guaranteed { " (guarantee)" } else { "" }} [${cell % p.rows},${cell / p.rows}] == $value with ${found.len()} previous solutions")
+            // The words are only put together if somebody reads them.
+            if run.report.tells(depth) {
+                run.report.step(depth, steps, "Trial${if guaranteed { " (guarantee)" } else { "" }} [${cell % p.rows},${cell / p.rows}] == $value with ${found.len()} previous solutions")
+            }
             let trial = g.trial()
             trial.assign(cell, value)
             let rest: Option<u64> = if most is .Some(n) { .Some(n - found.len()) } else { .None }
