@@ -40,6 +40,7 @@ As a library:
 - `propagate` applies the rules until they say nothing new. What they do is in `unique`, `sums` with `combinations`, `streets`,
   `paths`, `loops`, `cage_ways` for KenKen, `signs` for Futoshiki and `pandiagonal`. `matching` finds out which of several
   things that each need a place of their own can go where; cages, paths and naked tuples use it.
+  `loops` keeps what it has found out in the grid, so that a turn only looks at what is new.
 - `settle` tries the techniques in turn, in the order of `techniques`. They are in `houses`, `wings`, `chains`, `locked_sets`,
   `tuples`, `fish`, `inference`, `trials`, and `cages`, which finds new rules. `placements` spares most of the searches that
   would find nothing.

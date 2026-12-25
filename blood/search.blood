@@ -158,32 +158,30 @@ fn narrowest(g: Grid) -> Option<view Guarantee> {
 /// An open cell with the fewest candidates; among those one where most contradictions showed, and then the one whose
 /// candidates its peers want most.
 fn tightest(p: Puzzle, g: Grid) -> u64 {
-    let cells = g.known.len()
-    let peers = Vec.filled(cells, Bits.new())
-    let all_differ = for r in g.rules.items() {
-        if r.cells.len() == cells { break true }
-        for c in r.cells.items() { peers[c].union_with(r.cells) }
-    } else { false }
-    // With a rule about all cells every cell is a peer of every other: count each value once.
-    let wanted: Vec<u64> = Vec.filled(p.values + 1, 0)
-    if all_differ { for c in 0..cells { if g.known[c] == 0 { for v in g.candidates[c].items() { wanted[v] += 1 } } } }
-    let best: Option<(u64, u64, u64, u64)> = .None  // how many candidates, contradictions and wishes, and the cell
-    for c in 0..cells {
+    let equal: Vec<u64> = []
+    let best = (std.u64.MAX, std.u64.MAX)
+    for c in 0..g.known.len() {
         let count = g.candidates[c].len()
         if count <= 1 { continue }
-        let pressure: u64 = 0
-        if all_differ {
-            for v in g.candidates[c].items() { pressure += wanted[v] }
-            if g.known[c] == 0 { pressure -= count }
-        } else {
-            for other in peers[c].items() {
-                if other != c && g.known[other] == 0 { pressure += g.candidates[c].intersection(g.candidates[other]).len() }
-            }
-        }
-        let better = if best is .Some((n, trouble, most, _)) {
-            count < n || (count == n && (g.trouble[c], pressure) > (trouble, most))
-        } else { true }
-        if better { best = .Some((count, g.trouble[c], pressure, c)) }
+        let rank = (count, std.u64.MAX - g.trouble[c])
+        if rank < best { best = rank; equal.clear() }
+        if rank == best { equal.push(c) }
     }
-    if best is .Some((_, _, _, c)) { c } else { 0 }
+    if equal.len() < 2 { return if equal.is_empty() { 0 } else { equal[0] } }
+    let wanted = [g.wishes(c) for c in equal]
+    let most = wanted.fold(0u64) { most, n => std.num.max(most, n) }
+    equal[wanted.find_index({ n => n == most }) ?? 0]
+}
+
+/// How often the candidates of `cell` are among those of the open cells that share a rule with it.
+fn Grid.wishes(g: Grid, cell: u64) -> u64 {
+    let peers = Bits.new()
+    for n in g.rules.numbers() {
+        let cells = g.rules.at(n).cells
+        if cells.contains(cell) { peers.union_with(cells) }
+    }
+    let _ = peers.remove(cell)
+    let wishes: u64 = 0
+    for v in g.candidates[cell].each() { wishes += g.places[v].intersection(peers).len() }
+    wishes
 }
