@@ -12,6 +12,7 @@ fn naked_tuples(p: Puzzle, mut g: Grid, mut r: Report) fails { Contradiction } {
             fail Contradiction {}
         }
         let tuples = m.groups
+        if tuples.len() < 2 { continue }
         let taken = Bits.new()
         for i in 0..tuples.len() {
             for c in tuples[i].items.each() {

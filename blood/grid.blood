@@ -198,13 +198,12 @@ pub fn Grid.guaranteed(g: Grid, p: Puzzle) -> Vec<Vec<Bits>> {
     places
 }
 
-/// The guarantees that are news to the rule at work and `tell` it something, those that start in earlier cells first.
-/// The others were there when it had its last turn, and have had their effect.
+/// The guarantees in force from number `from` on that `matter`, those that start in earlier cells first.
 @inline(always)
-fn Grid.news(g: Grid, tell: |Guarantee| -> bool) -> Vec<Guarantee> {
+fn Grid.guarantees_since(g: Grid, from: u64, matter: |Guarantee| -> bool) -> Vec<Guarantee> {
     let all = g.guarantees.entries()
     let found: Vec<Guarantee> = []
-    for n in g.guarantees.since(g.news_from) { if tell(all[n]) { found.push(all[n].clone()) } }
+    for n in g.guarantees.since(from) { if matter(all[n]) { found.push(all[n].clone()) } }
     if found.len() > 1 { found.sort_by_key { one => one.cells.first() } }
     found
 }

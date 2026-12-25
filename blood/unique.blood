@@ -23,7 +23,7 @@ fn apply_at_most_once(cells: Bits, mut g: Grid) -> Effect fails { Contradiction 
     if g.news_from == 0 || !cells.is_disjoint(g.settled) { let _ = settle_known(cells, mut g)? }
     let open = g.open_in(cells)
     if open.is_empty() { return .Satisfied }
-    let news = g.news { one => one.cells.is_subset(open) && !g.places[one.value].intersection(open).is_subset(one.cells) }
+    let news = g.guarantees_since(g.news_from) { one => one.cells.is_subset(open) && !g.places[one.value].intersection(open).is_subset(one.cells) }
     for one in news {
         for c in g.places[one.value].intersection(open).difference(one.cells).each() { let _ = g.remove(c, one.value)? }
     }
@@ -37,7 +37,7 @@ fn apply_unequal(cells: Bits, origin: u64, mut g: Grid) -> Effect fails { Contra
     let own = g.known[origin]
     if own > 0 { for c in others.each() { let _ = g.remove(c, own)? } }
     for c in others.difference(g.open).each() { let _ = g.remove(origin, g.known[c])? }
-    let news = g.news { one => one.cells.is_subset(others) && g.candidates[origin].contains(one.value) }
+    let news = g.guarantees_since(g.news_from) { one => one.cells.is_subset(others) && g.candidates[origin].contains(one.value) }
     for one in news { let _ = g.remove(origin, one.value)? }
     if g.open_in(cells).is_empty() { .Satisfied } else { .Keep }
 }
@@ -53,7 +53,7 @@ fn apply_apart_by_two(cells: Bits, origin: u64, mut g: Grid) -> Effect fails { C
         let near = g.near(c)?
         let _ = g.remove_all(origin, near)?
     }
-    for one in g.news({ one => one.cells.is_subset(cells) }) {
+    for one in g.guarantees_since(g.news_from, { one => one.cells.is_subset(cells) }) {
         let near = Bits.of([one.value - 1, one.value + 1])
         if !one.cells.contains(origin) { near.insert(one.value) }
         let _ = g.remove_all(origin, near)?

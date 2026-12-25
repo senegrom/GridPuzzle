@@ -107,8 +107,7 @@ fn apply_sum_at_most_once(cells: Bits, target: i64, mut g: Grid) -> Effect fails
     for way in ways { all.intersection_with(way) }
 
     // A value that is guaranteed to some of the cells belongs to the combination, and to one of them.
-    for one in g.guarantees.items() {
-        if !one.cells.is_subset(open) { continue }
+    for one in g.guarantees_since(0, { one => one.cells.is_subset(open) }) {
         ways.retain { way => way.contains(one.value) }
         for i in 0..places.len() { if !one.cells.contains(places[i]) { let _ = options[i].remove(one.value) } }
     }

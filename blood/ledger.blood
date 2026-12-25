@@ -14,6 +14,9 @@ pub struct Ledger<T> {
 
 pub fn Ledger.new<T>() -> Ledger<T> { Ledger { all: Set.new(), current: Bits.new(), lent: 0 } }
 
+/// Makes room for `more` at once.
+fn Ledger.expect<T>(mut l: Ledger<T>, more: u64) { l.all.reserve(more) }
+
 /// How many there have been.
 @inline
 pub fn Ledger.known<T>(l: Ledger<T>) -> u64 { l.all.len() }
