@@ -353,7 +353,8 @@ def test_the_repositorys_node_tests_run_on_linux_and_windows_and_start_nothing_e
     assert command.replace("        run:", "      - run:") in ungated
     blood = _jobs(_workflow("ci.yml"))["blood"]
     assert "          - platform: Windows\n            os: windows-latest\n" in blood
-    assert "        if: matrix.platform == 'Windows'\n        working-directory: .\n" in _step(blood, command)
+    assert "        if:" not in _step(blood, command)
+    assert "        working-directory: .\n" in _step(blood, command)
     for test, started in (("tests/static-server.test.mjs", {"ci.yml"}), ("tests/test_basic.py", {"ci.yml", "forward-compatibility.yml"})):
         assert {name for name in _GATED_WORKFLOWS if _filter_selects(_changes_paths(_workflow(name)), test)} == started, test
 
