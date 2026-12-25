@@ -45,6 +45,7 @@ jobs:
             Examples/**
             pyproject.toml
             .github/workflows/forward-compatibility.yml
+            !tests/*.test.mjs
 
   compatibility:
     name: ${{ matrix.label }}

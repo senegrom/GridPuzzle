@@ -341,6 +341,21 @@ def test_the_gate_tests_run_ungated_on_every_pull_request():
 
 
 @pytest.mark.gate
+def test_the_repositorys_node_tests_run_on_linux_and_windows_and_start_nothing_else():
+    """tests/*.test.mjs run on every pull request with nothing deciding it, and
+    in CI on Windows, where the owner builds the site and runs the benchmarks.
+    A change of them alone runs no browser suite and no other Python."""
+    command = "        run: node --test --test-timeout=60000 tests/*.test.mjs\n"
+    ungated = _jobs(_workflow("browser-tests.yml"))["repository"]
+    assert "needs:" not in ungated and "\n    if:" not in ungated
+    assert command.replace("        run:", "      - run:") in ungated
+    windows = _step(_jobs(_workflow("ci.yml"))["blood"], command)
+    assert "        if: matrix.platform == 'Windows'\n        working-directory: .\n" in windows
+    starts = {name for name in _GATED_WORKFLOWS if _filter_selects(_changes_paths(_workflow(name)), "tests/static-server.test.mjs")}
+    assert starts == {"ci.yml"}
+
+
+@pytest.mark.gate
 def test_ci_pull_requests_skip_what_its_pushes_skip():
     text = _workflow("ci.yml")
     ignored = re.search(r"^    paths-ignore: \[(.*)\]$", text, re.M).group(1)
@@ -378,6 +393,7 @@ _SAMPLE_PATHS = (
     "engine/solver.wasm",
     "tests/test_basic.py",
     "tests/test_data/sudoku2x2.pzl",
+    "tests/static-server.test.mjs",
     "pyproject.toml",
     "run.py",
     "benchmarks/record.json",

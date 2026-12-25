@@ -215,6 +215,8 @@ The default workflow:
   compiler that `blood/package.blood` names, solves puzzles with its command
   line outside the checkout, and builds the app's solver again on Linux: the
   file in the repository must be the one its sources make.
+- runs the repository's own tests in Node, `tests/*.test.mjs`, on Windows. On
+  Linux "Browser branch tests" runs them, on every pull request.
 
 Corpus modules that are intentionally excluded from every push carry the
 `slow` marker at module scope and are selected explicitly by extended CI. A
