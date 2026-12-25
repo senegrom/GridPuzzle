@@ -17,9 +17,9 @@ keep their own terms.
 - **Newspaper transcriptions: the `.pzl` files.** Files with `times` in their
   names were transcribed from puzzles published in The Times. The puzzles
   remain the copyright of their publisher, are kept only as solver test data,
-  and are not licensed under this repository's licences. The one other `.pzl`
-  file, `KillerSudoku/20201001_hard290.pzl`, has no recorded source; treat it
-  the same way.
+  and are not licensed under this repository's licences. The other `.pzl`
+  files, `KillerSudoku/20201001_hard290.pzl`, `KillerSudoku/26-cages.pzl` and
+  `Sudoku/Misc/xy-wing.pzl`, have no recorded source; treat them the same way.
 - **Scanner photographs in `BrowserScanner/Newspaper/`.** See the rights
   section of that directory's README.
 - **Corners and digits of external pictures in `BrowserScanner/External/`.**
