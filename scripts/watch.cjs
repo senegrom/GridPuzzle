@@ -32,8 +32,8 @@ function serveFolder() {
     ".txt": "text/plain", ".wasm": "application/wasm", ".webmanifest": "application/manifest+json" };
   http.createServer((request, response) => {
     try {
-      const { pathname } = new URL(request.url, "http://localhost");
-      const file = path.join(root, decodeURIComponent(pathname), pathname.endsWith("/") ? "index.html" : "");
+      const address = decodeURIComponent(request.url.split("?")[0]);
+      const file = path.join(root, address, address.endsWith("/") ? "index.html" : "");
       if (!file.startsWith(root)) throw Error("outside the folder");
       const modified = fs.statSync(file).mtime.toUTCString();
       if (request.headers["if-modified-since"] === modified) return response.writeHead(304).end();

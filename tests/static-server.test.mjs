@@ -19,7 +19,7 @@ const { runBenchmark } = require("../corpus/benchmark-runner.cjs"), { staticServ
 
 const FILES = { "site/index.html": "<!doctype html><title>Site</title>\n", "site/web/index.html": "<!doctype html><title>App</title>\n",
   "site/web/app.js": "export const ready = true;\n", "site/web/a b.css": "p {}\n", "site/web/runtime.wasm": "\0asm",
-  "site/LICENSE": "Copy it.\n", "beside.txt": "not the site's\n" };
+  "site/LICENSE": "Copy it.\n", "site.txt": "not the site's\n" };
 
 // A small site, `site` in a folder of the test's own, with a file beside it.
 function site(t) {
@@ -53,14 +53,14 @@ const ask = (port, address, options) => new Promise((resolve, reject) => {
 test("it answers with the files of its folder, each with its type, and says of anything else that it is not there", async (t) => {
   const { port } = await serving(t);
   for (const [address, name, type] of [["/", "index.html", "text/html"], ["/index.html", "index.html", "text/html"], ["/web/?share=1", "web/index.html", "text/html"],
-    ["/web/app.js?build=1", "web/app.js", "text/javascript"], ["/web/a%20b.css", "web/a b.css", "text/css"],
+    ["/web/app.js?build=1", "web/app.js", "text/javascript"], ["//web/app.js", "web/app.js", "text/javascript"], ["/web/a%20b.css", "web/a b.css", "text/css"],
     ["/web/runtime.wasm", "web/runtime.wasm", "application/wasm"], ["/LICENSE", "LICENSE", "application/octet-stream"]]) {
     const { modified, ...answer } = await ask(port, address), body = FILES[`site/${name}`];
     assert.deepEqual(answer, { status: 200, type, length: body.length, body }, address);
   }
   // A page asked for without its slash would look for its files in the wrong
   // folder, and an address that cannot be read is no reason to end.
-  for (const address of ["/missing.js", "/web", "/%", "/../beside.txt", "/..%2fbeside.txt", "/..%5cbeside.txt"])
+  for (const address of ["/missing.js", "/web", "/%", "/../site.txt", "/..%2fsite.txt", "/..%5csite.txt"])
     assert.equal((await ask(port, address)).status, 404, address);
   assert.equal((await ask(port, "/")).status, 200);
 });
