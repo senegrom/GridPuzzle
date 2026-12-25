@@ -7,27 +7,74 @@ fn all(p: gridsolver.Puzzle, options: gridsolver.Options) -> Vec<Vec<u64>> fails
     gridsolver.solve(p, options, mut run, { _text => () })?
 }
 
+/// Whether `some` are as many of `all` solutions as the limit allows, each once and in ascending order.
+fn within_limit(some: Vec<Vec<u64>>, most: u64, all: Vec<Vec<u64>>) -> bool {
+    for i in 0..some.len() { if !all.contains(some[i]) || (i > 0 && some[i - 1] >= some[i]) { return false } }
+    some.len() == std.num.min(most, all.len())
+}
+
 /// Without any given value the number of solutions is the number of such squares, paths and loops. Many
 /// of them come up more than once in a search that asks where a value goes.
 test "every solution once, in ascending order" {
     let open = Vec.filled(16, 0u64)
     let nowhere = gridsolver.Bits.new()
+    let columns_given = gridsolver.sudoku(.Sudoku, 3, 2)
+    columns_given.fill([if place % 6 == 0 { place / 6 + 1 } else if place % 6 == 1 { 6 - place / 6 } else { 0 } for place in 0..36u64])
     let puzzles = [
         // Latin squares of order 4, those with two complete diagonals, and Sudokus.
         gridsolver.latin_square(4), gridsolver.diagonal_latin_square(4), gridsolver.sudoku(.Sudoku, 2, 2),
+        // No square has all its diagonals complete if 2 or 3 divides its order.
+        gridsolver.pandiagonal_latin_square(4), gridsolver.pandiagonal_latin_square(9),
         // A Str8ts without black places is a Latin square, here of order 3.
         gridsolver.str8ts(3, nowhere, open),
+        // Sudokus with boxes of 3 x 2 cells whose first two columns are 1 to 6 and 6 to 1.
+        columns_given,
         // Paths through all of 3 x 3 places, and closed loops along 3 x 3 squares.
         gridsolver.path_puzzle(.Numbrix, 3, 3, nowhere, open), gridsolver.path_puzzle(.Hidato, 3, 3, nowhere, open),
         gridsolver.slitherlink(3, 3, Vec.filled(9, .None)),
     ]
-    let counts: Vec<u64> = [576, 48, 288, 12, 40, 784, 213]
+    let counts: Vec<u64> = [576, 48, 288, 0, 0, 12, 1408, 40, 784, 213]
     for i in 0..puzzles.len() {
         puzzles[i].profile = .RulesOnly
         let found = all(puzzles[i], gridsolver.Options {})?
         assert found.len() == counts[i]
         for k in 1..found.len() { assert found[k - 1] < found[k] }
     }
+    // The techniques lose none.
+    assert all(gridsolver.sudoku(.Sudoku, 2, 2), gridsolver.Options {})?.len() == 288
+}
+
+/// The values of a square made by arithmetic, row by row. If it has boxes of `size` x `size` cells it is a Sudoku.
+fn arithmetic(n: u64, size: u64) -> Vec<u64> { [(place / n % size * size + place / n / size + place % n) % n + 1 for place in 0..n * n] }
+
+/// Sudokus both of whose diagonals are open.
+test "large boards" {
+    for size in 4..=6u64 {
+        let n = size * size
+        let whole = arithmetic(n, size)
+        let p = gridsolver.sudoku(.Sudoku, size, size)
+        p.fill([if place / n == place % n || place / n + place % n == n - 1 { 0 } else { whole[place] } for place in 0..n * n])
+        let found = all(p, gridsolver.Options {})?
+        assert found.len() == 1 && [found[0][p.cell(place)] for place in 0..n * n] == whole
+    }
+}
+
+test "a board that is not square" {
+    // Ten rows of five different values, and five columns that hold each of 1 to 7.
+    let board = gridsolver.Board { rows: 10, cols: 5, places: [], black: gridsolver.Bits.new(), clues: [] }
+    let p = gridsolver.blank(.Sudoku, 10, 5, 7, .Full, move board)
+    for row in 0..10u64 { p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: gridsolver.Bits.pick(50) { c => c % 10 == row } }) }
+    for col in 0..5u64 { p.start.add_rule(gridsolver.Rule { kind: .AtLeastOnce, cells: gridsolver.Bits.range(10 * col, 10 * col + 10) }) }
+    let given = "1324. 2134. 32145 42315 24153 13462 24371 ...2. .5.31 ...4.".replace(" ", "")
+    p.fill([if digit == '.' { 0 } else { (digit - '0').to_u64() } for digit in std.bytes.of_str(given)])
+    assert all(p, gridsolver.Options {})?.len() == 24
+}
+
+test "a thousand guesses within each other" {
+    // No rule says anything, so every cell is guessed.
+    let p = gridsolver.rules_tests.open_cells(1024, 2)
+    p.profile = .RulesOnly
+    assert all(p, gridsolver.Options { most: .Some(2) })?.len() == 2
 }
 
 test "a limit gives some of the solutions, always the same ones" {
@@ -35,8 +82,32 @@ test "a limit gives some of the solutions, always the same ones" {
     let found = all(p, gridsolver.Options {})?
     for most in [0u64, 1, 5, 12, 13] {
         let some = all(p, gridsolver.Options { most: .Some(most) })?
-        assert some.len() == std.num.min(most, 12) && some.all { one => found.contains(one) }
+        assert within_limit(some, most, found)
         assert some == all(p, gridsolver.Options { most: .Some(most) })?
+    }
+}
+
+/// Three or four cells for which a few values are guaranteed. A search that asks where a value goes comes to a solution several
+/// times if the value may have several places.
+test "guarantees that overlap, with and without a limit" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    for _ in 0..12u64 {
+        let p = gridsolver.rules_tests.open_cells(3 + rng.below(2), 2 + rng.below(3))
+        let cells = p.start.known.len()
+        for _ in 0..1 + rng.below(3) { p.start.add_guarantee(about(1 + rng.below(p.values), [rng.below(cells), rng.below(cells), rng.below(cells)])) }
+        // Now and then two of the cells have to differ.
+        let (one, other) = (rng.below(cells), rng.below(cells))
+        let differ = one != other && rng.below(2) == 0
+        if differ { p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: gridsolver.Bits.of([one, other]) }) }
+        let expected = gridsolver.soundness_tests.ways(p.start).filter { way => gridsolver.soundness_tests.keeps(p.start, way) && !(differ && way[one] == way[other]) }
+        let count = expected.len()
+        assert all(p, gridsolver.Options {})? == expected
+        provide { std.tasks.PoolTasks } {
+            for most in [1u64, count / 2, std.num.max(count, 1) - 1, count, count + 1] {
+                assert within_limit(all(p, gridsolver.Options { most: .Some(most) })?, most, expected)
+                assert within_limit(in_parallel(p, .Some(most), 2)?, most, expected)
+            }
+        }
     }
 }
 
@@ -172,7 +243,41 @@ test "threads and a quick search change nothing about the solutions" {
     }
 }
 
+test "threads that nobody waits for give up" {
+    // The first two cells hold the same, 1 or 2, and all but the first one differ. With a 1 the others share out 2 to 13. With a
+    // 2 there is one value too few, and to find that by trying out would take days.
+    let p = gridsolver.rules_tests.open_cells(14, 13)
+    p.profile = .RulesOnly
+    p.start.restrict(0, gridsolver.Bits.of([1, 2]))
+    p.start.add_rule(gridsolver.Rule { kind: .Difference { target: 0 }, cells: gridsolver.Bits.of([0, 1]) })
+    for c in 2..14u64 {
+        p.start.restrict(c, gridsolver.Bits.range(2, 14))
+        for other in 1..c { p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: gridsolver.Bits.of([c, other]) }) }
+    }
+    provide { std.tasks.PoolTasks } { assert in_parallel(p, .Some(1), 2)?.len() == 1 }
+}
+
+/// How many times techniques were tried, as the table tells.
+fn tries(run: gridsolver.Run) -> u64 {
+    let columns = [std.text.split_whitespace(line)[1].clone() for line in std.text.lines(run.stats.table())]
+    columns.fold(0u64) { sum, column => sum + (std.num.parse_u64(column) ?? 0) }
+}
+
+test "what threads try is counted too" {
+    let p = gridsolver.latin_square(3)
+    let (all, root) = (gridsolver.Run.new(gridsolver.Report.quiet()), gridsolver.Run.new(gridsolver.Report.quiet()))
+    provide { std.tasks.PoolTasks } { let _ = gridsolver.search_in_parallel(p, .None, 3, mut all) }
+    let _ = gridsolver.settle(p, mut p.start.clone(), [0], 0, mut root)
+    assert tries(all) > tries(root) && tries(root) > 0
+}
+
+test "no wrong solution gets out" {
+    let p = gridsolver.latin_square(2)
+    let run = gridsolver.Run.new(gridsolver.Report.quiet())
+    assert (try gridsolver.conclude(p, [[1, 2, 2, 1], [1, 2, 1, 2]], .None, mut run, { _text => () })) is .Err(_)
+}
+
 test "built-in puzzles have one solution" {
-    for name in ["a", "f", "m", "s"] { assert all(gridsolver.example(name).get()?, gridsolver.Options {})?.len() == 1 }
+    for name in ["a", "b", "c", "d", "f", "m", "s", "t"] { assert all(gridsolver.example(name).get()?, gridsolver.Options {})?.len() == 1 }
     assert gridsolver.example("x") is .None
 }
