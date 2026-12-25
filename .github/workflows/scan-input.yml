@@ -38,9 +38,7 @@ jobs:
             package.json
             package-lock.json
             scripts/build_web.cjs
-            scripts/build_web.py
             scripts/fetch_live_fixtures.cjs
-            scripts/fetch_live_fixtures.py
             Examples/BrowserScanner/**
             .github/workflows/scan-input.yml
             .github/actions/setup-scanner/**

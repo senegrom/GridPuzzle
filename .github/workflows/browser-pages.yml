@@ -12,8 +12,6 @@ on:
       - "third_party/licenses/**"
       - "package.json"
       - "package-lock.json"
-      - "scripts/build_web.py"
-      - "scripts/fetch_live_fixtures.py"
       - "scripts/*.cjs"
       - "corpus/benchmark-runner.cjs"
       - "corpus/detect_benchmark.cjs"
@@ -56,8 +54,6 @@ jobs:
             third_party/licenses/**
             package.json
             package-lock.json
-            scripts/build_web.py
-            scripts/fetch_live_fixtures.py
             scripts/*.cjs
             corpus/benchmark-runner.cjs
             corpus/detect_benchmark.cjs
