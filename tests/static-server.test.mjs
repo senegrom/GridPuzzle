@@ -70,9 +70,16 @@ test("it answers HEAD without the file, and sends a file that the browser has on
   assert.deepEqual(await ask(port, "/web/app.js", { method: "HEAD" }), { ...first, body: "" });
   const headers = { "If-Modified-Since": first.modified }, unchanged = await ask(port, "/web/app.js", { headers });
   assert.deepEqual([unchanged.status, unchanged.body], [304, ""]);
-  const later = new Date(Date.now() + 2000);
-  fs.utimesSync(path.join(folder, "site", "web", "app.js"), later, later);
-  assert.deepEqual(await ask(port, "/web/app.js", { headers }), { ...first, modified: later.toUTCString() });
+  const file = path.join(folder, "site", "web", "app.js"), body = "export const ready = null;\n", later = new Date(Date.now() + 2000);
+  fs.writeFileSync(file, body);
+  fs.utimesSync(file, later, later);
+  assert.deepEqual(await ask(port, "/web/app.js", { headers }), { ...first, modified: later.toUTCString(), body });
+});
+
+test("it answers this machine alone", async (t) => {
+  const { port } = await serving(t);
+  // Another address of this machine, as its address in the network is one.
+  await assert.rejects(ask(port, "/", { host: "127.0.0.2" }), { code: "ECONNREFUSED" });
 });
 
 // Stops the server at a line on its input, as a loaded machine does that gives
