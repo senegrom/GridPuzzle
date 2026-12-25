@@ -69,6 +69,9 @@ test "candidates, a single one, and none" {
     g.empty(4)
     let _ = g.remove(8, 1)?
     let report = gridsolver.Report.new(0, false)
+    // Without colours nothing is left of the grid shown before.
+    report.show(0, p, p.start)
+    let _ = report.take()
     report.show(0, p, g)
     assert report.take().trim_end() == """
         LatinSquare(3,3) - [12 rls, 0 ria, 0 gts, 0 gia]

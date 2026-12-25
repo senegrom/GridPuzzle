@@ -155,6 +155,25 @@ test "boards without a loop" {
         """)
 }
 
+test "a loop that would have to cross itself, or a wall" {
+    assert impossible("""
+        +   +   +   +
+          2   3   1
+        +   +   +   +
+              2   2
+        +   +   +   +
+              3
+        +   +   +   +
+        """)
+    assert impossible("""
+        +   +   +   +   +
+        H         0
+        +   +   +   +   +
+              0         H
+        +   +   +   +   +
+        """)
+}
+
 /// All loops along the edges of `p` that agree with its clues. Each is the border of some places.
 fn loops(p: gridsolver.Puzzle) -> Vec<Vec<u64>> {
     let borders = [[1 + ((inside >> one ^ inside >> other) & 1) for (one, other) in p.edges.beside] for inside in 0..1u64 << (p.board.rows * p.board.cols)]

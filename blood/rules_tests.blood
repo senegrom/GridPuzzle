@@ -135,6 +135,11 @@ test "differences, products and quotients" {
     assert after(.Product { target: std.bigint.BigInt.from_u64(35) }, "=5 .") == "=5 7, satisfied"
     assert after(.Product { target: std.bigint.BigInt.from_u64(35) }, "=5 =7") == "=5 =7, satisfied"
     assert after(.Product { target: std.bigint.BigInt.from_u64(35) }, "=2 . .") == "- - -, impossible"
+    // Beyond 2^64 as well: twenty nines leave a nine of 9^21.
+    let nines = std.bigint.BigInt.from_u64(9).pow(21)
+    let row = "${std.text.repeat("=9 ", 20)}."
+    assert after(.Product { target: nines.clone() }, row).ends_with(" 9, satisfied")
+    assert after(.Product { target: nines.add(std.bigint.BigInt.one()) }, row).ends_with(", impossible")
 }
 
 test "streets" {

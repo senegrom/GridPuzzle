@@ -1,0 +1,50 @@
+/// The state of a solve.
+namespace gridsolver.grid_tests
+
+/// Whether the lists of the grid say what its cells do.
+fn is_exact(g: gridsolver.Grid) -> bool {
+    let cells = g.known.len()
+    g.open == gridsolver.Bits.pick(cells) { c => g.known[c] == 0 } && [v for v in 1..g.places.len()].all({ v =>
+        g.places[v] == gridsolver.Bits.pick(cells) { c => g.known[c] == 0 && g.candidates[c].contains(v) }
+    })
+}
+
+/// Changes something about a cell in one of the ways there are.
+fn change(mut g: gridsolver.Grid, mut rng: std.rand.Rng) {
+    let values = g.places.len() - 1
+    let (cell, value) = (rng.below(g.known.len()), 1 + rng.below(values))
+    match rng.below(8) {
+        0 => g.assign(cell, value),
+        1 | 2 => { let _ = g.remove(cell, value) ?? false },
+        3 | 4 => { let _ = g.remove_all(cell, gridsolver.Bits.of([value, 1 + rng.below(values)])) ?? false },
+        _ => g.restrict(cell, gridsolver.Bits.pick(values + 1) { v => v == value || rng.below(3) > 0 }),
+    }
+}
+
+test "the grid knows which cells are open, and where each value can be" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    for _ in 0..6u64 {
+        let g = gridsolver.Grid.new(1 + rng.below(80), 1 + rng.below(9))
+        for _ in 0..40u64 {
+            change(mut g, mut rng)
+            let trial = g.trial()
+            change(mut trial, mut rng)
+            assert is_exact(trial)
+            g.resume(move trial)
+            assert is_exact(g)
+        }
+    }
+}
+
+test "a given that its cell can no longer hold leaves no solution" {
+    let choices: Vec<Vec<u64>> = [[2], [2, 3], []]
+    for left in choices {
+        for profile in [gridsolver.Profile.RulesOnly, gridsolver.Profile.Tuples, gridsolver.Profile.Generic, gridsolver.Profile.Full] {
+            let p = gridsolver.rules_tests.open_cells(2, 3)
+            p.profile = profile
+            p.start.restrict(0, gridsolver.Bits.of(left))
+            p.start.assign(0, 1)
+            assert gridsolver.search_tests.all(p, gridsolver.Options {})?.is_empty()
+        }
+    }
+}

@@ -37,13 +37,14 @@ test "a trial leaves no trace" {
     trial.add_guarantee(one(7))
     trial.add_guarantee(one(2))
     trial.retire_rule(3)
+    trial.add_rule(gridsolver.Rule.unequal(0, gridsolver.Bits.of([5])))
     // A trial within the trial.
     let deeper = trial.trial()
     deeper.add_guarantee(one(8))
     assert deeper.guarantees.known() == known + 2
     trial.resume(move deeper)
-    assert trial.guarantees.known() == known + 1 && trial.rules.len() == rules - 1
+    assert trial.guarantees.known() == known + 1 && trial.rules.len() == rules
     g.resume(move trial)
-    assert g.rules.len() == rules && g.guarantees.len() == guarantees && g.guarantees.known() == known
+    assert g.rules.len() == rules && g.rules.known() == rules && g.guarantees.len() == guarantees && g.guarantees.known() == known
     assert g.known[0] == 0 && !g.guarantees.knows(one(7)) && g.guarantees.knows(one(2))
 }

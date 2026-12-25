@@ -10,7 +10,7 @@ fn placements(p: gridsolver.Puzzle) -> Vec<gridsolver.Bits> {
 
 test "a placement has one cell in every row, column and diagonal, and all are listed" {
     // The numbers are known: https://oeis.org/A007705
-    let counts: Vec<u64> = [1, 0, 0, 0, 10, 0, 28, 0, 0, 0, 88]
+    let counts: Vec<u64> = [1, 0, 0, 0, 10, 0, 28, 0, 0, 0, 88, 0, 4524]
     for n in 1..=counts.len() {
         let p = gridsolver.pandiagonal_latin_square(n)
         let all = placements(p)
