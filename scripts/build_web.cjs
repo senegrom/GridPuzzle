@@ -216,7 +216,8 @@ function destination(output) {
 function replaceSite(output, make) {
   const out = destination(output), beside = path.join(path.dirname(out), `.${path.basename(out)}-`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  const stage = fs.mkdtempSync(`${beside}stage-`), previous = stage.replace(`${beside}stage-`, `${beside}backup-`);
+  // mkdtemp ends the name with six characters of its own, and the last site waits under the same six.
+  const stage = fs.mkdtempSync(`${beside}stage-`), previous = `${beside}backup-${stage.slice(-6)}`;
   try {
     write(path.join(stage, MARKER), MADE_HERE);
     make(stage);

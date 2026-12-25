@@ -304,6 +304,14 @@ test("a build that fails leaves the last good site, a good one replaces it, and 
   assert.deepEqual(fs.readdirSync(root).sort(), [...before, "_site"].sort());
 });
 
+test("a new folder outside the repository may hold the site, whatever its name", (t) => {
+  // To String.replace, $& and $$ in a path are more than letters.
+  const root = repository(t), { replaceSite } = script(root), out = path.join(root, "../new/$&$$/site");
+  for (const text of ["old", "new"]) replaceSite(out, (stage) => fs.writeFileSync(path.join(stage, "index.html"), text));
+  assert.equal(fs.readFileSync(path.join(out, "index.html"), "utf8"), "new");
+  assert.deepEqual(fs.readdirSync(path.dirname(out)), ["site"]);
+});
+
 test("a link is no place for the site, and a link on the way to it does not hide where it leads", (t) => {
   const root = repository(t), { replaceSite } = script(root), beside = path.dirname(root), elsewhere = path.join(beside, "elsewhere");
   fs.mkdirSync(elsewhere);
