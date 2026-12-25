@@ -251,13 +251,9 @@ fn check_runs(runs: Vec<KakuroRun>, count: u64, cols: u64, blocked: Bits) fails 
         refuse_if(run.places.len() < 2, "Kakuro runs must contain at least two cells")?
         refuse_if(run.places.len() > 9, "Kakuro runs cannot contain more than nine cells")?
     }
-    let uncovered: Vec<str> = []
-    for i in 0..count {
-        if blocked.contains(i) { continue }
-        let h = runs.count { run => run.across && run.places.contains(i) }
-        let v = runs.count { run => !run.across && run.places.contains(i) }
-        if h != 1 || v != 1 { uncovered.push("(${i / cols}, ${i % cols}):H$h/V$v") }
-    }
+    let (h, v) = (Vec.filled(count, 0u64), Vec.filled(count, 0u64))
+    for run in runs { for i in run.places { if run.across { h[i] += 1 } else { v[i] += 1 } } }
+    let uncovered = ["(${i / cols}, ${i % cols}):H${h[i]}/V${v[i]}" for i in 0..count if !blocked.contains(i) && (h[i] != 1 || v[i] != 1)]
     refuse_if(uncovered.len() > 0,
         "Every Kakuro white cell must belong to exactly one horizontal and one vertical run; invalid coverage: ${std.text.join(uncovered, ", ")}")?
 }

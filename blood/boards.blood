@@ -36,8 +36,10 @@ pub fn kakuro(rows: u64, cols: u64, blocked: Bits, runs: Vec<KakuroRun>, given: 
     let places = [i for i in 0..rows * cols if !blocked.contains(i)]
     let count = places.len()
     let p = blank(.Kakuro, 1, count, 9, .Generic, Board { rows, cols, places: places.clone(), black: Bits.new(), clues: [] })
-    let areas: Vec<Bits> = []
-    for run in runs { areas.push(Bits.pick(count) { c => run.places.contains(places[c]) }) }
+    let cell_at = Vec.filled(rows * cols, 0u64)
+    for c in 0..count { cell_at[places[c]] = c }
+    let areas = Vec.filled(runs.len(), Bits.new())
+    for i in 0..runs.len() { for place in runs[i].places { areas[i].insert(cell_at[place]) } }
     for i in 0..runs.len() { p.start.add_rule(Rule { kind: .SumAtMostOnce { target: runs[i].target.to_i64() }, cells: areas[i].clone() }) }
     // Runs that cross each other, directly or through others, add up the same cells across as down.
     let seen = Vec.filled(runs.len(), false)
