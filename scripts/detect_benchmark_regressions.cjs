@@ -135,7 +135,7 @@ module.exports = async function detectionFailure(engineName, png) {
     const report = await runDetectionBenchmark({ items: items(options), options }, {
       async launch() { browser = await engine.launch({ headless: true }); watched = watch(browser); return browser; },
       startServer() {
-        server = spawn("python", staticServer(8782, "_site"), { stdio: "ignore" });
+        server = spawn(process.execPath, staticServer(8782, "_site"), { stdio: "ignore" });
         return server;
       },
       writeReport(file, value) { checkpoints.push(value.completedImages); writeReport(file, value); },

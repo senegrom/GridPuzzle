@@ -55,8 +55,7 @@ finish within 300 s CPU. Since the byte-bounded partition cache it peaks at
   2026-09-25 after it measured at parity with the process pool, 0.967x on
   free-threaded Python 3.14 (`benchmarks/thread_executor_314t_2026-09-24.md`);
   the forward-compatibility workflow still runs the bounded suite on that
-  build (all of it but the one test that runs ruff and those that need the
-  `corpus` extra).
+  build (all of it but the tests that need the `corpus` extra).
 - **Full AIC peer-edge rebuild**, **lazy chain logging**, **whole-object size
   guard**: see the rejected rows of `benchmarks/README.md`.
 

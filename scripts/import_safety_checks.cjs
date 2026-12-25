@@ -107,7 +107,7 @@ async function offlineInstall(browser, report) {
     await page.evaluate(()=>localStorage.setItem('gridpuzzle-session-v1','unchanged saved puzzle'));
     fs.writeFileSync(path.join(directory,'sw.js'),`self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
       self.addEventListener('message',e=>e.ports[0]?.postMessage({done:true,ready:e.data.type==='PREPARE_OFFLINE'}));`);
-    // Python's static server uses second-resolution Last-Modified. Make the
+    // The static server's Last-Modified has whole seconds. Make the
     // replacement visible even when both writes happen in the same second.
     const changed = new Date(Date.now() + 2000);
     fs.utimesSync(path.join(directory,'sw.js'),changed,changed);

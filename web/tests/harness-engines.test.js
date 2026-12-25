@@ -20,8 +20,7 @@ import { createRequire } from 'node:module';
 // asking for their screenshot, as before; a close that fails too stays in
 // cleanupErrors, after the reads' failure.
 // The suite runs as the suites do, through main(), in a process of its own,
-// on a stand-in for Playwright; loading the harness needs neither
-// Playwright nor Python.
+// on a stand-in for Playwright, which loading the harness does not need.
 const require = createRequire(import.meta.url);
 const { CLOSE_LIMIT, READ_LIMIT } = require('../../scripts/watch.cjs');
 

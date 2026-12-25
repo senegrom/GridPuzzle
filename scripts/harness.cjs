@@ -95,9 +95,9 @@ process.once("exit", () => {
 for (const [signal, code] of [["SIGHUP", 129], ["SIGINT", 130], ["SIGTERM", 143], ["SIGBREAK", 149]])
   process.once(signal, () => process.exit(code));
 
-/* Python's http.server serving `directory` on a port the system picks, or on
-   `port` for a suite that stops and restarts its origin, with a listen queue
-   that holds a browser's connections (staticServer() in watch.cjs says why).
+/* The static server (staticServer() in watch.cjs) serving `directory` on a
+   port the system picks, or on `port` for a suite that stops and restarts its
+   origin.
    `pages: true` serves the site under /GridPuzzle/ through the _preview link,
    as GitHub Pages does.
    Resolves to { origin, base, close } once it answers; close() resolves when
@@ -112,7 +112,7 @@ async function serve({ directory = "_site", pages = false, port = 0 } = {}) {
     directory = "_preview";
     prefix = "/GridPuzzle/";
   }
-  const server = spawn("python", staticServer(port, directory), { stdio: ["ignore", "pipe", "ignore"] });
+  const server = spawn(process.execPath, staticServer(port, directory), { stdio: ["ignore", "pipe", "ignore"] });
   servers.add(server);
   server.once("exit", () => servers.delete(server));
   const close = () => new Promise((resolve) => {
@@ -168,6 +168,7 @@ function baselineSite(commit, files) {
     site = temporaryDirectory("gridpuzzle-baseline-"), { directory } = site;
   fs.cpSync("_site", path.join(directory, "baseline"), { recursive: true });
   link("_site", path.join(directory, "candidate"));
+  fs.writeFileSync(path.join(directory, "index.html"), ""); // what serve() asks for first
   for (const file of files)
     fs.writeFileSync(path.join(directory, "baseline", file),
       execFileSync("git", ["show", `${commit}:web/${file}`], { encoding: "utf8" })

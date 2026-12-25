@@ -16,53 +16,38 @@
    built site, as the arguments of its command line (staticServer()). */
 const assert = require("node:assert/strict");
 
-/* The static server for the built site: Python's own, as `python -m
-   http.server <port> --bind 127.0.0.1 --directory <directory>` runs it, with
-   the same classes and the same first line, which serve() in the harness
-   reads the port from, and one difference: the queue of connections that
-   wait to be accepted. http.server asks for 5
-   (socketserver.TCPServer.request_queue_size). A browser opens six
-   connections to a host at once, every one of the forty-odd requests of a
-   page load is a connection of its own (the server speaks HTTP/1.0), and a
-   suite may have two pages. When the server loses the processor for a moment
-   on a loaded machine, a queue of 5 is full: Windows refuses each further
-   connection at once, the page never gets a module it asked for, and never
-   marks itself ready. The suites then stopped at a page load that "did not
-   become ready", in another phase each time, with nothing wrong in the page
-   (web/TESTING.md has the measurements). 128 holds every connection the
-   pages of a suite can have waiting.
-   It is a program for `python -c` and no file of its own, so that it comes
-   with this module wherever a test or a workflow takes the suites' modules.
-   It has no backslash, no backquote and no dollar sign before a brace, so
-   that its text here is the program as Python gets it;
-   tests/test_static_server.py takes it from this file by that and runs it,
-   on the tests' own Python. The suites start it with the `python` of the
-   PATH, which may be an older one and which no test runs it on (by hand it
-   ran on 3.12.10): it is to keep to what an older Python has. */
-const STATIC_SERVER = `import contextlib
-import functools
-import http.server
-import sys
+/* The static server for the built site, a program of its own: staticServer()
+   hands the text of this function to `node -e`, so that it comes with this
+   module wherever a test or a workflow takes the suites' modules. It can
+   therefore use nothing that stands around it here. It serves the files of a
+   folder on 127.0.0.1, each with the type a browser wants to see and the date
+   it asks again by. An address that ends in a slash is the index.html there,
+   and whatever is no file of the folder is 404. The first line it prints names
+   its port, which serve() in the harness reads. */
+function serveFolder() {
+  const fs = require("node:fs"), http = require("node:http"), path = require("node:path");
+  const [port, folder] = process.argv.slice(1), root = path.resolve(folder) + path.sep;
+  const types = { ".css": "text/css", ".gz": "application/gzip", ".html": "text/html", ".js": "text/javascript",
+    ".json": "application/json", ".md": "text/markdown", ".png": "image/png", ".svg": "image/svg+xml",
+    ".txt": "text/plain", ".wasm": "application/wasm", ".webmanifest": "application/manifest+json" };
+  http.createServer((request, response) => {
+    try {
+      const address = decodeURIComponent(request.url.split("?")[0]);
+      const file = path.join(root, address, address.endsWith("/") ? "index.html" : "");
+      if (!file.startsWith(root)) throw Error("outside the folder");
+      const modified = fs.statSync(file).mtime.toUTCString();
+      if (request.headers["if-modified-since"] === modified) return response.writeHead(304).end();
+      const body = fs.readFileSync(file);
+      response.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream",
+        "content-length": body.length, "last-modified": modified }).end(body);
+    } catch { response.writeHead(404).end(); }
+  }).listen(Number(port), "127.0.0.1", function () { console.log("port", this.address().port); });
+}
 
-
-class Server(http.server.ThreadingHTTPServer):
-    request_queue_size = 128
-
-
-port, directory = int(sys.argv[1]), sys.argv[2]
-handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=directory)
-with Server(("127.0.0.1", port), handler) as server:
-    host, port = server.server_address[:2]
-    print(f"Serving HTTP on {host} port {port} (http://{host}:{port}/) ...", flush=True)
-    with contextlib.suppress(KeyboardInterrupt):
-        server.serve_forever()
-`;
-
-/* The arguments that start that server with `python`, serving `directory` on
-   `port` (0: a port the system picks, which the first line of its output
-   names). The directory comes last: the tests' stand-ins for the server say
-   by it what a suite was to serve. */
-const staticServer = (port, directory) => ["-u", "-c", STATIC_SERVER, String(port), directory];
+/* The arguments that start that server with Node (process.execPath), serving
+   `directory` on `port` (0: one the system picks). The directory comes last:
+   the tests' stand-ins for the server say by it what a suite was to serve. */
+const staticServer = (port, directory) => ["-e", `(${serveFolder})()`, String(port), directory];
 
 // Playwright's word that the target of a call is gone: a lost browser's
 // calls and a crashed WebKit page's fail with the first, a crashed Chromium
@@ -320,4 +305,4 @@ function watch(browser, { grace = 1000, closeLimit = CLOSE_LIMIT } = {}) {
   };
 }
 
-module.exports = { CLOSE_LIMIT, GONE, READ_LIMIT, STATIC_SERVER, cleanUp, exitIfUnclosed, markUnclosed, readWithin, staticServer, watch };
+module.exports = { CLOSE_LIMIT, GONE, READ_LIMIT, cleanUp, exitIfUnclosed, markUnclosed, readWithin, staticServer, watch };

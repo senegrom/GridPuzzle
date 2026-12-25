@@ -266,9 +266,9 @@ describe('live_camera\'s reads of its page after a failure', () => {
   });
 });
 
-// What stands in for Python's server, which serve() starts: Node's, answering
-// every request, on a port the system picks, in this process's temporary
-// directory, outside the run's tree.
+// What stands in for the server that serve() starts: one that answers every
+// request, on a port the system picks, in this process's temporary directory,
+// outside the run's tree.
 const SERVER = `require("node:http").createServer((request, response) => response.end())
   .listen(0, "127.0.0.1", function () { console.log("port", this.address().port); });`;
 
