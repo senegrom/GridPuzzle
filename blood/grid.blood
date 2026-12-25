@@ -15,20 +15,16 @@ pub struct Grid {
     hopeless: bool
     pub rules: Ledger<Rule>
     pub guarantees: Ledger<Guarantee>
-    /// For every cell the rules of different values about it, by their numbers.
+    /// For every cell the rules about it that say its value differs from others: the numbers of the [[Kind.AtMostOnce]] ones,
+    /// which are all there from the start.
     groups_with: Vec<Bits>
-    /// Cells that changed since the rules, and the guarantees, last had their turn.
-    changed_for_rules: Bits
-    changed_for_guarantees: Bits
-    /// Cells that got their value since the last turn of the rules.
+    /// The last turn of the rules, that of the guarantees, and the last time that naked tuples were looked for.
+    rules_turn: Turn
+    guarantees_turn: Turn
+    tuples_turn: Turn
+    /// Cells that got their value since the last turn of the rules, and the first cells of all guarantees that came since. Those
+    /// that are gone again count too: something more exact took their place.
     settled: Bits
-    /// How many rules there had been when the rules last had their turn, and how many guarantees when these had theirs.
-    /// Those that came later wait for their first turn.
-    applied: u64
-    followed: u64
-    /// How many guarantees there had been when the rules last had their turn, and the first cells of all that
-    /// came since. Those that are gone again count too: something more exact took their place.
-    heard: u64
     promised: Bits
     /// The guarantees from this number on are news to the rule at work.
     news_from: u64
@@ -43,6 +39,10 @@ pub struct Grid {
     pub changes: u64
 }
 
+/// How many rules and guarantees there had been at some time, and the cells that have changed since. Rules and guarantees
+/// that came later are new.
+struct Turn { rules: u64, guarantees: u64, changed: Bits }
+
 /// Counts that change whenever the state does.
 @derive(Copy, Eq)
 pub struct Snapshot { pub known: u64, pub candidates: u64, pub active: u64, pub retired: u64 }
@@ -56,11 +56,16 @@ pub fn Grid.new(cells: u64, values: u64) -> Grid {
         known: Vec.filled(cells, 0), candidates: Vec.filled(cells, Bits.range(1, values + 1)),
         open: all.clone(), places: [if v == 0 { Bits.new() } else { all.clone() } for v in 0..=values], holders: Vec.filled(values + 1, Bits.new()),
         singles: if values == 1 { all.clone() } else { Bits.new() }, hopeless: false,
-        rules: Ledger.new(), guarantees: Ledger.new(), groups_with: Vec.filled(cells, Bits.new()), changed_for_rules: Bits.new(), changed_for_guarantees: Bits.new(), settled: Bits.new(),
-        applied: 0, followed: 0, heard: 0, promised: Bits.new(), news_from: 0, sought: Vec.filled(8, 0), cages_seen: Set.new(),
-        trouble: Vec.filled(cells, 0), changes: 0,
+        rules: Ledger.new(), guarantees: Ledger.new(), groups_with: Vec.filled(cells, Bits.new()),
+        rules_turn: Turn.first(), guarantees_turn: Turn.first(), tuples_turn: Turn.first(), settled: Bits.new(), promised: Bits.new(),
+        news_from: 0, sought: Vec.filled(8, 0), cages_seen: Set.new(), trouble: Vec.filled(cells, 0), changes: 0,
     }
 }
+
+fn Turn.first() -> Turn { Turn { rules: 0, guarantees: 0, changed: Bits.new() } }
+
+/// What a turn that begins now is remembered by.
+fn Grid.now(g: Grid) -> Turn { Turn { rules: g.rules.known(), guarantees: g.guarantees.known(), changed: Bits.new() } }
 
 /// A copy to try something out on. It borrows what is long: the rules and guarantees there have been, `groups_with` and the
 /// holders. So the grid rests until [[Grid.resume]] gets them back.
@@ -92,10 +97,17 @@ pub fn Grid.resume(mut g: Grid, move trial: Grid) {
 /// `cell` loses the candidates in `lost`.
 fn Grid.change(mut g: Grid, cell: u64, lost: Bits) {
     g.candidates[cell].difference_with(lost)
-    if g.candidates[cell].is_empty() { g.hopeless = true } else if g.known[cell] == 0 && g.candidates[cell].len() == 1 { g.singles.insert(cell) }
     for v in lost.each() { let _ = g.places[v].remove(cell) }
-    g.changed_for_rules.insert(cell)
-    g.changed_for_guarantees.insert(cell)
+    g.note_change(cell)
+}
+
+/// `cell` has other candidates now than before.
+@inline(always)
+fn Grid.note_change(mut g: Grid, cell: u64) {
+    if g.candidates[cell].is_empty() { g.hopeless = true } else if g.known[cell] == 0 && g.candidates[cell].len() == 1 { g.singles.insert(cell) }
+    g.rules_turn.changed.insert(cell)
+    g.guarantees_turn.changed.insert(cell)
+    g.tuples_turn.changed.insert(cell)
     g.changes += 1
 }
 
@@ -105,16 +117,19 @@ pub fn Grid.assign(mut g: Grid, cell: u64, value: u64) {
     g.known[cell] = value
     let _ = g.open.remove(cell)
     g.settled.insert(cell)
-    let _ = g.places[value].remove(cell)
     g.holders[value].insert(cell)
+    let _ = g.places[value].remove(cell)
     g.change(cell, g.candidates[cell].difference(Bits.of([value])))
 }
 
 /// Takes `value` from the candidates of `cell` and says whether it was one.
 @inline
 pub fn Grid.remove(mut g: Grid, cell: u64, value: u64) -> bool fails { Contradiction } {
-    let was = g.candidates[cell].contains(value)
-    if was { g.change(cell, Bits.of([value])) }
+    let was = g.candidates[cell].remove(value)
+    if was {
+        let _ = g.places[value].remove(cell)
+        g.note_change(cell)
+    }
     if g.candidates[cell].is_empty() { fail Contradiction {} }
     was
 }
@@ -176,10 +191,9 @@ fn Grid.retire_guarantee(mut g: Grid, number: u64) { if g.guarantees.retire(numb
 pub fn Grid.checked(g: Grid) -> u64 { if g.guarantees.is_empty() { 0 } else { g.guarantees.known() } }
 
 pub fn Grid.snapshot(g: Grid) -> Snapshot {
-    let known: u64 = 0
-    let candidates: u64 = 0
-    for v in g.known { if v > 0 { known += 1 } }
-    for c in g.candidates { candidates += c.len() }
+    // A cell that holds a value has this one candidate, unless there is a contradiction.
+    let known = g.known.len() - g.open.len()
+    let candidates = g.places.fold(known) { sum, cells => sum + cells.len() }
     Snapshot {
         known, candidates, active: g.rules.len() + g.guarantees.len(), retired: g.rules.retired() + g.guarantees.retired(),
     }

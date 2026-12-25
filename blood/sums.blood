@@ -94,7 +94,8 @@ fn match_up(cell: u64, other: u64, mut g: Grid, fits: |u64, u64| -> bool) fails 
 /// 3. A cell keeps a value if the cells can share out one of the combinations so that this cell gets that
 /// value and every other cell gets one of its own candidates. What occurs in all combinations is guaranteed.
 fn apply_sum_at_most_once(cells: Bits, target: i64, mut g: Grid) -> Effect fails { Contradiction } {
-    let (held, open) = settle_known(cells, mut g)?
+    let open = g.open_in(cells)
+    let held = settle_known(cells, open, mut g)?
     let rest = target - g.sum_in(cells)
     if open.len() <= 1 { return finish(cells, open, rest, 0, mut g)? }
     let places = open.items()

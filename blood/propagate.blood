@@ -31,31 +31,34 @@ pub fn settle_singles(mut g: Grid) {
 /// Every rule that may have something new to say, once.
 fn apply_rules(p: Puzzle, mut g: Grid) fails { Contradiction } {
     // What happens from now on is for the next turn.
-    let new = std.mem.replace(mut g.applied, g.rules.known())
-    let heard = std.mem.replace(mut g.heard, g.guarantees.known())
-    let changed = std.mem.replace(mut g.changed_for_rules, Bits.new())
+    let now = g.now()
+    let last = std.mem.replace(mut g.rules_turn, move now)
     let promised = std.mem.replace(mut g.promised, Bits.new())
-    let told = g.told_since(heard)
-    let numbers = g.rules.numbers().to_owned()
+    let told = g.told_since(last.guarantees)
     // A rule can be long. So it is not copied, but all of them step aside while they change the grid.
     let rules = std.mem.replace(mut g.rules, Ledger.new())
-    let ok = for n in numbers.each() {
-        let rule = rules.at(n)
-        if n >= new { g.news_from = 0 } else {
-            if rule.cells.is_disjoint(changed) && !(rule.heeds_guarantees() && !rule.cells.is_disjoint(promised)) { continue }
-            g.news_from = heard
+    let all = rules.entries()
+    let done = Bits.new()
+    let replacements: Vec<Rule> = []
+    let ok = for n in rules.numbers().each() {
+        let rule = all[n]
+        if n >= last.rules { g.news_from = 0 } else {
+            if rule.cells.is_disjoint(last.changed) && !(rule.heeds_guarantees() && !rule.cells.is_disjoint(promised)) { continue }
+            g.news_from = last.guarantees
             // Mostly a rule of different values has been told all there is to know, but for what this turn has brought.
             if rule.kind is .AtMostOnce && !told.contains(n) {
-                g.news_from = g.heard
-                if rule.cells.is_disjoint(g.settled) && g.guarantees.known() == g.heard { continue }
+                g.news_from = g.rules_turn.guarantees
+                if rule.cells.is_disjoint(g.settled) && g.guarantees.known() == g.news_from { continue }
             }
         }
         let .Ok(effect) = try rule.apply(p, mut g) else { break false }
-        if !(effect is .Keep) { let _ = rules.retire(n); g.changes += 1 }
-        if move effect is .Replaced { by } { if rules.add(move by) { g.changes += 1 } }
+        if !(effect is .Keep) { done.insert(n) }
+        if move effect is .Replaced { by } { replacements.push(move by) }
     } else { true }
     g.settled = Bits.new()
     g.rules = move rules
+    for n in done.each() { g.retire_rule(n) }
+    for rule in move replacements { g.add_rule(move rule) }
     if !ok { fail Contradiction {} }
 }
 
@@ -75,36 +78,39 @@ fn Grid.told_since(g: Grid, from: u64) -> Bits {
     told
 }
 
-/// Every guarantee that is due, once: those about cells that have changed, and those that are new. One that another one with
-/// the same value and fewer cells makes superfluous retires. That takes a new one, for the others have been compared with each
-/// other before.
+/// Every guarantee that is due, once.
 fn filter_guarantees(mut g: Grid) fails { Contradiction } {
+    let (due, superfluous) = g.due_guarantees()
+    for n in superfluous.each() { g.retire_guarantee(n) }
+    // What happens from now on is for the next turn.
+    g.guarantees_turn = g.now()
+    for n in due.difference(superfluous).each() { follow(n, mut g)? }
+}
+
+/// The numbers of the guarantees about cells that have changed and of those that are new, and the numbers of those that another
+/// one with the same value and fewer cells makes superfluous. That takes a new one, for the others have been compared with each
+/// other before.
+fn Grid.due_guarantees(g: Grid) -> (Bits, Bits) {
     let all = g.guarantees.entries()
+    let last = g.guarantees_turn
     // For every value the new ones, each with its size, the small ones first.
     let new: Vec<Vec<(u64, u64)>> = Vec.filled(g.places.len(), [])
-    for n in g.guarantees.since(g.followed) { new[all[n].value].push((all[n].cells.len(), n)) }
+    for n in g.guarantees.since(last.guarantees) { new[all[n].value].push((all[n].cells.len(), n)) }
     for some in mut new { some.sort() }
-    let superfluous: Vec<u64> = []
     let due = Bits.new()
+    let superfluous = Bits.new()
     for n in g.guarantees.numbers().each() {
         let one = all[n]
-        if n >= g.followed || !one.cells.is_disjoint(g.changed_for_guarantees) { due.insert(n) }
+        if n >= last.guarantees || !one.cells.is_disjoint(last.changed) { due.insert(n) }
         if new[one.value].is_empty() { continue }
         let size = one.cells.len()
         for (least, m) in new[one.value] {
             if least >= size { break }
-            if all[m].cells.is_subset(one.cells) { superfluous.push(n); break }
+            if all[m].cells.is_subset(one.cells) { superfluous.insert(n); break }
         }
-        if n < g.followed { for (_, m) in new[one.value] { if one.cells.is_subset(all[m].cells) { superfluous.push(m) } } }
+        if n < last.guarantees { for (_, m) in new[one.value] { if one.cells.is_subset(all[m].cells) { superfluous.insert(m) } } }
     }
-    for n in superfluous {
-        g.retire_guarantee(n)
-        let _ = due.remove(n)
-    }
-    // What happens from now on is for the next turn.
-    g.followed = g.guarantees.known()
-    g.changed_for_guarantees = Bits.new()
-    for n in due.each() { follow(n, mut g)? }
+    (due, superfluous)
 }
 
 /// If only one cell is left for the value of a guarantee, that cell holds it. If a few are left, a guarantee of

@@ -1,10 +1,8 @@
 /// Cells that differ: whole groups, and pairs.
 namespace gridsolver
 
-/// Takes the values that some of `cells` hold from the candidates of the others. Returns those
-/// values and the cells still open.
-fn settle_known(cells: Bits, mut g: Grid) -> (Bits, Bits) fails { Contradiction } {
-    let open = g.open_in(cells)
+/// Takes the values that some of `cells` hold from the candidates of the others, which are `open`. Returns those values.
+fn settle_known(cells: Bits, open: Bits, mut g: Grid) -> Bits fails { Contradiction } {
     let held = Bits.new()
     for c in cells.difference(open).each() {
         if held.contains(g.known[c]) {
@@ -14,16 +12,17 @@ fn settle_known(cells: Bits, mut g: Grid) -> (Bits, Bits) fails { Contradiction 
         held.insert(g.known[c])
     }
     for c in open.each() { let _ = g.remove_all(c, held)? }
-    (held, open)
+    held
 }
 
 /// Different values. One that is guaranteed to some of the open cells cannot be in the others.
 fn apply_at_most_once(cells: Bits, mut g: Grid) -> Effect fails { Contradiction } {
-    // To an old rule cells that had their value before the last turn are no news.
-    if g.news_from == 0 || !cells.is_disjoint(g.settled) { let _ = settle_known(cells, mut g)? }
     let open = g.open_in(cells)
+    // To an old rule cells that had their value before the last turn are no news.
+    if g.news_from == 0 || !cells.is_disjoint(g.settled) { let _ = settle_known(cells, open, mut g)? }
     if open.is_empty() { return .Satisfied }
-    let news = g.guarantees_since(g.news_from) { one => one.cells.is_subset(open) && !g.places[one.value].intersection(open).is_subset(one.cells) }
+    if g.news_from == g.guarantees.known() { return .Keep }
+    let news = g.guarantees_since(g.news_from) { one => one.cells.is_subset(open) && !open.intersection(g.places[one.value]).is_subset(one.cells) }
     for one in news {
         for c in g.places[one.value].intersection(open).difference(one.cells).each() { let _ = g.remove(c, one.value)? }
     }
