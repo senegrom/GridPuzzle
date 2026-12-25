@@ -26,7 +26,7 @@ Top-level process-pool branches are independent copied/pickled grids. Within a p
 
 ### The solver in Blood
 
-`blood/` is a complete second version of this solver, in another language, that does the same in the same order and logs it in the same words. A change of a rule, a technique, their order, the choice of guesses or a log line belongs in both. `blood/compare/` holds the two against each other: complete logs, single techniques and rules, reading, answers and the command line. CI does not build it, so run the comparison after such a change; `blood/README.md` says how. Python walks sets, so which of several equal deductions it finds first is left to chance; the comparison uses a copy with a fixed order (`blood/compare/ordered.py`).
+`blood/` is a complete second version of this solver, in another language, that does the same in the same order and logs it in the same words. A change of a rule, a technique, their order, the choice of guesses or a log line belongs in both. `blood/compare/` holds the two against each other: complete logs, single techniques and rules, reading, answers and the command line. CI checks, lints and tests it on Linux and Windows and uses its command line, but does not compare the two. Run the comparison after such a change; `blood/README.md` says how. Python walks sets, so which of several equal deductions it finds first is left to chance; the comparison uses a copy with a fixed order (`blood/compare/ordered.py`).
 
 ### Technique profiles
 
@@ -211,6 +211,10 @@ The default workflow:
 - discovers every non-`slow` test on Linux and Windows, so new regression files cannot be silently omitted from a hand-maintained manifest;
 - runs representative end-to-end examples as part of that bounded discovery;
 - runs the same guarantee metadata guard on both platforms through normal test collection.
+- checks, lints and tests the solver in Blood on Linux and Windows, with the
+  compiler that `blood/package.blood` names, solves puzzles with its command
+  line outside the checkout, and builds the app's solver again on Linux: the
+  file in the repository must be the one its sources make.
 
 Corpus modules that are intentionally excluded from every push carry the
 `slow` marker at module scope and are selected explicitly by extended CI. A
