@@ -730,9 +730,10 @@ export function createLiveCamera({ $, video, canvas, getSettings,
           } else {
             session.observe(candidate); guideFrame = session.anchorFrame ?? guideFrame;
             // Reading starts with the second find. After a closer look that can
-            // take seconds, and the page is outlined by now: the line that asked
-            // for it no longer holds.
-            if (held && $("camera-help").textContent === NO_GRID) say(aiming());
+            // take seconds: once the page is outlined, the line that asked for it
+            // no longer holds. (While the session holds another page's frame,
+            // nothing is outlined yet.)
+            if (held && isCurrent(guideFrame) && $("camera-help").textContent === NO_GRID) say(aiming());
           }
         } else {
           release(candidate.image); session.suspend(""); unmatchedCandidates++;

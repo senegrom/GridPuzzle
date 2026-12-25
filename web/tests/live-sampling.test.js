@@ -23,7 +23,7 @@ const STALLED = "Waiting for a new camera frame. Old readings are hidden; captur
 
 // A printed 4x4 grid with a different glyph in every cell, its top-left grid
 // corner at (x, y) of a W x H frame (as in live-overlay-view.test.js).
-function scene(W, H, x, y) {
+function scene(W, H, x, y, other = false) {
   const data = new Uint8ClampedArray(W * H * 4).fill(255);
   const rect = (left, top, w, h, value) => {
     for (let yy = Math.max(0, top); yy < Math.min(H, top + h); yy++)
@@ -38,6 +38,7 @@ function scene(W, H, x, y) {
     rect(left, top, 8, 50, 30); rect(left, top, 30, 8, 30);
     if ((r + c) % 2) rect(left + 22, top + 21, 8, 29, 30);
     if (r % 2) rect(left, top + 42, 30, 8, 30);
+    if (other) rect(left + 12, top + 10 * ((r + c) % 3), 24, 8, 30);
   }
   return { width: W, height: H, data };
 }
@@ -51,7 +52,7 @@ const cornersAt = (x, y) => [{ x, y }, { x: x + GRID, y }, { x: x + GRID, y: y +
 // the scanner's settings (automatic solving is off).
 function simulation(t, { frame: [W, H] = [700, 700], grid = [120, 110], settings = {} } = {}) {
   let time = 0, serial = 0, frozenTime = null, failing = false, replyMs = 20, missing = false, detectFails = false;
-  let faint = false, closerMs = 50, closerFailing = false, foundSize = 4; // see faint(), closerTakes(), closerFails() and size()
+  let other = false, faint = false, closerMs = 50, closerFailing = false, foundSize = 4; // see faint(), closerTakes(), closerFails() and size()
   const timers = new Map(), nodes = new Map(), ops = [], created = [], posts = [], detections = [], reads = [], corners = [], inFlight = new Set();
   const setTimer = (fn, ms) => { timers.set(++serial, { fn, at: time + ms }); return serial; };
   const clearTimer = (id) => { timers.delete(id); };
@@ -72,7 +73,7 @@ function simulation(t, { frame: [W, H] = [700, 700], grid = [120, 110], settings
       save() {}, restore() {}, translate() {}, rotate() {},
       getImageData(_x, _y, w, h) {
         record("getImageData", { w, h });
-        return grid && w === W && h === H ? scene(W, H, grid[0], grid[1]) : { width: w, height: h, data: new Uint8ClampedArray(w * h * 4).fill(255) };
+        return grid && w === W && h === H ? scene(W, H, grid[0], grid[1], other) : { width: w, height: h, data: new Uint8ClampedArray(w * h * 4).fill(255) };
       } };
     c.getContext = (_type, options) => { if (options) record("options", { options }); return ctx; };
     return c;
@@ -158,7 +159,8 @@ function simulation(t, { frame: [W, H] = [700, 700], grid = [120, 110], settings
     // The frame each detection was handed: the canvas drawn into its input.
     detected: () => drawnFrom(created[1].canvas),
     get now() { return time; }, get help() { return help; },
-    aim(value) { grid = value; }, stall() { frozenTime = time; }, unstall() { frozenTime = null; }, fail(value) { failing = value; },
+    // Where the grid is, and whether it is another page's, with other glyphs.
+    aim(value, page = other) { grid = value; other = page; }, stall() { frozenTime = time; }, unstall() { frozenTime = null; }, fail(value) { failing = value; },
     replyDelay(ms) { replyMs = ms; },
     // The detector misses the grid that is still in view.
     miss(value) { missing = value; },
@@ -241,6 +243,17 @@ test("once a closer look has found the page the help line no longer asks for it,
   const clear = simulation(t, { grid: null }); await clear.advance(1000); assert.equal(clear.help, GUIDANCE);
   const before = clear.writes.length; clear.aim([120, 110]); assert.ok(await clear.until(() => clear.reads.length > 0));
   assert.ok(!clear.writes.slice(before).includes(AIMING), `${clear.writes.slice(before)}`);
+});
+
+test("a faint page swapped for another: the help line asks for the grid until the new page is outlined", async (t) => {
+  // At its first find the session still holds the other page's frame, so nothing is outlined.
+  const h = simulation(t);
+  h.faint(true); h.closerTakes(600); assert.ok(await h.until(() => h.view.dataset.recognised === "4", 20000));
+  for (let k = 0; k < 3; k++) {
+    await h.advance(5000 + 170 * k); h.aim(k % 2 ? [120, 110] : [150, 130], k % 2 === 0); const from = h.now;
+    while (h.now < from + 8000) { await h.advance(50); assert.ok(h.help !== AIMING || h.view.dataset.overlay === "outline", `swap ${k}, after ${h.now - from} ms`); }
+    assert.equal(h.reads.length, k + 2, "and the new page is read");
+  }
 });
 
 test("a closer look counts for the size in the controls or 9 x 9 only", async (t) => {
