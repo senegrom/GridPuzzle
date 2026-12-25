@@ -1,0 +1,381 @@
+/// What the techniques take from random states, against their plain definitions.
+///
+/// The definitions look at everything there is, without any short cut. A technique may take only what its definition says, and
+/// has to take something if that is anything. It need not take all of it at once: after a change every technique starts anew.
+namespace gridsolver.technique_definitions_tests
+
+/// A state, and what its rules say about cells that differ.
+struct State {
+    g: gridsolver.Grid
+    values: u64
+    /// The groups with as many cells as there are values.
+    houses: Vec<gridsolver.Bits>
+    /// For every cell all those that must differ from it.
+    seen: Vec<gridsolver.Bits>
+    /// For every value the pairs of cells of which one is known to hold it, in both orders.
+    pairs: Vec<Vec<(u64, u64)>>
+}
+
+fn State.new(p: gridsolver.Puzzle, g: gridsolver.Grid) -> State {
+    let cells = g.known.len()
+    let houses = [rule.cells.clone() for rule in g.rules.items() if rule.is_group() && rule.cells.len() == p.values]
+    let seen = [gridsolver.Bits.pick(cells) { other => must_differ(g, c, other) } for c in 0..cells]
+    let pairs: Vec<Vec<(u64, u64)>> = Vec.filled(p.values + 1, [])
+    for one in g.guarantees.items() { if one.cells.len() == 2 { for pair in both_ways(one.cells) { pairs[one.value].push(pair) } } }
+    State { g: g.clone(), values: p.values, houses, seen, pairs }
+}
+
+/// Whether some rule says that two cells differ.
+fn must_differ(g: gridsolver.Grid, one: u64, other: u64) -> bool {
+    one != other && g.rules.items().any({ rule =>
+        let about_both = rule.cells.contains(one) && rule.cells.contains(other)
+        about_both && (if rule.kind is .Unequal { origin } { origin == one || origin == other } else { rule.is_group() })
+    })
+}
+
+fn both_ways(pair: gridsolver.Bits) -> Vec<(u64, u64)> { [(pair.first(), pair.last()), (pair.last(), pair.first())] }
+
+fn State.places(s: State, value: u64, cells: gridsolver.Bits) -> gridsolver.Bits { cells.intersection(s.g.places[value]) }
+
+/// The cells that must differ from every one of `cells`.
+fn State.seen_by(s: State, cells: gridsolver.Bits) -> gridsolver.Bits { gridsolver.Bits.pick(s.seen.len()) { c => cells.is_subset(s.seen[c]) } }
+
+/// Notes that none of `cells` can hold `value`.
+fn State.lose(s: State, value: u64, cells: gridsolver.Bits, mut lost: Vec<gridsolver.Bits>) {
+    for c in s.places(value, cells).each() { lost[c].insert(value) }
+}
+
+/// What every cell loses to a technique according to its definition. Tuples and fish are in `definitions_tests`. The few others
+/// have an example in `techniques_tests`.
+fn by_definition(technique: gridsolver.Technique, p: gridsolver.Puzzle, s: State) -> Option<Vec<gridsolver.Bits>> {
+    let lost = Vec.filled(s.seen.len(), gridsolver.Bits.new())
+    match technique {
+        .LockedCandidate => locked_candidates(s, mut lost),
+        .InequalityBounds => signs_between(s, mut lost),
+        .WWing => w_wings(s, mut lost),
+        .XChain | .XyChain => chains(technique, s, mut lost),
+        .AlsXz => linked_sets(s, mut lost),
+        .AlsXyWing => hinged_sets(s, mut lost),
+        .InferenceChain => chains_of_claims(s, mut lost),
+        .Nishio => wrong_guesses(p, s, mut lost),
+        .ForcingChain => agreeing_guesses(p, s, mut lost),
+        .ForcingNet => agreeing_pairs(p, s, mut lost),
+        _ => return .None,
+    }
+    .Some(lost)
+}
+
+/// A house has all its places for a value within another one.
+fn locked_candidates(s: State, mut lost: Vec<gridsolver.Bits>) {
+    for v in 1..=s.values {
+        for house in s.houses {
+            let places = s.places(v, house)
+            for other in s.houses { if house != other && !places.is_empty() && places.is_subset(other) { s.lose(v, other.difference(house), mut lost) } }
+        }
+    }
+}
+
+/// A cell is above all cells to which signs lead down from it. Those of them that are in one group, or each above the next, hold
+/// different values, and it is above every one of these. The same goes for the cells above it.
+fn signs_between(s: State, mut lost: Vec<gridsolver.Bits>) {
+    for up in [true, false] {
+        let lower = Vec.filled(lost.len(), gridsolver.Bits.new())
+        let different: Vec<u64> = Vec.filled(lost.len(), 0)
+        for _ in lost {
+            for rule in s.g.rules.items() {
+                let .Less { smaller, larger } = rule.kind else { continue }
+                let (low, high) = if up { (smaller, larger) } else { (larger, smaller) }
+                lower[high] = lower[high].union(lower[low]).union(gridsolver.Bits.of([low]))
+                different[high] = std.num.max(different[high], different[low] + 1)
+            }
+        }
+        for c in 0..lost.len() {
+            for group in s.g.groups() { different[c] = std.num.max(different[c], group.intersection(lower[c]).len()) }
+            for v in 1..=std.num.min(different[c], s.values) { s.lose(if up { v } else { s.values + 1 - v }, gridsolver.Bits.of([c]), mut lost) }
+        }
+    }
+}
+
+/// Adds all that follows: for every value the cells `with` it, and those `without`.
+///
+/// If a cell holds a value, no cell that it sees does. If one of a pair does not hold it, the other one does. And if chains may
+/// go `through_cells`, a cell with two values left holds the one if it does not hold the other.
+fn State.follow(s: State, mut with: Vec<gridsolver.Bits>, mut without: Vec<gridsolver.Bits>, through_cells: bool) {
+    loop {
+        let (with_before, without_before) = (with.clone(), without.clone())
+        for v in 1..=s.values {
+            for c in with[v].items() { without[v].union_with(s.seen[c]) }
+            for (one, other) in s.pairs[v] { if without[v].contains(one) { with[v].insert(other) } }
+            if !through_cells { continue }
+            for c in without[v].items() {
+                let options = s.g.candidates[c]
+                if options.len() == 2 && options.contains(v) { with[options.difference(gridsolver.Bits.of([v])).first()].insert(c) }
+            }
+        }
+        if with == with_before && without == without_before { return }
+    }
+}
+
+fn State.nothing_known(s: State) -> (Vec<gridsolver.Bits>, Vec<gridsolver.Bits>) {
+    let nothing = Vec.filled(s.values + 1, gridsolver.Bits.new())
+    (nothing.clone(), nothing)
+}
+
+/// If one of two cells with the same two values holds the first of them, the other one does not. So one of them holds the second.
+fn w_wings(s: State, mut lost: Vec<gridsolver.Bits>) {
+    for start in s.g.open.each() {
+        let both = s.g.candidates[start]
+        if both.len() != 2 { continue }
+        for (first, second) in both_ways(both) {
+            let (with, without) = s.nothing_known()
+            with[first].insert(start)
+            s.follow(mut with, mut without, false)
+            for end in without[first].each() {
+                if s.g.candidates[end] != both { continue }
+                s.lose(second, s.seen_by(gridsolver.Bits.of([start, end])), mut lost)
+                if end == start { s.lose(first, gridsolver.Bits.of([start]), mut lost) }
+            }
+        }
+    }
+}
+
+/// If the start of a chain does not hold a value, the end does. If both are the same cell, that one holds it.
+fn chains(technique: gridsolver.Technique, s: State, mut lost: Vec<gridsolver.Bits>) {
+    // XY-chains go through cells, and they take nothing from a cell that no chain can go through.
+    let through_cells = technique is .XyChain
+    let links = gridsolver.Bits.pick(s.seen.len()) { c => s.g.candidates[c].len() == 2 }
+    for pairs in s.pairs { for (one, _) in pairs { links.insert(one) } }
+    for start in s.g.open.each() {
+        for value in s.g.candidates[start].each() {
+            let (with, without) = s.nothing_known()
+            without[value].insert(start)
+            s.follow(mut with, mut without, through_cells)
+            for end in with[value].each() {
+                let seen = s.seen_by(gridsolver.Bits.of([start, end]))
+                s.lose(value, if through_cells { seen.intersection(links) } else { seen }, mut lost)
+                if end == start { for v in s.g.candidates[start].each() { if v != value { lost[start].insert(v) } } }
+            }
+        }
+    }
+}
+
+/// Up to three open cells of a house that have one value more between them than they are.
+struct AlmostLocked {
+    cells: gridsolver.Bits
+    values: gridsolver.Bits
+    /// For every value the cells that see all places for it in the set.
+    reach: Vec<gridsolver.Bits>
+}
+
+fn State.almost_locked(s: State) -> Vec<AlmostLocked> {
+    let found: Set<gridsolver.Bits> = Set.new()
+    let sets: Vec<AlmostLocked> = []
+    for house in s.houses {
+        let open = house.intersection(s.g.open).items()
+        for count in 1..=3u64 {
+            for some in gridsolver.definitions_tests.choices(0, open.len(), count) {
+                let members = [open[i] for i in some]
+                let cells = gridsolver.Bits.of(members)
+                let values = gridsolver.union_of([s.g.candidates[c].clone() for c in cells.each()])
+                if values.len() != count + 1 || !found.insert(cells.clone()) { continue }
+                let reach = [if values.contains(v) { s.seen_by(s.places(v, cells)) } else { gridsolver.Bits.new() } for v in 0..=s.values]
+                sets.push(AlmostLocked { cells, values, reach })
+            }
+        }
+    }
+    sets
+}
+
+/// The values that only one of two sets can have, because every place for it in the one sees every place in the other. Without
+/// it a set has as many values left as cells, and so each of these.
+fn State.links(s: State, one: AlmostLocked, other: AlmostLocked) -> gridsolver.Bits {
+    if !one.cells.is_disjoint(other.cells) { return gridsolver.Bits.new() }
+    let both = one.values.intersection(other.values)
+    gridsolver.Bits.pick(s.values + 1) { v => both.contains(v) && s.places(v, other.cells).is_subset(one.reach[v]) }
+}
+
+/// One of the two sets has every value of both, but for those in `except`.
+fn State.lose_shared(s: State, one: AlmostLocked, other: AlmostLocked, except: gridsolver.Bits, spared: gridsolver.Bits, mut lost: Vec<gridsolver.Bits>) {
+    for v in one.values.intersection(other.values).difference(except).each() { s.lose(v, one.reach[v].intersection(other.reach[v]).difference(spared), mut lost) }
+}
+
+/// Of two almost locked sets with a link one is locked.
+fn linked_sets(s: State, mut lost: Vec<gridsolver.Bits>) {
+    let sets = s.almost_locked()
+    for one in sets {
+        for other in sets { for link in s.links(one, other).each() { s.lose_shared(one, other, gridsolver.Bits.of([link]), gridsolver.Bits.new(), mut lost) } }
+    }
+}
+
+/// A third set, the hinge, has different links to the two. It keeps one of these values, so one of the two is locked.
+fn hinged_sets(s: State, mut lost: Vec<gridsolver.Bits>) {
+    let sets = s.almost_locked()
+    for hinge in sets {
+        let linked = [(i, s.links(hinge, sets[i])) for i in 0..sets.len()]
+        linked.retain { pair => !pair.1.is_empty() }
+        for (i, links) in linked {
+            for (j, other_links) in linked {
+                if i >= j || !sets[i].cells.is_disjoint(sets[j].cells) { continue }
+                for link in links.each() {
+                    for other_link in other_links.each() {
+                        if link != other_link { s.lose_shared(sets[i], sets[j], gridsolver.Bits.of([link, other_link]), hinge.cells, mut lost) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A claim says that a value is in one of a few cells.
+///
+/// Of two claims at least one is true if they share out the places for a value in a house, or name the two values left for one
+/// cell. At most one is true if they name two values for one cell, or one value for cells that all see each other. If these
+/// links take turns, up to nine of them and first and last one of the first kind, the first claim is true or the last one.
+fn chains_of_claims(s: State, mut lost: Vec<gridsolver.Bits>) {
+    let claims: Map<(u64, gridsolver.Bits), bool> = Map.new()
+    let one_is_true: Vec<(u64, u64)> = []
+    for v in 1..=s.values {
+        for house in s.houses {
+            for other in s.houses {
+                let inside = s.places(v, house.intersection(other))
+                let outside = s.places(v, house.difference(other))
+                if inside.is_empty() || outside.is_empty() || inside.len() > 3 || outside.len() > 3 { continue }
+                one_is_true.push((claims.ensure((v, inside), true), claims.ensure((v, outside), true)))
+            }
+        }
+    }
+    for c in s.g.open.each() {
+        let options = s.g.candidates[c]
+        let cell = gridsolver.Bits.of([c])
+        if options.len() == 2 { one_is_true.push((claims.ensure((options.first(), cell.clone()), true), claims.ensure((options.last(), cell), true))) }
+    }
+    let all = claims.into_entries()
+    let excluded = [gridsolver.Bits.pick(all.len()) { other => s.exclude(all[i].0, all[other].0) } for i in 0..all.len()]
+    for start in 0..all.len() {
+        // What is true and what is false if the first claim is false.
+        let is_false = gridsolver.Bits.of([start])
+        let is_true = gridsolver.Bits.new()
+        let at_once = gridsolver.Bits.new()
+        for link in 1..=5u64 {
+            for (one, other) in one_is_true {
+                if is_false.contains(one) { is_true.insert(other) }
+                if is_false.contains(other) { is_true.insert(one) }
+            }
+            // What a single link says the rules know already.
+            if link == 1 { at_once = is_true.clone() }
+            for claim in is_true.items() { is_false.union_with(excluded[claim]) }
+        }
+        let (value, cells) = all[start].0
+        for end in is_true.difference(at_once).each() {
+            let (other_value, other_cells) = all[end].0
+            if end != start && value == other_value { s.lose(value, s.seen_by(cells.union(other_cells)), mut lost) }
+        }
+    }
+}
+
+/// Whether at most one of two claims is true. That is not looked for between two claims about several cells each.
+fn State.exclude(s: State, one: (u64, gridsolver.Bits), other: (u64, gridsolver.Bits)) -> bool {
+    if one.0 != other.0 { return one.1 == other.1 && one.1.len() == 1 }
+    (one.1.len() == 1 || other.1.len() == 1) && one.1.is_subset(s.seen_by(other.1))
+}
+
+/// What the cells can hold in the end if some of them get these values, by the rules alone or by all techniques that try
+/// nothing out. Nothing if that is a contradiction.
+fn outcome(p: gridsolver.Puzzle, s: State, guess: Vec<(u64, u64)>, by_techniques: bool) -> Option<Vec<gridsolver.Bits>> {
+    let g = s.g.clone()
+    for (cell, value) in guess { g.assign(cell, value) }
+    let run = gridsolver.Run.new(gridsolver.Report.quiet())
+    let status = if by_techniques { gridsolver.settle(p, mut g, [], 0, mut run) } else { gridsolver.propagate(p, mut g) }
+    if status == .Invalid { .None } else { .Some(g.candidates.clone()) }
+}
+
+/// A value from which the rules lead to a contradiction.
+fn wrong_guesses(p: gridsolver.Puzzle, s: State, mut lost: Vec<gridsolver.Bits>) {
+    for c in s.g.open.each() { for v in s.g.candidates[c].each() { if outcome(p, s, [(c, v)], false) is .None { lost[c].insert(v) } } }
+}
+
+/// The open cells with two to four values left, those with the fewest first.
+fn State.small_cells(s: State) -> Vec<u64> {
+    let found: Vec<u64> = []
+    for count in 2..=4u64 { for c in s.g.open.each() { if s.g.candidates[c].len() == count { found.push(c) } } }
+    found
+}
+
+/// Tries every value of a cell with all techniques that try nothing out. Values that lead to a contradiction are wrong. If there
+/// are none, all is wrong that no trial leaves.
+fn agreeing_guesses(p: gridsolver.Puzzle, s: State, mut lost: Vec<gridsolver.Bits>) {
+    for c in s.small_cells() {
+        let options = s.g.candidates[c].items()
+        let ends = [outcome(p, s, [(c, v)], true) for v in options]
+        for i in 0..options.len() { if ends[i] is .None { lost[c].insert(options[i]) } }
+        if ends.all({ end => end is .Some(_) }) { s.lose_in_all(ends, mut lost) }
+    }
+}
+
+/// Tries every pair of values for two cells by the rules alone: thirty pairs among the first twelve cells.
+fn agreeing_pairs(p: gridsolver.Puzzle, s: State, mut lost: Vec<gridsolver.Bits>) {
+    let cells = s.small_cells()
+    cells.truncate(12)
+    let pairs: Vec<(u64, u64)> = []
+    for i in 0..cells.len() { for j in i + 1..cells.len() { pairs.push((cells[i], cells[j])) } }
+    pairs.truncate(30)
+    for (one, other) in pairs {
+        let ends: Vec<Option<Vec<gridsolver.Bits>>> = []
+        for v in s.g.candidates[one].each() { for w in s.g.candidates[other].each() { ends.push(outcome(p, s, [(one, v), (other, w)], false)) } }
+        s.lose_in_all(ends, mut lost)
+    }
+}
+
+/// Notes what no trial that came to an `end` leaves to a cell.
+fn State.lose_in_all(s: State, ends: Vec<Option<Vec<gridsolver.Bits>>>, mut lost: Vec<gridsolver.Bits>) {
+    let left = Vec.filled(lost.len(), gridsolver.Bits.new())
+    for end in ends { if end is .Some(candidates) { for c in 0..left.len() { left[c].union_with(candidates[c]) } } }
+    for c in s.g.open.each() { lost[c].union_with(s.g.candidates[c].difference(left[c])) }
+}
+
+/// A state of a small board: with signs or cages and room for a solution, or with a few cells that differ but share no house.
+fn some_state(mut rng: std.rand.Rng) -> (gridsolver.Puzzle, gridsolver.Grid) {
+    if rng.below(3) == 0 {
+        let p = gridsolver.techniques_tests.random_board(mut rng)
+        let g = p.start.clone()
+        let _ = gridsolver.techniques_tests.follow_rules(p, mut g)
+        return (p, g)
+    }
+    let p = if rng.below(2) == 0 { gridsolver.sudoku(.Sudoku, 2, 2) } else { gridsolver.definitions_tests.small_board(mut rng) }
+    let cells = p.start.known.len()
+    let some = gridsolver.Bits.of([rng.below(cells), rng.below(cells), rng.below(cells)])
+    if rng.below(2) == 0 {
+        p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: some.clone() })
+    } else {
+        for c in some.each() { p.start.add_rule(gridsolver.Rule.unequal(c, some)) }
+    }
+    let g = gridsolver.definitions_tests.random_state(p, mut rng)
+    (p, g)
+}
+
+fn is_nothing(lost: Vec<gridsolver.Bits>) -> bool { lost.all { values => values.is_empty() } }
+
+test "a technique takes what its definition says, and nothing else" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let found: u64 = 0
+    for n in 0..100u64 {
+        let (p, g) = some_state(mut rng)
+        let s = State.new(p, g)
+        for technique in gridsolver.Profile.Full.techniques(false) {
+            // Some definitions take their time.
+            if (technique is .InferenceChain && n % 4 > 0) || (technique is .Nishio | .ForcingChain | .ForcingNet && n % 20 > 0) { continue }
+            let .Some(lost) = by_definition(technique, p, s) else { continue }
+            let after = g.clone()
+            let possible = gridsolver.techniques_tests.attempt(technique, p, mut after)
+            let gone = [g.candidates[c].difference(after.candidates[c]) for c in 0..lost.len()]
+            let too_much = [c for c in 0..lost.len()].any({ c => !gone[c].is_subset(lost[c]) })
+            if too_much || (possible && is_nothing(gone) && !is_nothing(lost)) {
+                p.start = g.clone()
+                std.r#test.fail_msg("${technique.label()} ${if too_much { "takes too much" } else { "overlooks something" }}: ${gridsolver.readings.describe(p)}")
+            }
+            if !is_nothing(lost) { found += 1 }
+        }
+    }
+    // Enough of these states leave something to find.
+    assert found > 50
+}

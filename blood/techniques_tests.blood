@@ -22,17 +22,22 @@ fn follow_rules(p: gridsolver.Puzzle, mut g: gridsolver.Grid) -> gridsolver.Stat
 }
 
 /// Tries a technique and says whether it met no contradiction.
-fn attempt(technique: gridsolver.Technique, p: gridsolver.Puzzle, mut g: gridsolver.Grid) -> bool {
-    let run = gridsolver.Run.new(gridsolver.Report.quiet())
-    try { technique.apply(p, mut g, mut gridsolver.Round.new(p, g, p.profile), mut 0, mut run)?; true } catch { gridsolver.Contradiction { .. } => false }
+fn attempt(technique: gridsolver.Technique, p: gridsolver.Puzzle, mut g: gridsolver.Grid) -> bool { tell(technique, p, mut g).0 }
+
+/// The same, with what the technique tells.
+fn tell(technique: gridsolver.Technique, p: gridsolver.Puzzle, mut g: gridsolver.Grid) -> (bool, str) {
+    let run = gridsolver.Run.new(gridsolver.Report.new(1, false))
+    let possible = try { technique.apply(p, mut g, mut gridsolver.Round.new(p, g, p.profile), mut 0, mut run)?; true } catch { gridsolver.Contradiction { .. } => false }
+    (possible, run.report.take())
 }
 
-/// What the position's cells lose to `technique` after the rules have nothing more to say.
-fn taken(p: gridsolver.Puzzle, technique: gridsolver.Technique, drawn: str) -> str {
+/// What the position's cells lose to `technique` after the rules have nothing more to say. Among what it tells has to be `line`.
+fn taken(p: gridsolver.Puzzle, technique: gridsolver.Technique, line: str, drawn: str) -> str {
     let g = position(p, drawn)
     assert follow_rules(p, mut g) == .Open
     let before = g.candidates.clone()
-    assert attempt(technique, p, mut g)
+    let (possible, report) = tell(technique, p, mut g)
+    assert possible && (if report.contains("$line\n") { line.clone() } else { report }) == line
     let gone = [(before[c].difference(g.candidates[c]), p.at(c)) for c in 0..before.len()]
     std.text.join(["${std.text.join([std.text.show(v) for v in lost.items()], "")} from $at" for (lost, at) in gone if !lost.is_empty()], ", ")
 }
@@ -42,7 +47,7 @@ test "locked candidates" {
     // they say is that no value occurs twice.
     let p = gridsolver.sudoku(.Sudoku, 2, 2)
     for n in p.start.rules.numbers().items() { if p.start.rules.at(n).kind is .AtLeastOnce { p.start.retire_rule(n) } }
-    assert taken(p, .LockedCandidate, "
+    assert taken(p, .LockedCandidate, "LockedCandidate - (0, 2): 1 removed (claiming) w/ locked set [(0, 0), (0, 1)]", "
         .     .     .     .
         234   234   .     .
         .     .     .     .
@@ -51,7 +56,7 @@ test "locked candidates" {
 
 test "skyscraper" {
     // Row 0 has its 2 at one of its ends, column 2 in its second or last cell. Not both in the box they share.
-    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .Skyscraper, "
+    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .Skyscraper, "Skyscraper - (3, 0): 2 removed w/ tops (0, 0),(3, 2)", "
         .     134   134   .
         .     .     .     .
         .     .     134   .
@@ -60,7 +65,7 @@ test "skyscraper" {
 
 test "empty rectangle" {
     // The top left box has its 1 in row 0 or in column 0. If in row 0, then column 2 has its 1 at the bottom.
-    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .EmptyRectangle, "
+    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .EmptyRectangle, "EmptyRectangle - (3, 0): 1 removed w/ ER [(2, 0), (2, 1), (2, 3)] pair (1, 3)-(1, 0)", "
         .     .     .     .
         .     234   234   .
         .     .     234   .
@@ -74,7 +79,7 @@ test "inequalities" {
     for (smaller, larger) in [(0u64, 1u64), (2u64, 1u64), (3u64, 2u64), (21u64, 20u64), (21u64, 22u64), (22u64, 23u64)] {
         p.add_sign(p.cell(smaller), p.cell(larger))
     }
-    assert taken(p, .InequalityBounds, "
+    assert taken(p, .InequalityBounds, "IneqBounds - (0, 1): [3] removed (3 below, 0 above)", "
         .     .     .     .     .
         .     .     .     .     .
         .     .     .     .     .
@@ -84,20 +89,20 @@ test "inequalities" {
 
 test "tuples" {
     // Two cells need the 1 and the 2 for themselves.
-    assert taken(gridsolver.latin_square(4), .NakedTuples, "
+    assert taken(gridsolver.latin_square(4), .NakedTuples, "NakedTuple@2 - (0, 2): {1, 2} in [(0, 0), (0, 1)] - removed {1, 2} from {1, 2, 3, 4}", "
         12    12    .     .
         .     .     .     .
         .     .     .     .
         .     .     .     .") == "12 from (0, 2), 12 from (0, 3)"
     // Three cells share three values, although none of them has all three.
-    assert taken(gridsolver.latin_square(5), .NakedTuples, "
+    assert taken(gridsolver.latin_square(5), .NakedTuples, "NakedTuple@3 - (0, 3): {1, 2, 3} in [(0, 0), (0, 1), (0, 2)] - removed {1, 2, 3} from {1, 2, 3, 4, 5}", "
         12    23    13    .     .
         .     .     .     .     .
         .     .     .     .     .
         .     .     .     .     .
         .     .     .     .     .") == "123 from (0, 3), 123 from (0, 4)"
     // Only two cells are left for the 1 and the 2, so there is no room for anything else in them.
-    assert taken(gridsolver.latin_square(5), .HiddenTuples { most: 3 }, "
+    assert taken(gridsolver.latin_square(5), .HiddenTuples { most: 3 }, "HiddenTuple@2 - (0, 3): {1, 2, 3, 4, 5} vs {1, 2} w/ tuple cells {(0, 3), (0, 4)}", "
         345   345   345   .     .
         .     .     .     .     .
         .     .     .     .     .
@@ -106,26 +111,26 @@ test "tuples" {
 }
 
 test "wings" {
-    // If (0, 0) is 1, then (0, 1) is 3, and if it is 2, then (1, 0) is.
-    assert taken(gridsolver.latin_square(4), .XyWing, "
-        12    13    .     .
-        23    .     .     .
+    // If (0, 0) is 2, then (0, 1) is 1, and if it is 3, then (1, 0) is.
+    assert taken(gridsolver.latin_square(4), .XyWing, "WingXY - (1, 1): 1 removed from {1, 2, 3, 4} w/ (0, 0), pincers (0, 1), (1, 0)", "
+        23    12    .     .
+        13    .     .     .
         .     .     .     .
-        .     .     .     .") == "3 from (1, 1)"
-    // If (0, 0) is 3 itself, that rules out a 3 beside it as well.
-    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .XyzWing, "
-        123   .     .     23
-        .     13    .     .
+        .     .     .     .") == "1 from (1, 1)"
+    // If (0, 0) is 4 itself, that rules out a 4 beside it as well.
+    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .XyzWing, "WingXYZ - (0, 1): 4 removed from {1, 2, 3, 4} w/ (0, 0), pincers (1, 1), (0, 3)", "
+        124   .     .     24
+        .     14    .     .
         .     .     .     .
-        .     .     .     .") == "3 from (0, 1)"
+        .     .     .     .") == "4 from (0, 1)"
     // Row 3 has its 1 below one of the two cells with 1 and 2, which is then 2.
-    assert taken(gridsolver.latin_square(4), .WWing, "
+    assert taken(gridsolver.latin_square(4), .WWing, "WingW - (1, 0): 2 removed from {1, 2} w/ wing [(1, 1), (3, 1), (3, 0), (0, 0)]", "
         12    .     .     .
         .     12    .     .
         .     .     .     .
         .     .     234   234") == "2 from (1, 0), 2 from (0, 1)"
     // Rows 2 and 3 have their 3 in the first and last column, so (2, 1) is 4.
-    assert taken(gridsolver.latin_square(4), .WWing, "
+    assert taken(gridsolver.latin_square(4), .WWing, "LoopW - (2, 1): 3 removed from {3, 4} w/ loop [(2, 1), (2, 3), (3, 3), (3, 0), (2, 0), (2, 1)] ", "
         124   .     .     124
         124   .     .     124
         .     34    .     .
@@ -134,25 +139,25 @@ test "wings" {
 
 test "chains" {
     // If (0, 3) is not 2, then (0, 0) is, (1, 1) is not, and (3, 1) is.
-    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .XChain, "
+    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .XChain, "ChainX - (3, 3): 2 removed from {1, 2, 3, 4} w/ chain [(0, 3), (0, 0), (1, 1), (3, 1)]", "
         .     134   134   .
         .     .     .     .
         .     134   .     .
         .     .     .     .") == "2 from (3, 3)"
     // If (0, 1) were not 4, then (0, 2) and (1, 0) would be, and row 2 would have no place for a 4.
-    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .XChain, "
+    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .XChain, "LoopX - (0, 1): all but 4 removed from {1, 2, 3, 4} w/ loop [(0, 1), (0, 2), (2, 2), (2, 0), (1, 0), (0, 1)]", "
         123   .     .     123
         .     123   .     .
         .     123   .     123
         .     .     .     .") == "4 from (1, 0), 123 from (0, 1), 4 from (3, 1), 4 from (0, 2)"
     // If (0, 0) is not 1, it is 2, so (0, 1) is 3, (1, 1) is 4 and (1, 3) is 1.
-    assert taken(gridsolver.latin_square(4), .XyChain, "
+    assert taken(gridsolver.latin_square(4), .XyChain, "ChainXY - (1, 0): 1 removed from {1, 2, 3, 4} w/ chain (0, 0)..(1, 3)", "
         12    23    .     .
         .     34    .     14
         .     .     .     .
         .     .     .     .") == "1 from (1, 0), 1 from (0, 3)"
     // If (1, 1) were not 4, it would be 2, so (0, 1) 1 and (0, 2) 4, and row 1 would have no place for a 4.
-    assert taken(gridsolver.latin_square(4), .XyChain, "
+    assert taken(gridsolver.latin_square(4), .XyChain, "LoopXY - (1, 1): all but 4 removed from {2, 4} w/ loop (1, 1)", "
         .     12    14    .
         123   24    .     123
         .     .     .     .
@@ -161,20 +166,20 @@ test "chains" {
 
 test "almost locked sets" {
     // Row 0 has one 3. So (0, 2) is 4, or (0, 0) is not 3. Then the three cells on the left hold 1, 2 and 4, the 4 at (1, 0).
-    assert taken(gridsolver.latin_square(4), .AlsXz, "
+    assert taken(gridsolver.latin_square(4), .AlsXz, "ALS-XZ - (1, 2): 4 removed (X=3) w/ ALS [(0, 2)]+[(0, 0), (1, 0), (2, 0)]", "
         123   .     34    .
         124   .     .     .
         12    .     .     .
         .     .     .     .") == "4 from (1, 2)"
     // If (3, 3) is 4, then (2, 1) and (2, 3) are 1 and 2. If it is 2, then (3, 0) is 1.
-    assert taken(gridsolver.latin_square(4), .AlsXyWing, "
+    assert taken(gridsolver.latin_square(4), .AlsXyWing, "ALS-XY-Wing - (2, 0): 1 removed (X=4,Y=2) w/ ALS [(2, 1), (2, 3)]+[(3, 0)] hinge [(3, 3)]", "
         .     .     .     .
         .     .     .     .
         .     12    .     124
         12    .     .     24") == "1 from (2, 0)"
     // (0, 0) and (0, 1), where row and box cross, take the values that (0, 3) and (1, 0) leave: one of 1 and 3, one of
     // 2 and 4. So row 0 has no other place for 1 and 3, and the box none for 2 and 4.
-    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .SueDeCoq, "
+    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .SueDeCoq, "SueDeCoq - (1, 1): 2 removed from box-rem (locked to ALS+intersection)", "
         .     .     .     13
         24    .     .     .
         .     .     .     .
@@ -183,14 +188,14 @@ test "almost locked sets" {
 
 test "fish" {
     // In rows 0 and 2 the 1 is in column 1 or 3. These two rows take the 1 of both columns.
-    assert taken(gridsolver.latin_square(4), .Fish { most: 2 }, "
+    assert taken(gridsolver.latin_square(4), .Fish { most: 2 }, "Fish@2 - (1, 1): 1 removed from {1, 2, 3, 4} w/ fish-set {(1, 0), (3, 0), (1, 2), (3, 2)}", "
         234   .     234   .
         .     .     .     .
         234   .     234   .
         .     .     .     .") == "1 from (1, 1), 1 from (3, 1), 1 from (1, 3), 1 from (3, 3)"
     // Column 1 has its 2 in row 1 or 3, the last box in one of (2, 2), (3, 2) and (3, 3). Rows 1 and 3 and column 2 cover
     // all these cells and have room for one more 2, but a 2 in (1, 2) would count twice.
-    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .FinnedFish { most: 2 }, "
+    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .FinnedFish { most: 2 }, "FishFinned@2 - (1, 2): 2 removed from {1, 2, 3, 4} w/ fish-set {(1, 1), (3, 1), (2, 2), (3, 2), (3, 3)}", "
         .     134   .     .
         .     .     .     .
         .     134   .     134
@@ -200,7 +205,7 @@ test "fish" {
 test "an inference chain" {
     // If (3, 1) does not hold the 3, it holds the 2, so (3, 3) holds the 1 and (0, 3) the 3. One of the two ends holds
     // the 3 then, and (0, 1) sees both.
-    assert taken(gridsolver.latin_square(4), .InferenceChain, "
+    assert taken(gridsolver.latin_square(4), .InferenceChain, "AIC - (0, 1): 3 removed (chain len 5: [(3, 1)]..[(0, 3)])", "
         .     .     .     13
         .     .     .     .
         .     .     .     .
@@ -214,19 +219,60 @@ test "trying values out" {
         .     .     .     .
         23    .     .     23
         .     .     .     ."
-    assert taken(gridsolver.latin_square(4), .Nishio, pair) == "23 from (2, 1)"
+    assert taken(gridsolver.latin_square(4), .Nishio, "Nishio - (2, 1): 2 removed (empty candidates at (2, 1))", pair) == "23 from (2, 1)"
     // Whatever (2, 0) holds, the cells between it and (2, 3) hold neither of the two. So say the two pairs of values as well
     // that these cells can hold together.
-    assert taken(gridsolver.latin_square(4), .ForcingChain, pair) == "23 from (2, 1), 23 from (2, 2)"
-    assert taken(gridsolver.latin_square(4), .ForcingNet, pair) == "23 from (2, 1), 23 from (2, 2)"
+    assert taken(gridsolver.latin_square(4), .ForcingChain, "ForcingChain - (2, 1): 2 removed from (2, 1) (all 2 branches from (2, 0) eliminate)", pair) == "23 from (2, 1), 23 from (2, 2)"
+    assert taken(gridsolver.latin_square(4), .ForcingNet, "ForcingNet - (2, 1): 2 removed from (2, 1) (all 2 branches from net (2, 0)+(2, 3) eliminate)", pair) == "23 from (2, 1), 23 from (2, 2)"
 }
 
-test "within a trial nothing further is tried" {
-    for profile in [gridsolver.Profile.Full, gridsolver.Profile.Generic] {
-        let (all, within) = (profile.techniques(false), profile.techniques(true))
-        for t in [gridsolver.Technique.ForcingChain, gridsolver.Technique.Nishio, gridsolver.Technique.ForcingNet] { assert all.contains(t) && !within.contains(t) }
-        assert within == all.filter { t => within.contains(t) }
-    }
+fn labels(profile: gridsolver.Profile, trial: bool) -> str { std.text.join([technique.label() for technique in profile.techniques(trial)], " ") }
+
+/// Within a trial nothing further is tried, and the expensive techniques are left out.
+test "the techniques in their order" {
+    let new_rules = "rulehelper_atmostonce rulehelper_sum_atmostonce rulehelper_house_sums"
+    let first = "locked_candidate skyscraper empty_rectangle ineq_bounds $new_rules naked_tuples xy_wing xyz_wing w_wing x_chain xy_chain als_xz als_xy_wing sue_de_coq"
+    assert labels(.Full, false) == "$first forcing_chain hidden_tuples3 fish2 hidden_tuples4 fish3 finned-fish2 hidden_tuples aic nishio fish finned-fish forcing_net"
+    assert labels(.Full, true) == "$first hidden_tuples3 fish2 hidden_tuples4 aic"
+    assert labels(.Generic, false) == "$new_rules naked_tuples forcing_chain hidden_tuples3 hidden_tuples4 hidden_tuples nishio forcing_net"
+    assert labels(.Generic, true) == "$new_rules naked_tuples hidden_tuples3 hidden_tuples4"
+    assert labels(.Tuples, false) == "naked_tuples" && labels(.RulesOnly, false) == ""
+}
+
+test "every family has its techniques" {
+    let nowhere = gridsolver.Bits.new()
+    let open: Vec<u64> = Vec.filled(9, 0)
+    let puzzles = [
+        gridsolver.sudoku(.Sudoku, 2, 2), gridsolver.sudoku(.KillerSudoku, 2, 2), gridsolver.futoshiki(3), gridsolver.kenken(3), gridsolver.latin_square(3), gridsolver.diagonal_latin_square(3),
+        gridsolver.pandiagonal_latin_square(5), gridsolver.kakuro(3, 3, nowhere, [], open),
+        gridsolver.path_puzzle(.Hidato, 3, 3, nowhere, open), gridsolver.path_puzzle(.Numbrix, 3, 3, nowhere, open),
+        gridsolver.slitherlink(3, 3, Vec.filled(9, .None)), gridsolver.str8ts(3, nowhere, open),
+    ]
+    for i in 0..puzzles.len() { assert puzzles[i].profile == if i < 6 { .Full } else if i < 8 { .Generic } else { .RulesOnly } }
+}
+
+test "a technique may find a contradiction" {
+    // Two values with one place between them.
+    let p = gridsolver.rules_tests.open_cells(4, 4)
+    for value in [1u64, 2] { p.start.add_guarantee(gridsolver.Guarantee { value, cells: gridsolver.Bits.of([0]) }) }
+    assert tell(.HiddenTuples { most: 3 }, p, mut p.start.clone()) == (false, "HiddenTuple@3 - {(0, 0)}: Invalid: 1 < 2 for values {1, 2}\n")
+    // More cells than values.
+    p = gridsolver.rules_tests.open_cells(3, 2)
+    p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: gridsolver.Bits.range(0, 3) })
+    assert tell(.NakedTuples, p, mut p.start.clone()) == (false, "TooManyNakedTuple - {(0, 0), (0, 1), (0, 2)}: fewer values than cells - invalid\n")
+}
+
+test "a trial may fail" {
+    // With a 1 in the first cell both others hold a 3.
+    let p = gridsolver.rules_tests.row("12 13 13")
+    p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: gridsolver.Bits.range(0, 3) })
+    assert tell(.ForcingChain, p, mut p.start.clone()).1 == "ForcingChain - (0, 0): 1 of 2 branches contradict, forcing (0, 0)=2\n"
+    // No cell need be left empty for that: with a 1 the second cell holds a 1 too and the third a 4, which are no street.
+    p = gridsolver.rules_tests.row("13 13 24")
+    p.start.add_rule(gridsolver.Rule { kind: .Difference { target: 0 }, cells: gridsolver.Bits.of([0, 1]) })
+    p.start.add_rule(gridsolver.Rule { kind: .Sum { target: 5 }, cells: gridsolver.Bits.of([0, 2]) })
+    p.start.add_rule(gridsolver.Rule { kind: .Street, cells: gridsolver.Bits.of([1, 2]) })
+    assert tell(.Nishio, p, mut p.start.clone()).1 == "Nishio - (0, 0): 1 removed (invalid grid)\n"
 }
 
 /// Completes a grid by trying random values in random cells.
