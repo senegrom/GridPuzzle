@@ -1,6 +1,7 @@
 from array import array
+from collections import Counter
 from collections.abc import (
-    Callable, Collection, Iterable, Iterator, MutableMapping, MutableSequence, MutableSet,
+    Callable, Collection, Iterable, Iterator, MutableMapping, MutableSequence, MutableSet, Sequence,
 )
 from contextlib import contextmanager
 from enum import Enum
@@ -22,6 +23,15 @@ from gridsolver.rules.rules import (
 from gridsolver.rules.uneq import UneqRule
 from gridsolver.rules.unique import ElementsAtMostOnce
 from gridsolver.util import flatten, is_integer
+
+
+# How many failed guesses count as much as half of the values to choose from.
+_HALF = 16
+
+
+def _rank(options: int, failures: int) -> float:
+    """How good it is to choose from so many values, or places: the lower the better."""
+    return options / (_HALF + failures)
 
 
 class SolveStatus(Enum):
@@ -224,10 +234,11 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         # sum-heavy puzzles where rules deactivate frequently but guarantees do
         # not; rebuilding the guarantee index on every rule update was wasted.
         self._guarantee_cache: dict[str, Any] = {}
-        # Per cell how often a contradiction showed there or a guess failed. The
-        # search guesses first where it is most likely to fail; undoing a trial
-        # keeps this.
+        # Per cell how often a contradiction showed there or a guess failed, and
+        # the same per cell and value. The search guesses first where it is most
+        # likely to fail; undoing a trial keeps this.
         self.trouble = [0] * self.len
+        self.failures: Counter[tuple[int, int]] = Counter()
 
     @staticmethod
     def _candidate_values_mask(possible: set[int]) -> int:
@@ -458,6 +469,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         result._rule_cache = {}
         result._guarantee_cache = {}
         result.trouble = getattr(self, "trouble", [0] * self.len).copy()
+        result.failures = getattr(self, "failures", Counter()).copy()
         self._copy_extra_state_to(result)
         return result
 
@@ -589,7 +601,23 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
             raise TypeError("Candidate slices are not supported")
         return CandidateView(self._candidates[index])
 
+    def note_failure(self, cell: int, value: int) -> None:
+        """Count a guess that led to no solution."""
+        self.trouble[cell] += 1
+        self.failures[cell, value] += 1
+
+    def branch_weights(self) -> Sequence[int]:
+        """What speaks for guessing at each cell, besides few candidates: how often that failed."""
+        return self.trouble
+
+    def rank_cell(self, cell: int) -> float:
+        return _rank(len(self._candidates[cell]), self.branch_weights()[cell])
+
+    def rank_guarantee(self, guarantee: Guarantee) -> float:
+        return _rank(len(guarantee.cells), sum(self.failures[cell, guarantee.val] for cell in guarantee.cells))
+
     def get_smallest_candidate_set_gt1(self) -> tuple[int, set[int]]:
+        """The open cell with the best rank, and of these the one whose candidates its peers want most."""
         def build_branch_peers() -> tuple[frozenset[int], ...] | None:
             # A whole-grid rule already makes every cell a peer of every
             # other cell. Represent that clique implicitly rather than storing
@@ -612,50 +640,44 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
             "branch_peers",
             build_branch_peers,
         )
-        if branch_peers is None:
+        weights = self.branch_weights()
+        ranks = {
+            cell: _rank(len(possible), weights[cell])
+            for cell, possible in enumerate(self._candidates) if len(possible) > 1
+        }
+        if not ranks:
+            raise ValueError("No cell has more than one candidate")
+        best = min(ranks.values())
+        equal = [cell for cell, rank in ranks.items() if rank == best]
+
+        if branch_peers is None and len(equal) > 1:
             # Sum intersections via value frequencies. Only unknown peers
             # contribute; subtract this cell's own contribution below. These
             # counts are candidate-dependent, so never cache them as structure.
-            value_counts = [0] * (self.max_elem + 1)
-            for peer, possible in enumerate(self._candidates):
-                if self._known[peer] == 0:
-                    for value in possible:
-                        value_counts[value] += 1
+            value_counts = Counter(
+                value for known, possible in zip(self._known, self._candidates) if not known for value in possible
+            )
 
-        best: tuple[tuple[int, int, int, int], int, set[int]] | None = None
-        for cell, possible in enumerate(self._candidates):
-            if len(possible) <= 1:
-                continue
+        def pressure(cell: int) -> int:
+            possible = self._candidates[cell]
             if branch_peers is None:
-                pressure = sum(value_counts[value] for value in possible)
-                if self._known[cell] == 0:
-                    pressure -= len(possible)
-            else:
-                pressure = sum(
-                    len(possible & self._candidates[peer])
-                    for peer in branch_peers[cell]
-                    if self._known[peer] == 0
-                )
-            key = (len(possible), -self.trouble[cell], -pressure, cell)
-            if best is None or key < best[0]:
-                best = key, cell, possible
+                return sum(value_counts[value] for value in possible) - (0 if self._known[cell] else len(possible))
+            return sum(len(possible & self._candidates[peer]) for peer in branch_peers[cell] if not self._known[peer])
 
-        if best is None:
-            raise ValueError("No cell has more than one candidate")
-        return best[1], best[2]
+        cell = max(equal, key=pressure) if len(equal) > 1 else equal[0]
+        return cell, self._candidates[cell]
 
     def get_smallest_guarantee(self) -> Guarantee | None:
-        """The guarantee with the fewest cells; of these the one whose cells have the most candidates to lose."""
-        if not self.guarantees:
-            return None
-        fewest = min(len(guarantee.cells) for guarantee in self.guarantees)
+        """The guarantee with the best rank; of these the one whose cells have the most candidates to lose."""
         return min(
-            (guarantee for guarantee in self.guarantees if len(guarantee.cells) == fewest),
+            self.guarantees,
             key=lambda guarantee: (
+                self.rank_guarantee(guarantee),
                 -sum(len(self._candidates[cell]) for cell in guarantee.cells),
                 guarantee.val,
                 sorted(guarantee.cells),
             ),
+            default=None,
         )
 
 

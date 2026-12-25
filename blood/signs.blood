@@ -32,36 +32,106 @@ fn between(pairs: Vec<(u64, u64)>, first: u64, second: u64) -> i64 {
 /// `b` is above two different values, so it is 3 at least; the rules for the signs alone only see that it is above one.
 ///
 /// Fill the line cell by cell. For the cells to come it only matters which values are taken, and the last one if a sign
-/// follows. So there are far fewer states on the way than ways to fill the line. A cell keeps the values that lead from
-/// state to state up to the end.
+/// follows. So for each value in a cell keep all that can be taken by then: these are far fewer sets than ways to fill the
+/// line. A cell keeps the values that lead on to a full line.
 fn apply_line(cells: Bits, signs: Vec<i64>, mut g: Grid) -> Effect fails { Contradiction } {
     let line = cells.items()
     let n = line.len()
-    // A state has a bit for each value that is taken, and in the four lowest bits the last value or 0.
-    let states: Vec<u64> = [0]
-    let reached = Vec.filled(32u64 << n, false)
-    let useful = reached.clone()
-    let steps: Vec<(u64, u64, u64)> = []
-    let next: u64 = 0
-    while next < states.len() {
-        let from = states[next]
-        next += 1
-        let (taken, last) = (from >> 4, from % 16)
-        let i = taken.popcount()
-        if i == n { useful[from] = true; continue }
-        for v in g.candidates[line[i]].each() {
-            if (taken >> v) & 1 == 1 || (i > 0 && (v.to_i64() - last.to_i64()) * signs[i - 1] < 0) { continue }
-            let to = (taken | 1u64 << v) << 4 | (if i + 1 < n && signs[i] != 0 { v } else { 0 })
-            steps.push((from, v, to))
-            if !reached[to] { reached[to] = true; states.push(to) }
+    // For every cell and value what can be taken before the value goes there.
+    let before: Vec<Takings> = Vec.with_capacity(n * n)
+    let now = Vec.filled(n, Takings.only(0))
+    for i in 0..n {
+        before.append_copy(now)
+        if i + 1 == n { break }
+        for v in 1..=n { now[v - 1] = if g.candidates[line[i]].contains(v) { now[v - 1].taking(v) } else { Takings.none() } }
+        hand_on(mut now, signs[i])
+    }
+    // Back from the end, where all is taken: what of it leads there.
+    now = Vec.filled(n, Takings.only((1u64 << n) - 1))
+    let open = false
+    let i = n
+    while i > 0 {
+        i -= 1
+        let kept = Bits.new()
+        for v in 1..=n {
+            now[v - 1] = if g.candidates[line[i]].contains(v) { now[v - 1].giving_back(v).common(before[i * n + v - 1]) } else { Takings.none() }
+            if !now[v - 1].is_empty() { kept.insert(v) }
         }
+        if kept.is_empty() { fail Contradiction {} }
+        g.restrict(line[i], kept)
+        if kept.len() > 1 { open = true }
+        if i > 0 { hand_on(mut now, -signs[i - 1]) }
     }
-    // Back from the end. The steps from a state come after all those that lead to it.
-    let kept = Vec.filled(n, Bits.new())
-    while steps.try_pop() is .Some((from, v, to)) {
-        if useful[to] { useful[from] = true; kept[(from >> 4).popcount()].insert(v) }
+    if open { .Keep } else { .Satisfied }
+}
+
+/// `some` has a set for each value in a cell. Turns them into those for each value in the cell next to it: the union of the
+/// sets for all values that can be beside it, the smaller ones if the `sign` in between is 1 and the larger ones if it is -1.
+fn hand_on(mut some: Vec<Takings>, sign: i64) {
+    let n = some.len()
+    let all = Takings.none()
+    for k in 0..n {
+        let i = if sign < 0 { n - 1 - k } else { k }
+        let own = some[i]
+        some[i] = all
+        for w in 0..8u64 { all.words[w] |= own.words[w] }
     }
-    if kept[0].is_empty() { fail Contradiction {} }
-    for i in 0..n { g.restrict(line[i], kept[i]) }
-    if kept.all({ values => values.len() == 1 }) { .Satisfied } else { .Keep }
+    if sign == 0 { for i in 0..n { some[i] = all } }
+}
+
+/// Sets of values from 1 to 9 that can be taken. Such a set is a number with a bit for each value, so there are 512, and
+/// here is a bit for each of them. When all of them take one more value the bits move by that value's bit.
+@derive(Copy)
+struct Takings { words: [u64; 8] }
+
+/// The numbers in a word that lack the first bit, the second and so on.
+const LACKING: [u64; 6] = [0x5555555555555555, 0x3333333333333333, 0x0f0f0f0f0f0f0f0f, 0x00ff00ff00ff00ff, 0x0000ffff0000ffff, 0x00000000ffffffff]
+
+@inline
+fn Takings.none() -> Takings { Takings { words: [0u64; 8] } }
+
+fn Takings.only(number: u64) -> Takings {
+    let one = Takings.none()
+    one.words[number / 64] = 1u64 << (number % 64)
+    one
+}
+
+@inline
+fn Takings.is_empty(s: Takings) -> bool {
+    let any: u64 = 0
+    for i in 0..8u64 { any |= s.words[i] }
+    any == 0
+}
+
+@inline
+fn Takings.common(s: Takings, other: Takings) -> Takings {
+    let both = Takings.none()
+    for i in 0..8u64 { both.words[i] = s.words[i] & other.words[i] }
+    both
+}
+
+/// All sets without `v`, once they have taken it.
+@inline
+fn Takings.taking(s: Takings, v: u64) -> Takings {
+    let after = Takings.none()
+    if v <= 6 {
+        for i in 0..8u64 { after.words[i] = (s.words[i] & LACKING[v - 1]) << (1u64 << (v - 1)) }
+    } else {
+        let by = 1u64 << (v - 7)
+        for i in 0..8u64 { if i & by > 0 { after.words[i] = s.words[i - by] } }
+    }
+    after
+}
+
+/// All sets with `v`, before they took it.
+@inline
+fn Takings.giving_back(s: Takings, v: u64) -> Takings {
+    let before = Takings.none()
+    if v <= 6 {
+        for i in 0..8u64 { before.words[i] = (s.words[i] >> (1u64 << (v - 1))) & LACKING[v - 1] }
+    } else {
+        let by = 1u64 << (v - 7)
+        for i in 0..8u64 { if i & by == 0 { before.words[i] = s.words[i + by] } }
+    }
+    before
 }

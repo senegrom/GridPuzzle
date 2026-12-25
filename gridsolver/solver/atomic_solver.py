@@ -281,12 +281,12 @@ class AtomicSolver:
 
     @property
     def _in_trial(self) -> bool:
-        """Whether this is a value tried out, by a forcing chain or a guess.
+        """Whether values are tried out already, by a forcing chain or a guess.
 
-        There the solver only deduces: it tries no further values itself and
-        leaves out the expensive techniques that hardly ever find anything.
+        From then on the solver only deduces: it tries no further values itself
+        and leaves out the expensive techniques that hardly ever find anything.
         """
-        return bool(_solve_fc._in_forcing_chain) or len(self.upsteps) > 1
+        return bool(_solve_fc._in_forcing_chain) or len(self.upsteps) > 1 or any(self.upsteps)
 
     def _generic_power_actions(self) -> Iterator[str]:
         """Run deductions that depend only on declared rules and guarantees.

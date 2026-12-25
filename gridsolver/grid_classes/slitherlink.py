@@ -102,6 +102,13 @@ class Slitherlink(CompactGrid):
         ]
         self.add_rules_checked([BoardLoopRule(self, self.clues)])
 
+    def branch_weights(self) -> Sequence[int]:
+        """Failures at each line, and how much there is to learn from it: a line between two large groups of areas tells most."""
+        for rule in self.rules:
+            if isinstance(rule, BoardLoopRule):
+                return [failures + weight for failures, weight in zip(self.trouble, rule.weights(self._candidates))]
+        return self.trouble
+
     def _copy_extra_state_to(self, result: Grid) -> None:
         super()._copy_extra_state_to(result)
         result.board_rows = self.board_rows

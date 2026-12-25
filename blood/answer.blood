@@ -2,8 +2,8 @@
 namespace gridsolver
 
 /// How far the rules and naked tuples alone may search before the other techniques start. A puzzle with a missed clue mostly
-/// has several solutions, and no technique can decide between these. Of 3,801 boards, read well or badly, the hardest took 381.
-const QUICK_STEPS: u64 = 500
+/// has several solutions, and no technique can decide between these. Of 3,801 boards, read well or badly, the hardest took 970.
+const QUICK_STEPS: u64 = 1000
 
 /// The answer to the puzzle in `text`: `{"status": "unique" | "multiple" | "no-solution" | "invalid" |
 /// "error", ...}` with up to two solutions, or a message.

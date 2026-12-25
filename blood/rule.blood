@@ -37,8 +37,9 @@ pub enum Kind {
     Path
     /// The cells that hold 2 are edges of one closed loop, which runs around every clue as it says (`Puzzle.edges`).
     Loop
-    /// Every value stands on the cells of one of its placements (`Puzzle.placements`), those that `left` has for it.
-    Placements { left: Vec<Bits> }
+    /// Every value stands on the cells of one of its placements (`Puzzle.placements`), those that `left` has for it. These use
+    /// the cells that `places` has for it.
+    Placements { left: Vec<Bits>, places: Vec<Bits> }
     /// The puzzle's data alone rules out every solution.
     Unsatisfiable { reason: str }
 }
@@ -104,7 +105,7 @@ pub fn Rule.apply(r: Rule, p: Puzzle, mut g: Grid, mut found: Vec<Guarantee>) ->
         .Street => apply_street(r.cells, p, mut g)?,
         .Path => apply_path(p, mut g)?,
         .Loop => apply_loop(p, mut g)?,
-        .Placements { left } => apply_placements(r.cells, left, p, mut g)?,
+        .Placements { left, places } => apply_placements(r.cells, left, places, p, mut g)?,
         .Unsatisfiable { .. } => refuse(r.cells, mut g)?,
     }
 }

@@ -18,13 +18,9 @@ pub fn solve(p: Puzzle, options: Options, mut run: Run, tell: |str| -> () fails 
     if options.quick_steps > 0 && p.profile != .RulesOnly {
         let plain = p.clone()
         plain.profile = .Tuples
-        let left = options.quick_steps
-        found = search(plain, mut p.start.clone(), mut [], options.most, 0, mut left, mut run, tell)?
+        found = search(plain, mut p.start.clone(), [], options.most, options.quick_steps, mut run, tell)?
     }
-    if found is .None {
-        let left = std.u64.MAX
-        found = search(p, mut p.start.clone(), mut [], options.most, 0, mut left, mut run, tell)?
-    }
+    if found is .None { found = search(p, mut p.start.clone(), [], options.most, std.u64.MAX, mut run, tell)? }
     conclude(p, move found ?? [], options.most, mut run, tell)?
 }
 
@@ -60,10 +56,9 @@ pub fn search_in_parallel(p: Puzzle, most: Option<u64>, workers: u64, mut run: R
 /// The solutions of one trial, found without a word.
 fn branch(p: Puzzle, g: Grid, trial: (u64, u64), most: Option<u64>) -> (Vec<Vec<u64>>, Stats) {
     let run = Run.new(Report.quiet())
-    let left = std.u64.MAX
     let own = g.clone()
     own.assign(trial.0, trial.1)
-    let found = search(p, mut own, mut [0], most, 0, mut left, mut run, { _text => () }) ?? []
+    let found = search(p, mut own, [0], most, std.u64.MAX, mut run, { _text => () }) ?? []
     (found, run.stats)
 }
 
@@ -91,99 +86,148 @@ pub fn conclude(p: Puzzle, move found: Vec<Vec<u64>>, most: Option<u64>, mut run
     found
 }
 
-/// The solutions from the state `g`, or nothing if `left` steps did not suffice or nobody waits for them any
-/// more. `steps` is the way here: how many trials were done before this one at each depth.
-fn search(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, most: Option<u64>, checked: u64, mut left: u64, mut run: Run, tell: |str| -> () fails E) -> Option<Vec<Vec<u64>>> fails E {
-    if left == 0 || std.tasks.scope_cancelled() { return .None }
-    left -= 1
-    steps.push(0)
-    let status = settle(p, mut g, steps, checked, mut run)
-    tell(run.report.take())?
-    let found: Vec<Vec<u64>> = []
-    if status == .Solved { found.push(g.known.clone()) }
-    if status == .Open {
-        let (trials, guaranteed) = branches(p, g, most is .None)
-        let seen = g.checked()
-        let depth = steps.len()
-        for i in 0..trials.len() {
-            let (cell, value) = trials[i]
-            run.report.step(depth, steps, "Trial${if guaranteed { " (guarantee)" } else { "" }} [${cell % p.rows},${cell / p.rows}] == $value with ${found.len()} previous solutions")
-            let trial = g.trial()
-            trial.assign(cell, value)
-            let rest: Option<u64> = if most is .Some(n) { .Some(n - found.len()) } else { .None }
-            let .Some(more) = search(p, mut trial, mut steps, rest, seen, mut left, mut run, tell)? else { return .None }
-            g.resume(move trial)
-            if more.is_empty() { g.trouble[cell] += 1 }
-            steps[depth - 1] += 1
-            add_new(mut found, move more, trials.slice(0, i))
-            if enough(most, found.len()) {
-                run.report.say(0, "Step ${numbers(steps)} - Reached max_sols == ${most ?? 0}")
-                break
-            }
-        }
-    }
-    let _ = steps.try_pop()
-    .Some(found)
+/// How far a search has come.
+struct Progress {
+    found: Set<Vec<u64>>
+    /// How many solutions are enough.
+    most: u64
+    /// How many steps it may still take.
+    left: u64
+    /// How many guesses have failed since it last started over, and with how many it starts over again.
+    failures: u64
+    limit: u64
 }
 
-/// What to try: the values of the cell with the fewest, or the cells of a guarantee with fewer yet. A solution may have the
+/// With so many failed guesses a search starts over for the first time, and each time after that with twice as many.
+const FAILURES: u64 = 100
+
+/// The solutions from the state `g`, or nothing if `left` steps did not suffice or nobody waits for them any more.
+///
+/// The first guesses are made when nothing is known yet about where guesses fail, and all others depend on them. So a search
+/// for a few solutions in which many guesses fail starts over, each time with more patience. It does not forget where guesses
+/// failed, nor what it has struck out at the start.
+fn search(p: Puzzle, mut g: Grid, steps: [u64], most: Option<u64>, left: u64, mut run: Run, tell: |str| -> () fails E) -> Option<Vec<Vec<u64>>> fails E {
+    let s = Progress { found: Set.new(), most: most ?? std.u64.MAX, left, failures: 0, limit: if most is .None { std.u64.MAX } else { FAILURES } }
+    let way = steps.to_vec()
+    way.push(0)
+    while !explore(p, mut g, mut way, 0, mut s, mut run, tell)? {
+        if s.left == 0 || std.tasks.scope_cancelled() { return .None }
+        run.report.say(1, "Starting over after ${s.limit} failures")
+        s.failures = 0
+        s.limit *= 2
+    }
+    .Some(s.found.items_view().to_vec())
+}
+
+/// Adds the solutions from the state `g`: deduces, guesses, and when that is done strikes the guess out and goes on. `steps`
+/// is the way here: how many trials there were before this one at each depth. `checked` is for [[settle]]. Says whether it got
+/// to the end.
+fn explore(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, checked: u64, mut s: Progress, mut run: Run, tell: |str| -> () fails E) -> bool fails E {
+    let depth = steps.len()
+    let seen = checked
+    loop {
+        if s.left == 0 || s.failures >= s.limit || std.tasks.scope_cancelled() { return false }
+        s.left -= 1
+        let status = settle(p, mut g, steps, seen, mut run)
+        tell(run.report.take())?
+        if status == .Solved { let _ = s.found.insert(g.known.clone()) }
+        if status != .Open { return true }
+        seen = g.checked()
+        let (trials, guaranteed) = branches(p, g, true)
+        let (cell, value) = trials[0]
+        let guess = "[${cell % p.rows},${cell / p.rows}] == $value"
+        let before = s.found.len()
+        run.report.step(depth, steps, "Trial${if guaranteed { " (guarantee)" } else { "" }} $guess with $before previous solutions")
+        let trial = g.trial()
+        trial.assign(cell, value)
+        steps.push(0)
+        let done = explore(p, mut trial, mut steps, seen, mut s, mut run, tell)?
+        g.resume(move trial)
+        let _ = steps.try_pop()
+        steps[depth - 1] += 1
+        if !done { return false }
+        if s.found.len() == before {
+            g.note_failure(cell, value)
+            s.failures += 1
+        }
+        if s.found.len() >= s.most {
+            run.report.say(0, "Step ${numbers(steps)} - Reached max_sols == ${s.most}")
+            return true
+        }
+        run.report.step(depth, steps, "Struck out $guess")
+        g.restrict(cell, g.candidates[cell].difference(Bits.of([value])))
+        if g.candidates[cell].is_empty() { return true }
+    }
+}
+
+/// How many failed guesses count as much as half of the values to choose from.
+const HALF: u64 = 16
+
+/// How good it is to choose from so many values, or places: the fewer the better, and the more often guesses failed there.
+fn rank(options: u64, failures: u64) -> f64 { options.to_f64() / (HALF + failures).to_f64() }
+
+/// What to try: the values of the best cell, or the places of a value if they are better yet. A solution may have the
 /// value in several of these, unless they are in one group, and then it comes up several times. `overlap` allows that.
 fn branches(p: Puzzle, g: Grid, overlap: bool) -> (Vec<(u64, u64)>, bool) {
-    let cell = tightest(p, g)
-    let options = g.candidates[cell].items()
-    if narrowest(g) is .Some(one) && one.cells.len() < options.len() && (overlap || g.groups().any({ group => one.cells.is_subset(group) })) {
+    let cell = best_cell(p, g)
+    if best_value(g) is .Some(one) && g.rank_value(one) < g.rank_cell(p, cell) && (overlap || g.groups().any({ group => one.cells.is_subset(group) })) {
         return ([(c, one.value) for c in one.cells.items()], true)
     }
-    ([(cell, v) for v in options], false)
+    ([(cell, v) for v in g.candidates[cell].items()], false)
 }
 
-/// The guarantee with the fewest cells. Among those the one whose cells have the most candidates to lose, then the one with
+fn Grid.rank_cell(g: Grid, p: Puzzle, c: u64) -> f64 { rank(g.candidates[c].len(), g.trouble[c] + g.sides.weight(p.edges, c)) }
+
+fn Grid.rank_value(g: Grid, one: Guarantee) -> f64 {
+    let failures: u64 = 0
+    if !g.failed.is_empty() { for c in one.cells.each() { failures += g.failed[c * g.places.len() + one.value] } }
+    rank(one.cells.len(), failures)
+}
+
+/// The guarantee with the best rank. Among those the one whose cells have the most candidates to lose, then the one with
 /// the smallest value and the earliest cells.
-fn narrowest(g: Grid) -> Option<view Guarantee> {
-    let all = g.guarantees.items()
-    let fewest = all.fold(std.u64.MAX) { fewest, one => std.num.min(fewest, one.cells.len()) }
-    let best: Option<(u64, u64)> = .None
-    for i in 0..all.len() {
-        if all[i].cells.len() > fewest { continue }
+fn best_value(g: Grid) -> Option<view Guarantee> {
+    let best: Option<(f64, u64, u64)> = .None
+    for n in g.guarantees.numbers() {
+        let one = g.guarantees.at(n)
+        let own = g.rank_value(one)
+        if best is .Some((least, _, _)) && own > least { continue }
         let loss: u64 = 0
-        for c in all[i].cells.each() { loss += g.candidates[c].len() }
-        let better = if best is .Some((most, j)) {
-            loss > most || (loss == most && (all[i].value, all[i].cells.items()) < (all[j].value, all[j].cells.items()))
+        for c in one.cells.each() { loss += g.candidates[c].len() }
+        let better = if best is .Some((least, most, m)) {
+            let other = g.guarantees.at(m)
+            own < least || loss > most || (loss == most && (one.value, one.cells.items()) < (other.value, other.cells.items()))
         } else { true }
-        if better { best = .Some((loss, i)) }
+        if better { best = .Some((own, loss, n)) }
     }
-    if best is .Some((_, i)) { .Some(all[i]) } else { .None }
+    if best is .Some((_, _, n)) { .Some(g.guarantees.at(n)) } else { .None }
 }
 
-/// An open cell with the fewest candidates; among those one where most contradictions showed, and then the one whose
-/// candidates its peers want most.
-fn tightest(p: Puzzle, g: Grid) -> u64 {
-    let cells = g.known.len()
-    let peers = Vec.filled(cells, Bits.new())
-    let all_differ = for r in g.rules.items() {
-        if r.cells.len() == cells { break true }
-        for c in r.cells.items() { peers[c].union_with(r.cells) }
-    } else { false }
-    // With a rule about all cells every cell is a peer of every other: count each value once.
-    let wanted: Vec<u64> = Vec.filled(p.values + 1, 0)
-    if all_differ { for c in 0..cells { if g.known[c] == 0 { for v in g.candidates[c].items() { wanted[v] += 1 } } } }
-    let best: Option<(u64, u64, u64, u64)> = .None  // how many candidates, contradictions and wishes, and the cell
-    for c in 0..cells {
-        let count = g.candidates[c].len()
-        if count <= 1 { continue }
-        let pressure: u64 = 0
-        if all_differ {
-            for v in g.candidates[c].items() { pressure += wanted[v] }
-            if g.known[c] == 0 { pressure -= count }
-        } else {
-            for other in peers[c].items() {
-                if other != c && g.known[other] == 0 { pressure += g.candidates[c].intersection(g.candidates[other]).len() }
-            }
-        }
-        let better = if best is .Some((n, trouble, most, _)) {
-            count < n || (count == n && (g.trouble[c], pressure) > (trouble, most))
-        } else { true }
-        if better { best = .Some((count, g.trouble[c], pressure, c)) }
+/// The open cell with the best rank, and among those the one whose candidates its peers want most.
+fn best_cell(p: Puzzle, g: Grid) -> u64 {
+    let equal: Vec<u64> = []
+    let least = std.f64.INFINITY
+    for c in 0..g.known.len() {
+        if g.candidates[c].len() <= 1 { continue }
+        let own = g.rank_cell(p, c)
+        if own < least { least = own; equal.clear() }
+        if own == least { equal.push(c) }
     }
-    if best is .Some((_, _, _, c)) { c } else { 0 }
+    if equal.len() < 2 { return if equal.is_empty() { 0 } else { equal[0] } }
+    let wanted = [g.wishes(c) for c in equal]
+    let most = wanted.fold(0u64) { most, n => std.num.max(most, n) }
+    equal[wanted.find_index({ n => n == most }) ?? 0]
+}
+
+/// How often the candidates of `cell` are among those of the open cells that share a rule with it.
+fn Grid.wishes(g: Grid, cell: u64) -> u64 {
+    let peers = Bits.new()
+    for n in g.rules.numbers() {
+        let cells = g.rules.at(n).cells
+        if cells.contains(cell) { peers.union_with(cells) }
+    }
+    let _ = peers.remove(cell)
+    let wishes: u64 = 0
+    for v in g.candidates[cell].each() { wishes += g.places[v].intersection(peers).len() }
+    wishes
 }

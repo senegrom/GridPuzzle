@@ -18,6 +18,13 @@ pub fn Bits.of(items: [u64]) -> Bits {
     s
 }
 
+/// The set whose bits are in `words`.
+fn Bits.of_words(words: [u64]) -> Bits {
+    let s = Bits { low: word_at(words, 0), high: word_at(words, 1), more: if words.len > 2 { words[2..words.len].to_vec() } else { [] } }
+    trim(mut s.more)
+    s
+}
+
 /// The numbers below `limit` that `choose` takes.
 pub fn Bits.pick(limit: u64, choose: |u64| -> bool) -> Bits {
     let s = Bits.new()
@@ -232,7 +239,7 @@ fn words_apart(a: Vec<u64>, b: Vec<u64>) -> bool {
 }
 
 @inline
-fn word_at(words: Vec<u64>, w: u64) -> u64 { if w < words.len() { words[w] } else { 0 } }
+fn word_at(words: [u64], w: u64) -> u64 { if w < words.len { words[w] } else { 0 } }
 
 /// Takes the empty words off the end.
 fn trim(mut words: Vec<u64>) {

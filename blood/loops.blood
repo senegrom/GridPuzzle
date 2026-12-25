@@ -87,83 +87,135 @@ fn Edges.add_demand(mut b: Edges, areas: Vec<u64>, edges: Vec<u64>, fits: |u64| 
 /// pieces of it are left out, and its inside hangs together.
 fn apply_loop(p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
     let b = p.edges
-    let side = find_sides(b, mut g)?
-    let undecided = false
-    for e in 0..b.ends.len() {
-        let apart = side[b.beside[e].0] ^ side[b.beside[e].1]
-        if apart > 1 { undecided = true } else { g.restrict(e, Bits.of([1 + apart])) }
+    let s = std.mem.replace(mut g.sides, Sides.none())
+    let open = s.open.len()
+    if s.side.is_empty() { s = Sides.new(b) }
+    if s.learn(b, g) is .Some(_) {
+        // Which edges show a contradiction first depends on the way here, and where to guess next depends on them. So look
+        // again from the start, always in the same order.
+        s = Sides.new(b)
+        let edges = s.learn(b, g) ?? []
+        g.blame(edges)?
     }
-
-    let drawn = [e for e in 0..b.ends.len() if !g.candidates[e].contains(1)]
-    // For every corner where a piece of the loop ends the corner at its other end. The last edge leads to the last corner.
-    let other_end = [corner for corner in 0..=b.ends[b.ends.len() - 1].1]
-    let pieces: u64 = 0
-    let closed: u64 = 0
-    for e in drawn {
-        let (from, to) = b.ends[e]
-        let (start, end) = (other_end[from], other_end[to])
-        if start == to { closed += 1; continue }
-        // The edge is a new piece, or joins two, or makes one longer.
-        if start == from && end == to { pieces += 1 } else if start != from && end != to { pieces -= 1 }
-        other_end[start] = end
-        other_end[end] = start
+    if open > 0 && s.open.len() == open {
+        // No edge has been decided since the last turn.
+        g.sides = move s
+        return .Keep
     }
-    if !undecided {
-        if closed != 1 { fail Contradiction {} }
+    for e in std.mem.take(mut s.open) {
+        let apart = s.side[b.beside[e].0] ^ s.side[b.beside[e].1]
+        if apart > 1 { s.open.push(e); continue }
+        g.restrict(e, Bits.of([1 + apart]))
+        if apart == 1 { s.draw(b, e) }
+    }
+    if s.open.is_empty() {
+        if s.closed != 1 { fail Contradiction {} }
         return .Satisfied
     }
     let left_out = Bits.of([1])
-    if !drawn.is_empty() {
-        let inside = may_be_inside(b, side, drawn[0])
+    if s.pieces > 0 {
+        let inside = may_be_inside(b, s.side, s.first)
         for e in 0..b.ends.len() {
             // This leaves nothing to an edge that is drawn: another piece of the loop is out of reach.
-            if !inside.contains(b.beside[e].0) && !inside.contains(b.beside[e].1) { g.restrict(e, left_out) }
+            if g.known[e] != 1 && !inside.contains(b.beside[e].0) && !inside.contains(b.beside[e].1) { g.restrict(e, left_out) }
         }
     }
-    for e in 0..b.ends.len() {
+    for e in s.open {
         let (from, to) = b.ends[e]
-        if g.candidates[e].len() > 1 && (closed > 0 || (pieces > 1 && other_end[from] == to)) { g.restrict(e, left_out) }
+        if g.candidates[e].len() > 1 && (s.closed > 0 || (s.pieces > 1 && s.other_end[from] == to)) { g.restrict(e, left_out) }
     }
+    g.sides = move s
     .Keep
 }
 
-/// What is known about the sides of the areas.
-struct Sides {
+/// What is known about the loop. The grid keeps it, so that every turn starts where the last one ended.
+pub struct Sides {
     /// For every area twice the number of its group, plus 1 if it is on the other side than the group's first area. So two
     /// of these numbers are equal for areas on the same side, they differ in the last bit for areas on different sides, and
     /// they differ by more if it is not known.
     side: Vec<u64>
-    groups: Vec<Vec<u64>>
+    /// A group has the number of its first area. `next` leads from there to the group's other areas, up to the `last`.
+    next: Vec<u64>
+    last: Vec<u64>
+    sizes: Vec<u64>
     /// The demands to look at, the last one first.
     waiting: Vec<u64>
     waits: Vec<bool>
+    /// The ways that each demand still had when it was last looked at.
+    ways: Vec<u64>
+    /// The edges that may be in the loop or not, as far as the sides are known.
+    open: Vec<u64>
+    /// How many pieces of the loop are drawn, how many of them are closed, and their first edge.
+    pieces: u64
+    closed: u64
+    first: u64
+    /// For every corner where a piece of the loop ends the corner at its other end.
+    other_end: Vec<u64>
 }
 
-/// Two areas are on different sides if `apart` is 1, and on the same side if it is 0.
-fn Sides.join(mut s: Sides, b: Edges, one: u64, other: u64, apart: u64) fails { Contradiction } {
+/// Before anything is known.
+fn Sides.new(b: Edges) -> Sides {
+    let areas = b.neighbours.len()
+    let demands = b.demands.len()
+    let edges = b.ends.len()
+    // The last edge leads to the last corner.
+    let corners = b.ends[edges - 1].1 + 1
+    Sides {
+        side: [2 * area for area in 0..areas], next: Vec.filled(areas, 0), last: [area for area in 0..areas], sizes: Vec.filled(areas, 1),
+        waiting: [d for d in 0..demands], waits: Vec.filled(demands, true), ways: Vec.filled(demands, 0), open: [e for e in 0..edges],
+        pieces: 0, closed: 0, first: edges, other_end: [corner for corner in 0..corners],
+    }
+}
+
+/// Of a puzzle that has no loop.
+pub fn Sides.none() -> Sides { Sides { side: [], next: [], last: [], sizes: [], waiting: [], waits: [], ways: [], open: [], pieces: 0, closed: 0, first: 0, other_end: [] } }
+
+/// How much there is to learn from an edge: for how many areas at least it tells at once on which side they are.
+fn Sides.weight(s: Sides, b: Edges, e: u64) -> u64 {
+    if s.side.is_empty() { return 0 }
+    std.num.min(s.sizes[s.side[b.beside[e].0] / 2], s.sizes[s.side[b.beside[e].1] / 2])
+}
+
+/// Two areas are on different sides if `apart` is 1, and on the same side if it is 0. Returns whether they can be.
+fn Sides.join(mut s: Sides, b: Edges, one: u64, other: u64, apart: u64) -> bool {
     let change = s.side[one] ^ s.side[other] ^ apart
-    if change == 0 { return }
-    if change == 1 { fail Contradiction {} }
+    if change <= 1 { return change == 0 }
     let (group, another) = (s.side[one] / 2, s.side[other] / 2)
-    let (larger, smaller) = if s.groups[group].len() < s.groups[another].len() { (another, group) } else { (group, another) }
-    let moved = std.mem.take(mut s.groups[smaller])
-    for area in moved {
+    let (larger, smaller) = if s.sizes[group] < s.sizes[another] { (another, group) } else { (group, another) }
+    let area = smaller
+    loop {
         s.side[area] ^= change
         for d in b.demands_on[area] { if !s.waits[d] { s.waits[d] = true; s.waiting.push(d) } }
+        if area == s.last[smaller] { break }
+        area = s.next[area]
     }
-    s.groups[larger].append_copy(moved)
+    s.next[s.last[larger]] = smaller
+    s.last[larger] = s.last[smaller]
+    s.sizes[larger] += s.sizes[smaller]
+    true
 }
 
-/// The sides of the areas, as [[Sides]] has them, after all that the edges and the demands say about them.
-fn find_sides(b: Edges, mut g: Grid) -> Vec<u64> fails { Contradiction } {
-    let areas = b.neighbours.len()
-    let count = b.demands.len()
-    let s = Sides { side: [2 * area for area in 0..areas], groups: [[area] for area in 0..areas], waiting: [d for d in 0..count], waits: Vec.filled(count, true) }
-    for e in 0..b.ends.len() {
+/// Puts an edge into the loop.
+fn Sides.draw(mut s: Sides, b: Edges, e: u64) {
+    s.first = std.num.min(s.first, e)
+    let (from, to) = b.ends[e]
+    let (start, end) = (s.other_end[from], s.other_end[to])
+    if start == to { s.closed += 1; return }
+    // The edge is a new piece, or joins two, or makes one longer.
+    if start == from && end == to { s.pieces += 1 } else if start != from && end != to { s.pieces -= 1 }
+    s.other_end[start] = end
+    s.other_end[end] = start
+}
+
+/// Takes in the edges that have been decided, and what they and the demands say about the sides. Returns the edges that show
+/// a contradiction, if there is one.
+fn Sides.learn(mut s: Sides, b: Edges, g: Grid) -> Option<Vec<u64>> {
+    let drawn: Vec<u64> = []
+    for e in std.mem.take(mut s.open) {
         let options = g.candidates[e]
-        if options.is_empty() { g.blame([e])? }
-        if options.len() > 1 { continue }
-        s.join(b, b.beside[e].0, b.beside[e].1, options.first() - 1) catch { Contradiction { .. } => g.blame([e])? }
+        if options.len() > 1 { s.open.push(e); continue }
+        if options.is_empty() || !s.join(b, b.beside[e].0, b.beside[e].1, options.first() - 1) { return .Some([e]) }
+        if options.first() == DRAWN { drawn.push(e) }
     }
     while s.waiting.try_pop() is .Some(d) {
         s.waits[d] = false
@@ -172,22 +224,28 @@ fn find_sides(b: Edges, mut g: Grid) -> Vec<u64> fails { Contradiction } {
         for i in 1..areas.len() {
             for j in 0..i {
                 let known = s.side[areas[j]] ^ s.side[areas[i]]
+                if known > 1 { continue }
                 let apart = OTHER_SIDE[j] ^ OTHER_SIDE[i]
-                if known == 0 { ways &= ~apart } else if known == 1 { ways &= apart }
+                ways &= if known == 1 { apart } else { ~apart }
+                break
             }
         }
-        if ways == 0 { g.blame(b.demands[d].edges)? }
+        if ways == 0 { return .Some(b.demands[d].edges.clone()) }
+        if ways == s.ways[d] { continue }
+        s.ways[d] = ways
         // Two areas may be on the same side in every way that is left, or on different ones.
         for i in 1..areas.len() {
             for j in 0..i {
                 let apart = ways & (OTHER_SIDE[j] ^ OTHER_SIDE[i])
                 if apart != 0 && apart != ways { continue }
-                s.join(b, areas[j], areas[i], if apart == 0 { 0 } else { 1 })?
+                let _ = s.join(b, areas[j], areas[i], if apart == 0 { 0 } else { 1 })
                 break
             }
         }
     }
-    move s.side
+    // Only now it is certain that no more than two of them meet at a corner.
+    for e in drawn { s.draw(b, e) }
+    .None
 }
 
 /// The areas that can be inside if the loop takes the edge `drawn`.

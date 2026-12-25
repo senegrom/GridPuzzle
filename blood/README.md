@@ -40,11 +40,13 @@ As a library:
 - `propagate` applies the rules until they say nothing new. What they do is in `unique`, `sums` with `combinations`, `streets`,
   `paths`, `loops`, `cage_ways` for KenKen, `signs` for Futoshiki and `pandiagonal`. `matching` finds out which of several
   things that each need a place of their own can go where; cages, paths and naked tuples use it.
+  `loops` and `paths` keep what they have found out in the grid, so that a turn only looks at what is new.
 - `settle` tries the techniques in turn, in the order of `techniques`. They are in `houses`, `wings`, `chains`, `locked_sets`,
   `tuples`, `fish`, `inference`, `trials`, and `cages`, which finds new rules. `placements` spares most of the searches that
   would find nothing.
-- `search` tries out what deduction leaves open, first where trials have failed most often. Within a trial the solver only
-  deduces, with fewer techniques. `check` holds every solution against the rules before it is told.
+- `search` tries out what deduction leaves open, first where trials have failed most often, and starts over with what it knows
+  when many have failed. From the first trial on the solver only deduces, with fewer techniques. `check` holds every solution
+  against the rules before it is told.
 - `text`, `solve_form`, `cage_text`, `words` and `payload` read puzzles. `report`, `draw`, `solution` and `stats` tell about them.
   `main` is the command line, `answer` the JSON interface, `examples` has the built-in puzzles.
 
@@ -76,12 +78,12 @@ the complete logs, here for all examples of the repository:
 The original walks hash sets, so which of several equal deductions it tells first is left to chance. `ordered.py` makes a copy
 of it that walks them in a fixed order, the same as here. Logs are compared with this copy, answers with the original.
 
-Last run on 24 December 2026, without any difference but those listed below: the complete logs of 2,771 real puzzles and of
+Last run on 25 December 2026, without any difference but those listed below: the complete logs of 2,771 real puzzles and of
 2,018 with clues missed or misread, up to 1,000 lines each or as far as Python came in 6 seconds; the logs of 328 puzzles
 with every grid; single techniques tried 5,800 times; 9,800 answers, 670 command lines, 121,000 states and 52,000 texts.
 
-For 306 puzzles of all kinds the original needs 4.3 seconds and this solver 0.1. Of the real puzzles none takes it longer than
-0.07 seconds, and of those with mistakes none longer than 0.7. On boards of 25 x 25 it held at most 125 MB.
+Asked for two solutions as by the web app, the original needs 41 seconds for the real puzzles and this solver 0.9, for none of
+them longer than 0.05. Those with mistakes take 76 and 1.3 seconds, the hardest 0.2. On boards of 25 x 25 it held at most 160 MB.
 
 ## What differs
 

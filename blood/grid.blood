@@ -31,6 +31,13 @@ pub struct Grid {
     /// For every cell how often a contradiction showed there or a guess failed. The search guesses first where it is most
     /// likely to fail. What a trial has counted remains.
     pub trouble: Vec<u64>
+    /// For every cell and value how often this guess failed, at `cell * places.len() + value`. Empty before the first failure.
+    /// What a trial has counted remains.
+    failed: Vec<u64>
+    /// What is known about the loop of a Slitherlink.
+    pub sides: Sides
+    /// Where the numbers of a path can be.
+    pub spots: Spots
     /// How often anything has changed.
     pub changes: u64
 }
@@ -49,7 +56,7 @@ pub fn Grid.new(cells: u64, values: u64) -> Grid {
         open: all.clone(), places: [if v == 0 { Bits.new() } else { all.clone() } for v in 0..=values],
         rules: Ledger.new(), guarantees: Ledger.new(), changed_for_rules: Bits.new(), changed_for_guarantees: Bits.new(),
         applied: 0, followed: 0, heard: 0, promised: Bits.new(), news_from: 0, sought: Vec.filled(8, 0), cages_seen: Set.new(),
-        trouble: Vec.filled(cells, 0), changes: 0,
+        trouble: Vec.filled(cells, 0), failed: [], sides: Sides.none(), spots: Spots.none(), changes: 0,
     }
 }
 
@@ -57,7 +64,9 @@ pub fn Grid.new(cells: u64, values: u64) -> Grid {
 /// [[Grid.resume]] gets them back.
 pub fn Grid.trial(mut g: Grid) -> Grid {
     let (rules, guarantees) = (g.rules.lend(), g.guarantees.lend())
+    let failed = std.mem.take(mut g.failed)
     let copy = g.clone()
+    copy.failed = move failed
     copy.rules = move rules
     copy.guarantees = move guarantees
     copy
@@ -65,8 +74,9 @@ pub fn Grid.trial(mut g: Grid) -> Grid {
 
 /// Ends a trial: the grid gets back what it lent, without what the trial has added, and knows where it met contradictions.
 pub fn Grid.resume(mut g: Grid, move trial: Grid) {
-    let Grid { rules, guarantees, trouble, .. } = move trial
+    let Grid { rules, guarantees, trouble, failed, .. } = move trial
     g.trouble = move trouble
+    g.failed = move failed
     g.rules.take_back(move rules)
     g.guarantees.take_back(move guarantees)
     while g.rules.has_additions() { let last = g.rules.at(g.rules.known() - 1).to_owned(); g.rules.forget(last) }
@@ -129,6 +139,13 @@ pub fn Grid.empty(mut g: Grid, cell: u64) { g.restrict(cell, Bits.new()) }
 fn Grid.blame(mut g: Grid, cells: [u64]) fails { Contradiction } {
     for c in cells { g.trouble[c] += 1 }
     fail Contradiction {}
+}
+
+/// Counts a guess that led to no solution.
+fn Grid.note_failure(mut g: Grid, cell: u64, value: u64) {
+    if g.failed.is_empty() { g.failed = Vec.filled(g.known.len() * g.places.len(), 0) }
+    g.trouble[cell] += 1
+    g.failed[cell * g.places.len() + value] += 1
 }
 
 /// Those of `cells` that are open.

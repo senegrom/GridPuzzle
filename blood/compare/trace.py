@@ -1,13 +1,14 @@
 """Log how the Python solver works on puzzles, as trace.blood does for the Blood solver.
 
-usage: python trace.py ORDERED_COPY PUZZLES.json [--only LABEL,...] [--root] [--grids] [--lines N] [--full] [--name TEXT] [--jobs N]
+usage: python trace.py ORDERED_COPY PUZZLES.json [--only LABEL,...] [--root] [--grids] [--lines N] [--full] [--name TEXT] [--quick N] [--jobs N]
 
 PUZZLES.json is a list of {"name", "payload"}. Prints one line per puzzle: its name, a checksum of the
 log of every deduction and trial, its number of lines, and how many solutions were found (at most two
 are asked for). --grids logs the grid after every step as well, which takes Python most of its time.
 A log ends after --lines lines, 2000 unless told otherwise, and the search with it.
 --only tries just the techniques with these labels, "none" for the rules alone. --root goes no further
-than deduction leads, without trying out. --full prints the logs themselves.
+than deduction leads, without trying out. --quick searches by the rules and naked tuples alone first, for
+up to N steps, as the web app does. --full prints the logs themselves.
 """
 
 import argparse
@@ -27,6 +28,7 @@ a.add_argument("--root", action="store_true")
 a.add_argument("--grids", action="store_true")
 a.add_argument("--full", action="store_true")
 a.add_argument("--name", default="")
+a.add_argument("--quick", type=int, default=0)
 a.add_argument("--jobs", type=int, default=1)
 a.add_argument("--lines", type=int, default=2000)
 args = a.parse_args()
@@ -70,7 +72,7 @@ def trace(case):
                     solver.SolveStatus.SOLVED
                 )
         else:
-            found = len(solver.solve(grid, log_level=level, max_sols=2))
+            found = len(solver.solve(grid, log_level=level, max_sols=2, quick_steps=args.quick))
     except Enough:
         found = "more"
     return case["name"], "".join(line + "\n" for line in log.lines[: args.lines]), found
