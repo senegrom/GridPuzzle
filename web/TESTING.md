@@ -1622,7 +1622,7 @@ detail in [LIVE_CAMERA.md](LIVE_CAMERA.md).
 Three suites depend on an earlier step in the same job: `recognition_segments`
 and `scan_input` compare against `browser-artifacts/ocr-quality.json`, which
 `ocr_quality` writes (run alone, they stop with a message saying so), and
-`external_replay` needs `live-fixtures/` from `scripts/fetch_live_fixtures.py`.
+`external_replay` needs `live-fixtures/` from `scripts/fetch_live_fixtures.cjs`.
 `live_motion` tracks those pictures too, but only when `live-fixtures/` is
 there: without it, it skips that part, says so in its log and in its report
 (`corpus: { skipped: "no live-fixtures/fixtures.json" }` in

@@ -1276,17 +1276,20 @@ battery estimates.
 
 ## External pictures
 
-`python scripts/fetch_live_fixtures.py` retrieves 12 hash-selected records from
-the **test** split of Lexski/sudoku-image-recognition at revision 733559b. It
-fails on revision changes, missing data and oversized files, and the selection
-is made before running the scanner, not by keeping only pictures it can read.
+`node scripts/fetch_live_fixtures.cjs` fetches 12 pictures from the **test**
+split of Lexski/sudoku-image-recognition at revision 733559b.
+`Examples/BrowserScanner/External/ground-truth.json` names them, with the
+corners, the digits and the SHA-256 of each; the script refuses a picture with
+another one, and fails on missing and oversized files. The 12 were chosen by
+the SHA-256 of their names, before running the scanner, not by keeping only
+pictures it can read.
 The images stay untracked; reports keep the source revision, selection, file
 hashes and every success and failure. The downloaded files stay in
 `live-fixtures/source/`, and a later run uses each one that still matches its
 pinned SHA-256 instead of downloading it again. The two CI jobs that fetch the
-slice restore that directory from the Actions cache, keyed by the script that
-holds the pins, and save it after a miss, so they need huggingface.co only
-when the cache is cold or the script changed.
+pictures restore that directory from the Actions cache, keyed by the script and
+`ground-truth.json`, and save it after a miss, so they need huggingface.co only
+when the cache is cold or one of the two changed.
 
 Source and attribution: Lexski (CC0),
 https://huggingface.co/datasets/Lexski/sudoku-image-recognition

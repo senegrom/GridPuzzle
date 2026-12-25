@@ -181,23 +181,24 @@ jobs:
           build: "false"
       - name: Verify exact deployment build
         run: node -e "const fs=require('node:fs');if(JSON.parse(fs.readFileSync('_site/build-info.json')).build!==process.env.GITHUB_SHA.slice(0,12))process.exit(1)"
-      # The pinned picture slice comes from the cache once a run has saved it:
-      # fetch_live_fixtures.py checks every file it finds there against its
-      # SHA-256 pin and downloads only a missing or different one. The key is
-      # the script, which holds the pins and decides where the store keeps
-      # each file, so a deployment needs huggingface.co only when the cache
-      # is cold or the script changed. A saved cache is never replaced: under
-      # a key of the pins alone, a script that moved the files would keep
-      # restoring the old layout and download on every run. GitHub drops a
-      # cache no run has used for a week, so a quiet spell costs a download.
+      # The pinned pictures come from the cache once a run has saved them:
+      # fetch_live_fixtures.cjs checks every file it finds there against its
+      # SHA-256 in ground-truth.json and downloads only a missing or different
+      # one. The key is that file and the script, which decides where the store
+      # keeps each picture, so a deployment needs huggingface.co only when the
+      # cache is cold or one of the two changed. A saved cache is never
+      # replaced: under a key of the digests alone, a script that moved the
+      # files would keep restoring the old layout and download on every run.
+      # GitHub drops a cache no run has used for a week, so a quiet spell costs
+      # a download.
       - name: Restore the pinned external pictures
         id: live-fixtures
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: live-fixtures/source
-          key: live-fixtures-${{ hashFiles('scripts/fetch_live_fixtures.py') }}
+          key: live-fixtures-${{ hashFiles('scripts/fetch_live_fixtures.cjs', 'Examples/BrowserScanner/External/ground-truth.json') }}
       - name: Fetch bounded external picture tests
-        run: python scripts/fetch_live_fixtures.py
+        run: node scripts/fetch_live_fixtures.cjs
       # Parallel jobs may race to save the same key; the losers only warn.
       - name: Save the pinned external pictures
         if: steps.live-fixtures.outputs.cache-hit != 'true'

@@ -377,6 +377,7 @@ _SAMPLE_PATHS = (
     "Examples/Sudoku/a.clp",
     "Examples/BrowserScanner/Newspaper/ground-truth.json",
     "Examples/BrowserScanner/Newspaper/README.md",
+    "Examples/BrowserScanner/External/ground-truth.json",
     "web/app.js",
     "web/README.md",
     "web/tests/model.test.js",
@@ -385,6 +386,7 @@ _SAMPLE_PATHS = (
     "scripts/nested/deep.cjs",
     "scripts/build_web.cjs",
     "scripts/build_web.py",
+    "scripts/fetch_live_fixtures.cjs",
     "scripts/fetch_live_fixtures.py",
     "scripts/smoke_wheel.py",
     "package.json",
@@ -605,12 +607,13 @@ def test_the_deployment_redeploys_on_what_it_reads_and_nothing_else():
         "corpus/benchmark-runner.cjs",
         "corpus/detect_benchmark.cjs",
         "corpus/score.cjs",
+        "Examples/BrowserScanner/External/ground-truth.json",
         "Examples/BrowserScanner/Newspaper/ground-truth.json",
         "LICENSE",
         "package-lock.json",
         "package.json",
         "scripts/build_web.cjs",
-        "scripts/fetch_live_fixtures.py",
+        "scripts/fetch_live_fixtures.cjs",
         "scripts/harness.cjs",
     ):
         assert path in inputs, path
@@ -659,12 +662,13 @@ def test_scanner_quality_runs_on_what_its_suites_read():
     inputs = {path for path in _scanner_inputs("scan-input.yml") if not path.endswith(".md")}
     for path in (
         ".github/actions/setup-scanner/action.yml",
+        "Examples/BrowserScanner/External/ground-truth.json",
         "Examples/BrowserScanner/Newspaper/ground-truth.json",
         "package-lock.json",
         "package.json",
         "scripts/build_web.cjs",
         "scripts/external_replay_regressions.cjs",
-        "scripts/fetch_live_fixtures.py",
+        "scripts/fetch_live_fixtures.cjs",
         "scripts/harness.cjs",
         "scripts/ocr_quality_regressions.cjs",
         "scripts/recognition_fragments_regressions.cjs",
@@ -860,30 +864,29 @@ def test_the_testing_guide_installs_the_npm_packages_as_setup_scanner_does():
 
 
 def test_the_external_pictures_come_from_the_cache_when_it_holds_them():
-    """Every job that fetches the pinned picture slice restores the fetch
-    script's store from the cache first and saves it after a miss, so a
-    deployment needs huggingface.co only when the cache is cold or a pin
-    changed. The key is the script, which holds the pins; the script checks
-    every restored file against its pin, so a stale or damaged cache costs a
-    download, never a different picture."""
-    from scripts.fetch_live_fixtures import STORE
-
+    """Every job that fetches the pinned pictures restores the fetch script's
+    store from the cache first and saves it after a miss, so a deployment
+    needs huggingface.co only when the cache is cold or a pin changed. The key
+    is the script and the file with the pins; the script checks every restored
+    file against its pin, so a stale or damaged cache costs a download, never
+    a different picture."""
     fetching = {
         f"{path.name} {job_id}": job
         for path in sorted((_GITHUB / "workflows").glob("*.yml"))
         for job_id, job in _jobs(path.read_text(encoding="utf-8")).items()
-        if "python scripts/fetch_live_fixtures.py" in job
+        if "node scripts/fetch_live_fixtures.cjs" in job
     }
     assert set(fetching) == {"browser-pages.yml live-acceptance", "scan-input.yml live"}
     for name, job in fetching.items():
         restore = _step(job, "uses: actions/cache/restore@")
         save = _step(job, "uses: actions/cache/save@")
-        fetch = _step(job, "run: python scripts/fetch_live_fixtures.py\n")
+        fetch = _step(job, "run: node scripts/fetch_live_fixtures.cjs\n")
         assert job.index(restore) < job.index(fetch) < job.index(save), name
         cache = re.search(r"^        id: (\S+)$", restore, re.M).group(1)
         for step in (restore, save):
-            assert f"\n          path: {STORE.as_posix()}\n" in step, name
-        assert "\n          key: live-fixtures-${{ hashFiles('scripts/fetch_live_fixtures.py') }}\n" in restore, name
+            assert "\n          path: live-fixtures/source\n" in step, name
+        pins = "'scripts/fetch_live_fixtures.cjs', 'Examples/BrowserScanner/External/ground-truth.json'"
+        assert f"\n          key: live-fixtures-${{{{ hashFiles({pins}) }}}}\n" in restore, name
         assert f"\n        if: steps.{cache}.outputs.cache-hit != 'true'\n" in save, name
         assert f"\n          key: ${{{{ steps.{cache}.outputs.cache-primary-key }}}}\n" in save, name
 

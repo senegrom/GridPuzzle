@@ -21,7 +21,7 @@ function jobs(source){
 function suiteRuns(job){
  return job.split(/^      - /m).slice(1).flatMap(step=>{
   const pushOnly=/^        if: github\.event_name (== 'push'|!= 'pull_request')$/m.test(step);
-  return [...step.matchAll(/node scripts\/(\w+)\.cjs/g)].map(([,suite])=>({suite,events:pushOnly?['push']:['pull_request','push']}));
+  return [...step.matchAll(/node scripts\/(\w+_regressions|browser_smoke)\.cjs/g)].map(([,suite])=>({suite,events:pushOnly?['push']:['pull_request','push']}));
  });
 }
 // The engines each leg of a job runs: a job without an engine matrix is one
