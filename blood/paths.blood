@@ -34,7 +34,7 @@ pub fn Paths.new(places: Vec<u64>, rows: u64, cols: u64, diagonal: bool) -> Path
     w.two_colours = [0u16, 1].all { colour =>
         let same = Bits.new()
         for c in 0..w.spots.len() { if w.distances[0][c] % 2 == colour { same.insert(w.spots[c]) } }
-        w.beside(same).is_disjoint(same)
+        w.around(same).is_disjoint(same)
     }
     w
 }
@@ -56,14 +56,14 @@ fn Paths.distances_from(w: Paths, start: u64) -> Vec<u16> {
     while !edge.is_empty() {
         for s in edge.items() { distances[w.cells[s]] = steps }
         left.difference_with(edge)
-        edge = w.beside(edge).intersection(left)
+        edge = w.around(edge).intersection(left)
         steps += 1
     }
     distances
 }
 
 /// The spots one step from any of `some`, among them some where no cell is.
-fn Paths.beside(w: Paths, some: Bits) -> Bits { some.spread(w.steps).0 }
+fn Paths.around(w: Paths, some: Bits) -> Bits { some.spread(w.steps).0 }
 
 /// Consecutive numbers are in cells next to each other.
 ///
@@ -75,6 +75,7 @@ fn apply_path(p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
     let known = Bits.new()
     let cell_of: Vec<u64> = Vec.filled(n + 1, 0)
     for c in 0..n {
+        if g.candidates[c].is_empty() { fail Contradiction {} }
         if g.known[c] > 0 {
             known.insert(g.known[c])
             cell_of[g.known[c]] = c
@@ -87,72 +88,182 @@ fn apply_path(p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
         if least > steps || (p.paths.two_colours && (steps - least) % 2 == 1) { fail Contradiction {} }
     }
 
-    // For every number the spots where it can be.
-    let places: Vec<Bits> = Vec.filled(n + 2, Bits.new())
-    for c in 0..n {
-        if g.candidates[c].is_empty() { fail Contradiction {} }
-        for v in g.candidates[c].items() { places[v].insert(p.paths.spots[c]) }
+    let s = std.mem.replace(mut g.spots, Spots.none())
+    if s.rows.is_empty() { s = Spots.new(p.paths, n) }
+    for v in 1..=n {
+        // Spots only ever get lost. So if there are as many as at the end of the last turn, they are the same.
+        let count = g.places[v].len() + if known.contains(v) { 1 } else { 0 }
+        if count == 0 { fail Contradiction {} }
+        if count == s.counts[v] { continue }
+        s.clear(v)
+        for c in g.places[v].each() { s.insert(v, p.paths.spots[c]) }
+        if known.contains(v) { s.insert(v, p.paths.spots[cell_of[v]]) }
+        s.note(v)
     }
-    for v in 1..=n { if places[v].is_empty() { fail Contradiction {} } }
-
-    keep_between_neighbours(p, mut places, mut g)?
+    keep_between_neighbours(p, mut s, mut g)?
     known.insert(1)
     known.insert(n)
     let stops = known.items()
-    for i in 1..stops.len() { keep_on_ways(p, stops[i - 1], stops[i], mut places, mut g)? }
-    keep_shareable(p, mut places, mut g)?
+    for i in 1..stops.len() { keep_on_ways(p, stops[i - 1], stops[i], mut s, mut g)? }
+    keep_shareable(p, mut s, mut g)?
+    g.spots = move s
     if numbers.len() == n { .Satisfied } else { .Keep }
 }
 
-/// `value` stays only at the spots in `kept`, which are some of its places.
-fn narrow(p: Puzzle, value: u64, move kept: Bits, mut places: Vec<Bits>, mut g: Grid) fails { Contradiction } {
-    if kept == places[value] { return }
-    for s in places[value].difference(kept).items() { let _ = g.remove(p.paths.cells[s], value)? }
-    places[value] = kept
+/// The spots where each number can be. The grid keeps them from turn to turn, for most numbers still have the same ones the
+/// next time, and what follows from these has been seen to.
+pub struct Spots {
+    /// For every number a row of bits, `words` long. There are empty rows before the first number and after the last.
+    words: u64
+    rows: Vec<u64>
+    counts: Vec<u64>
+    /// In the same way the spots one step from at least one of these, and from at least two.
+    once: Vec<u64>
+    twice: Vec<u64>
+    /// The numbers whose spots have changed since they were last held against those of their neighbours, and since the ways
+    /// were last followed.
+    for_neighbours: Bits
+    for_ways: Bits
+    /// Whether nothing has changed since every number was last given a cell of its own.
+    shared: bool
+}
+
+fn Spots.new(w: Paths, numbers: u64) -> Spots {
+    let words = w.cells.len() / 64 + 1
+    let empty = Vec.filled((numbers + 2) * words, 0u64)
+    Spots {
+        words, rows: empty.clone(), counts: Vec.filled(numbers + 2, 0), once: empty.clone(), twice: empty,
+        for_neighbours: Bits.new(), for_ways: Bits.new(), shared: false,
+    }
+}
+
+/// Of a puzzle that has no path.
+pub fn Spots.none() -> Spots { Spots { words: 0, rows: [], counts: [], once: [], twice: [], for_neighbours: Bits.new(), for_ways: Bits.new(), shared: false } }
+
+@inline
+fn Spots.row(s: Spots, number: u64) -> [u64] { s.rows.view_of()[number * s.words..(number + 1) * s.words] }
+
+fn Spots.clear(mut s: Spots, number: u64) {
+    for i in 0..s.words { s.rows[number * s.words + i] = 0 }
+    s.counts[number] = 0
+}
+
+fn Spots.insert(mut s: Spots, number: u64, spot: u64) {
+    s.rows[number * s.words + spot / 64] |= 1u64 << (spot % 64)
+    s.counts[number] += 1
+}
+
+/// The spots of `number` have changed.
+fn Spots.note(mut s: Spots, number: u64) {
+    s.for_neighbours.insert(number)
+    s.for_ways.insert(number)
+    s.shared = false
+}
+
+/// `number` stays in word `i` of its row only at the spots in `kept`, which are some of those there.
+fn Spots.narrow(mut s: Spots, number: u64, i: u64, kept: u64, p: Puzzle, mut g: Grid) fails { Contradiction } {
+    let at = number * s.words + i
+    let lost = s.rows[at] ^ kept
+    if lost == 0 { return }
+    s.rows[at] = kept
+    s.counts[number] -= lost.popcount()
+    s.note(number)
+    while lost != 0 {
+        let _ = g.remove(p.paths.cells[i * 64 + lost.trailing_zeros()], number)?
+        lost &= lost - 1
+    }
+}
+
+/// Word `i` of the spots one step from any of `some`, and of those one step from two of them. There may be no cell.
+@inline
+fn Paths.beside(w: Paths, some: [u64], i: u64) -> (u64, u64) {
+    spread_word(if i > 0 { some[i - 1] } else { 0 }, some[i], if i + 1 < some.len { some[i + 1] } else { 0 }, w.steps)
 }
 
 /// The path comes from the number before and goes on to the number after, so these are in two
 /// different cells next to this one. The first number has none before it and the last none after it.
-fn keep_between_neighbours(p: Puzzle, mut places: Vec<Bits>, mut g: Grid) fails { Contradiction } {
-    // For every number the spots next to at least one of its places, and to at least two.
-    let beside = [some.spread(p.paths.steps) for some in places]
-    for v in 1..=p.values {
-        let kept = places[v].clone()
-        if v > 1 { kept.intersection_with(beside[v - 1].0) }
-        if v < p.values { kept.intersection_with(beside[v + 1].0) }
-        if !places[v - 1].is_disjoint(places[v + 1]) {
-            // A cell can be the one before or the one after, but not both.
-            let either = p.paths.beside(places[v - 1].intersection(places[v + 1]))
-            kept.difference_with(either.difference(beside[v - 1].1).difference(beside[v + 1].1))
+fn keep_between_neighbours(p: Puzzle, mut s: Spots, mut g: Grid) fails { Contradiction } {
+    let words = s.words
+    let changed = std.mem.replace(mut s.for_neighbours, Bits.new())
+    for v in changed.each() {
+        for i in 0..words {
+            let (one, two) = p.paths.beside(s.row(v), i)
+            s.once[v * words + i] = one
+            s.twice[v * words + i] = two
         }
-        narrow(p, v, move kept, mut places, mut g)?
-        if places[v].is_empty() { fail Contradiction {} }
+    }
+    let both = Vec.filled(words, 0u64)
+    for v in 1..=p.values {
+        if !changed.contains(v - 1) && !changed.contains(v) && !changed.contains(v + 1) { continue }
+        for i in 0..words { both[i] = s.row(v - 1)[i] & s.row(v + 1)[i] }
+        for i in 0..words {
+            let (before, after) = ((v - 1) * words + i, (v + 1) * words + i)
+            let kept = s.row(v)[i]
+            if v > 1 { kept &= s.once[before] }
+            if v < p.values { kept &= s.once[after] }
+            // A cell can be the one before or the one after, but not both.
+            let only = kept & ~(s.twice[before] | s.twice[after])
+            if only != 0 { kept &= ~(only & p.paths.beside(both, i).0) }
+            s.narrow(v, i, kept, p, mut g)?
+        }
+        if s.counts[v] == 0 { fail Contradiction {} }
     }
 }
 
 /// The numbers from `first` to `last` stay only on ways that go from cell to cell and find the next
 /// number possible in each.
-fn keep_on_ways(p: Puzzle, first: u64, last: u64, mut places: Vec<Bits>, mut g: Grid) fails { Contradiction } {
-    let reached: Vec<Bits> = [places[first].clone()]
-    for v in first + 1..=last {
-        let next = p.paths.beside(reached[v - first - 1])
-        next.intersection_with(places[v])
-        if next.is_empty() { fail Contradiction {} }
-        reached.push(move next)
+fn keep_on_ways(p: Puzzle, first: u64, last: u64, mut s: Spots, mut g: Grid) fails { Contradiction } {
+    let changed = for v in first..=last { if s.for_ways.contains(v) { break true } } else { false }
+    if !changed { return }
+    for v in first..=last { let _ = s.for_ways.remove(v) }
+    let words = s.words
+    // The spots on ways from the first number, whose row this starts with.
+    let reached = s.rows.slice(first * words, (last + 1) * words)
+    for k in 1..=last - first {
+        let any: u64 = 0
+        for i in 0..words {
+            let (here, next) = (k * words, k * words + i)
+            reached[next] &= p.paths.beside(reached.view_of()[here - words..here], i).0
+            any |= reached[next]
+        }
+        if any == 0 { fail Contradiction {} }
     }
-    while reached.try_pop() is .Some(kept) {
-        let v = first + reached.len()
-        if v < last { kept.intersection_with(p.paths.beside(places[v + 1])) }
-        narrow(p, v, move kept, mut places, mut g)?
+    for back in 0..=last - first {
+        let v = last - back
+        for i in 0..words {
+            let kept = reached[(v - first) * words + i]
+            if v < last { kept &= p.paths.beside(s.row(v + 1), i).0 }
+            s.narrow(v, i, kept, p, mut g)?
+        }
     }
+    // What is left in between is on such ways.
+    for v in first + 1..last { let _ = s.for_ways.remove(v) }
 }
 
 /// Every number has a cell of its own, and stays only where the others still fit around it.
-fn keep_shareable(p: Puzzle, mut places: Vec<Bits>, mut g: Grid) fails { Contradiction } {
-    let .Some(groups) = tight_groups(places.slice(1, p.values + 1)) else { fail Contradiction {} }
+fn keep_shareable(p: Puzzle, mut s: Spots, mut g: Grid) fails { Contradiction } {
+    if s.shared { return }
+    // Where only one spot is left there is nothing to share out.
     let taken = Bits.new()
+    let open: Vec<u64> = []
+    for v in 1..=p.values {
+        if s.counts[v] > 1 { open.push(v); continue }
+        let spot = Bits.of_words(s.row(v))
+        if !spot.is_disjoint(taken) { fail Contradiction {} }
+        taken.union_with(spot)
+    }
+    let .Some(groups) = tight_groups([Bits.of_words(s.row(v)).difference(taken) for v in open]) else { fail Contradiction {} }
     for group in groups {
-        for item in group.items.each() { narrow(p, item + 1, places[item + 1].difference(taken), mut places, mut g)? }
+        for item in group.items.each() { s.leave(open[item], taken, p, mut g)? }
         taken.union_with(group.places)
+    }
+    s.shared = true
+}
+
+/// `number` leaves the spots in `taken`.
+fn Spots.leave(mut s: Spots, number: u64, taken: Bits, p: Puzzle, mut g: Grid) fails { Contradiction } {
+    for i in 0..s.words {
+        let kept = s.row(number)[i] & ~taken.word(i)
+        s.narrow(number, i, kept, p, mut g)?
     }
 }

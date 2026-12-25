@@ -33,6 +33,8 @@ pub struct Grid {
     pub trouble: Vec<u64>
     /// What is known about the loop of a Slitherlink.
     pub sides: Sides
+    /// Where the numbers of a path can be.
+    pub spots: Spots
     /// How often anything has changed.
     pub changes: u64
 }
@@ -51,7 +53,7 @@ pub fn Grid.new(cells: u64, values: u64) -> Grid {
         open: all.clone(), places: [if v == 0 { Bits.new() } else { all.clone() } for v in 0..=values],
         rules: Ledger.new(), guarantees: Ledger.new(), changed_for_rules: Bits.new(), changed_for_guarantees: Bits.new(),
         applied: 0, followed: 0, heard: 0, promised: Bits.new(), news_from: 0, sought: Vec.filled(8, 0), cages_seen: Set.new(),
-        trouble: Vec.filled(cells, 0), sides: Sides.none(), changes: 0,
+        trouble: Vec.filled(cells, 0), sides: Sides.none(), spots: Spots.none(), changes: 0,
     }
 }
 
