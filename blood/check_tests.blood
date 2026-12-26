@@ -83,6 +83,13 @@ test "every value stands on one of its placements" {
     assert !refused(p, right) && refused(p, wrong)
 }
 
+test "a value that the start had ruled out is refused" {
+    let p = gridsolver.rules_tests.open_cells(2, 3)
+    p.start.assign(0, 1)
+    p.start.restrict(1, gridsolver.Bits.of([1, 3]))
+    for v in 0..=4 { for w in 0..=4 { assert refused(p, [v, w]) == (v != 1 || (w != 1 && w != 3)) } }
+}
+
 test "two cells apart are no path" {
     let blocked = gridsolver.Bits.of([1])
     assert refused(gridsolver.path_puzzle(.Hidato, 1, 3, blocked, Vec.filled(3, 0)), [1, 2])

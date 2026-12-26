@@ -8,8 +8,8 @@ pub struct Unsound { pub message: str }
 /// Refuses `known` unless it keeps everything that `p` demands.
 pub fn check(p: Puzzle, known: [u64]) fails { Unsound } {
     for c in 0..known.len {
-        let given = p.start.known[c]
-        if known[c] == 0 || known[c] > p.values || (given > 0 && given != known[c]) { fail Unsound { message: "cell ${p.at(c)} holds ${known[c]}" } }
+        // A given value is the only candidate of its cell.
+        if !p.start.candidates[c].contains(known[c]) { fail Unsound { message: "cell ${p.at(c)} holds ${known[c]}" } }
     }
     for n in p.start.rules.numbers().each() {
         let rule = p.start.rules.at(n)
