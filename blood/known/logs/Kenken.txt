@@ -1,0 +1,13 @@
+=== Examples/Kenken/202309xx_times_difficult.pzl
+Solution 0
+Kenken(6,6)
+┏━━━━━━┓
+┃351624┃
+┃435162┃
+┃263541┃
+┃542316┃
+┃614253┃
+┃126435┃
+┗━━━━━━┛
+
+With every grid: 319 lines, checksum 2bfbd7f0

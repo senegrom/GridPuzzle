@@ -4,6 +4,8 @@ Corpora for ten of the twelve families: Sudoku, Killer Sudoku, Futoshiki, KenKen
 
 The Hidato, Kakuro, Numbrix and Slitherlink files are CSP-Rules forms and load through the normal file route (gridpuzzle --file Examples/Hidato/...); extended CI solves each of those corpora weekly and on every push to master that changes them, each file in a process of its own.
 
+The Sudokus in 16x16, 25x25+ and CLIPS-puzzles-big have spaces between their numbers: load them with --space-separated.
+
 Each puzzle file holds the puzzle and the header it came with (reference, ASCII
 rendering, difficulty rating). Most of the CSP-Rules solving transcripts these
 files were distributed with -- the derivation step by step and its timing, which

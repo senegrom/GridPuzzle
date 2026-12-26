@@ -1,0 +1,2838 @@
+=== Examples/Slitherlink/Kakuro-online/10x10-Gen-M#1-L82.clp
+Solution 0
++   +---+   +---+   +   +---+---+   +   +
+  1 |   | 2 | 3 | 1     | 2     |     0  
++   +   +   +   +   +   +   +---+   +   +
+    |   | 3 |   |       | 2 | 3          
++---+   +---+   +---+---+   +---+---+---+
+|             0                       3 |
++   +---+   +   +   +   +   +   +   +---+
+|   |   | 1       0   1       0     |    
++   +   +   +   +   +---+   +   +   +   +
+| 3 |   | 2   0     |   | 2   0     | 1  
++---+   +---+   +   +   +---+   +---+   +
+            | 1   2 |       |   | 3      
++   +---+---+   +---+   +---+   +---+---+
+  2 | 2   1     |       |     0   1     |
++---+   +   +   +---+   +   +   +   +---+
+|             0     | 2 |           |    
++   +   +   +   +   +   +---+---+   +   +
+|     1       1   1 |           |   | 1  
++   +---+---+---+   +   +   +   +   +   +
+| 3 |     1     | 3 |     0   1 |   | 1  
++---+   +   +   +---+   +   +   +---+   +
+With every grid: 58 lines, checksum c87271a4
+=== Examples/Slitherlink/Kakuro-online/10x10-Gen-M#2-L96.clp
+Step [0] - Trial [0,211] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,15] == 1 with 0 previous solutions
+Step [0, 1] - Struck out [0,15] == 1
+Step [0, 1] - Trial [0,73] == 1 with 0 previous solutions
+Step [0, 2] - Struck out [0,73] == 1
+Step [0, 2] - Trial [0,90] == 1 with 0 previous solutions
+Step [0, 3] - Struck out [0,90] == 1
+Step [0, 3] - Trial [0,42] == 1 with 0 previous solutions
+Step [0, 4] - Struck out [0,42] == 1
+Step [1] - Struck out [0,211] == 1
+Solution 0
++   +   +---+---+---+   +---+---+---+   +
+        | 2       2 | 3 |     2     | 2  
++   +   +   +---+   +---+   +---+   +---+
+  1     | 3 | 3 |     1     |   |     3 |
++---+   +---+   +   +   +---+   +   +---+
+|   | 2   1   2 |     2 |       | 3 |    
++   +---+   +---+   +---+   +   +---+   +
+|       |   |       |     1           1  
++---+   +---+   +---+   +---+---+---+---+
+  3 |     1     |     1 | 2   1         |
++---+   +   +---+   +   +   +   +   +   +
+| 3         | 3   1     |         0   2 |
++---+   +   +---+---+---+   +   +   +---+
+    |     1   2           1   1   1 | 3  
++---+   +---+---+   +   +---+---+   +---+
+|       |     2 |       | 3     |       |
++   +   +   +   +---+   +---+   +   +---+
+| 2     | 2       3 |       |   |   |    
++---+   +---+   +---+   +   +   +---+   +
+  2 | 2   3 |   | 3   1     | 1   1   0  
++   +---+---+   +---+---+---+   +   +   +
+With every grid: 266 lines, checksum e8da4d0c
+=== Examples/Slitherlink/Kakuro-online/10x10-Gen-M#3-L86.clp
+Step [0] - Trial [0,55] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,59] == 1 with 0 previous solutions
+Step [0, 0, 0] - Trial [0,57] == 1 with 0 previous solutions
+Step [0, 0, 0, 0] - Trial [0,6] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0] - Trial [0,11] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 1] - Struck out [0,11] == 1
+Step [0, 0, 0, 0, 1] - Trial [0,13] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 1, 0] - Trial [0,136] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 1, 1] - Struck out [0,136] == 1
+Step [0, 0, 0, 0, 2] - Struck out [0,13] == 1
+Step [0, 0, 0, 1] - Struck out [0,6] == 1
+Step [0, 0, 0, 1] - Trial [0,32] == 1 with 0 previous solutions
+Step [0, 0, 0, 2] - Struck out [0,32] == 1
+Step [0, 0, 1] - Struck out [0,57] == 1
+Step [0, 0, 1] - Trial [0,32] == 1 with 0 previous solutions
+Step [0, 0, 2] - Struck out [0,32] == 1
+Step [0, 1] - Struck out [0,59] == 1
+Step [0, 1] - Trial [0,32] == 1 with 0 previous solutions
+Step [0, 2] - Struck out [0,32] == 1
+Step [0, 2] - Trial [0,84] == 1 with 0 previous solutions
+Step [0, 3] - Struck out [0,84] == 1
+Step [1] - Struck out [0,55] == 1
+Solution 0
++   +   +   +---+   +   +   +   +---+   +
+  1   1     | 3 |         1     |   | 1  
++---+---+---+   +   +   +---+   +   +   +
+|             1 |       |   |   |   | 1  
++---+---+---+   +---+   +   +   +   +   +
+          3 | 1   3 | 2 | 2 |   | 2 | 1  
++---+---+---+   +---+   +   +---+   +   +
+|     1   1     |       |           | 1  
++---+   +   +   +---+   +---+   +---+   +
+  2 |               | 1   3 | 2 |     1  
++   +   +   +   +   +   +---+   +   +---+
+  2 | 1   1   1     | 3 |     1 |   |   |
++---+   +---+---+   +---+   +   +   +   +
+|       |     3 |         0     | 3 |   |
++   +---+   +---+   +   +   +   +---+   +
+|   |       |     1                   1 |
++   +   +   +   +---+   +   +   +   +   +
+|   | 1   1 |   |   | 1   1   1   1   2 |
++   +   +   +---+   +   +---+---+---+---+
+|   | 1   0         |   |                
++---+   +   +   +   +---+   +   +   +   +
+With every grid: 506 lines, checksum 9e098c3a
+=== Examples/Slitherlink/Kakuro-online/10x10-Handmade-H#246-xL104.clp
+Step [0] - Trial [0,89] == 1 with 0 previous solutions
+Step [1] - Struck out [0,89] == 1
+Step [1] - Trial [0,67] == 1 with 0 previous solutions
+Step [2] - Struck out [0,67] == 1
+Solution 0
++---+---+---+   +---+---+---+---+---+---+
+| 2   1   2 |   | 2   1           1   2 |
++   +   +   +   +   +   +---+   +   +   +
+| 1         |   | 1   1 |   |         2 |
++   +---+   +---+   +   +   +---+---+---+
+| 2 |   | 1   2   1   1 | 1   1       2  
++   +   +   +---+---+   +   +   +---+---+
+|   |   | 2 |       |   |     1 |       |
++---+   +   +---+   +   +---+   +   +   +
+  1   1 | 1     |   |       | 2 | 1   1 |
++   +   +   +   +   +---+---+   +   +   +
+  1   1 | 1     |             2 | 1   1 |
++---+   +   +   +   +---+   +---+   +   +
+|   |   | 1     |   |   |   | 2         |
++   +   +   +   +---+   +---+   +   +---+
+| 2 |   | 2   1   2   1   1   1     | 3  
++   +   +---+---+---+---+   +---+   +---+
+| 2 |             2   3 |   |   |     2 |
++   +---+---+---+---+---+   +   +   +   +
+| 2   2   2       2   2     | 2 | 2   2 |
++---+---+---+---+---+---+---+   +---+---+
+With every grid: 158 lines, checksum 17ad682e
+=== Examples/Slitherlink/Kakuro-online/10x10-Handmade-H#252-xL96.clp
+Step [0] - Trial [0,204] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,19] == 1 with 0 previous solutions
+Step [0, 1] - Struck out [0,19] == 1
+Step [1] - Struck out [0,204] == 1
+Solution 0
++   +---+---+---+---+   +---+   +---+---+
+  1 | 2             |   |   |   | 2   3 |
++   +   +   +---+   +---+   +   +   +---+
+  1 |       | 3 | 2   1   1 |   |   | 3  
++   +---+---+   +---+   +   +---+   +---+
+          1   0     |     1   1         |
++   +   +   +   +   +---+---+   +   +---+
+      1   0                 | 1   1 |    
++---+---+   +---+---+---+---+   +   +---+
+|     2 |   |     1   1           1     |
++   +   +   +---+   +   +   +---+---+   +
+|     2 |       | 1   0     |     2 |   |
++   +---+   +---+   +   +   +   +   +   +
+|   | 2   1 |               | 1   2 |   |
++   +   +   +---+   +   +---+   +---+   +
+|   |     0   2 |       | 2   1 |       |
++   +---+   +   +---+---+   +   +   +---+
+| 1     |     1   2   2   1     |   | 2  
++   +   +---+---+---+---+---+---+   +   +
+| 2   1                           2 | 1  
++---+---+---+---+---+---+---+---+---+   +
+With every grid: 158 lines, checksum 08c1804b
+=== Examples/Slitherlink/Kakuro-online/15x15-Gen-M#1-L208.clp
+Step [0] - Trial [0,189] == 1 with 0 previous solutions
+Step [1] - Struck out [0,189] == 1
+Solution 0
++   +---+   +   +   +   +---+   +   +   +---+---+---+   +   +
+  1 | 3 |     0   0     | 3 | 2   1     |         2 |        
++   +   +---+   +   +---+   +---+---+   +---+   +   +---+   +
+  2 | 1     |       | 3             | 1   3 |     0     | 1  
++---+   +   +   +   +---+   +   +   +   +---+   +   +   +   +
+|           | 2   1   2 |     0   1 |   |     1   1   1 |    
++---+   +   +---+---+   +---+   +   +   +   +---+---+   +---+
+  3 | 1   1       2 | 2     |     2 |   |   |     2 |     3 |
++---+   +---+---+   +---+---+   +---+   +   +   +   +---+---+
+| 2     | 2     |     1       2 |       |   |     1   2   2  
++   +   +   +   +---+   +---+---+   +---+   +---+---+---+---+
+| 2     |     1     | 2 | 3         |         1   2       3 |
++---+---+   +---+   +   +---+---+---+   +---+   +---+---+---+
+  1       1 |   | 3 |                   |   | 2 |            
++   +---+   +   +---+   +---+---+   +---+   +   +---+---+---+
+    |   |   | 1       1 | 2   2 |   | 3   1 |         1   2 |
++   +   +---+   +   +   +   +   +   +---+   +   +   +   +   +
+  2 | 1       1         |       |       |   |     0       2 |
++---+   +   +---+---+   +---+   +---+---+   +---+   +---+---+
+| 3       1 |       | 1   2 |         1         |   | 3   2  
++---+---+   +---+   +   +   +---+---+   +---+---+   +---+---+
+  2     | 1   3 |   | 2             | 2 | 3   1       2     |
++---+---+   +---+   +---+   +---+---+   +---+   +---+---+   +
+|     2     |     1     | 2 |     1   1     | 2 | 3   2 | 3 |
++   +---+---+   +---+---+   +   +   +---+---+   +---+   +---+
+|   | 2   1   2 |         1 |     1 | 2             | 2      
++---+   +   +---+   +   +   +---+   +   +---+   +   +---+---+
+  1   0     |                   | 2 | 2 |   | 1             |
++   +   +---+   +---+   +   +   +   +   +   +   +---+---+---+
+        | 3     | 3 |     1   2 |   |   |   |   | 2   1   1  
++   +   +---+---+   +---+---+---+   +---+   +---+   +   +   +
+With every grid: 130 lines, checksum df20f19a
+=== Examples/Slitherlink/Kakuro-online/15x15-Gen-M#2-L206.clp
+Step [0] - Trial [0,191] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,22] == 1 with 0 previous solutions
+Step [0, 1] - Struck out [0,22] == 1
+Step [0, 1] - Trial [0,7] == 1 with 0 previous solutions
+Step [0, 2] - Struck out [0,7] == 1
+Step [0, 2] - Trial [0,35] == 1 with 0 previous solutions
+Step [0, 2, 0] - Trial [0,278] == 1 with 0 previous solutions
+Step [0, 2, 1] - Struck out [0,278] == 1
+Step [0, 3] - Struck out [0,35] == 1
+Step [0, 3] - Trial [0,277] == 1 with 0 previous solutions
+Step [0, 3, 0] - Trial [0,26] == 1 with 0 previous solutions
+Step [0, 3, 0, 0] - Trial [0,48] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 0] - Trial [0,56] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 1] - Struck out [0,56] == 1
+Step [0, 3, 0, 0, 1] - Trial [0,89] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 2] - Struck out [0,89] == 1
+Step [0, 3, 0, 0, 2] - Trial [0,99] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 2, 0] - Trial [0,18] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 2, 1] - Struck out [0,18] == 1
+Step [0, 3, 0, 0, 2, 1] - Trial [0,244] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 2, 1, 0] - Trial [0,30] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 2, 1, 0, 0] - Trial [0,31] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 2, 1, 0, 0, 0] - Trial [0,257] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 2, 1, 0, 0, 1] - Struck out [0,257] == 1
+Step [0, 3, 0, 0, 2, 1, 0, 1] - Struck out [0,31] == 1
+Step [0, 3, 0, 0, 2, 1, 1] - Struck out [0,30] == 1
+Step [0, 3, 0, 0, 2, 1, 1] - Trial [0,200] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 2, 1, 1, 0] - Trial [0,215] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 2, 1, 1, 1] - Struck out [0,215] == 1
+Step [0, 3, 0, 0, 2, 1, 1, 1] - Trial [0,453] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 2, 1, 1, 2] - Struck out [0,453] == 1
+Step [0, 3, 0, 0, 2, 1, 2] - Struck out [0,200] == 1
+Step [0, 3, 0, 0, 2, 1, 2] - Trial [0,215] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 2, 1, 2, 0] - Trial [0,453] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 2, 1, 2, 1] - Struck out [0,453] == 1
+Step [0, 3, 0, 0, 2, 1, 3] - Struck out [0,215] == 1
+Step [0, 3, 0, 0, 2, 2] - Struck out [0,244] == 1
+Step [0, 3, 0, 0, 3] - Struck out [0,99] == 1
+Step [0, 3, 0, 0, 3] - Trial [0,200] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 3, 0] - Trial [0,215] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 3, 1] - Struck out [0,215] == 1
+Step [0, 3, 0, 0, 3, 1] - Trial [0,453] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 3, 2] - Struck out [0,453] == 1
+Step [0, 3, 0, 0, 4] - Struck out [0,200] == 1
+Step [0, 3, 0, 0, 4] - Trial [0,215] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 4, 0] - Trial [0,453] == 1 with 0 previous solutions
+Step [0, 3, 0, 0, 4, 1] - Struck out [0,453] == 1
+Step [0, 3, 0, 0, 5] - Struck out [0,215] == 1
+Step [0, 3, 0, 1] - Struck out [0,48] == 1
+Step [0, 3, 1] - Struck out [0,26] == 1
+Step [0, 3, 1] - Trial [0,218] == 1 with 0 previous solutions
+Step [0, 3, 2] - Struck out [0,218] == 1
+Step [0, 3, 2] - Trial [0,203] == 1 with 0 previous solutions
+Step [0, 3, 3] - Struck out [0,203] == 1
+Step [0, 3, 3] - Trial [0,456] == 1 with 0 previous solutions
+Step [0, 3, 4] - Struck out [0,456] == 1
+Step [0, 4] - Struck out [0,277] == 1
+Step [0, 4] - Trial [0,218] == 1 with 0 previous solutions
+Step [0, 5] - Struck out [0,218] == 1
+Step [0, 5] - Trial [0,203] == 1 with 0 previous solutions
+Step [0, 6] - Struck out [0,203] == 1
+Step [0, 6] - Trial [0,456] == 1 with 0 previous solutions
+Step [0, 7] - Struck out [0,456] == 1
+Step [1] - Struck out [0,191] == 1
+Step [1] - Trial [0,218] == 1 with 0 previous solutions
+Step [1, 0] - Trial [0,22] == 1 with 0 previous solutions
+Step [1, 1] - Struck out [0,22] == 1
+Step [1, 1] - Trial [0,139] == 1 with 0 previous solutions
+Step [1, 2] - Struck out [0,139] == 1
+Step [1, 2] - Trial [0,195] == 1 with 0 previous solutions
+Step [1, 3] - Struck out [0,195] == 1
+Step [1, 3] - Trial [0,56] == 1 with 0 previous solutions
+Step [1, 4] - Struck out [0,56] == 1
+Step [1, 4] - Trial [0,99] == 1 with 0 previous solutions
+Step [1, 5] - Struck out [0,99] == 1
+Step [1, 5] - Trial [0,102] == 1 with 0 previous solutions
+Step [1, 5, 0] - Trial [0,220] == 1 with 0 previous solutions
+Step [1, 5, 1] - Struck out [0,220] == 1
+Step [1, 6] - Struck out [0,102] == 1
+Step [2] - Struck out [0,218] == 1
+Step [2] - Trial [0,203] == 1 with 1 previous solutions
+Step [3] - Struck out [0,203] == 1
+Step [3] - Trial [0,456] == 1 with 1 previous solutions
+Step [4] - Struck out [0,456] == 1
+Solution 0
++---+   +---+   +---+---+---+---+   +---+---+---+   +   +   +
+|   |   |   | 2 | 2           3 |   | 2   1   2 |         1  
++   +---+   +   +   +   +   +---+   +   +   +   +---+---+---+
+| 2   2     |   |     1     | 2     |     1               3 |
++---+---+   +---+   +---+---+   +   +   +---+   +   +---+---+
+  2   2 |     1   1 | 2   1   0     |   |   | 2     | 3   2  
++---+   +---+   +   +   +   +   +   +   +   +---+   +---+---+
+| 3 |       |       |               |   | 1   2 |         3 |
++   +---+---+   +   +---+---+---+   +---+   +   +   +---+---+
+| 2       1   0               3 |     1         | 2 |     2  
++---+   +   +   +   +   +---+---+   +   +   +   +   +---+---+
+  3 |         1         | 3       1   1         | 1         |
++---+   +---+---+---+   +---+---+---+---+---+---+   +   +---+
+| 3   1 | 3         | 1   2           2   2             | 2  
++---+   +---+   +---+   +---+---+---+---+---+   +   +   +   +
+    |     3 |   | 2     | 2       2       2 |         1 | 1  
++   +   +---+   +   +   +   +---+---+   +   +---+---+   +   +
+    | 2 |     1 | 2     | 3 | 2     | 2   1   1   2 | 2 |    
++---+   +---+   +---+   +---+   +   +---+---+   +   +   +---+
+|           | 2   2 | 2       1   1   2   2 |       |       |
++---+   +   +---+   +---+   +---+---+---+   +   +   +---+   +
+  2 |           |       |   | 3   2   2 |   |     0   2 | 3 |
++   +   +---+   +   +   +   +---+---+   +---+   +   +   +---+
+  2 | 2 |   |   |     1 | 1   1     |         1       1      
++---+   +   +---+   +   +   +   +   +---+---+---+   +---+---+
+| 3     |     2       2 |                     2 |   | 2   3 |
++---+   +---+---+   +---+   +   +---+   +   +   +---+   +---+
+  3 |     1   3 |   | 2         | 3 |             1   1 |    
++---+   +   +---+   +   +---+   +   +   +   +---+   +   +   +
+|     1     | 2   1 |   | 3 | 3 | 2 | 2   2 |   |     2 |    
++---+---+---+   +   +---+   +---+   +---+---+   +---+---+   +
+With every grid: 1580 lines, checksum 62a5b9d2
+=== Examples/Slitherlink/Mebane/#I.0-5x5-W1-L30.clp
+Solution 0
++   +---+   +---+   +
+    | 3 |   | 3 | 2  
++---+   +---+   +---+
+| 2   0           2 |
++   +   +---+---+   +
+|       | 3     |   |
++   +   +---+   +---+
+| 1         | 2   1  
++   +---+   +---+   +
+| 3 | 3 |     3 |    
++---+   +---+---+   +
+With every grid: 42 lines, checksum a637d388
+=== Examples/Slitherlink/Mebane/#I.1-10x10-W1-L98.clp
+Step [0] - Trial [0,20] == 1 with 0 previous solutions
+Step [1] - Struck out [0,20] == 1
+Step [1] - Trial [0,30] == 1 with 0 previous solutions
+Step [2] - Struck out [0,30] == 1
+Step [2] - Trial [0,143] == 1 with 0 previous solutions
+Step [3] - Struck out [0,143] == 1
+Step [3] - Trial [0,80] == 1 with 0 previous solutions
+Step [4] - Struck out [0,80] == 1
+Solution 0
++   +---+   +---+   +   +   +---+   +---+
+    | 3 | 3 | 3 |           | 3 | 3 |   |
++---+   +---+   +---+   +---+   +---+   +
+| 3               3 |   | 3           2 |
++---+   +   +   +---+   +---+   +---+---+
+  3 |     0     | 3       3 |   |     1  
++---+   +   +   +---+---+---+   +   +   +
+| 3               2           2 | 1      
++---+   +---+   +---+---+   +---+   +   +
+    | 3 | 3 | 3 |     3 |   |            
++   +---+   +---+   +---+   +   +---+   +
+                  2 |     1 | 3 | 3 |    
++   +---+   +---+---+   +   +---+   +---+
+    | 3 | 3 |         1               3 |
++---+   +---+   +---+---+   +   +   +---+
+| 3           1 |     3 |     1     | 3  
++---+   +   +   +   +---+   +---+   +---+
+  3 |         1 |   | 3     |   |     2 |
++---+   +   +   +   +---+   +   +---+   +
+|     1   1     |       | 3 | 1   2 |   |
++---+---+---+---+   +   +---+   +   +---+
+With every grid: 198 lines, checksum 4c11100a
+=== Examples/Slitherlink/Mebane/#I.10-10x10-MR2-W1-L62.clp
+Step [0] - Trial [0,23] == 1 with 0 previous solutions
+Step [1] - Struck out [0,23] == 1
+Solution 0
++   +   +   +   +   +   +   +   +   +   +
+  0           0           0   1   1   0  
++   +---+---+   +---+   +   +---+---+   +
+  2 |       | 2 |   |     2 |       |    
++---+   +   +   +   +---+---+   +   +   +
+| 2         | 2 |         1         |    
++   +   +---+   +---+   +   +   +---+   +
+| 1   1 | 2   0   2 | 2   0   2 | 2   0  
++   +   +   +   +   +---+   +---+   +   +
+|       |     1         | 2 |            
++---+   +---+---+---+   +   +   +   +   +
+    |         1     |   | 2 |            
++   +---+   +   +   +---+   +---+   +   +
+  0   2 | 1   0   1   1   0   2 | 2   0  
++   +   +   +   +---+   +   +   +---+   +
+        |     2 |   |     1         | 1  
++   +---+   +---+   +---+---+---+   +   +
+    |       | 2           1     |   | 1  
++   +---+---+   +   +   +   +   +---+   +
+  0   1   1   0           0           0  
++   +   +   +   +   +   +   +   +   +   +
+With every grid: 96 lines, checksum 555fe4f5
+=== Examples/Slitherlink/Mebane/#I.11-10x10-MR2-notW1.clp
+Step [0] - Trial [0,69] == 1 with 0 previous solutions
+Step [1] - Struck out [0,69] == 1
+Solution 0
++   +   +---+   +   +   +---+---+---+---+
+      2 |   | 2   0   1 | 2       1     |
++   +---+   +---+   +   +   +---+   +   +
+  2 | 2       3 |       | 3 |   | 2   1 |
++---+   +   +---+   +   +---+   +---+   +
+|           | 3           1         |   |
++   +   +   +---+---+---+   +   +   +   +
+| 2   0   1   2         | 2   0   1 | 2 |
++---+   +---+---+   +   +---+   +   +   +
+  2 |   |       | 2   0     |       | 2 |
++   +   +---+   +---+   +   +   +   +   +
+  2 |       |     2 | 1     |       | 2 |
++---+   +   +   +   +   +---+   +   +   +
+| 2   0   1 | 2     |   | 2   0   1 | 2 |
++   +   +   +---+   +   +   +   +   +   +
+|             2 |   |   | 2         |   |
++---+---+   +   +   +   +---+---+---+   +
+  1   2 |     2 |   |     2       2   2 |
++   +   +   +---+   +---+---+   +---+---+
+      1 |   | 2   0   1   2 |   | 2      
++   +   +---+   +   +   +   +---+   +   +
+With every grid: 108 lines, checksum 61904498
+=== Examples/Slitherlink/Mebane/#I.12-10x10-MR2.5-T&E-notW7.clp
+Step [0] - Trial [0,48] == 1 with 0 previous solutions
+Step [1] - Struck out [0,48] == 1
+Step [1] - Trial [0,27] == 1 with 0 previous solutions
+Step [1, 0] - Trial [0,134] == 1 with 0 previous solutions
+Step [1, 1] - Struck out [0,134] == 1
+Step [2] - Struck out [0,27] == 1
+Solution 0
++---+---+---+---+---+   +---+   +   +---+
+|     2           2 | 3 |   |     2 |   |
++---+---+   +---+   +---+   +   +---+   +
+      3 | 2 | 3 |         1 |   | 2     |
++   +---+   +   +---+   +   +---+   +   +
+    | 2     |       |     0   1   0   2 |
++---+   +   +   +   +---+   +   +   +---+
+|     0     |     0   2 |         2 |    
++---+   +   +---+   +   +---+   +---+   +
+    | 1   1   3 |           |   | 2      
++   +   +---+---+   +   +   +---+   +   +
+    | 2 |                 0   1   0      
++---+   +---+   +   +   +   +   +   +---+
+|     0     |     0   1           2 |   |
++---+   +   +   +   +---+---+   +---+   +
+  2 | 2   1 | 2     |       |   | 2     |
++   +---+   +---+---+   +   +---+   +   +
+      2 |     2           0   1   0     |
++   +   +---+---+---+---+   +   +   +---+
+      0           1   2 |         2 |    
++   +   +   +   +   +   +---+---+---+   +
+With every grid: 184 lines, checksum d7d97133
+=== Examples/Slitherlink/Mebane/#I.13-10x10-MR2.5-W1-L80.clp
+Step [0] - Trial [0,135] == 1 with 0 previous solutions
+Step [1] - Struck out [0,135] == 1
+Step [1] - Trial [0,35] == 1 with 0 previous solutions
+Step [2] - Struck out [0,35] == 1
+Solution 0
++   +   +   +   +---+---+---+---+---+---+
+          1     |     1   1   1   1     |
++   +---+---+   +---+   +   +   +   +---+
+  1 |       | 1     | 1           1 |    
++   +   +   +   +   +   +   +---+   +   +
+  1 | 1   1 | 1   1 | 1   1 |   |   |    
++   +   +   +   +   +   +   +   +---+   +
+    | 1     |       | 1   1 |     1   1  
++   +   +   +---+---+   +   +---+   +---+
+  1 | 1   1   1       1   0     |   |   |
++   +   +---+   +   +---+   +   +---+   +
+    |   |   | 1   1 |   | 1   1   1   1 |
++   +---+   +   +   +   +   +---+   +   +
+  1   1     | 1   1 |   |   |   | 1     |
++---+   +   +   +   +   +---+   +   +   +
+|   |       | 1   1 | 1   1   1 | 1   1 |
++   +---+---+   +   +   +   +   +   +   +
+|     1           1 |     1     |     1 |
++   +   +   +   +   +---+---+   +---+   +
+|     1   1   1   1         | 1     |   |
++---+---+---+---+---+---+---+   +   +---+
+With every grid: 140 lines, checksum f552f36a
+=== Examples/Slitherlink/Mebane/#I.14- 10x10-MR3-T&E-notW7.clp
+Step [0] - Trial [0,18] == 1 with 0 previous solutions
+Step [1] - Struck out [0,18] == 1
+Step [1] - Trial [0,28] == 1 with 0 previous solutions
+Step [2] - Struck out [0,28] == 1
+Step [2] - Trial [0,38] == 1 with 0 previous solutions
+Step [3] - Struck out [0,38] == 1
+Step [3] - Trial [0,130] == 1 with 0 previous solutions
+Step [3, 0] - Trial [0,8] == 1 with 0 previous solutions
+Step [3, 0, 0] - Trial [0,20] == 1 with 0 previous solutions
+Step [3, 0, 0, 0] - Trial [0,71] == 1 with 0 previous solutions
+Step [3, 0, 0, 1] - Struck out [0,71] == 1
+Step [3, 0, 1] - Struck out [0,20] == 1
+Step [3, 1] - Struck out [0,8] == 1
+Step [3, 1] - Trial [0,173] == 1 with 0 previous solutions
+Step [3, 2] - Struck out [0,173] == 1
+Step [3, 2] - Trial [0,58] == 1 with 0 previous solutions
+Step [3, 3] - Struck out [0,58] == 1
+Step [3, 3] - Trial [0,207] == 1 with 0 previous solutions
+Step [3, 3, 0] - Trial [0,20] == 1 with 0 previous solutions
+Step [3, 3, 0, 0] - Trial [0,71] == 1 with 0 previous solutions
+Step [3, 3, 0, 1] - Struck out [0,71] == 1
+Step [3, 3, 0, 1] - Trial [0,81] == 1 with 0 previous solutions
+Step [3, 3, 0, 2] - Struck out [0,81] == 1
+Step [3, 3, 0, 2] - Trial [0,189] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0] - Trial [0,104] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0] - Trial [0,94] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0, 0] - Trial [0,115] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0, 0, 0] - Trial [0,4] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0, 0, 1] - Struck out [0,4] == 1
+Step [3, 3, 0, 2, 0, 0, 0, 1] - Trial [0,155] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0, 0, 2] - Struck out [0,155] == 1
+Step [3, 3, 0, 2, 0, 0, 0, 2] - Trial [0,156] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0, 0, 3] - Struck out [0,156] == 1
+Step [3, 3, 0, 2, 0, 0, 0, 3] - Trial [0,41] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0, 0, 3, 0] - Trial [0,11] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0, 0, 3, 1] - Struck out [0,11] == 1
+Step [3, 3, 0, 2, 0, 0, 0, 4] - Struck out [0,41] == 1
+Step [3, 3, 0, 2, 0, 0, 1] - Struck out [0,115] == 1
+Step [3, 3, 0, 2, 0, 0, 1] - Trial [0,155] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0, 2] - Struck out [0,155] == 1
+Step [3, 3, 0, 2, 0, 0, 2] - Trial [0,156] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0, 3] - Struck out [0,156] == 1
+Step [3, 3, 0, 2, 0, 0, 3] - Trial [0,41] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0, 3, 0] - Trial [0,138] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0, 3, 1] - Struck out [0,138] == 1
+Step [3, 3, 0, 2, 0, 0, 3, 1] - Trial [0,25] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 0, 3, 2] - Struck out [0,25] == 1
+Step [3, 3, 0, 2, 0, 0, 4] - Struck out [0,41] == 1
+Step [3, 3, 0, 2, 0, 1] - Struck out [0,94] == 1
+Step [3, 3, 0, 2, 0, 1] - Trial [0,155] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 2] - Struck out [0,155] == 1
+Step [3, 3, 0, 2, 0, 2] - Trial [0,156] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 3] - Struck out [0,156] == 1
+Step [3, 3, 0, 2, 0, 3] - Trial [0,41] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 3, 0] - Trial [0,138] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 3, 1] - Struck out [0,138] == 1
+Step [3, 3, 0, 2, 0, 3, 1] - Trial [0,25] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 0, 3, 2] - Struck out [0,25] == 1
+Step [3, 3, 0, 2, 0, 4] - Struck out [0,41] == 1
+Step [3, 3, 0, 2, 1] - Struck out [0,104] == 1
+Step [3, 3, 0, 2, 1] - Trial [0,155] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 2] - Struck out [0,155] == 1
+Step [3, 3, 0, 2, 2] - Trial [0,156] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 3] - Struck out [0,156] == 1
+Step [3, 3, 0, 2, 3] - Trial [0,41] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 3, 0] - Trial [0,138] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 3, 1] - Struck out [0,138] == 1
+Step [3, 3, 0, 2, 3, 1] - Trial [0,136] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 3, 2] - Struck out [0,136] == 1
+Step [3, 3, 0, 2, 3, 2] - Trial [0,137] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 3, 3] - Struck out [0,137] == 1
+Step [3, 3, 0, 2, 3, 3] - Trial [0,24] == 1 with 0 previous solutions
+Step [3, 3, 0, 2, 3, 4] - Struck out [0,24] == 1
+Step [3, 3, 0, 2, 4] - Struck out [0,41] == 1
+Step [3, 3, 0, 3] - Struck out [0,189] == 1
+Step [3, 3, 0, 3] - Trial [0,138] == 1 with 0 previous solutions
+Step [3, 3, 0, 4] - Struck out [0,138] == 1
+Step [3, 3, 0, 4] - Trial [0,25] == 1 with 0 previous solutions
+Step [3, 3, 0, 5] - Struck out [0,25] == 1
+Step [3, 3, 1] - Struck out [0,20] == 1
+Step [3, 3, 1] - Trial [0,138] == 1 with 0 previous solutions
+Step [3, 3, 2] - Struck out [0,138] == 1
+Step [3, 3, 2] - Trial [0,155] == 1 with 0 previous solutions
+Step [3, 3, 3] - Struck out [0,155] == 1
+Step [3, 3, 3] - Trial [0,156] == 1 with 0 previous solutions
+Step [3, 3, 4] - Struck out [0,156] == 1
+Step [3, 3, 4] - Trial [0,41] == 1 with 0 previous solutions
+Step [3, 3, 5] - Struck out [0,41] == 1
+Step [3, 3, 5] - Trial [0,136] == 1 with 0 previous solutions
+Step [3, 3, 6] - Struck out [0,136] == 1
+Step [3, 3, 6] - Trial [0,137] == 1 with 0 previous solutions
+Step [3, 3, 7] - Struck out [0,137] == 1
+Step [3, 3, 7] - Trial [0,24] == 1 with 0 previous solutions
+Step [3, 3, 7, 0] - Trial [0,122] == 1 with 0 previous solutions
+Step [3, 3, 7, 1] - Struck out [0,122] == 1
+Step [3, 3, 7, 1] - Trial [0,81] == 1 with 0 previous solutions
+Step [3, 3, 7, 2] - Struck out [0,81] == 1
+Step [3, 3, 7, 2] - Trial [0,200] == 1 with 0 previous solutions
+Step [3, 3, 7, 3] - Struck out [0,200] == 1
+Step [3, 3, 8] - Struck out [0,24] == 1
+Step [3, 4] - Struck out [0,207] == 1
+Step [4] - Struck out [0,130] == 1
+Step [4] - Trial [0,138] == 1 with 0 previous solutions
+Step [5] - Struck out [0,138] == 1
+Step [5] - Trial [0,137] == 1 with 0 previous solutions
+Step [6] - Struck out [0,137] == 1
+Step [6] - Trial [0,25] == 1 with 0 previous solutions
+Step [6, 0] - Trial [0,156] == 1 with 0 previous solutions
+Step [6, 1] - Struck out [0,156] == 1
+Step [6, 1] - Trial [0,41] == 1 with 0 previous solutions
+Step [6, 2] - Struck out [0,41] == 1
+Step [6, 2] - Trial [0,207] == 1 with 0 previous solutions
+Step [6, 2, 0] - Trial [0,71] == 1 with 0 previous solutions
+Step [6, 2, 1] - Struck out [0,71] == 1
+Step [6, 2, 1] - Trial [0,81] == 1 with 0 previous solutions
+Step [6, 2, 2] - Struck out [0,81] == 1
+Step [6, 2, 2] - Trial [0,200] == 1 with 0 previous solutions
+Step [6, 2, 3] - Struck out [0,200] == 1
+Step [6, 3] - Struck out [0,207] == 1
+Step [7] - Struck out [0,25] == 1
+Step [7] - Trial [0,156] == 1 with 0 previous solutions
+Step [8] - Struck out [0,156] == 1
+Step [8] - Trial [0,41] == 1 with 0 previous solutions
+Step [8, 0] - Trial [0,207] == 1 with 0 previous solutions
+Step [8, 0, 0] - Trial [0,71] == 1 with 0 previous solutions
+Step [8, 0, 1] - Struck out [0,71] == 1
+Step [8, 0, 1] - Trial [0,200] == 1 with 0 previous solutions
+Step [8, 0, 1, 0] - Trial [0,104] == 1 with 0 previous solutions
+Step [8, 0, 1, 0, 0] - Trial [0,94] == 1 with 0 previous solutions
+Step [8, 0, 1, 0, 1] - Struck out [0,94] == 1
+Step [8, 0, 1, 0, 1] - Trial [0,86] == 1 with 0 previous solutions
+Step [8, 0, 1, 0, 2] - Struck out [0,86] == 1
+Step [8, 0, 1, 0, 2] - Trial [0,192] == 1 with 0 previous solutions
+Step [8, 0, 1, 0, 3] - Struck out [0,192] == 1
+Step [8, 0, 1, 1] - Struck out [0,104] == 1
+Step [8, 0, 1, 1] - Trial [0,192] == 1 with 0 previous solutions
+Step [8, 0, 1, 2] - Struck out [0,192] == 1
+Step [8, 0, 1, 2] - Trial [0,193] == 1 with 0 previous solutions
+Step [8, 0, 1, 3] - Struck out [0,193] == 1
+Step [8, 0, 1, 3] - Trial [0,75] == 1 with 0 previous solutions
+Step [8, 0, 1, 4] - Struck out [0,75] == 1
+Step [8, 0, 2] - Struck out [0,200] == 1
+Step [8, 0, 2] - Trial [0,81] == 1 with 0 previous solutions
+Step [8, 0, 3] - Struck out [0,81] == 1
+Step [8, 0, 3] - Trial [0,193] == 1 with 0 previous solutions
+Step [8, 0, 4] - Struck out [0,193] == 1
+Step [8, 0, 4] - Trial [0,86] == 1 with 0 previous solutions
+Step [8, 0, 5] - Struck out [0,86] == 1
+Step [8, 1] - Struck out [0,207] == 1
+Step [9] - Struck out [0,41] == 1
+Solution 0
++---+   +   +   +   +---+---+---+---+---+
+|   |     1       2 | 2           2     |
++   +   +---+---+---+   +   +---+---+   +
+| 2 | 3 |                   |     3 |   |
++   +---+   +---+   +---+   +   +---+   +
+| 2         | 3 | 3 | 3 | 3 |   | 3     |
++---+---+---+   +---+   +---+   +---+   +
+                                  3 |   |
++---+   +---+   +---+---+---+---+---+   +
+| 3 | 3 | 3 | 3 |                       |
++   +---+   +---+   +   +---+   +---+   +
+|                       | 3 | 3 | 3 | 3 |
++---+---+   +---+---+---+   +---+   +---+
+      3 |   |                            
++   +---+   +   +---+   +---+   +   +   +
+    | 3     | 3 | 3 | 3 | 3 |         1  
++   +---+   +---+   +---+   +---+---+---+
+      3 |                         1   3 |
++   +---+   +   +   +   +   +   +   +---+
+    | 3           1   1       1     |    
++   +---+---+---+---+---+---+---+---+   +
+With every grid: 2704 lines, checksum 45f1b062
+=== Examples/Slitherlink/Mebane/#I.15-10x10-MR4-T&E-notW7.clp
+Step [0] - Trial [0,53] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,66] == 1 with 0 previous solutions
+Step [0, 1] - Struck out [0,66] == 1
+Step [1] - Struck out [0,53] == 1
+Step [1] - Trial [0,11] == 1 with 0 previous solutions
+Step [2] - Struck out [0,11] == 1
+Step [2] - Trial [0,13] == 1 with 0 previous solutions
+Step [3] - Struck out [0,13] == 1
+Step [3] - Trial [0,24] == 1 with 0 previous solutions
+Step [4] - Struck out [0,24] == 1
+Solution 0
++---+---+---+---+---+---+---+---+   +---+
+| 2   2   2   2   2       1     | 3 |   |
++   +---+---+---+---+---+   +   +---+   +
+| 2 | 2   2   2   2     | 1       2   2 |
++   +   +---+---+---+---+   +   +---+---+
+| 2 | 2 | 2   2   2           1 |        
++   +   +   +---+---+   +   +   +---+---+
+| 2 | 2 | 2 | 2   2 | 1               2 |
++   +   +   +   +   +   +---+   +---+   +
+| 2 | 2 | 2 | 2   1 |   | 3 |   |   |   |
++   +   +   +---+   +---+   +   +   +   +
+|   |   |     3 |     1   2 | 2 | 2 | 2 |
++   +   +   +---+   +   +---+   +   +   +
+| 3 |   |   |     1   2 | 2   2 | 2 | 2 |
++---+   +   +   +---+---+   +---+   +   +
+        | 2 |   |     2   2 | 2   2 | 2 |
++---+---+   +   +---+---+---+   +---+   +
+| 2   1     | 1       2   2   2 | 2   2 |
++   +   +---+   +---+---+---+---+   +---+
+|     2 |     1 |     2   2   2   2 | 2  
++---+---+   +   +---+---+---+---+---+   +
+With every grid: 266 lines, checksum 5ffd4599
+=== Examples/Slitherlink/Mebane/#I.2-10x10-MR1-W1-84.clp
+Solution 0
++   +---+   +---+   +   +---+   +---+---+
+    | 3 |   | 3 |       | 3 |   | 2     |
++---+   +---+   +---+---+   +---+   +   +
+| 3   0       0   2   2   0       0   2 |
++---+   +   +   +---+---+   +   +   +---+
+    |           |       |           |    
++   +---+   +---+   +   +   +   +   +---+
+  0   3 |   |     0     |         0   3 |
++   +---+   +---+   +---+   +   +   +---+
+    | 2         | 2 | 3   1       2 |    
++   +   +   +---+   +---+---+---+---+   +
+    | 1     | 3   0   1           1      
++---+   +   +---+   +   +---+---+   +   +
+| 3   0         |     1 |       | 2   0  
++---+   +   +   +   +   +   +   +---+   +
+    |           |       |           |    
++   +---+   +   +---+---+   +   +   +---+
+  0   3 |     0   2   2   0       0   3 |
++   +---+   +   +---+---+   +   +   +---+
+    | 3       2 |       | 2       2 |    
++   +---+---+---+   +   +---+---+---+   +
+With every grid: 46 lines, checksum 418b649b
+=== Examples/Slitherlink/Mebane/#I.3-10x10-MR1-notW5.clp
+Step [0] - Trial [0,3] == 1 with 0 previous solutions
+Step [1] - Struck out [0,3] == 1
+Solution 0
++   +---+---+   +---+---+---+---+   +   +
+  1 |       | 3 |         2     | 2   0  
++   +---+   +---+   +---+---+   +---+   +
+  0   3 |         2 | 2     |     2 |    
++   +---+   +---+---+   +   +---+   +---+
+    |     2 |                 2 |       |
++---+   +---+   +---+---+---+   +   +---+
+| 3     |     2 |         2 |   |   | 3  
++---+   +   +---+   +---+   +---+   +---+
+    | 3 |   |     2 | 3 |         0     |
++   +---+   +---+---+   +   +   +   +---+
+      2           1   2 |         1 |    
++   +---+---+---+   +---+   +---+   +   +
+  1 |         2 |   |     2 |   |   | 1  
++   +---+---+   +---+   +---+   +   +   +
+          2 |           |     2 |   |    
++   +---+   +   +   +   +   +---+   +   +
+    | 3 |   |     0   2 |   |     2 | 1  
++---+   +---+   +   +---+   +---+---+   +
+| 3   1       1     |     0           0  
++---+---+---+---+---+   +   +   +   +   +
+With every grid: 114 lines, checksum a358728c
+=== Examples/Slitherlink/Mebane/#I.4-10x10-MR1-xL90.clp
+Step [0] - Trial [0,82] == 1 with 0 previous solutions
+Step [1] - Struck out [0,82] == 1
+Solution 0
++   +---+   +   +---+---+---+---+---+---+
+    | 3 |       | 2           2         |
++---+   +---+---+   +   +---+---+---+   +
+| 3   0       2   0   2 |     1   2 |   |
++---+   +---+---+   +---+   +   +   +   +
+    | 3 |       | 3 |         0     |   |
++   +---+   +   +---+   +   +   +---+   +
+                                |       |
++---+---+---+   +   +   +   +---+   +   +
+|         3 |             1 | 3   0     |
++   +---+---+   +   +   +   +---+   +   +
+|   | 3   1   0               2 |       |
++   +---+   +   +   +   +   +   +---+   +
+|       |                           |   |
++   +---+   +   +   +   +   +   +---+   +
+|   |     1           0         | 2     |
++   +   +---+   +   +   +---+---+   +   +
+|   | 3 | 3 |     1   2 | 2       0   2 |
++   +---+   +---+---+---+   +---+   +---+
+|         1           2     |   | 3 |    
++---+---+---+---+---+---+---+   +---+   +
+With every grid: 114 lines, checksum f4bce091
+=== Examples/Slitherlink/Mebane/#I.5-10x10-MR1-W1-L36.clp
+Solution 0
++   +---+---+---+---+---+   +   +   +   +
+  1 | 2   1   1   1   2 | 1   1   1   1  
++   +   +   +   +   +   +   +---+---+---+
+  1 |                   |   |         2 |
++   +   +---+---+---+   +---+   +   +   +
+  1 |   | 2   1   2 | 2   1   0       1 |
++   +   +   +   +   +---+   +   +---+   +
+  1 |   | 1             |     1 |   | 3 |
++   +   +   +   +   +   +---+   +   +---+
+  1 |   | 1       1   0     | 2 |     2  
++   +---+   +---+---+   +   +   +---+---+
+  1       2 |     2 | 1     | 2       2 |
++---+---+---+   +   +   +   +---+   +   +
+| 2       1         |         2 |     1 |
++   +   +   +   +   +   +   +   +   +   +
+| 1       0   1   1 | 2   1   2 |     1 |
++   +   +   +---+   +---+---+---+   +   +
+| 2         |   |                     1 |
++---+---+---+   +   +---+   +   +   +   +
+  1   1   1   1 | 3 | 3 | 2   1   1   2 |
++   +   +   +   +---+   +---+---+---+---+
+With every grid: 46 lines, checksum b0bc1649
+=== Examples/Slitherlink/Mebane/#I.6-10x10-MR1-xL54.clp
+Step [0] - Trial [0,43] == 1 with 0 previous solutions
+Step [1] - Struck out [0,43] == 1
+Solution 0
++   +   +   +   +   +---+   +   +   +   +
+              0     | 3 |         0      
++   +   +   +   +---+   +---+---+   +   +
+  0             |     0       2 |        
++   +   +   +   +---+   +   +   +---+   +
+          0       2 |         0     |    
++---+---+   +   +   +---+   +   +---+   +
+|     2 |         0     |       |     0  
++   +   +---+---+   +---+   +   +---+   +
+|     0         |   |     0         |    
++---+   +   +   +---+   +   +   +   +---+
+    |         0                   0     |
++   +---+---+   +   +   +   +---+   +---+
+  0         |         0     |   | 3 |    
++   +   +   +---+   +   +---+   +---+   +
+          0     |     1 |     0          
++   +   +   +---+   +   +   +   +   +   +
+          1 |     0     |             0  
++   +   +   +   +   +---+   +   +   +   +
+      0     |     2 |     0              
++   +   +   +---+---+   +   +   +   +   +
+With every grid: 84 lines, checksum e878c636
+=== Examples/Slitherlink/Mebane/#I.7-10x10-MR1.5-W1-L102.clp
+Step [0] - Trial [0,12] == 1 with 0 previous solutions
+Step [1] - Struck out [0,12] == 1
+Solution 0
++   +   +   +   +---+   +   +   +---+---+
+          1   1 |   |     1   1 |       |
++   +   +---+   +   +---+---+   +---+   +
+        | 3 | 3 |         2 | 2     |   |
++   +---+   +---+   +---+   +---+---+   +
+  1 | 3           2 | 3 |         1   1 |
++   +---+   +---+---+   +   +---+   +   +
+  1   3 |   |     1   2 |   |   | 2   2 |
++---+---+   +   +   +---+   +   +---+---+
+|         2 | 1     |     1 | 1          
++---+---+---+   +---+   +   +   +---+   +
+          1   2 |         1 | 3 |   |    
++---+   +   +---+   +---+   +---+   +   +
+| 3 | 2     |     2 | 3 |         2 | 1  
++   +---+   +   +---+   +   +   +---+   +
+| 1   3 |   |   | 3   1 |       | 2   1  
++   +---+   +   +---+   +---+   +   +---+
+|   |     2 | 1     |     3 | 2 |   |   |
++   +---+---+   +---+   +---+   +---+   +
+|         2   2 |       | 3   1         |
++---+---+---+---+   +   +---+---+---+---+
+With every grid: 78 lines, checksum 0c57ef36
+=== Examples/Slitherlink/Mebane/#I.8-10x10-MR1.5-W1-L94.clp
+Solution 0
++---+   +   +---+   +   +   +---+---+---+
+| 3 |       | 3 | 2   0   2 |         3 |
++   +---+---+   +---+   +---+   +---+---+
+|     2       0     |   | 3     | 3      
++   +---+---+   +   +   +---+   +---+   +
+|   |       |     1 | 1     |       |    
++   +---+   +   +   +   +   +   +   +---+
+| 1   3 |   |     1 | 1     |     0   3 |
++   +---+   +   +   +   +   +   +   +---+
+| 2 |     1 | 1   1 | 1   1 | 1     | 2  
++   +   +   +   +   +   +   +   +   +   +
+| 3 |     1 | 1   1 | 1   1 | 1     | 2  
++---+   +   +   +   +   +   +   +   +---+
+  2   1     |     1 | 1     |     0   2 |
++---+---+---+   +   +   +   +---+   +   +
+|                 1 | 1         |       |
++   +---+   +   +   +   +---+   +---+   +
+|   | 3 |     0     |   | 3 |     3 |   |
++   +   +---+   +   +---+   +---+---+   +
+| 3 |       | 2   1   2   1           2 |
++---+   +   +---+---+---+---+---+---+---+
+With every grid: 52 lines, checksum 10c8982d
+=== Examples/Slitherlink/Mebane/#I.9-10x10-MR1.5-T&E-notW7.clp
+Step [0] - Trial [0,7] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,18] == 1 with 0 previous solutions
+Step [0, 1] - Struck out [0,18] == 1
+Step [0, 1] - Trial [0,22] == 1 with 0 previous solutions
+Step [0, 1, 0] - Trial [0,36] == 1 with 0 previous solutions
+Step [0, 1, 1] - Struck out [0,36] == 1
+Step [0, 1, 1] - Trial [0,38] == 1 with 0 previous solutions
+Step [0, 1, 2] - Struck out [0,38] == 1
+Step [0, 2] - Struck out [0,22] == 1
+Step [1] - Struck out [0,7] == 1
+Step [1] - Trial [0,22] == 1 with 1 previous solutions
+Step [2] - Struck out [0,22] == 1
+Solution 0
++---+---+---+   +---+---+   +   +---+---+
+| 3   1   3 |   | 3     |     1 |       |
++---+   +---+   +---+   +---+   +---+   +
+    |   |           | 1   3 |     3 | 2 |
++---+   +   +---+   +   +---+   +---+   +
+| 3     | 3 |   | 3 |   |       |       |
++---+   +---+   +---+   +---+   +---+   +
+    |                     3 |     3 |   |
++---+   +---+   +---+---+---+   +---+   +
+| 3   2 | 3 |   | 3             |       |
++---+---+   +   +---+   +---+   +   +---+
+            |       | 3 |   | 3 | 2 | 3  
++   +---+   +---+   +---+   +---+   +---+
+    | 3 |     3 |                       |
++---+   +---+---+   +---+---+---+   +---+
+|                   | 3       3 |   | 3  
++   +---+   +---+   +---+   +---+   +---+
+| 2 | 3 |   | 3 | 2     |   |           |
++   +   +---+   +---+   +   +   +---+   +
+|   |     1         | 3 |   | 3 | 3 | 3 |
++---+   +   +   +   +---+   +---+   +---+
+With every grid: 304 lines, checksum 7195f12a
+=== Examples/Slitherlink/Puzzle-loop/H10x10/0,189,906-L116.clp
+Solution 0
++---+   +---+---+---+---+---+---+   +---+
+|   |   | 3       2           3 |   | 3 |
++   +   +---+---+---+---+   +---+   +   +
+| 2 | 2           2   3 | 2 | 2   2 |   |
++   +---+---+---+---+---+   +   +---+   +
+|             1   2   2   1 |   | 2     |
++   +---+---+   +---+---+   +   +   +---+
+|   | 3   2 | 3 |       | 2 |   |   | 3  
++   +---+   +---+   +---+   +---+   +---+
+| 1     |         2 |     1             |
++   +---+   +   +---+   +---+---+---+   +
+|   | 2         | 3   1 | 3   1   2 | 3 |
++   +   +---+   +---+   +---+   +   +---+
+| 2 | 3 | 3 |     2 |     2 | 2       1  
++   +---+   +---+   +---+   +---+---+   +
+|     2   0   3 |     3 | 1         | 2  
++   +---+   +---+   +---+   +---+   +---+
+|   |   |   |       |       |   | 2   2 |
++   +   +   +---+   +---+   +   +---+   +
+| 3 |   | 2   3 |       | 3 |       |   |
++---+   +---+---+   +   +---+   +   +---+
+With every grid: 46 lines, checksum d4fe19ff
+=== Examples/Slitherlink/Puzzle-loop/H10x10/0,349,140-L118.clp
+Step [0] - Trial [0,106] == 1 with 0 previous solutions
+Step [1] - Struck out [0,106] == 1
+Solution 0
++---+   +---+---+---+   +---+---+---+---+
+|   | 2 | 3   1     | 2 | 3       1     |
++   +   +---+   +---+   +---+---+   +---+
+|   |     3 | 2 |               |   | 3  
++   +---+---+   +---+   +---+---+   +---+
+|     2   1         | 3 |     2   0     |
++---+---+   +---+   +---+   +---+   +---+
+  2   2 |   |   |         2 |   | 3 | 2  
++---+   +---+   +---+   +---+   +---+   +
+|   |         1     | 2 | 2           1  
++   +---+   +---+---+   +   +---+   +---+
+|       |   | 2         |   |   | 3 |   |
++---+   +---+   +---+   +---+   +---+   +
+  3 |     2   2 | 3 |     1           2 |
++---+   +---+---+   +---+   +---+---+---+
+|       |         0     |   | 2          
++   +---+   +---+   +   +   +   +   +---+
+|   | 2   2 | 3 |     2 | 2 | 2     |   |
++   +   +---+   +---+---+   +---+---+   +
+| 3 |   | 3               1           2 |
++---+   +---+---+---+---+---+---+---+---+
+With every grid: 108 lines, checksum 1a8950d5
+=== Examples/Slitherlink/Puzzle-loop/H10x10/0,547,490-L118.clp
+Step [0] - Trial [0,19] == 1 with 0 previous solutions
+Step [1] - Struck out [0,19] == 1
+Step [1] - Trial [0,106] == 1 with 0 previous solutions
+Step [2] - Struck out [0,106] == 1
+Step [2] - Trial [0,65] == 1 with 0 previous solutions
+Step [3] - Struck out [0,65] == 1
+Step [3] - Trial [0,56] == 1 with 0 previous solutions
+Step [3, 0] - Trial [0,90] == 1 with 0 previous solutions
+Step [3, 1] - Struck out [0,90] == 1
+Step [3, 1] - Trial [0,30] == 1 with 0 previous solutions
+Step [3, 2] - Struck out [0,30] == 1
+Step [4] - Struck out [0,56] == 1
+Step [4] - Trial [0,90] == 1 with 0 previous solutions
+Step [5] - Struck out [0,90] == 1
+Step [5] - Trial [0,30] == 1 with 0 previous solutions
+Step [5, 0] - Trial [0,15] == 1 with 0 previous solutions
+Step [5, 0, 0] - Trial [0,21] == 1 with 0 previous solutions
+Step [5, 0, 1] - Struck out [0,21] == 1
+Step [5, 1] - Struck out [0,15] == 1
+Step [5, 1] - Trial [0,21] == 1 with 1 previous solutions
+Step [5, 2] - Struck out [0,21] == 1
+Step [6] - Struck out [0,30] == 1
+Solution 0
++---+---+---+   +   +---+   +---+---+---+
+|         2 |       | 3 | 2 |         3 |
++   +---+   +---+   +   +   +---+   +---+
+| 2 | 3 |     3 | 2 |   | 1     |   | 3  
++   +   +---+---+   +   +   +   +   +---+
+|   |         2   2 |   |       | 2     |
++   +---+---+---+---+   +---+   +---+   +
+| 1   2   2               3 |     2 |   |
++   +---+---+---+   +---+---+   +   +   +
+| 2 | 3   1   3 |   | 3   2         |   |
++   +---+   +---+   +---+---+---+---+   +
+|     3 | 2 | 2           1   2         |
++---+---+   +   +---+---+   +---+   +---+
+            | 2 |     3 |   | 3 | 2 |    
++---+---+---+   +   +---+   +   +   +---+
+| 3       2     | 2 | 2   2 | 2 |       |
++---+---+---+   +   +   +---+   +---+   +
+  2   2   3 | 2 |   | 2 |     0     |   |
++---+---+---+   +   +   +---+   +---+   +
+| 3   2         | 2 |     3 |   | 3     |
++---+---+---+---+   +---+---+   +---+---+
+With every grid: 548 lines, checksum 39965c55
+=== Examples/Slitherlink/Puzzle-loop/H10x10/0,821,575-L112.clp
+Step [0] - Trial [0,185] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,39] == 1 with 0 previous solutions
+Step [0, 0, 0] - Trial [0,49] == 1 with 0 previous solutions
+Step [0, 0, 1] - Struck out [0,49] == 1
+Step [0, 1] - Struck out [0,39] == 1
+Step [0, 1] - Trial [0,32] == 1 with 0 previous solutions
+Step [0, 1, 0] - Trial [0,115] == 1 with 0 previous solutions
+Step [0, 1, 1] - Struck out [0,115] == 1
+Step [0, 2] - Struck out [0,32] == 1
+Step [0, 2] - Trial [0,43] == 1 with 0 previous solutions
+Step [0, 3] - Struck out [0,43] == 1
+Step [0, 3] - Trial [0,159] == 1 with 0 previous solutions
+Step [0, 4] - Struck out [0,159] == 1
+Step [1] - Struck out [0,185] == 1
+Step [1] - Trial [0,212] == 1 with 1 previous solutions
+Step [1, 0] - Trial [0,32] == 1 with 1 previous solutions
+Step [1, 0, 0] - Trial [0,115] == 1 with 1 previous solutions
+Step [1, 0, 1] - Struck out [0,115] == 1
+Step [1, 1] - Struck out [0,32] == 1
+Step [1, 1] - Trial [0,43] == 1 with 1 previous solutions
+Step [1, 2] - Struck out [0,43] == 1
+Step [1, 2] - Trial [0,83] == 1 with 1 previous solutions
+Step [1, 3] - Struck out [0,83] == 1
+Step [2] - Struck out [0,212] == 1
+Step [2] - Trial [0,32] == 1 with 1 previous solutions
+Step [2, 0] - Trial [0,115] == 1 with 1 previous solutions
+Step [2, 1] - Struck out [0,115] == 1
+Step [3] - Struck out [0,32] == 1
+Step [3] - Trial [0,43] == 1 with 1 previous solutions
+Step [4] - Struck out [0,43] == 1
+Step [4] - Trial [0,83] == 1 with 1 previous solutions
+Step [5] - Struck out [0,83] == 1
+Solution 0
++---+---+---+---+---+---+   +   +---+---+
+|             2   2   3 | 1   2 | 2     |
++   +---+   +---+---+---+   +---+   +---+
+|   | 3 | 3 |     2         |     2 |    
++   +   +---+   +---+   +   +   +---+   +
+|   |     2   2 | 3 | 2     |   |     1  
++   +   +---+---+   +---+---+   +---+---+
+|   |   | 3   2                       2 |
++   +   +---+---+---+---+   +---+---+   +
+|   |         1   1   3 | 2 | 2     | 2 |
++   +---+---+   +   +---+   +   +   +   +
+|         2 | 2   2 |       |       |   |
++---+---+   +---+---+   +---+   +---+   +
+        | 2   2         |       | 3   1 |
++---+   +---+---+   +---+   +   +---+   +
+|   | 2       3 |   |     1   0   2 |   |
++   +---+   +---+   +---+---+   +   +---+
+| 2     |   |         2   2 | 2          
++---+   +---+   +---+---+   +---+---+---+
+  2 |     2   2 | 2   2 |     2       3 |
++   +---+---+---+   +   +---+---+---+---+
+With every grid: 690 lines, checksum a51b474e
+=== Examples/Slitherlink/Puzzle-loop/H10x10/10,500,000-L118.clp
+Solution 0
++   +---+---+---+---+---+---+---+---+---+
+  2 |             2       2   2   2   2 |
++---+   +---+---+---+---+---+---+---+   +
+| 3   2 | 2   2                   3 | 2 |
++---+---+   +---+---+---+   +---+---+   +
+      2   1 |         3 |   | 2       1 |
++   +---+   +---+   +---+   +   +---+   +
+    |   | 2     |   |     1 |   | 3 |   |
++---+   +---+---+   +---+   +   +   +   +
+| 2           1         | 3 |   |   | 3 |
++   +---+---+   +---+   +---+   +   +---+
+|   | 2   3 |   | 3 | 2         |        
++   +   +---+   +   +---+---+   +---+---+
+| 2 | 2 | 3   1 | 1   2     |           |
++   +   +---+   +   +---+---+   +---+   +
+|   |       | 2 | 2 |         1 |   |   |
++   +   +   +   +   +---+---+   +   +   +
+| 2 |     1 |   | 1       3 | 2 |   |   |
++   +---+   +   +   +---+---+   +   +   +
+|     3 |   | 3 |   |     2   2 |   | 3 |
++---+---+   +---+   +---+---+---+   +---+
+With every grid: 76 lines, checksum 6543af61
+=== Examples/Slitherlink/Puzzle-loop/H10x10/3,858,923-L116.clp
+Solution 0
++---+---+---+   +---+---+   +---+   +---+
+| 3       2 | 2 |     3 | 2 |   |   | 3 |
++---+---+   +   +   +---+   +   +   +   +
+  2     |   | 2 | 2 | 3   2 | 2 |   |   |
++---+---+   +   +   +---+---+   +---+   +
+|     2   1 | 3 |             0       1 |
++   +---+   +---+   +---+   +   +---+   +
+| 3 |   | 1         |   |     2 |   | 3 |
++---+   +   +---+   +   +---+---+   +---+
+  2     |   | 3 | 2 | 2   2           2  
++---+---+   +   +   +---+---+   +---+---+
+| 2       2 |   | 1         |   | 2   2 |
++   +---+---+   +   +---+   +   +   +   +
+| 3 |           | 3 |   | 2 |   |     2 |
++---+   +---+   +---+   +   +---+   +---+
+      2 |   |           |         2 |    
++---+---+   +   +---+   +   +---+---+   +
+|           | 3 | 3 | 3 |   | 3       1  
++   +---+   +---+   +---+   +---+---+---+
+|   | 3 |             2       2       3 |
++---+   +---+---+---+---+---+---+---+---+
+With every grid: 52 lines, checksum 6a27ef3c
+=== Examples/Slitherlink/Puzzle-loop/H10x10/7,716,100-L116.clp
+Step [0] - Trial [0,13] == 1 with 0 previous solutions
+Step [1] - Struck out [0,13] == 1
+Step [1] - Trial [0,3] == 1 with 0 previous solutions
+Step [2] - Struck out [0,3] == 1
+Step [2] - Trial [0,114] == 1 with 0 previous solutions
+Step [2, 0] - Trial [0,56] == 1 with 0 previous solutions
+Step [2, 1] - Struck out [0,56] == 1
+Step [3] - Struck out [0,114] == 1
+Solution 0
++---+---+   +---+---+   +---+---+---+---+
+| 2     |   | 3     | 3 | 2             |
++   +---+   +---+   +---+   +---+---+   +
+|   | 3       3 |           | 3   2 | 2 |
++   +---+   +---+   +---+   +---+   +   +
+|       |   | 2   2 |   | 1   2 | 2 |   |
++   +   +---+   +---+   +   +   +   +   +
+|     1       2 |       |       |   | 3 |
++---+---+   +---+   +---+   +---+   +---+
+        | 2 | 2     |       | 2          
++---+   +   +   +---+   +---+   +---+---+
+| 3 | 3 |   |   | 3   1 | 3     | 2     |
++   +---+   +   +---+   +---+---+   +---+
+| 2         |       |               | 3  
++---+---+   +---+   +---+   +---+   +---+
+      3 | 1     |     2 |   |   | 1     |
++---+---+   +---+   +   +---+   +   +---+
+| 2   1   2 | 2   1   1   2     |   | 3  
++   +   +---+   +---+---+---+---+   +---+
+|       |     1 |                 1     |
++---+---+   +   +---+---+---+---+---+---+
+With every grid: 216 lines, checksum d6580d1e
+=== Examples/Slitherlink/Puzzle-loop/H10x10/7,777,777-L114.clp
+Step [0] - Trial [0,29] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,10] == 1 with 0 previous solutions
+Step [0, 0, 0] - Trial [0,12] == 1 with 0 previous solutions
+Step [0, 0, 0, 0] - Trial [0,26] == 1 with 0 previous solutions
+Step [0, 0, 0, 1] - Struck out [0,26] == 1
+Step [0, 0, 0, 1] - Trial [0,36] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0] - Trial [0,139] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 1] - Struck out [0,139] == 1
+Step [0, 0, 0, 2] - Struck out [0,36] == 1
+Step [0, 0, 1] - Struck out [0,12] == 1
+Step [0, 0, 1] - Trial [0,17] == 1 with 0 previous solutions
+Step [0, 0, 2] - Struck out [0,17] == 1
+Step [0, 0, 2] - Trial [0,26] == 1 with 0 previous solutions
+Step [0, 0, 3] - Struck out [0,26] == 1
+Step [0, 0, 3] - Trial [0,36] == 1 with 0 previous solutions
+Step [0, 0, 3, 0] - Trial [0,139] == 1 with 0 previous solutions
+Step [0, 0, 3, 1] - Struck out [0,139] == 1
+Step [0, 0, 4] - Struck out [0,36] == 1
+Step [0, 1] - Struck out [0,10] == 1
+Step [0, 1] - Trial [0,17] == 1 with 0 previous solutions
+Step [0, 2] - Struck out [0,17] == 1
+Step [0, 2] - Trial [0,26] == 1 with 0 previous solutions
+Step [0, 3] - Struck out [0,26] == 1
+Step [0, 3] - Trial [0,36] == 1 with 0 previous solutions
+Step [0, 3, 0] - Trial [0,139] == 1 with 0 previous solutions
+Step [0, 3, 1] - Struck out [0,139] == 1
+Step [0, 4] - Struck out [0,36] == 1
+Step [1] - Struck out [0,29] == 1
+Step [1] - Trial [0,17] == 1 with 0 previous solutions
+Step [2] - Struck out [0,17] == 1
+Step [2] - Trial [0,26] == 1 with 0 previous solutions
+Step [3] - Struck out [0,26] == 1
+Step [3] - Trial [0,36] == 1 with 0 previous solutions
+Step [3, 0] - Trial [0,139] == 1 with 0 previous solutions
+Step [3, 1] - Struck out [0,139] == 1
+Step [4] - Struck out [0,36] == 1
+Step [4] - Trial [0,46] == 1 with 0 previous solutions
+Step [4, 0] - Trial [0,79] == 1 with 0 previous solutions
+Step [4, 0, 0] - Trial [0,14] == 1 with 0 previous solutions
+Step [4, 0, 1] - Struck out [0,14] == 1
+Step [4, 0, 1] - Trial [0,10] == 1 with 0 previous solutions
+Step [4, 0, 1, 0] - Trial [0,50] == 1 with 0 previous solutions
+Step [4, 0, 1, 1] - Struck out [0,50] == 1
+Step [4, 0, 1, 1] - Trial [0,145] == 1 with 0 previous solutions
+Step [4, 0, 1, 2] - Struck out [0,145] == 1
+Step [4, 0, 2] - Struck out [0,10] == 1
+Step [4, 0, 2] - Trial [0,50] == 1 with 0 previous solutions
+Step [4, 0, 3] - Struck out [0,50] == 1
+Step [4, 0, 3] - Trial [0,145] == 1 with 0 previous solutions
+Step [4, 0, 4] - Struck out [0,145] == 1
+Step [4, 0, 4] - Trial [0,40] == 1 with 0 previous solutions
+Step [4, 0, 5] - Struck out [0,40] == 1
+Step [4, 0, 5] - Trial [0,61] == 1 with 0 previous solutions
+Step [4, 0, 6] - Struck out [0,61] == 1
+Step [4, 1] - Struck out [0,79] == 1
+Step [5] - Struck out [0,46] == 1
+Solution 0
++---+---+   +---+---+---+---+---+---+   +
+| 3     | 3 |                     2 | 2  
++---+   +---+   +---+---+   +---+   +---+
+    | 2         | 3     | 3 | 3 |       |
++   +---+---+   +---+   +---+   +---+---+
+            |       |     2   1       1  
++   +---+   +---+   +   +---+---+---+   +
+    | 3 | 1   3 |   | 3 | 2   2     | 2  
++---+   +   +---+   +---+   +---+   +---+
+| 3     |   |         1   2 |   |       |
++---+   +---+   +---+   +---+   +---+   +
+  2 |         2 |   |   |         3 |   |
++   +---+   +---+   +---+   +---+---+   +
+      3 |   |     1         | 3       1 |
++   +---+   +---+---+---+   +---+---+   +
+    |                 3 |     2     | 3 |
++---+   +---+   +---+---+   +---+   +---+
+| 3   1 | 3 |   | 3         |   |        
++---+   +   +   +---+---+---+   +---+---+
+    |   |   | 2                       3 |
++   +---+   +---+---+---+---+---+---+---+
+With every grid: 1062 lines, checksum 6803a122
+=== Examples/Slitherlink/Puzzle-loop/H10x10/8,286,074-L116.clp
+Step [0] - Trial [0,16] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,39] == 1 with 0 previous solutions
+Step [0, 0, 0] - Trial [0,59] == 1 with 0 previous solutions
+Step [0, 0, 1] - Struck out [0,59] == 1
+Step [0, 0, 1] - Trial [0,79] == 1 with 0 previous solutions
+Step [0, 0, 2] - Struck out [0,79] == 1
+Step [0, 1] - Struck out [0,39] == 1
+Step [1] - Struck out [0,16] == 1
+Step [1] - Trial [0,39] == 1 with 0 previous solutions
+Step [1, 0] - Trial [0,175] == 1 with 0 previous solutions
+Step [1, 1] - Struck out [0,175] == 1
+Step [1, 1] - Trial [0,46] == 1 with 0 previous solutions
+Step [1, 2] - Struck out [0,46] == 1
+Step [1, 2] - Trial [0,124] == 1 with 0 previous solutions
+Step [1, 3] - Struck out [0,124] == 1
+Step [1, 3] - Trial [0,30] == 1 with 0 previous solutions
+Step [1, 3, 0] - Trial [0,90] == 1 with 0 previous solutions
+Step [1, 3, 1] - Struck out [0,90] == 1
+Step [1, 4] - Struck out [0,30] == 1
+Step [1, 4] - Trial [0,82] == 1 with 1 previous solutions
+Step [1, 5] - Struck out [0,82] == 1
+Step [2] - Struck out [0,39] == 1
+Solution 0
++---+---+---+---+---+---+---+   +   +---+
+|         1   2           3 |     2 | 3 |
++---+---+   +---+   +---+---+   +---+   +
+  2     | 3 | 3 |   | 2       1 |     1 |
++---+   +---+   +   +   +---+   +---+   +
+|   |     2     |   | 3 |   | 2     | 2 |
++   +---+---+---+   +---+   +---+---+   +
+| 1                       1           2 |
++   +---+---+   +---+---+---+   +---+---+
+|   |     2 | 3 |           |   | 3   2  
++   +---+   +---+   +---+---+   +---+---+
+|       | 2         |     2   0       2 |
++---+   +---+---+   +---+---+   +---+   +
+    | 1       3 |           | 2 |   | 3 |
++   +   +---+---+   +---+   +   +   +---+
+    |   | 3       1 | 3 | 3 |   |     1  
++---+   +---+---+   +   +---+   +---+   +
+| 2       1     | 2 |               | 2  
++   +---+   +---+   +---+   +---+   +---+
+| 3 |   | 3 |           | 3 |   | 2     |
++---+   +---+   +   +   +---+   +---+---+
+With every grid: 524 lines, checksum 49d0e12e
+=== Examples/Slitherlink/Puzzle-loop/H10x10/8,953,383-L116.clp
+Solution 0
++---+---+   +   +---+   +---+   +---+---+
+| 3     | 2   2 |   | 3 | 3 |   |       |
++---+   +---+---+   +---+   +   +   +---+
+    | 1   2       0   2     |   | 2 | 3  
++---+   +---+---+   +---+---+   +   +---+
+| 3     | 2     | 2 |     1   2 |     3 |
++---+   +   +   +   +   +   +---+   +---+
+  3 |   | 1     |   | 2   1 |     1 |    
++---+   +   +---+   +---+   +---+   +---+
+|       |   |           |       | 1   3 |
++   +---+   +---+---+   +---+   +   +---+
+|   |         2     | 1   3 | 2 | 2 |    
++---+   +---+---+---+   +---+   +   +---+
+  2   2 |             1 | 3     | 1   3 |
++---+---+   +---+---+   +---+---+   +---+
+| 3   2     |     2 | 1   2         |    
++---+---+   +   +   +   +---+---+   +---+
+  2   3 |   |     1 |   |     2 | 1     |
++---+---+   +---+   +   +---+   +   +---+
+| 3       1   3 | 2 |     3 |   | 3 |    
++---+---+---+---+   +---+---+   +---+   +
+With every grid: 58 lines, checksum dd6ca058
+=== Examples/Slitherlink/Puzzle-loop/H10x10/9,318,586-L118.clp
+Step [0] - Trial [0,90] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,93] == 1 with 0 previous solutions
+Step [0, 1] - Struck out [0,93] == 1
+Step [0, 1] - Trial [0,75] == 1 with 0 previous solutions
+Step [0, 1, 0] - Trial [0,44] == 1 with 0 previous solutions
+Step [0, 1, 1] - Struck out [0,44] == 1
+Step [0, 2] - Struck out [0,75] == 1
+Step [0, 2] - Trial [0,44] == 1 with 0 previous solutions
+Step [0, 3] - Struck out [0,44] == 1
+Step [1] - Struck out [0,90] == 1
+Step [1] - Trial [0,44] == 1 with 0 previous solutions
+Step [1, 0] - Trial [0,93] == 1 with 0 previous solutions
+Step [1, 1] - Struck out [0,93] == 1
+Step [1, 1] - Trial [0,83] == 1 with 0 previous solutions
+Step [1, 2] - Struck out [0,83] == 1
+Step [2] - Struck out [0,44] == 1
+Solution 0
++---+   +---+   +---+---+---+---+---+---+
+|   | 3 | 3 | 3 |     1                 |
++   +---+   +---+   +   +---+   +---+   +
+| 1       1       1   1 |   | 3 | 3 |   |
++   +---+---+---+---+   +   +---+   +---+
+| 2 | 2   2       2 |   |             2  
++   +   +---+---+   +   +   +---+   +---+
+|   |   |     2 | 2 |   |   | 3 | 3 | 3 |
++---+   +   +   +   +   +---+   +---+   +
+      2 |     2 |   | 1       0         |
++---+---+   +---+   +   +---+   +---+---+
+| 3       2 |       |   | 3 |   |     2  
++---+   +---+   +---+   +   +   +---+---+
+    | 2 |       |       |   |     2   2 |
++---+   +---+---+   +---+   +   +---+   +
+|     0             | 2   1 | 3 | 3 | 2 |
++---+   +---+---+   +   +   +---+   +   +
+  3 | 2 |     3 |   |     1   1   2 | 2 |
++---+   +   +---+   +---+---+   +---+   +
+|       |   |               |   |     2 |
++---+---+   +---+---+---+---+   +---+---+
+With every grid: 422 lines, checksum 825213cd
+=== Examples/Slitherlink/Puzzle-loop/H10x10/9,600,102-L118.clp
+Step [0] - Trial [0,3] == 1 with 0 previous solutions
+Step [1] - Struck out [0,3] == 1
+Step [1] - Trial [0,12] == 1 with 0 previous solutions
+Step [2] - Struck out [0,12] == 1
+Step [2] - Trial [0,50] == 1 with 0 previous solutions
+Step [3] - Struck out [0,50] == 1
+Solution 0
++---+---+---+---+   +---+---+---+---+---+
+| 2       2   2 | 2 |                 3 |
++   +---+---+   +   +---+---+   +---+---+
+| 2 |     3 |   |         3 |   | 3   2  
++   +   +---+   +---+   +---+   +---+---+
+|   | 2 |     0   3 |   |     0       3 |
++---+   +---+   +---+   +---+   +---+---+
+  2         | 2 | 2         | 2 |        
++---+---+---+   +   +   +---+   +---+   +
+| 3             | 1   2 |         2 | 2  
++---+---+   +---+   +---+   +---+   +---+
+  1   3 | 2 |     1 | 3     | 3 |       |
++   +---+   +---+   +---+   +   +---+---+
+  2 |           |     3 | 2 |         2  
++---+   +---+---+   +---+   +---+---+---+
+|     2 |     2     | 3       1         |
++   +---+   +---+   +---+---+   +---+---+
+|   |     2 | 3 |     2     | 2 |        
++   +---+---+   +---+---+---+   +---+---+
+|                             1   2     |
++---+---+---+---+---+---+---+---+---+---+
+With every grid: 214 lines, checksum 5d0af411
+=== Examples/Slitherlink/Puzzle-loop/H10x10/9,609,387-L116.clp
+Solution 0
++---+---+   +   +---+   +---+   +   +---+
+|       |       |   | 2 | 3 |       | 3 |
++   +---+   +---+   +   +   +---+---+   +
+|   | 2     | 2     |   |               |
++   +   +   +   +---+   +---+---+   +---+
+|   | 2     |   | 3   0   2   2 |   | 3  
++   +---+---+   +---+   +---+   +   +---+
+| 2   2       0     |   | 3 |   | 1   3 |
++---+---+---+   +---+   +   +---+   +---+
+  2         | 2 |     2 |         1 |    
++---+   +---+   +---+---+   +---+   +---+
+| 3 | 3 |     0   2       1 |   |       |
++   +---+   +   +---+---+   +   +---+---+
+|     2         | 2   3 |   |         2  
++   +---+---+   +   +---+   +---+---+---+
+|   |       | 3 |   |     0           3 |
++   +---+   +---+   +---+   +---+   +---+
+| 1     |             3 |   | 3 |   |    
++   +   +   +---+---+---+   +   +   +---+
+|       | 2 | 3       2   2 |   |     3 |
++---+---+   +---+---+---+---+   +---+---+
+With every grid: 70 lines, checksum e577c520
+=== Examples/Slitherlink/Puzzle-loop/H15x15/1,098,496-L212.clp
+Step [0] - Trial [0,473] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,182] == 1 with 0 previous solutions
+Step [0, 0, 0] - Trial [0,193] == 1 with 0 previous solutions
+Step [0, 0, 0, 0] - Trial [0,140] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0] - Trial [0,19] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 1] - Struck out [0,19] == 1
+Step [0, 0, 0, 0, 1] - Trial [0,4] == 1 with 1 previous solutions
+Step [0, 0, 0, 0, 2] - Struck out [0,4] == 1
+Step [0, 0, 0, 1] - Struck out [0,140] == 1
+Step [0, 0, 0, 1] - Trial [0,20] == 1 with 1 previous solutions
+Step [0, 0, 0, 2] - Struck out [0,20] == 1
+Step [0, 0, 0, 2] - Trial [0,35] == 1 with 1 previous solutions
+Step [0, 0, 0, 2, 0] - Trial [0,5] == 1 with 1 previous solutions
+Step [0, 0, 0, 2, 1] - Struck out [0,5] == 1
+Step [0, 0, 0, 3] - Struck out [0,35] == 1
+Step [0, 0, 1] - Struck out [0,193] == 1
+Step [0, 0, 1] - Trial [0,20] == 1 with 1 previous solutions
+Step [0, 0, 2] - Struck out [0,20] == 1
+Step [0, 0, 2] - Trial [0,35] == 1 with 1 previous solutions
+Step [0, 0, 2, 0] - Trial [0,5] == 1 with 1 previous solutions
+Step [0, 0, 2, 1] - Struck out [0,5] == 1
+Step [0, 0, 3] - Struck out [0,35] == 1
+Step [0, 1] - Struck out [0,182] == 1
+Step [0, 1] - Trial [0,20] == 1 with 1 previous solutions
+Step [0, 2] - Struck out [0,20] == 1
+Step [0, 2] - Trial [0,35] == 1 with 1 previous solutions
+Step [0, 2, 0] - Trial [0,5] == 1 with 1 previous solutions
+Step [0, 2, 1] - Struck out [0,5] == 1
+Step [0, 3] - Struck out [0,35] == 1
+Step [1] - Struck out [0,473] == 1
+Step [1] - Trial [0,20] == 1 with 1 previous solutions
+Step [2] - Struck out [0,20] == 1
+Step [2] - Trial [0,35] == 1 with 1 previous solutions
+Step [2, 0] - Trial [0,5] == 1 with 1 previous solutions
+Step [2, 1] - Struck out [0,5] == 1
+Step [3] - Struck out [0,35] == 1
+Step [3] - Trial [0,94] == 1 with 1 previous solutions
+Step [3, 0] - Trial [0,112] == 1 with 1 previous solutions
+Step [3, 0, 0] - Trial [0,182] == 1 with 1 previous solutions
+Step [3, 0, 0, 0] - Trial [0,180] == 1 with 1 previous solutions
+Step [3, 0, 0, 0, 0] - Trial [0,199] == 1 with 1 previous solutions
+Step [3, 0, 0, 0, 0, 0] - Trial [0,214] == 1 with 1 previous solutions
+Step [3, 0, 0, 0, 0, 0, 0] - Trial [0,422] == 1 with 1 previous solutions
+Step [3, 0, 0, 0, 0, 0, 1] - Struck out [0,422] == 1
+Step [3, 0, 0, 0, 0, 1] - Struck out [0,214] == 1
+Step [3, 0, 0, 0, 1] - Struck out [0,199] == 1
+Step [3, 0, 0, 1] - Struck out [0,180] == 1
+Step [3, 0, 0, 1] - Trial [0,172] == 1 with 1 previous solutions
+Step [3, 0, 0, 2] - Struck out [0,172] == 1
+Step [3, 0, 1] - Struck out [0,182] == 1
+Step [3, 0, 1] - Trial [0,172] == 1 with 1 previous solutions
+Step [3, 0, 2] - Struck out [0,172] == 1
+Step [3, 1] - Struck out [0,112] == 1
+Step [3, 1] - Trial [0,172] == 1 with 1 previous solutions
+Step [3, 2] - Struck out [0,172] == 1
+Step [3, 2] - Trial [0,229] == 1 with 1 previous solutions
+Step [3, 3] - Struck out [0,229] == 1
+Step [3, 3] - Trial [0,173] == 1 with 1 previous solutions
+Step [3, 4] - Struck out [0,173] == 1
+Step [4] - Struck out [0,94] == 1
+Step [4] - Trial [0,172] == 1 with 1 previous solutions
+Step [5] - Struck out [0,172] == 1
+Step [5] - Trial [0,229] == 1 with 1 previous solutions
+Step [6] - Struck out [0,229] == 1
+Step [6] - Trial [0,423] == 1 with 1 previous solutions
+Step [7] - Struck out [0,423] == 1
+Step [7] - Trial [0,180] == 1 with 1 previous solutions
+Step [8] - Struck out [0,180] == 1
+Solution 0
++---+---+---+   +---+   +---+   +---+---+   +   +   +   +---+
+|           | 2 | 3 | 3 |   | 2 |       |     0   0   2 |   |
++---+   +---+   +   +---+   +   +---+   +---+   +   +---+   +
+  2 |   | 3     | 2   2     | 1     |       |       |       |
++   +   +---+   +---+---+   +   +   +---+   +   +---+   +   +
+  2 |     3 | 1       3 | 2 | 1   1     |   |   | 3   0     |
++---+   +---+   +   +---+   +   +---+---+   +   +---+   +---+
+| 3   1 |     1   1 |       | 3 |     2   1 |       | 2 |    
++---+   +---+---+   +---+   +---+   +---+   +---+   +   +---+
+    |           | 1     |     2     |   |       |   |       |
++---+   +---+---+   +---+   +---+---+   +   +---+   +---+   +
+| 3   1 |           | 2     |     2   1 | 2 | 2   1   2 |   |
++---+   +   +   +---+   +---+   +---+   +   +   +---+   +   +
+    |   |       | 3     | 2   2 | 3 |   |   | 3 | 3 |   |   |
++---+   +---+   +---+---+   +---+   +   +   +---+   +---+   +
+|         2 | 2   1   1     | 2   2 |   |                   |
++   +---+   +---+   +   +---+   +---+   +---+   +---+   +---+
+|   |   |       |       |       |         2 |   |   | 2 | 3  
++   +   +---+   +---+   +---+   +   +---+   +   +   +   +---+
+|   | 2     |       | 1   3 |   |   | 3 | 3 |   |   |     3 |
++   +---+   +---+   +   +---+   +---+   +---+   +   +---+---+
+|     3 |       | 2 |   |     1   2       1     |            
++---+---+   +---+   +---+   +---+---+---+   +---+   +---+---+
+  2       1 |     0   2   1 | 3         | 2 |     2 | 2     |
++---+---+   +---+   +---+   +---+   +---+   +---+---+   +---+
+| 2   2 | 1   2 | 2 |   |       |   |     0   2       1 |    
++   +   +   +   +   +   +   +---+   +   +   +---+---+   +---+
+| 2   1 |     2 | 2 | 2 |   | 2     | 1     | 2   3 |     3 |
++---+   +---+---+   +   +   +   +---+   +   +   +---+   +---+
+    |             2 |   | 3 |   | 3   1     |   |       |    
++   +---+---+---+---+   +---+   +---+---+---+   +---+---+   +
+With every grid: 1648 lines, checksum 1e86f566
+=== Examples/Slitherlink/Puzzle-loop/H15x15/1,460,363-L242.clp
+Step [0] - Trial [0,368] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,37] == 1 with 0 previous solutions
+Step [0, 0, 0] - Trial [0,26] == 1 with 0 previous solutions
+Step [0, 0, 0, 0] - Trial [0,11] == 1 with 0 previous solutions
+Step [0, 0, 0, 1] - Struck out [0,11] == 1
+Step [0, 0, 0, 1] - Trial [0,251] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0] - Trial [0,25] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0] - Trial [0,28] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0] - Trial [0,41] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 0] - Trial [0,48] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1] - Struck out [0,48] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1] - Trial [0,33] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0] - Trial [0,124] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0] - Trial [0,112] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0] - Trial [0,151] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0] - Trial [0,203] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0] - Trial [0,55] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0] - Trial [0,72] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0] - Trial [0,329] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1] - Struck out [0,329] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1] - Trial [0,84] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2] - Struck out [0,84] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2] - Trial [0,69] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3] - Struck out [0,69] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1] - Struck out [0,72] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1] - Trial [0,117] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 2] - Struck out [0,117] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1] - Struck out [0,55] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1] - Trial [0,117] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 2] - Struck out [0,117] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] - Struck out [0,203] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] - Trial [0,117] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 2] - Struck out [0,117] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1] - Struck out [0,151] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1] - Trial [0,117] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2] - Struck out [0,117] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1, 0, 1] - Struck out [0,112] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 1, 1] - Struck out [0,124] == 1
+Step [0, 0, 0, 1, 0, 0, 0, 2] - Struck out [0,33] == 1
+Step [0, 0, 0, 1, 0, 0, 1] - Struck out [0,41] == 1
+Step [0, 0, 0, 1, 0, 0, 1] - Trial [0,117] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 2] - Struck out [0,117] == 1
+Step [0, 0, 0, 1, 0, 1] - Struck out [0,28] == 1
+Step [0, 0, 0, 1, 0, 1] - Trial [0,117] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 2] - Struck out [0,117] == 1
+Step [0, 0, 0, 1, 1] - Struck out [0,25] == 1
+Step [0, 0, 0, 1, 1] - Trial [0,117] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 2] - Struck out [0,117] == 1
+Step [0, 0, 0, 2] - Struck out [0,251] == 1
+Step [0, 0, 0, 2] - Trial [0,117] == 1 with 0 previous solutions
+Step [0, 0, 0, 3] - Struck out [0,117] == 1
+Step [0, 0, 1] - Struck out [0,26] == 1
+Step [0, 0, 1] - Trial [0,117] == 1 with 0 previous solutions
+Step [0, 0, 2] - Struck out [0,117] == 1
+Step [0, 0, 2] - Trial [0,131] == 1 with 0 previous solutions
+Step [0, 0, 3] - Struck out [0,131] == 1
+Step [0, 0, 3] - Trial [0,129] == 1 with 0 previous solutions
+Step [0, 0, 4] - Struck out [0,129] == 1
+Step [0, 0, 4] - Trial [0,406] == 1 with 0 previous solutions
+Step [0, 0, 4, 0] - Trial [0,343] == 1 with 0 previous solutions
+Step [0, 0, 4, 1] - Struck out [0,343] == 1
+Step [0, 0, 4, 1] - Trial [0,97] == 1 with 0 previous solutions
+Step [0, 0, 4, 2] - Struck out [0,97] == 1
+Step [0, 0, 4, 2] - Trial [0,66] == 1 with 0 previous solutions
+Step [0, 0, 4, 2, 0] - Trial [0,48] == 1 with 0 previous solutions
+Step [0, 0, 4, 2, 1] - Struck out [0,48] == 1
+Step [0, 0, 4, 2, 1] - Trial [0,33] == 1 with 0 previous solutions
+Step [0, 0, 4, 2, 2] - Struck out [0,33] == 1
+Step [0, 0, 4, 3] - Struck out [0,66] == 1
+Step [0, 0, 5] - Struck out [0,406] == 1
+Step [0, 0, 5] - Trial [0,343] == 1 with 0 previous solutions
+Step [0, 0, 5, 0] - Trial [0,66] == 1 with 0 previous solutions
+Step [0, 0, 5, 0, 0] - Trial [0,48] == 1 with 0 previous solutions
+Step [0, 0, 5, 0, 1] - Struck out [0,48] == 1
+Step [0, 0, 5, 0, 1] - Trial [0,33] == 1 with 0 previous solutions
+Step [0, 0, 5, 0, 2] - Struck out [0,33] == 1
+Step [0, 0, 5, 1] - Struck out [0,66] == 1
+Step [0, 0, 6] - Struck out [0,343] == 1
+Step [0, 0, 6] - Trial [0,78] == 1 with 0 previous solutions
+Step [0, 0, 6, 0] - Trial [0,151] == 1 with 0 previous solutions
+Step [0, 0, 6, 0, 0] - Trial [0,203] == 1 with 0 previous solutions
+Step [0, 0, 6, 0, 0, 0] - Trial [0,173] == 1 with 0 previous solutions
+Step [0, 0, 6, 0, 0, 0, 0] - Trial [0,175] == 1 with 0 previous solutions
+Step [0, 0, 6, 0, 0, 0, 1] - Struck out [0,175] == 1
+Step [0, 0, 6, 0, 0, 0, 1] - Trial [0,447] == 1 with 0 previous solutions
+Step [0, 0, 6, 0, 0, 0, 2] - Struck out [0,447] == 1
+Step [0, 0, 6, 0, 0, 1] - Struck out [0,173] == 1
+Step [0, 0, 6, 0, 1] - Struck out [0,203] == 1
+Step [0, 0, 6, 0, 1] - Trial [0,459] == 1 with 1 previous solutions
+Step [0, 0, 6, 0, 2] - Struck out [0,459] == 1
+Step [0, 0, 6, 0, 2] - Trial [0,460] == 1 with 1 previous solutions
+Step [0, 0, 6, 0, 3] - Struck out [0,460] == 1
+Step [0, 0, 6, 0, 3] - Trial [0,221] == 1 with 1 previous solutions
+Step [0, 0, 6, 0, 4] - Struck out [0,221] == 1
+Step [0, 0, 6, 1] - Struck out [0,151] == 1
+Step [0, 0, 6, 1] - Trial [0,221] == 1 with 1 previous solutions
+Step [0, 0, 6, 2] - Struck out [0,221] == 1
+Step [0, 0, 6, 2] - Trial [0,460] == 1 with 1 previous solutions
+Step [0, 0, 6, 3] - Struck out [0,460] == 1
+Step [0, 0, 7] - Struck out [0,78] == 1
+Step [0, 1] - Struck out [0,37] == 1
+Step [0, 1] - Trial [0,117] == 1 with 1 previous solutions
+Step [0, 2] - Struck out [0,117] == 1
+Step [0, 2] - Trial [0,131] == 1 with 1 previous solutions
+Step [0, 3] - Struck out [0,131] == 1
+Step [0, 3] - Trial [0,129] == 1 with 1 previous solutions
+Step [0, 4] - Struck out [0,129] == 1
+Step [0, 4] - Trial [0,406] == 1 with 1 previous solutions
+Step [0, 4, 0] - Trial [0,343] == 1 with 1 previous solutions
+Step [0, 4, 1] - Struck out [0,343] == 1
+Step [0, 4, 1] - Trial [0,78] == 1 with 1 previous solutions
+Step [0, 4, 2] - Struck out [0,78] == 1
+Step [0, 5] - Struck out [0,406] == 1
+Step [0, 5] - Trial [0,343] == 1 with 1 previous solutions
+Step [0, 5, 0] - Trial [0,78] == 1 with 1 previous solutions
+Step [0, 5, 1] - Struck out [0,78] == 1
+Step [0, 6] - Struck out [0,343] == 1
+Step [0, 6] - Trial [0,78] == 1 with 1 previous solutions
+Step [0, 7] - Struck out [0,78] == 1
+Step [1] - Struck out [0,368] == 1
+Step [1] - Trial [0,117] == 1 with 1 previous solutions
+Step [2] - Struck out [0,117] == 1
+Step [2] - Trial [0,131] == 1 with 1 previous solutions
+Step [3] - Struck out [0,131] == 1
+Step [3] - Trial [0,129] == 1 with 1 previous solutions
+Step [4] - Struck out [0,129] == 1
+Step [4] - Trial [0,343] == 1 with 1 previous solutions
+Step [4, 0] - Trial [0,111] == 1 with 1 previous solutions
+Step [4, 1] - Struck out [0,111] == 1
+Step [4, 1] - Trial [0,78] == 1 with 1 previous solutions
+Step [4, 1, 0] - Trial [0,221] == 1 with 1 previous solutions
+Step [4, 1, 0, 0] - Trial [0,66] == 1 with 1 previous solutions
+Step [4, 1, 0, 0, 0] - Trial [0,26] == 1 with 1 previous solutions
+Step [4, 1, 0, 0, 1] - Struck out [0,26] == 1
+Step [4, 1, 0, 0, 1] - Trial [0,151] == 1 with 1 previous solutions
+Step [4, 1, 0, 0, 1, 0] - Trial [0,401] == 1 with 1 previous solutions
+Step [4, 1, 0, 0, 1, 1] - Struck out [0,401] == 1
+Step [4, 1, 0, 0, 2] - Struck out [0,151] == 1
+Step [4, 1, 0, 1] - Struck out [0,66] == 1
+Step [4, 1, 0, 1] - Trial [0,67] == 1 with 1 previous solutions
+Step [4, 1, 0, 2] - Struck out [0,67] == 1
+Step [4, 1, 0, 2] - Trial [0,401] == 1 with 1 previous solutions
+Step [4, 1, 0, 3] - Struck out [0,401] == 1
+Step [4, 1, 1] - Struck out [0,221] == 1
+Step [4, 1, 1] - Trial [0,460] == 1 with 1 previous solutions
+Step [4, 1, 2] - Struck out [0,460] == 1
+Step [4, 2] - Struck out [0,78] == 1
+Step [5] - Struck out [0,343] == 1
+Step [5] - Trial [0,78] == 1 with 1 previous solutions
+Step [5, 0] - Trial [0,406] == 1 with 1 previous solutions
+Step [5, 0, 0] - Trial [0,111] == 1 with 1 previous solutions
+Step [5, 0, 1] - Struck out [0,111] == 1
+Step [5, 0, 1] - Trial [0,221] == 1 with 1 previous solutions
+Step [5, 0, 2] - Struck out [0,221] == 1
+Step [5, 0, 2] - Trial [0,460] == 1 with 1 previous solutions
+Step [5, 0, 3] - Struck out [0,460] == 1
+Step [5, 1] - Struck out [0,406] == 1
+Step [5, 1] - Trial [0,111] == 1 with 1 previous solutions
+Step [5, 2] - Struck out [0,111] == 1
+Step [6] - Struck out [0,78] == 1
+Solution 0
++---+   +   +   +   +---+   +---+   +---+---+   +   +---+---+
+| 3 |     0   0     | 3 |   | 3 |   |     2 | 2     | 2     |
++   +---+   +   +---+   +---+   +   +---+   +---+---+   +   +
+| 2     | 2     |     0   2     |       |     1       1   1 |
++---+   +---+   +---+   +---+   +---+   +---+   +---+---+   +
+  2 |       | 2     |   |   | 1     |     3 |   |       |   |
++   +---+   +---+---+   +   +   +   +   +---+   +---+   +   +
+        |     2       2 |   | 2     |   |         3 | 2 |   |
++---+---+   +---+   +---+   +---+   +---+   +---+---+   +   +
+|     2     | 3 |   | 2   1     |     2     | 2   2     | 3 |
++   +---+   +   +   +   +---+---+   +---+---+   +---+   +---+
+|   |   | 3 |   |   |   |           | 2   1     | 3 |        
++   +   +---+   +---+   +   +---+   +   +   +---+   +---+   +
+|   |         0   2   1 | 2 | 3 |   |     1 | 3   1     |    
++   +---+---+   +---+   +   +   +   +---+   +---+---+   +---+
+|         2 | 2 |   | 2 | 3 |   |     3 |         3 | 1   3 |
++---+   +   +   +   +   +---+   +   +---+   +---+---+   +---+
+    | 2     |   | 2 |           |   | 3     | 3       2 |    
++   +---+   +---+   +---+---+   +   +---+   +---+   +---+   +
+      2 |         0         |   | 2     |       |   |     1  
++---+   +---+---+   +---+   +   +---+   +---+---+   +   +---+
+| 3 | 1   2     | 3 |   |   | 2   2 |               |   |   |
++   +   +---+   +---+   +   +---+   +   +---+---+---+   +   +
+|   | 3 |   |           |       |   |   | 3       2   2 | 2 |
++   +---+   +---+   +   +---+   +   +   +---+---+---+---+   +
+|     2       3 |           | 2 |   | 2                   1 |
++---+---+   +---+   +---+   +   +   +---+   +---+   +---+   +
+        |   | 3     | 3 | 3 |   | 2     | 2 | 3 |   | 3 |   |
++---+---+   +---+---+   +---+   +---+   +   +   +   +   +   +
+| 3       1           1           3 |   |   |   | 3 |   | 3 |
++---+---+---+---+---+---+---+---+---+   +---+   +---+   +---+
+With every grid: 3216 lines, checksum f7c19e9e
+=== Examples/Slitherlink/Puzzle-loop/H15x15/4,364,030-L250.clp
+Step [0] - Trial [0,20] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,5] == 1 with 0 previous solutions
+Step [0, 0, 0] - Trial [0,23] == 1 with 0 previous solutions
+Step [0, 0, 0, 0] - Trial [0,8] == 1 with 0 previous solutions
+Step [0, 0, 0, 1] - Struck out [0,8] == 1
+Step [0, 0, 1] - Struck out [0,23] == 1
+Step [0, 0, 1] - Trial [0,8] == 1 with 0 previous solutions
+Step [0, 0, 2] - Struck out [0,8] == 1
+Step [0, 1] - Struck out [0,5] == 1
+Step [0, 1] - Trial [0,51] == 1 with 0 previous solutions
+Step [0, 1, 0] - Trial [0,295] == 1 with 0 previous solutions
+Step [0, 1, 1] - Struck out [0,295] == 1
+Step [0, 2] - Struck out [0,51] == 1
+Step [1] - Struck out [0,20] == 1
+Step [1] - Trial [0,51] == 1 with 0 previous solutions
+Step [1, 0] - Trial [0,295] == 1 with 0 previous solutions
+Step [1, 0, 0] - Trial [0,5] == 1 with 0 previous solutions
+Step [1, 0, 0, 0] - Trial [0,299] == 1 with 0 previous solutions
+Step [1, 0, 0, 0, 0] - Trial [0,13] == 1 with 0 previous solutions
+Step [1, 0, 0, 0, 0, 0] - Trial [0,91] == 1 with 0 previous solutions
+Step [1, 0, 0, 0, 0, 1] - Struck out [0,91] == 1
+Step [1, 0, 0, 0, 0, 1] - Trial [0,105] == 1 with 0 previous solutions
+Step [1, 0, 0, 0, 0, 1, 0] - Trial [0,322] == 1 with 0 previous solutions
+Step [1, 0, 0, 0, 0, 1, 1] - Struck out [0,322] == 1
+Step [1, 0, 0, 0, 0, 1, 1] - Trial [0,80] == 1 with 0 previous solutions
+Step [1, 0, 0, 0, 0, 1, 2] - Struck out [0,80] == 1
+Step [1, 0, 0, 0, 0, 2] - Struck out [0,105] == 1
+Step [1, 0, 0, 0, 0, 2] - Trial [0,122] == 1 with 0 previous solutions
+Step [1, 0, 0, 0, 0, 2, 0] - Trial [0,115] == 1 with 0 previous solutions
+Step [1, 0, 0, 0, 0, 2, 0, 0] - Trial [0,167] == 1 with 0 previous solutions
+Step [1, 0, 0, 0, 0, 2, 0, 1] - Struck out [0,167] == 1
+Step [1, 0, 0, 0, 0, 2, 0, 1] - Trial [0,80] == 1 with 0 previous solutions
+Step [1, 0, 0, 0, 0, 2, 0, 2] - Struck out [0,80] == 1
+Step [1, 0, 0, 0, 0, 2, 1] - Struck out [0,115] == 1
+Step [1, 0, 0, 0, 0, 3] - Struck out [0,122] == 1
+Step [1, 0, 0, 0, 0, 3] - Trial [0,137] == 1 with 0 previous solutions
+Step [1, 0, 0, 0, 0, 4] - Struck out [0,137] == 1
+Step [1, 0, 0, 0, 0, 4] - Trial [0,322] == 1 with 0 previous solutions
+Step [1, 0, 0, 0, 0, 5] - Struck out [0,322] == 1
+Step [1, 0, 0, 0, 1] - Struck out [0,13] == 1
+Step [1, 0, 0, 1] - Struck out [0,299] == 1
+Step [1, 0, 0, 1] - Trial [0,13] == 1 with 0 previous solutions
+Step [1, 0, 0, 1, 0] - Trial [0,91] == 1 with 0 previous solutions
+Step [1, 0, 0, 1, 1] - Struck out [0,91] == 1
+Step [1, 0, 0, 1, 1] - Trial [0,122] == 1 with 0 previous solutions
+Step [1, 0, 0, 1, 1, 0] - Trial [0,167] == 1 with 0 previous solutions
+Step [1, 0, 0, 1, 1, 1] - Struck out [0,167] == 1
+Step [1, 0, 0, 1, 1, 1] - Trial [0,80] == 1 with 0 previous solutions
+Step [1, 0, 0, 1, 1, 2] - Struck out [0,80] == 1
+Step [1, 0, 0, 1, 2] - Struck out [0,122] == 1
+Step [1, 0, 0, 1, 2] - Trial [0,322] == 1 with 0 previous solutions
+Step [1, 0, 0, 1, 3] - Struck out [0,322] == 1
+Step [1, 0, 0, 2] - Struck out [0,13] == 1
+Step [1, 0, 0, 2] - Trial [0,322] == 1 with 0 previous solutions
+Step [1, 0, 0, 3] - Struck out [0,322] == 1
+Step [1, 0, 0, 3] - Trial [0,91] == 1 with 0 previous solutions
+Step [1, 0, 0, 4] - Struck out [0,91] == 1
+Step [1, 0, 0, 4] - Trial [0,80] == 1 with 0 previous solutions
+Step [1, 0, 0, 5] - Struck out [0,80] == 1
+Step [1, 0, 1] - Struck out [0,5] == 1
+Step [1, 0, 1] - Trial [0,122] == 1 with 0 previous solutions
+Step [1, 0, 1, 0] - Trial [0,167] == 1 with 0 previous solutions
+Step [1, 0, 1, 1] - Struck out [0,167] == 1
+Step [1, 0, 1, 1] - Trial [0,80] == 1 with 0 previous solutions
+Step [1, 0, 1, 2] - Struck out [0,80] == 1
+Step [1, 0, 1, 2] - Trial [0,105] == 1 with 0 previous solutions
+Step [1, 0, 1, 2, 0] - Trial [0,298] == 1 with 0 previous solutions
+Step [1, 0, 1, 2, 1] - Struck out [0,298] == 1
+Step [1, 0, 1, 3] - Struck out [0,105] == 1
+Step [1, 0, 2] - Struck out [0,122] == 1
+Step [1, 0, 2] - Trial [0,322] == 1 with 0 previous solutions
+Step [1, 0, 3] - Struck out [0,322] == 1
+Step [1, 0, 3] - Trial [0,91] == 1 with 0 previous solutions
+Step [1, 0, 4] - Struck out [0,91] == 1
+Step [1, 0, 4] - Trial [0,298] == 1 with 0 previous solutions
+Step [1, 0, 5] - Struck out [0,298] == 1
+Step [1, 1] - Struck out [0,295] == 1
+Step [2] - Struck out [0,51] == 1
+Solution 0
++---+---+---+   +---+---+---+   +---+---+   +   +---+   +---+
+|         2 |   |     2     |   | 2   3 | 1   2 |   | 3 |   |
++   +---+   +---+   +---+---+   +   +---+   +---+   +---+   +
+|   | 3 |           | 2         | 2 | 3   1 |               |
++   +   +---+   +---+   +   +---+   +---+   +---+---+---+   +
+|   |     2 |   |     1   1 | 3         |     1         |   |
++   +---+   +---+   +---+   +---+---+   +   +   +---+   +   +
+| 1   3 |     1   2 |   | 2   2   2 | 2 | 1   2 |   |   |   |
++   +---+   +   +---+   +---+---+   +   +   +---+   +   +   +
+|   |           |               |   |   |   | 2   2 |   |   |
++   +   +---+   +---+---+---+   +---+   +---+   +---+   +   +
+| 2 | 3 | 3 |         1     | 2       1         |     2 | 2 |
++   +---+   +---+---+   +   +---+---+---+   +---+   +---+   +
+|     2           2 |     1       2     |   | 3     |       |
++   +---+---+---+   +   +---+   +---+   +   +---+---+   +---+
+| 3 |     2   3 |   |   |   | 3 |   | 3 |         2   1 |    
++---+   +---+---+   +---+   +---+   +---+   +---+---+   +   +
+        | 3       1   2   1           1   2 |     3 |   |    
++---+   +---+---+---+---+---+   +---+   +---+   +---+   +---+
+|   | 2   2           2     | 2 |   |   |     2 |         3 |
++   +---+---+---+   +---+---+   +   +   +   +---+   +---+---+
+| 2             |   | 2       2 | 2 | 2 |   |       | 3      
++---+---+---+   +   +   +---+---+   +   +   +---+   +---+---+
+  2       3 |   | 3 |   |     2     | 2 | 2     | 2         |
++---+---+---+   +---+   +   +---+---+   +---+   +---+   +---+
+| 3       1       2   1 | 2 | 2   2         |     3 |   | 3  
++---+---+   +---+---+   +   +   +---+---+   +   +---+   +---+
+      3 |   | 3     |   |   | 2 | 3     | 2 | 2 | 2         |
++---+---+   +---+   +   +   +   +---+   +   +   +   +---+   +
+|     2         |   |   | 2 |       | 2 | 3 |   | 3 |   | 3 |
++---+---+---+---+   +---+   +---+---+   +---+   +---+   +---+
+With every grid: 1526 lines, checksum 3c909761
+=== Examples/Slitherlink/Puzzle-loop/H15x15/4,407,009-L240.clp
+Step [0] - Trial [0,127] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,378] == 1 with 0 previous solutions
+Step [0, 1] - Struck out [0,378] == 1
+Step [0, 1] - Trial [0,145] == 1 with 0 previous solutions
+Step [0, 2] - Struck out [0,145] == 1
+Step [0, 2] - Trial [0,400] == 1 with 0 previous solutions
+Step [0, 2, 0] - Trial [0,182] == 1 with 0 previous solutions
+Step [0, 2, 0, 0] - Trial [0,197] == 1 with 0 previous solutions
+Step [0, 2, 0, 0, 0] - Trial [0,156] == 1 with 0 previous solutions
+Step [0, 2, 0, 0, 0, 0] - Trial [0,92] == 1 with 0 previous solutions
+Step [0, 2, 0, 0, 0, 1] - Struck out [0,92] == 1
+Step [0, 2, 0, 0, 1] - Struck out [0,156] == 1
+Step [0, 2, 0, 1] - Struck out [0,197] == 1
+Step [0, 2, 0, 1] - Trial [0,156] == 1 with 0 previous solutions
+Step [0, 2, 0, 1, 0] - Trial [0,92] == 1 with 0 previous solutions
+Step [0, 2, 0, 1, 1] - Struck out [0,92] == 1
+Step [0, 2, 0, 2] - Struck out [0,156] == 1
+Step [0, 2, 1] - Struck out [0,182] == 1
+Step [0, 2, 1] - Trial [0,355] == 1 with 0 previous solutions
+Step [0, 2, 2] - Struck out [0,355] == 1
+Step [0, 3] - Struck out [0,400] == 1
+Step [0, 3] - Trial [0,355] == 1 with 0 previous solutions
+Step [0, 3, 0] - Trial [0,313] == 1 with 0 previous solutions
+Step [0, 3, 0, 0] - Trial [0,55] == 1 with 0 previous solutions
+Step [0, 3, 0, 1] - Struck out [0,55] == 1
+Step [0, 3, 0, 1] - Trial [0,53] == 1 with 0 previous solutions
+Step [0, 3, 0, 2] - Struck out [0,53] == 1
+Step [0, 3, 1] - Struck out [0,313] == 1
+Step [0, 3, 1] - Trial [0,53] == 1 with 1 previous solutions
+Step [0, 3, 2] - Struck out [0,53] == 1
+Step [0, 4] - Struck out [0,355] == 1
+Step [1] - Struck out [0,127] == 1
+Solution 0
++---+---+   +---+   +   +---+   +---+   +   +---+---+---+---+
+|       |   | 3 |       | 3 | 3 |   |     1 |               |
++---+   +---+   +---+---+   +---+   +---+   +   +---+---+   +
+  2 |     1                   2         |   | 2 |     2 | 3 |
++   +---+   +---+   +---+   +---+---+   +   +   +---+   +---+
+  1   3 | 2 | 3 |   |   | 2 | 2   3 | 2 |   | 1   3 |        
++---+---+   +   +---+   +   +   +---+   +---+   +---+   +---+
+| 3         |           |   |   |         1     |       |   |
++---+   +---+   +   +---+   +   +---+---+   +---+   +   +   +
+  3 | 2 |     0     | 2     | 1   1   3 |   | 2   0   2 | 2 |
++---+   +---+   +---+   +---+   +   +---+   +   +   +---+   +
+|         3 | 2 |       | 2   1     |       |       |       |
++   +---+---+   +---+   +   +---+   +---+   +---+---+   +---+
+| 2 | 2           3 |   |   | 3 |       |     1   2   1 |    
++   +   +---+---+---+   +   +   +---+   +---+   +---+   +---+
+|   |   | 3   1       2 |   |     3 |       |   | 3 | 2     |
++   +   +---+   +---+---+   +   +---+   +---+   +   +---+---+
+|   | 2     | 2 |           | 2 |     1 | 3     | 1       1  
++   +---+   +   +   +---+---+   +---+   +---+   +   +---+   +
+|     3 | 2 | 3 | 2 |     2   0   3 |     3 |   | 3 |   | 2  
++   +---+   +---+   +---+---+   +---+   +---+   +---+   +---+
+| 2 | 2                   2 |   | 2     |                   |
++   +   +   +---+---+   +   +   +   +   +---+   +---+---+---+
+|   |     1 |     2 | 1     |   |           |   |         2  
++   +---+   +---+   +   +---+   +---+   +   +   +   +---+---+
+|       | 2   2 | 2 | 3 |         2 |     1 |   | 2 | 3   2 |
++---+   +---+   +   +---+   +---+   +---+   +   +   +---+   +
+  3 |     3 |   | 2   1     | 3 |       |   | 2 | 2   3 |   |
++---+   +---+   +---+   +---+   +---+   +---+   +---+---+   +
+|       |           |   |     0     |                       |
++---+---+   +   +   +---+   +   +   +---+---+---+---+---+---+
+With every grid: 724 lines, checksum cf38c65c
+=== Examples/Slitherlink/Puzzle-loop/H15x15/9,050,649-L242.clp
+Step [0] - Trial [0,19] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,4] == 1 with 0 previous solutions
+Step [0, 0, 0] - Trial [0,261] == 1 with 0 previous solutions
+Step [0, 0, 0, 0] - Trial [0,1] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0] - Trial [0,28] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 0] - Trial [0,13] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 1] - Struck out [0,13] == 1
+Step [0, 0, 0, 0, 0, 1] - Trial [0,71] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2] - Struck out [0,71] == 1
+Step [0, 0, 0, 0, 0, 2] - Trial [0,102] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0] - Trial [0,89] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0] - Trial [0,43] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0] - Trial [0,131] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0] - Trial [0,430] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0] - Trial [0,144] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0] - Trial [0,148] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1] - Struck out [0,148] == 1
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1] - Trial [0,211] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0] - Trial [0,153] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0, 0] - Trial [0,139] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0] - Trial [0,50] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0, 0, 1] - Struck out [0,50] == 1
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0, 1] - Struck out [0,139] == 1
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0, 1] - Trial [0,50] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 0, 2] - Struck out [0,50] == 1
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 1] - Struck out [0,153] == 1
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 1] - Trial [0,373] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 1, 0] - Trial [0,50] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 1, 1] - Struck out [0,50] == 1
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 2] - Struck out [0,373] == 1
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 2] - Trial [0,50] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1, 3] - Struck out [0,50] == 1
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 2] - Struck out [0,211] == 1
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1] - Struck out [0,144] == 1
+Step [0, 0, 0, 0, 0, 2, 0, 0, 0, 1] - Struck out [0,430] == 1
+Step [0, 0, 0, 0, 0, 2, 0, 0, 1] - Struck out [0,131] == 1
+Step [0, 0, 0, 0, 0, 2, 0, 1] - Struck out [0,43] == 1
+Step [0, 0, 0, 0, 0, 2, 1] - Struck out [0,89] == 1
+Step [0, 0, 0, 0, 0, 3] - Struck out [0,102] == 1
+Step [0, 0, 0, 0, 1] - Struck out [0,28] == 1
+Step [0, 0, 0, 0, 1] - Trial [0,13] == 1 with 0 previous solutions
+Step [0, 0, 0, 0, 2] - Struck out [0,13] == 1
+Step [0, 0, 0, 1] - Struck out [0,1] == 1
+Step [0, 0, 0, 1] - Trial [0,68] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0] - Trial [0,69] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0] - Trial [0,211] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 0] - Trial [0,190] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 1] - Struck out [0,190] == 1
+Step [0, 0, 0, 1, 0, 0, 1] - Trial [0,373] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 1, 0] - Trial [0,153] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 1, 1] - Struck out [0,153] == 1
+Step [0, 0, 0, 1, 0, 0, 2] - Struck out [0,373] == 1
+Step [0, 0, 0, 1, 0, 0, 2] - Trial [0,153] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 0, 0, 3] - Struck out [0,153] == 1
+Step [0, 0, 0, 1, 0, 1] - Struck out [0,211] == 1
+Step [0, 0, 0, 1, 1] - Struck out [0,69] == 1
+Step [0, 0, 0, 1, 1] - Trial [0,211] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 1, 0] - Trial [0,190] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 1, 1] - Struck out [0,190] == 1
+Step [0, 0, 0, 1, 1, 1] - Trial [0,153] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 1, 1, 0] - Trial [0,373] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 1, 1, 1] - Struck out [0,373] == 1
+Step [0, 0, 0, 1, 1, 2] - Struck out [0,153] == 1
+Step [0, 0, 0, 1, 1, 2] - Trial [0,373] == 1 with 0 previous solutions
+Step [0, 0, 0, 1, 1, 3] - Struck out [0,373] == 1
+Step [0, 0, 0, 1, 2] - Struck out [0,211] == 1
+Step [0, 0, 0, 2] - Struck out [0,68] == 1
+Step [0, 0, 0, 2] - Trial [0,211] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 0] - Trial [0,190] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1] - Struck out [0,190] == 1
+Step [0, 0, 0, 2, 1] - Trial [0,153] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 0] - Trial [0,373] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 0, 0] - Trial [0,69] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 0, 0, 0] - Trial [0,313] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 0, 0, 1] - Struck out [0,313] == 1
+Step [0, 0, 0, 2, 1, 0, 0, 1] - Trial [0,60] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 0, 0, 2] - Struck out [0,60] == 1
+Step [0, 0, 0, 2, 1, 0, 0, 2] - Trial [0,288] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 0, 0, 2, 0] - Trial [0,108] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 0, 0, 2, 0, 0] - Trial [0,340] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 0, 0, 2, 0, 1] - Struck out [0,340] == 1
+Step [0, 0, 0, 2, 1, 0, 0, 2, 1] - Struck out [0,108] == 1
+Step [0, 0, 0, 2, 1, 0, 0, 2, 1] - Trial [0,340] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 0, 0, 2, 2] - Struck out [0,340] == 1
+Step [0, 0, 0, 2, 1, 0, 0, 2, 2] - Trial [0,322] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 0, 0, 2, 3] - Struck out [0,322] == 1
+Step [0, 0, 0, 2, 1, 0, 0, 3] - Struck out [0,288] == 1
+Step [0, 0, 0, 2, 1, 0, 1] - Struck out [0,69] == 1
+Step [0, 0, 0, 2, 1, 1] - Struck out [0,373] == 1
+Step [0, 0, 0, 2, 1, 1] - Trial [0,60] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 2] - Struck out [0,60] == 1
+Step [0, 0, 0, 2, 1, 2] - Trial [0,288] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 2, 0] - Trial [0,69] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 2, 0, 0] - Trial [0,313] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 2, 0, 1] - Struck out [0,313] == 1
+Step [0, 0, 0, 2, 1, 2, 0, 1] - Trial [0,322] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 2, 0, 2] - Struck out [0,322] == 1
+Step [0, 0, 0, 2, 1, 2, 0, 2] - Trial [0,66] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 1, 2, 0, 3] - Struck out [0,66] == 1
+Step [0, 0, 0, 2, 1, 2, 1] - Struck out [0,69] == 1
+Step [0, 0, 0, 2, 1, 3] - Struck out [0,288] == 1
+Step [0, 0, 0, 2, 2] - Struck out [0,153] == 1
+Step [0, 0, 0, 2, 2] - Trial [0,60] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 3] - Struck out [0,60] == 1
+Step [0, 0, 0, 2, 3] - Trial [0,288] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 3, 0] - Trial [0,322] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 3, 1] - Struck out [0,322] == 1
+Step [0, 0, 0, 2, 3, 1] - Trial [0,66] == 1 with 0 previous solutions
+Step [0, 0, 0, 2, 3, 2] - Struck out [0,66] == 1
+Step [0, 0, 0, 2, 4] - Struck out [0,288] == 1
+Step [0, 0, 0, 3] - Struck out [0,211] == 1
+Step [0, 0, 1] - Struck out [0,261] == 1
+Step [0, 1] - Struck out [0,4] == 1
+Step [0, 1] - Trial [0,60] == 1 with 0 previous solutions
+Step [0, 2] - Struck out [0,60] == 1
+Step [0, 2] - Trial [0,288] == 1 with 0 previous solutions
+Step [0, 2, 0] - Trial [0,322] == 1 with 0 previous solutions
+Step [0, 2, 0, 0] - Trial [0,76] == 1 with 0 previous solutions
+Step [0, 2, 0, 1] - Struck out [0,76] == 1
+Step [0, 2, 1] - Struck out [0,322] == 1
+Step [0, 2, 1] - Trial [0,64] == 1 with 0 previous solutions
+Step [0, 2, 1, 0] - Trial [0,69] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0] - Trial [0,76] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0] - Trial [0,211] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 0] - Trial [0,190] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1] - Struck out [0,190] == 1
+Step [0, 2, 1, 0, 0, 0, 1] - Trial [0,373] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 0] - Trial [0,153] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 0, 0] - Trial [0,313] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 0, 0, 0] - Trial [0,340] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 0, 0, 0, 0] - Trial [0,71] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 0, 0, 0, 1] - Struck out [0,71] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 0, 0, 1] - Struck out [0,340] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 0, 1] - Struck out [0,313] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 0, 1] - Trial [0,323] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 0, 1, 0] - Trial [0,340] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 0, 1, 0, 0] - Trial [0,93] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 0, 1, 0, 1] - Struck out [0,93] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 0, 1, 0, 1] - Trial [0,66] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 0, 1, 0, 2] - Struck out [0,66] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 0, 1, 1] - Struck out [0,340] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 0, 2] - Struck out [0,323] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 0, 2] - Trial [0,340] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 0, 3] - Struck out [0,340] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 0, 3] - Trial [0,93] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 0, 4] - Struck out [0,93] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 1] - Struck out [0,153] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 1] - Trial [0,340] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 1, 0] - Trial [0,313] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 1, 1] - Struck out [0,313] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 1, 1] - Trial [0,323] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 1, 1, 0] - Trial [0,139] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 1, 1, 0, 0] - Trial [0,71] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 1, 1, 0, 1] - Struck out [0,71] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 1, 1, 1] - Struck out [0,139] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 1, 1, 1] - Trial [0,71] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 1, 1, 2] - Struck out [0,71] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 1, 2] - Struck out [0,323] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 1, 2] - Trial [0,93] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 1, 3] - Struck out [0,93] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 2] - Struck out [0,340] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 2] - Trial [0,313] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 3] - Struck out [0,313] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 3] - Trial [0,139] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 4] - Struck out [0,139] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 4] - Trial [0,93] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 5] - Struck out [0,93] == 1
+Step [0, 2, 1, 0, 0, 0, 1, 5] - Trial [0,71] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 1, 6] - Struck out [0,71] == 1
+Step [0, 2, 1, 0, 0, 0, 2] - Struck out [0,373] == 1
+Step [0, 2, 1, 0, 0, 0, 2] - Trial [0,153] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 2, 0] - Trial [0,340] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 2, 0, 0] - Trial [0,139] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 2, 0, 0, 0] - Trial [0,93] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 2, 0, 0, 1] - Struck out [0,93] == 1
+Step [0, 2, 1, 0, 0, 0, 2, 0, 0, 1] - Trial [0,323] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 2, 0, 0, 1, 0] - Trial [0,71] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 2, 0, 0, 1, 1] - Struck out [0,71] == 1
+Step [0, 2, 1, 0, 0, 0, 2, 0, 0, 2] - Struck out [0,323] == 1
+Step [0, 2, 1, 0, 0, 0, 2, 0, 1] - Struck out [0,139] == 1
+Step [0, 2, 1, 0, 0, 0, 2, 0, 1] - Trial [0,93] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 2, 0, 2] - Struck out [0,93] == 1
+Step [0, 2, 1, 0, 0, 0, 2, 0, 2] - Trial [0,71] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 2, 0, 3] - Struck out [0,71] == 1
+Step [0, 2, 1, 0, 0, 0, 2, 1] - Struck out [0,340] == 1
+Step [0, 2, 1, 0, 0, 0, 2, 1] - Trial [0,93] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 2, 2] - Struck out [0,93] == 1
+Step [0, 2, 1, 0, 0, 0, 2, 2] - Trial [0,139] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 2, 2, 0] - Trial [0,71] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 2, 2, 1] - Struck out [0,71] == 1
+Step [0, 2, 1, 0, 0, 0, 2, 3] - Struck out [0,139] == 1
+Step [0, 2, 1, 0, 0, 0, 2, 3] - Trial [0,71] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 2, 4] - Struck out [0,71] == 1
+Step [0, 2, 1, 0, 0, 0, 3] - Struck out [0,153] == 1
+Step [0, 2, 1, 0, 0, 0, 3] - Trial [0,340] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 3, 0] - Trial [0,93] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 3, 0, 0] - Trial [0,313] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 3, 0, 0, 0] - Trial [0,71] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 3, 0, 0, 1] - Struck out [0,71] == 1
+Step [0, 2, 1, 0, 0, 0, 3, 0, 1] - Struck out [0,313] == 1
+Step [0, 2, 1, 0, 0, 0, 3, 1] - Struck out [0,93] == 1
+Step [0, 2, 1, 0, 0, 0, 3, 1] - Trial [0,139] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 3, 1, 0] - Trial [0,323] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 3, 1, 0, 0] - Trial [0,71] == 1 with 0 previous solutions
+Step [0, 2, 1, 0, 0, 0, 3, 1, 0, 1] - Struck out [0,71] == 1
+Step [0, 2, 1, 0, 0, 0, 3, 1, 1] - Struck out [0,323] == 1
+Step [0, 2, 1, 0, 0, 0, 3, 2] - Struck out [0,139] == 1
+Starting over after 100 failures
+Step [1] - Trial [0,340] == 1 with 0 previous solutions
+Step [1, 0] - Trial [0,71] == 1 with 0 previous solutions
+Step [1, 1] - Struck out [0,71] == 1
+Step [1, 1] - Trial [0,102] == 1 with 0 previous solutions
+Step [1, 1, 0] - Trial [0,93] == 1 with 0 previous solutions
+Step [1, 1, 0, 0] - Trial [0,139] == 1 with 0 previous solutions
+Step [1, 1, 0, 0, 0] - Trial [0,313] == 1 with 0 previous solutions
+Step [1, 1, 0, 0, 0, 0] - Trial [0,60] == 1 with 0 previous solutions
+Step [1, 1, 0, 0, 0, 1] - Struck out [0,60] == 1
+Step [1, 1, 0, 0, 0, 1] - Trial [0,64] == 1 with 0 previous solutions
+Step [1, 1, 0, 0, 0, 1, 0] - Trial [0,226] == 1 with 0 previous solutions
+Step [1, 1, 0, 0, 0, 1, 0, 0] - Trial [0,190] == 1 with 0 previous solutions
+Step [1, 1, 0, 0, 0, 1, 0, 1] - Struck out [0,190] == 1
+Step [1, 1, 0, 0, 0, 1, 0, 1] - Trial [0,288] == 1 with 0 previous solutions
+Step [1, 1, 0, 0, 0, 1, 0, 1, 0] - Trial [0,293] == 1 with 0 previous solutions
+Step [1, 1, 0, 0, 0, 1, 0, 1, 1] - Struck out [0,293] == 1
+Step [1, 1, 0, 0, 0, 1, 0, 1, 1] - Trial [0,261] == 1 with 1 previous solutions
+Step [1, 1, 0, 0, 0, 1, 0, 1, 2] - Struck out [0,261] == 1
+Step [1, 1, 0, 0, 0, 1, 0, 2] - Struck out [0,288] == 1
+Step [1, 1, 0, 0, 0, 1, 1] - Struck out [0,226] == 1
+Step [1, 1, 0, 0, 0, 2] - Struck out [0,64] == 1
+Step [1, 1, 0, 0, 0, 2] - Trial [0,261] == 1 with 1 previous solutions
+Step [1, 1, 0, 0, 0, 3] - Struck out [0,261] == 1
+Step [1, 1, 0, 0, 1] - Struck out [0,313] == 1
+Step [1, 1, 0, 0, 1] - Trial [0,60] == 1 with 1 previous solutions
+Step [1, 1, 0, 0, 2] - Struck out [0,60] == 1
+Step [1, 1, 0, 0, 2] - Trial [0,64] == 1 with 1 previous solutions
+Step [1, 1, 0, 0, 2, 0] - Trial [0,226] == 1 with 1 previous solutions
+Step [1, 1, 0, 0, 2, 0, 0] - Trial [0,190] == 1 with 1 previous solutions
+Step [1, 1, 0, 0, 2, 0, 1] - Struck out [0,190] == 1
+Step [1, 1, 0, 0, 2, 0, 1] - Trial [0,288] == 1 with 1 previous solutions
+Step [1, 1, 0, 0, 2, 0, 2] - Struck out [0,288] == 1
+Step [1, 1, 0, 0, 2, 1] - Struck out [0,226] == 1
+Step [1, 1, 0, 0, 3] - Struck out [0,64] == 1
+Step [1, 1, 0, 1] - Struck out [0,139] == 1
+Step [1, 1, 0, 1] - Trial [0,60] == 1 with 1 previous solutions
+Step [1, 1, 0, 2] - Struck out [0,60] == 1
+Step [1, 1, 0, 2] - Trial [0,313] == 1 with 1 previous solutions
+Step [1, 1, 0, 2, 0] - Trial [0,64] == 1 with 1 previous solutions
+Step [1, 1, 0, 2, 0, 0] - Trial [0,226] == 1 with 1 previous solutions
+Step [1, 1, 0, 2, 0, 1] - Struck out [0,226] == 1
+Step [1, 1, 0, 2, 1] - Struck out [0,64] == 1
+Step [1, 1, 0, 2, 1] - Trial [0,226] == 1 with 1 previous solutions
+Step [1, 1, 0, 2, 2] - Struck out [0,226] == 1
+Step [1, 1, 0, 3] - Struck out [0,313] == 1
+Step [1, 1, 0, 3] - Trial [0,226] == 1 with 1 previous solutions
+Step [1, 1, 0, 3, 0] - Trial [0,190] == 1 with 1 previous solutions
+Step [1, 1, 0, 3, 1] - Struck out [0,190] == 1
+Step [1, 1, 0, 3, 1] - Trial [0,64] == 1 with 1 previous solutions
+Step [1, 1, 0, 3, 1, 0] - Trial [0,288] == 1 with 1 previous solutions
+Step [1, 1, 0, 3, 1, 1] - Struck out [0,288] == 1
+Step [1, 1, 0, 3, 2] - Struck out [0,64] == 1
+Step [1, 1, 0, 4] - Struck out [0,226] == 1
+Step [1, 1, 1] - Struck out [0,93] == 1
+Step [1, 1, 1] - Trial [0,60] == 1 with 1 previous solutions
+Step [1, 1, 2] - Struck out [0,60] == 1
+Step [1, 1, 2] - Trial [0,139] == 1 with 1 previous solutions
+Step [1, 1, 2, 0] - Trial [0,226] == 1 with 1 previous solutions
+Step [1, 1, 2, 0, 0] - Trial [0,190] == 1 with 1 previous solutions
+Step [1, 1, 2, 0, 1] - Struck out [0,190] == 1
+Step [1, 1, 2, 0, 1] - Trial [0,313] == 1 with 1 previous solutions
+Step [1, 1, 2, 0, 2] - Struck out [0,313] == 1
+Step [1, 1, 2, 1] - Struck out [0,226] == 1
+Step [1, 1, 3] - Struck out [0,139] == 1
+Step [1, 1, 3] - Trial [0,226] == 1 with 1 previous solutions
+Step [1, 1, 3, 0] - Trial [0,190] == 1 with 1 previous solutions
+Step [1, 1, 3, 1] - Struck out [0,190] == 1
+Step [1, 1, 3, 1] - Trial [0,313] == 1 with 1 previous solutions
+Step [1, 1, 3, 2] - Struck out [0,313] == 1
+Step [1, 1, 4] - Struck out [0,226] == 1
+Step [1, 2] - Struck out [0,102] == 1
+Step [2] - Struck out [0,340] == 1
+Step [2] - Trial [0,60] == 1 with 1 previous solutions
+Step [3] - Struck out [0,60] == 1
+Step [3] - Trial [0,226] == 1 with 1 previous solutions
+Step [3, 0] - Trial [0,190] == 1 with 1 previous solutions
+Step [3, 1] - Struck out [0,190] == 1
+Step [3, 1] - Trial [0,313] == 1 with 1 previous solutions
+Step [3, 2] - Struck out [0,313] == 1
+Step [3, 2] - Trial [0,139] == 1 with 1 previous solutions
+Step [3, 2, 0] - Trial [0,71] == 1 with 1 previous solutions
+Step [3, 2, 1] - Struck out [0,71] == 1
+Step [3, 3] - Struck out [0,139] == 1
+Step [3, 3] - Trial [0,71] == 1 with 1 previous solutions
+Step [3, 4] - Struck out [0,71] == 1
+Step [4] - Struck out [0,226] == 1
+Solution 0
++---+   +---+---+---+---+---+---+---+   +   +---+---+---+   +
+|   | 2 | 3       2               3 | 1   2 |         2 |    
++   +   +---+---+---+---+   +---+---+   +---+   +---+   +---+
+|   |             1   3 |   | 3         |     2 |   | 1     |
++   +---+---+   +   +---+   +---+   +---+   +---+   +   +---+
+|           | 1     |           | 3 |       |       | 3 |    
++---+   +---+   +---+   +---+   +---+   +---+   +   +---+   +
+  3 |   | 3     | 2     | 3 |           | 2   1              
++---+   +---+   +   +---+   +   +---+---+   +---+   +   +---+
+| 3         | 2 | 3 |       |   | 3         | 3 | 1     | 3 |
++---+   +---+   +---+   +   +   +---+   +---+   +   +---+   +
+    | 2 | 3           1   1 | 2     |   | 2     | 2 | 2   2 |
++---+   +---+   +   +---+   +---+   +---+   +---+   +   +---+
+|           | 2   2 | 3 | 2   2 | 1         | 3   1 | 2 |    
++---+---+   +---+---+   +---+   +   +---+   +---+   +   +---+
+  2     |     2             |   |   |   | 2     |   |     3 |
++---+   +---+---+   +---+   +---+   +   +---+   +---+   +---+
+|   |           | 2 | 3 | 2         | 1     | 1   2     |    
++   +---+---+---+   +   +---+   +---+   +   +   +---+---+   +
+| 2               2 |       |   |     1   2 |   |     1      
++---+   +---+---+---+   +   +   +   +---+---+   +---+   +---+
+  2 |   | 2   1       1     |   | 2 |               |   | 3 |
++   +   +   +   +---+---+   +---+   +---+   +---+   +---+   +
+  2 | 2 | 2   1 |       | 1   1   1   2 |   |   |           |
++---+   +---+   +---+   +   +   +---+   +---+   +---+   +---+
+|           |     3 | 2 | 2     | 3 |         0   3 |   |    
++   +---+   +---+---+   +---+   +   +---+---+   +---+   +---+
+|   | 3 |     2   1   1     | 3 |           |   |         2 |
++   +   +   +---+   +---+   +---+   +---+   +   +   +---+   +
+| 3 |   | 3 |   | 3 |   | 2       2 | 3 |   |   | 3 | 3 |   |
++---+   +---+   +---+   +---+---+---+   +---+   +---+   +---+
+With every grid: 5768 lines, checksum 427644a0
+=== Examples/Slitherlink/Puzzle-loop/H5x5/0,324,173-L32.clp
+Solution 0
++---+---+---+---+---+
+| 3           1   3 |
++---+---+---+   +---+
+            | 2 |    
++   +---+   +   +   +
+    |   | 3 |   |    
++---+   +---+   +---+
+| 2           0   3 |
++   +---+---+   +---+
+|   | 2   2 | 3 |    
++---+   +   +---+   +
+With every grid: 42 lines, checksum 38657105
+=== Examples/Slitherlink/Puzzle-loop/H5x5/0,739,597-L34.clp
+Step [0] - Trial [0,9] == 1 with 0 previous solutions
+Step [1] - Struck out [0,9] == 1
+Step [1] - Trial [0,22] == 1 with 0 previous solutions
+Step [2] - Struck out [0,22] == 1
+Solution 0
++---+---+---+---+---+
+|     2           3 |
++---+---+---+   +---+
+            |   |    
++---+   +---+   +---+
+| 3 |   | 2       2 |
++   +---+   +---+   +
+|     2     | 3 | 2 |
++   +---+   +   +   +
+| 3 |   | 3 |   |   |
++---+   +---+   +---+
+With every grid: 124 lines, checksum 269496a7
+=== Examples/Slitherlink/Puzzle-loop/H5x5/1,090,499-L34.clp
+Solution 0
++---+---+---+   +---+
+| 3         |   |   |
++---+   +---+   +   +
+    | 2 | 3     | 2 |
++---+   +---+---+   +
+|     1   2   2   1 |
++   +---+---+---+   +
+|   | 3       3 | 2 |
++   +---+   +---+   +
+| 2   3 | 2 |       |
++---+---+   +---+---+
+With every grid: 42 lines, checksum 3b232411
+=== Examples/Slitherlink/Puzzle-loop/H5x5/1,101,107-L34.clp
+Solution 0
++---+   +---+---+   +
+| 3 |   |     2 |    
++   +   +   +   +---+
+| 2 | 3 | 1   1     |
++   +---+   +---+---+
+| 2       1 |        
++---+---+   +   +---+
+      3 |   | 3 |   |
++---+---+   +---+   +
+| 3       1   2   2 |
++---+---+---+---+---+
+With every grid: 42 lines, checksum 0ae61c5c
+=== Examples/Slitherlink/Puzzle-loop/H5x5/1,394,944-L34.clp
+Solution 0
++---+---+   +---+---+
+|       | 3 |       |
++   +   +---+   +   +
+| 2           0   2 |
++---+---+---+   +---+
+  2       3 |   |    
++---+   +---+   +---+
+|   | 3 |     1   2 |
++   +---+   +---+   +
+| 2   2     | 3 |   |
++---+---+---+   +---+
+With every grid: 42 lines, checksum 48d66504
+=== Examples/Slitherlink/Puzzle-loop/H5x5/1,627,728-L34.clp
+Solution 0
++   +---+   +---+---+
+    | 3 |   | 2     |
++---+   +---+   +---+
+| 2           1 |    
++   +---+---+   +---+
+|   | 2   2 |     2 |
++   +   +   +---+   +
+|   |     1   3 | 2 |
++   +   +---+---+   +
+| 3 |   | 3       2 |
++---+   +---+---+---+
+With every grid: 36 lines, checksum ea969e4f
+=== Examples/Slitherlink/Puzzle-loop/H5x5/1,708,887-L34.clp
+Solution 0
++---+---+---+---+---+
+|         2         |
++---+---+---+---+   +
+  2           3 |   |
++---+   +   +---+   +
+| 3 |     2 | 2   2 |
++   +---+---+   +---+
+| 1   2   1     | 3  
++   +---+   +   +---+
+| 3 |   |           |
++---+   +---+---+---+
+With every grid: 48 lines, checksum ed1c4786
+=== Examples/Slitherlink/Puzzle-loop/H5x5/2,248,438-L34.clp
+Solution 0
++   +---+   +---+---+
+    | 3 |   | 3     |
++---+   +   +---+   +
+|     1 |     3 |   |
++   +   +---+---+   +
+| 2       1         |
++---+---+   +---+---+
+  2   3 |   | 3      
++---+---+   +---+---+
+| 3       1       3 |
++---+---+---+---+---+
+With every grid: 36 lines, checksum a6454f3a
+=== Examples/Slitherlink/Puzzle-loop/H5x5/2,580,689-L30.clp
+Step [0] - Trial [0,34] == 1 with 0 previous solutions
+Step [1] - Struck out [0,34] == 1
+Solution 0
++   +---+   +---+---+
+  2 | 3 | 2 | 2   3 |
++---+   +   +   +---+
+|       | 3 | 2 |    
++---+   +---+   +   +
+    | 2         |    
++   +---+---+   +---+
+          3 |     3 |
++---+---+---+   +---+
+|     2       2 |    
++---+---+---+---+   +
+With every grid: 80 lines, checksum 20a17e1a
+=== Examples/Slitherlink/Puzzle-loop/H5x5/3,698,492-L32.clp
+Solution 0
++---+   +---+   +---+
+| 3 | 3 | 3 |   | 3 |
++   +---+   +---+   +
+| 2   2           2 |
++---+---+---+   +---+
+      2   3 |   | 2  
++---+---+---+   +   +
+|     2   2   1 |    
++   +---+---+   +---+
+| 3 |     2 | 2     |
++---+   +   +---+---+
+With every grid: 36 lines, checksum 87631e13
+=== Examples/Slitherlink/Puzzle-loop/H5x5/4,416,829-L34.clp
+Solution 0
++---+   +---+---+---+
+|   | 2 |         2 |
++   +   +---+---+   +
+|   | 1   1   3 | 2 |
++   +   +   +---+   +
+| 2 |     2 |       |
++   +---+---+   +   +
+| 1   2   1   1   1 |
++   +---+   +---+   +
+| 3 | 3 |   |   | 3 |
++---+   +---+   +---+
+With every grid: 36 lines, checksum 7a9f5db3
+=== Examples/Slitherlink/Puzzle-loop/H5x5/5,532,383-L36.clp
+Step [0] - Trial [0,9] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,14] == 1 with 0 previous solutions
+Step [0, 1] - Struck out [0,14] == 1
+Step [1] - Struck out [0,9] == 1
+Step [1] - Trial [0,12] == 1 with 1 previous solutions
+Step [2] - Struck out [0,12] == 1
+Solution 0
++---+   +---+   +---+
+|   | 3 |   |   | 3 |
++   +---+   +---+   +
+| 2       1         |
++---+---+---+   +---+
+  2   1   3 |   | 3  
++---+   +---+   +---+
+|   | 3 |           |
++   +---+   +---+   +
+|         2 |   | 3 |
++---+---+---+   +---+
+With every grid: 150 lines, checksum 025be2b8
+=== Examples/Slitherlink/Puzzle-loop/H5x5/5,566,208-L36.clp
+Step [0] - Trial [0,5] == 1 with 0 previous solutions
+Step [1] - Struck out [0,5] == 1
+Step [1] - Trial [0,22] == 1 with 0 previous solutions
+Step [2] - Struck out [0,22] == 1
+Solution 0
++---+---+   +---+---+
+| 3     |   | 3     |
++---+   +   +---+   +
+    |   |       |   |
++---+   +---+---+   +
+| 3           2   1 |
++---+   +---+---+   +
+    | 2 | 3     |   |
++---+   +---+   +   +
+|     1   3 | 2 |   |
++---+---+---+   +---+
+With every grid: 130 lines, checksum 57496d42
+=== Examples/Slitherlink/Puzzle-loop/H5x5/6,580,184-L34.clp
+Solution 0
++---+---+---+---+---+
+| 3                 |
++---+   +---+---+   +
+    |   |       | 3 |
++---+   +---+   +---+
+| 2       2 |        
++   +---+   +---+   +
+|   | 3 |       |    
++   +   +---+   +---+
+| 3 | 1   2 |     3 |
++---+   +   +---+---+
+With every grid: 48 lines, checksum fd197023
+=== Examples/Slitherlink/Puzzle-loop/H5x5/7,376,148-L34.clp
+Solution 0
++---+---+---+   +---+
+|         2 |   | 3 |
++   +   +   +   +   +
+| 2   1   1 | 3 |   |
++---+---+   +---+   +
+        | 1       2 |
++---+   +   +---+---+
+| 3 |   | 2 | 3      
++   +---+   +---+---+
+|         1       3 |
++---+---+---+---+---+
+With every grid: 36 lines, checksum ffd53fcf
+=== Examples/Slitherlink/Puzzle-loop/H5x5/8,440,744-L34.clp
+Solution 0
++---+---+   +---+---+
+|     2 |   | 2     |
++   +   +---+   +---+
+|     1   2   1 |    
++   +---+---+   +---+
+|   |     3 | 1   3 |
++   +   +---+   +---+
+|   | 2 | 3   1 |    
++   +   +---+   +---+
+| 3 |       |     3 |
++---+   +   +---+---+
+With every grid: 48 lines, checksum c74e536b
+=== Examples/Slitherlink/Puzzle-loop/H5x5/8,440,745-L34.clp
+Step [0] - Trial [0,9] == 1 with 0 previous solutions
+Step [1] - Struck out [0,9] == 1
+Solution 0
++   +---+   +---+---+
+    | 3 | 3 |     3 |
++---+   +---+   +---+
+| 3       2     | 2  
++---+---+---+   +   +
+  2         |   | 2  
++---+---+---+   +---+
+|                 2 |
++   +---+   +---+   +
+|   | 3 |   | 3 |   |
++---+   +---+   +---+
+With every grid: 74 lines, checksum a57bc80f
+=== Examples/Slitherlink/Puzzle-loop/H5x5/8,614,857-L32.clp
+Solution 0
++---+   +---+---+---+
+|   | 3 | 2   2     |
++   +---+   +---+---+
+| 1       2 |        
++   +---+---+   +---+
+|   | 3       2 |   |
++   +---+---+---+   +
+| 2       2         |
++---+   +---+   +---+
+  2 | 3 | 3 | 3 |    
++   +---+   +---+   +
+With every grid: 42 lines, checksum 614d2e1a
+=== Examples/Slitherlink/Puzzle-loop/H5x5/8,996,713-L34.clp
+Step [0] - Trial [0,2] == 1 with 0 previous solutions
+Step [1] - Struck out [0,2] == 1
+Solution 0
++---+   +---+---+---+
+| 3 |   | 2       3 |
++   +---+   +---+---+
+| 2       1 | 3      
++---+---+   +---+---+
+  2   3 |         3 |
++---+---+   +---+---+
+| 2   2     | 3      
++   +---+   +---+---+
+|   |   |     2     |
++---+   +---+---+---+
+With every grid: 74 lines, checksum 192695d4
+=== Examples/Slitherlink/Puzzle-loop/H7x7/0,013,417-L62.clp
+Step [0] - Trial [0,25] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,8] == 1 with 0 previous solutions
+Step [0, 1] - Struck out [0,8] == 1
+Step [0, 1] - Trial [0,16] == 1 with 0 previous solutions
+Step [0, 2] - Struck out [0,16] == 1
+Step [1] - Struck out [0,25] == 1
+Step [1] - Trial [0,8] == 1 with 1 previous solutions
+Step [2] - Struck out [0,8] == 1
+Step [2] - Trial [0,16] == 1 with 1 previous solutions
+Step [3] - Struck out [0,16] == 1
+Solution 0
++---+---+   +   +---+---+---+
+|     3 | 1     | 2         |
++   +---+   +---+   +---+---+
+|   | 3   1 | 2   2 |     2  
++   +---+   +   +---+   +---+
+| 2     | 3 |   | 2     |   |
++---+   +---+   +   +   +   +
+    | 1   2     | 2     | 2 |
++---+   +---+   +---+   +   +
+|       |   | 1   3 |   | 2 |
++---+---+   +   +---+   +   +
+  2         | 2 | 3   2 | 2 |
++---+---+---+   +---+---+   +
+| 3   2   2   1           2 |
++---+---+---+---+---+---+---+
+With every grid: 230 lines, checksum 534618b0
+=== Examples/Slitherlink/Puzzle-loop/H7x7/0,021,244-L62.clp
+Step [0] - Trial [0,8] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,66] == 1 with 0 previous solutions
+Step [0, 1] - Struck out [0,66] == 1
+Step [0, 1] - Trial [0,1] == 1 with 0 previous solutions
+Step [0, 2] - Struck out [0,1] == 1
+Step [1] - Struck out [0,8] == 1
+Solution 0
++---+---+---+---+---+---+---+
+|     1           2       2 |
++   +   +---+---+---+   +   +
+| 1   2 | 2   2     |     1 |
++   +---+   +---+   +---+   +
+|   | 2     |   |       |   |
++   +   +---+   +---+   +---+
+|   | 3 | 2       2 |     2  
++   +---+   +---+   +---+---+
+| 1         | 3 |         2 |
++   +---+   +   +   +---+   +
+| 2 | 3 |   | 2 | 2 | 3 |   |
++   +   +   +   +   +   +   +
+|   |   | 3 |   | 3 | 2 |   |
++---+   +---+   +---+   +---+
+With every grid: 148 lines, checksum d8c55e46
+=== Examples/Slitherlink/Puzzle-loop/H7x7/0,068,839-L60.clp
+Step [0] - Trial [0,105] == 1 with 0 previous solutions
+Step [1] - Struck out [0,105] == 1
+Solution 0
++   +---+   +---+   +   +---+
+  2 | 3 | 3 | 3 |       | 3 |
++---+   +---+   +---+   +   +
+| 2   1   1   1   2 |   | 2 |
++   +---+   +---+   +   +   +
+|   |   | 2 |   |   | 3 | 2 |
++---+   +   +   +   +---+   +
+      2 | 2 |   |         2 |
++---+---+   +   +   +---+---+
+| 3   1     |   |   | 3      
++---+   +---+   +   +---+---+
+    |   |     1 |         3 |
++---+   +---+   +   +   +---+
+| 3   1     | 2 | 2     |    
++---+---+---+   +---+---+   +
+With every grid: 90 lines, checksum 22dadaa9
+=== Examples/Slitherlink/Puzzle-loop/H7x7/0,074,648-L60.clp
+Solution 0
++---+---+   +---+---+---+---+
+|     2 | 2 |             3 |
++   +   +   +   +---+---+---+
+| 1   1 | 3 | 2 |            
++   +   +---+   +   +   +---+
+| 2   0   2   1 |       | 3 |
++---+   +---+   +---+---+   +
+    |   |   | 2       2     |
++---+   +   +---+   +---+   +
+| 3   2 | 1   2 | 2 |   |   |
++---+---+   +   +   +   +   +
+  2       1   2 | 2 | 2 |   |
++---+---+---+---+   +   +   +
+|                 2 |   | 3 |
++---+---+---+---+---+   +---+
+With every grid: 70 lines, checksum 320b2e8c
+=== Examples/Slitherlink/Puzzle-loop/H7x7/0,143,097-L60.clp
+Step [0] - Trial [0,13] == 1 with 0 previous solutions
+Step [1] - Struck out [0,13] == 1
+Step [1] - Trial [0,43] == 1 with 0 previous solutions
+Step [2] - Struck out [0,43] == 1
+Solution 0
++---+---+---+---+---+---+---+
+|     1       1           3 |
++---+   +---+   +---+   +---+
+  3 |   |   | 3 |   |   | 3  
++---+   +   +---+   +   +---+
+| 3   1 | 1         |       |
++---+   +   +---+   +   +---+
+    | 2 |   | 3 |   | 3 |    
++   +   +---+   +   +---+   +
+    | 1   2     |         0  
++---+   +---+   +---+---+   +
+|     1 | 3 |     2     | 2  
++---+   +   +   +---+   +---+
+    | 3 |   | 3 |   |       |
++   +---+   +---+   +---+---+
+With every grid: 128 lines, checksum 3c50400e
+=== Examples/Slitherlink/Puzzle-loop/H7x7/0,543,086-L62.clp
+Step [0] - Trial [0,10] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,3] == 1 with 0 previous solutions
+Step [0, 1] - Struck out [0,3] == 1
+Step [1] - Struck out [0,10] == 1
+Solution 0
++---+---+---+---+---+   +---+
+|         2   1   3 |   | 3 |
++   +---+---+   +---+   +   +
+|   | 2     | 2 |     2 |   |
++---+   +---+   +---+---+   +
+  2   1 | 3               2 |
++---+   +---+   +---+   +---+
+|   |     3 |   | 3 |   |    
++   +---+---+   +   +   +---+
+| 2           2 |   |       |
++---+---+   +---+   +---+   +
+      3 |   | 3         | 2 |
++---+---+   +---+---+   +   +
+| 3               3 |   |   |
++---+---+---+---+---+   +---+
+With every grid: 110 lines, checksum 9d6bc770
+=== Examples/Slitherlink/Puzzle-loop/H7x7/0,633,537-L62.clp
+Solution 0
++---+   +---+   +---+   +---+
+| 3 |   | 3 |   | 3 |   | 3 |
++   +---+   +---+   +   +   +
+| 2                 | 3 |   |
++---+   +---+---+   +---+   +
+  2 |   |     3 |           |
++   +   +   +---+   +---+   +
+    |   |   | 3   2 |   |   |
++---+   +   +---+---+   +   +
+|       |         2     |   |
++   +---+   +---+---+   +   +
+|   |     2 |       | 3 |   |
++   +   +---+   +   +---+   +
+|   | 2 | 3   1       2   2 |
++---+   +---+---+---+---+---+
+With every grid: 70 lines, checksum d55bc5c9
+=== Examples/Slitherlink/Puzzle-loop/H7x7/0,658,039-L62.clp
+Step [0] - Trial [0,7] == 1 with 0 previous solutions
+Step [1] - Struck out [0,7] == 1
+Solution 0
++---+---+---+---+   +   +---+
+|         2     | 2   2 | 3 |
++---+   +---+   +---+---+   +
+  2 | 3 | 3 |     1   2   1 |
++   +---+   +---+   +---+   +
+          1   3 |   |   | 3 |
++---+   +---+---+   +   +---+
+| 3 | 3 |           |        
++   +---+   +---+   +---+---+
+| 2   1   2 |   | 1   2   3 |
++---+   +---+   +   +---+---+
+    |   |       |   |     2  
++---+   +   +---+   +---+---+
+| 3   2 | 2 |               |
++---+---+   +---+---+---+---+
+With every grid: 90 lines, checksum 91cb000f
+=== Examples/Slitherlink/Puzzle-loop/H7x7/0,878,882-L62.clp
+Step [0] - Trial [0,10] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,30] == 1 with 0 previous solutions
+Step [0, 1] - Struck out [0,30] == 1
+Step [0, 1] - Trial [0,45] == 1 with 0 previous solutions
+Step [0, 2] - Struck out [0,45] == 1
+Step [0, 2] - Trial [0,100] == 1 with 0 previous solutions
+Step [0, 3] - Struck out [0,100] == 1
+Step [1] - Struck out [0,10] == 1
+Step [1] - Trial [0,30] == 1 with 0 previous solutions
+Step [2] - Struck out [0,30] == 1
+Step [2] - Trial [0,45] == 1 with 0 previous solutions
+Step [3] - Struck out [0,45] == 1
+Step [3] - Trial [0,100] == 1 with 0 previous solutions
+Step [4] - Struck out [0,100] == 1
+Step [4] - Trial [0,3] == 1 with 0 previous solutions
+Step [5] - Struck out [0,3] == 1
+Solution 0
++---+---+   +---+---+---+---+
+| 2     |   | 3       1     |
++   +---+   +---+---+   +---+
+|   | 3       2   3 |   | 3  
++   +---+---+---+---+   +---+
+|                 2       3 |
++   +---+---+   +---+---+---+
+|   |     3 |   |     1      
++   +   +---+   +---+   +---+
+|   |   | 3         |   |   |
++   +   +---+---+   +   +   +
+|   | 2       3 | 2 |   | 2 |
++   +---+   +---+   +---+   +
+|       |   | 3             |
++---+---+   +---+---+---+---+
+With every grid: 344 lines, checksum 4bf33b26
+=== Examples/Slitherlink/Puzzle-loop/H7x7/5,317,753-L60.clp
+Solution 0
++---+---+---+---+---+---+---+
+| 2                       3 |
++   +   +---+---+---+   +---+
+| 2   2 | 2   2     |   | 3  
++---+---+   +---+   +   +---+
+  2         |   |   | 1   2 |
++---+---+---+   +---+   +   +
+| 2   2       0           2 |
++   +---+---+   +---+---+---+
+|   | 3     | 2 |     2      
++   +---+   +   +   +---+---+
+| 1   2 |   |   | 3 | 2   2 |
++   +   +   +   +---+   +   +
+| 2     |   | 2       1     |
++---+---+   +---+---+---+---+
+With every grid: 70 lines, checksum 32675657
+=== Examples/Slitherlink/Puzzle-loop/H7x7/5,451,296-L64.clp
+Step [0] - Trial [0,44] == 1 with 0 previous solutions
+Step [1] - Struck out [0,44] == 1
+Step [1] - Trial [0,37] == 1 with 0 previous solutions
+Step [2] - Struck out [0,37] == 1
+Solution 0
++---+---+---+   +---+   +---+
+|           |   | 3 |   | 3 |
++   +---+---+   +   +---+   +
+|   |     2     |     2     |
++   +   +---+   +---+---+   +
+|   |   | 3 | 1   2     | 2 |
++   +---+   +   +---+---+   +
+|     2   1 | 3 |     2     |
++   +---+   +---+   +---+   +
+|   |   |         2 |   |   |
++   +   +---+   +---+   +   +
+| 2 |     3 |   |     2 |   |
++   +   +---+   +   +---+   +
+|   |   | 3     |   | 3     |
++---+   +---+---+   +---+---+
+With every grid: 152 lines, checksum af6d9af5
+=== Examples/Slitherlink/Puzzle-loop/H7x7/6,560,623-L60.clp
+Step [0] - Trial [0,12] == 1 with 0 previous solutions
+Step [1] - Struck out [0,12] == 1
+Solution 0
++   +---+---+---+   +---+   +
+  2 | 2       3 |   | 3 |    
++---+   +---+---+   +   +---+
+|       | 3         | 1   3 |
++---+   +---+---+---+   +---+
+    | 2       2       2 |    
++   +---+   +---+---+---+   +
+  1     | 2 | 3   2          
++---+   +   +---+---+   +---+
+|   |   | 2   1   3 |   | 3 |
++   +   +---+   +---+   +   +
+|   |       |   |       |   |
++   +---+---+   +---+---+   +
+|                           |
++---+---+---+---+---+---+---+
+With every grid: 102 lines, checksum a7cb8487
+=== Examples/Slitherlink/Tatham/H10x10-L100-W7.clp
+Step [0] - Trial [0,158] == 1 with 0 previous solutions
+Step [0, 0] - Trial [0,44] == 1 with 0 previous solutions
+Step [0, 0, 0] - Trial [0,116] == 1 with 0 previous solutions
+Step [0, 0, 1] - Struck out [0,116] == 1
+Step [0, 0, 1] - Trial [0,23] == 1 with 0 previous solutions
+Step [0, 0, 2] - Struck out [0,23] == 1
+Step [0, 0, 2] - Trial [0,34] == 1 with 0 previous solutions
+Step [0, 0, 3] - Struck out [0,34] == 1
+Step [0, 0, 3] - Trial [0,54] == 1 with 0 previous solutions
+Step [0, 0, 3, 0] - Trial [0,66] == 1 with 0 previous solutions
+Step [0, 0, 3, 1] - Struck out [0,66] == 1
+Step [0, 0, 4] - Struck out [0,54] == 1
+Step [0, 1] - Struck out [0,44] == 1
+Step [0, 1] - Trial [0,23] == 1 with 0 previous solutions
+Step [0, 1, 0] - Trial [0,5] == 1 with 0 previous solutions
+Step [0, 1, 0, 0] - Trial [0,56] == 1 with 0 previous solutions
+Step [0, 1, 0, 0, 0] - Trial [0,66] == 1 with 0 previous solutions
+Step [0, 1, 0, 0, 0, 0] - Trial [0,183] == 1 with 0 previous solutions
+Step [0, 1, 0, 0, 0, 1] - Struck out [0,183] == 1
+Step [0, 1, 0, 0, 1] - Struck out [0,66] == 1
+Step [0, 1, 0, 1] - Struck out [0,56] == 1
+Step [0, 1, 0, 1] - Trial [0,66] == 1 with 1 previous solutions
+Step [0, 1, 0, 1, 0] - Trial [0,183] == 1 with 1 previous solutions
+Step [0, 1, 0, 1, 1] - Struck out [0,183] == 1
+Step [0, 1, 0, 2] - Struck out [0,66] == 1
+Step [0, 1, 1] - Struck out [0,5] == 1
+Step [0, 1, 1] - Trial [0,86] == 1 with 1 previous solutions
+Step [0, 1, 2] - Struck out [0,86] == 1
+Step [0, 1, 2] - Trial [0,76] == 1 with 1 previous solutions
+Step [0, 1, 3] - Struck out [0,76] == 1
+Step [0, 2] - Struck out [0,23] == 1
+Step [0, 2] - Trial [0,86] == 1 with 1 previous solutions
+Step [0, 3] - Struck out [0,86] == 1
+Step [0, 3] - Trial [0,76] == 1 with 1 previous solutions
+Step [0, 4] - Struck out [0,76] == 1
+Step [1] - Struck out [0,158] == 1
+Solution 0
++---+---+---+   +---+   +   +   +---+---+
+| 2       3 |   |   | 2   1     | 2     |
++   +   +---+   +   +---+---+   +   +---+
+| 1   1 |     1 |           |   |   |    
++   +   +---+   +---+---+   +   +   +---+
+|           | 2   2     | 2 | 3 | 1   3 |
++   +---+   +---+---+---+   +---+   +---+
+| 3 | 3 |         2       0         |    
++---+   +---+---+---+---+   +---+   +---+
+  2   0   2       1     | 2 |   |       |
++---+   +---+---+   +   +   +   +---+   +
+|   | 2 |       | 1     | 2 |     2 |   |
++   +   +---+   +   +---+   +---+   +   +
+| 2 |       | 2 |   |     1   3 |   | 3 |
++   +   +   +   +---+   +---+---+   +---+
+|   | 2     | 1         | 3   2          
++   +---+---+   +   +   +---+---+---+   +
+| 1   2   1       0       2   2     | 1  
++   +---+   +   +   +   +---+---+   +   +
+|   | 3 |     1   1     |       |   | 1  
++---+   +---+---+---+---+   +   +---+   +
+With every grid: 754 lines, checksum ae4aaf90
+=== Examples/Slitherlink/Tatham/H7x7-L10-W5.clp
+Step [0] - Trial [0,9] == 1 with 0 previous solutions
+Step [1] - Struck out [0,9] == 1
+Solution 0
++---+   +---+   +   +   +---+
+|   | 2 | 3 |     1     | 3 |
++   +   +   +   +---+---+   +
+|   |   | 2 |   |         2 |
++   +   +   +   +   +---+---+
+|   | 3 | 2 | 3 |   | 3   2  
++   +---+   +---+   +---+---+
+| 2                       2 |
++---+   +   +---+---+   +   +
+    |     2 | 2     | 1     |
++   +   +---+   +   +   +---+
+    |   |         2 | 2 | 3  
++---+   +---+   +---+   +---+
+| 3   1   3 | 2 |           |
++---+---+---+   +---+---+---+
+With every grid: 96 lines, checksum 78ae2a73
+=== Examples/Slitherlink/Tatham/H7x7-L60.clp
+Step [0] - Trial [0,57] == 1 with 0 previous solutions
+Step [1] - Struck out [0,57] == 1
+Step [1] - Trial [0,28] == 1 with 0 previous solutions
+Step [1, 0] - Trial [0,29] == 1 with 0 previous solutions
+Step [1, 0, 0] - Trial [0,110] == 1 with 0 previous solutions
+Step [1, 0, 0, 0] - Trial [0,24] == 1 with 0 previous solutions
+Step [1, 0, 0, 1] - Struck out [0,24] == 1
+Step [1, 0, 0, 1] - Trial [0,27] == 1 with 0 previous solutions
+Step [1, 0, 0, 2] - Struck out [0,27] == 1
+Step [1, 0, 1] - Struck out [0,110] == 1
+Step [1, 1] - Struck out [0,29] == 1
+Step [1, 1] - Trial [0,110] == 1 with 0 previous solutions
+Step [1, 2] - Struck out [0,110] == 1
+Step [2] - Struck out [0,28] == 1
+Step [2] - Trial [0,110] == 1 with 1 previous solutions
+Step [2, 0] - Trial [0,24] == 1 with 1 previous solutions
+Step [2, 1] - Struck out [0,24] == 1
+Step [2, 1] - Trial [0,27] == 1 with 1 previous solutions
+Step [2, 2] - Struck out [0,27] == 1
+Step [3] - Struck out [0,110] == 1
+Solution 0
++---+   +---+   +---+---+---+
+| 3 | 3 |   |   |           |
++   +---+   +   +   +   +---+
+|     2     |   | 1     | 2  
++---+---+   +---+   +---+   +
+  2     |     2     | 3   1  
++---+---+   +---+   +---+---+
+|     2     | 3 | 2       3 |
++   +---+---+   +---+   +---+
+| 3 | 2   1         |   |    
++---+   +   +---+   +   +   +
+  2       2 |   |   |   |    
++---+---+---+   +---+   +---+
+|                 2   1   3 |
++---+---+---+---+---+---+---+
+With every grid: 462 lines, checksum 4ff4a33a

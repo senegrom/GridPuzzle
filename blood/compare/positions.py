@@ -217,6 +217,26 @@ def written(name, grid):
     }
 
 
+def read(position):
+    """The grid that `written` describes."""
+    size = position["size"]
+    grid = Grid(size, size, size)
+    for c, value in enumerate(position["known"]):
+        grid._candidates[c].intersection_update(position["candidates"][c])
+        if value:
+            grid[c] = value
+    kinds = {
+        "at most once": lambda cells: ElementsAtMostOnce(grid, cells),
+        "at least once": lambda cells: ElementsAtLeastOnce(grid, cells),
+        "unequal": lambda cells: UneqRule(grid, cells[0], cells[1:]),
+        "less": lambda cells: IneqRule(grid, cells[1], cells[0]),
+    }
+    grid.add_rules_checked([kinds[rule["kind"]](rule["cells"]) for rule in position["rules"]])
+    for one in position["guarantees"]:
+        grid.add_gtee_checked(Guarantee(one["value"], frozenset(one["cells"]), size, size))
+    return grid
+
+
 class Log(logging.Handler):
     def __init__(self):
         super().__init__(0)
@@ -229,9 +249,18 @@ class Log(logging.Handler):
 def attempt(grid, label):
     """What the solver says when it tries this technique, and the candidates it leaves."""
     log.text, act = "", atomic_solver.AtomicSolver._act
-    atomic_solver.AtomicSolver._act = lambda self, one, action, *rest: (
-        act(self, one, action, *rest) if one == label else one
-    )
+
+    def alone(self, one, action, *rest):
+        if one != label:
+            return one
+        # In a solve these leave out what the techniques before them have looked at in vain.
+        if one == "nishio":
+            rest = (grid,)
+        if one.startswith("hidden_tuples"):
+            action, rest = self._hidden_tuples, (int(one[-1]) if one[-1].isdigit() else 7,)
+        return act(self, one, action, *rest)
+
+    atomic_solver.AtomicSolver._act = alone
     try:
         with lg.solve_context(1):
             next(
@@ -260,36 +289,43 @@ def tried(name, grid, labels):
 log = Log()
 logging.basicConfig(level=0, force=True, handlers=[log])
 positions, expected = [], {}
-for size in args.sizes.split(","):
-    rng.seed(f"{args.seed} {size}")
-    made = 0
-    while made < args.count:
-        shape = rng.choice(SHAPES[size])
-        grid = position(shape)
-        if grid is None:
-            continue
-        made += 1
-        name = f"{shape[0]} {shape[1]} no. {args.seed}/{made}"
-        for label, lost in tried(name, grid, args.only.split(",")).items():
-            for c in [c for c, some in enumerate(lost) if len(some) > 1][:1]:
-                less = grid.deepcopy()
-                less._candidates[c].intersection_update(lost[c])
-                if propagation.propagate_basic(less) is SolveStatus.NONE:
-                    tried(f"{name} less for {label}", less, [label])
-with tempfile.TemporaryDirectory() as folder:
-    file = os.path.join(folder, "positions.json")
-    with open(file, "w", encoding="utf-8") as out:
-        json.dump(positions, out)
-    ours = subprocess.run([args.exe, file, args.only], stdout=subprocess.PIPE, encoding="utf-8").stdout
-found = dict(part.split("\n", 1) for part in ours.split("=== ")[1:])
-differ = [key for key, text in expected.items() if found.get(key) != text]
-count = collections.Counter(
-    line.split(" - ")[0] for text in expected.values() for line in text.split("\n")[:-2]
-)
-print(f"{len(positions)} positions, {len(expected)} trials, {len(differ)} different")
-print(", ".join(f"{what} {n}" for what, n in sorted(count.items())))
-for key in differ[:5]:
-    a, b = found.get(key, "nothing").split("\n"), expected[key].split("\n")
-    at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)) - 1)
-    print(f"  {key}, line {at + 1}:\n    {a[at][:200]}\n    instead of\n    {b[at][:200]}")
-sys.exit(bool(differ))
+
+
+def main():
+    for size in args.sizes.split(","):
+        rng.seed(f"{args.seed} {size}")
+        made = 0
+        while made < args.count:
+            shape = rng.choice(SHAPES[size])
+            grid = position(shape)
+            if grid is None:
+                continue
+            made += 1
+            name = f"{shape[0]} {shape[1]} no. {args.seed}/{made}"
+            for label, lost in tried(name, grid, args.only.split(",")).items():
+                for c in [c for c, some in enumerate(lost) if len(some) > 1][:1]:
+                    less = grid.deepcopy()
+                    less._candidates[c].intersection_update(lost[c])
+                    if propagation.propagate_basic(less) is SolveStatus.NONE:
+                        tried(f"{name} less for {label}", less, [label])
+    with tempfile.TemporaryDirectory() as folder:
+        file = os.path.join(folder, "positions.json")
+        with open(file, "w", encoding="utf-8") as out:
+            json.dump(positions, out)
+        ours = subprocess.run([args.exe, file, args.only], stdout=subprocess.PIPE, encoding="utf-8").stdout
+    found = dict(part.split("\n", 1) for part in ours.split("=== ")[1:])
+    differ = [key for key, text in expected.items() if found.get(key) != text]
+    count = collections.Counter(
+        line.split(" - ")[0] for text in expected.values() for line in text.split("\n")[:-2]
+    )
+    print(f"{len(positions)} positions, {len(expected)} trials, {len(differ)} different")
+    print(", ".join(f"{what} {n}" for what, n in sorted(count.items())))
+    for key in differ[:5]:
+        a, b = found.get(key, "nothing").split("\n"), expected[key].split("\n")
+        at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)) - 1)
+        print(f"  {key}, line {at + 1}:\n    {a[at][:200]}\n    instead of\n    {b[at][:200]}")
+    return int(bool(differ))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -54,6 +54,8 @@ As a library:
   techniques. `check` holds every solution against the rules before it is told.
 - `text`, `solve_form`, `cage_text`, `words` and `payload` read puzzles. `report`, `draw`, `solution` and `stats` tell about them.
   `main` is the command line, `answer` the JSON interface, `examples` has the built-in puzzles.
+- `known` writes down what all this comes to, in [known/](known/README.md): answers, complete logs, what the techniques find, texts
+  and command lines. `known_tests` holds the solver against these files. After a change that is meant, write them anew.
 
 `blood check`, `blood lint` and `blood test` check everything. Blood 0.0.21 can reuse outdated code after some edits (its issue
 2519); with `BLOOD_QUERY_V2_COLD=1` it starts from scratch.
@@ -61,8 +63,14 @@ As a library:
 ## Held against the original
 
 A change of the solver belongs in both languages. The scripts in `compare/` give both the same work and compare what comes
-out. Each says at its top how it is used, and most start a small Blood program of the same name. The most telling one compares
-the complete logs, here for all examples of the repository:
+out. The shortest way needs no Blood program: when `known/` has been written anew, this asks the original everything that is in
+there, in some five minutes.
+
+    python compare/known.py
+
+The others go further, with puzzles from elsewhere and texts made up on the spot. Each says at its top how it is used, and most
+start a small Blood program of the same name. The most telling one compares the complete logs, here for all examples of the
+repository:
 
     blood build gridsolver.trace.main --release -o out/trace
     python compare/examples.py out/examples.json
@@ -71,6 +79,7 @@ the complete logs, here for all examples of the repository:
 
 | Script | compares |
 |---|---|
+| `known.py` | everything in `known/` |
 | `same.py`, `trace.py` | the complete logs of puzzles, line by line, with every grid if asked for |
 | `positions.py` | what each technique makes of random positions |
 | `states.py` | what each rule makes of random states |
@@ -85,7 +94,9 @@ of it that walks them in a fixed order, the same as here. Logs are compared with
 
 Last run on 25 December 2026, without any difference but those listed below: the complete logs of 2,771 real puzzles and of
 2,018 with clues missed or misread, up to 1,000 lines each or as far as Python came in 6 seconds; the logs of 328 puzzles
-with every grid; single techniques tried 5,800 times; 9,800 answers, 670 command lines, 121,000 states and 52,000 texts.
+with every grid; 9,800 answers, 670 command lines, 121,000 states and 52,000 texts. On 26 December, after the last change of
+the search: everything in `known/`, which is 1,828 answers, 277 complete logs, 25 techniques on 47 positions, 1,532 texts and
+127 command lines; and single techniques tried 2,400 times.
 
 Asked for two solutions as by the web app, the original needs 41 seconds for the real puzzles and this solver 0.9, for none of
 them longer than 0.05. Those with mistakes take 76 and 1.3 seconds, the hardest 0.2. On boards of 25 x 25 it held at most 160 MB.
@@ -94,15 +105,23 @@ them longer than 0.05. Those with mistakes take 76 and 1.3 seconds, the hardest 
 
 On purpose:
 
-- There is no `--module`, which runs Python code. `--plain` takes the place of `--colour`. `--json` and `--statistics` are new.
-- Options cannot be shortened, and `--str` cannot be given twice. `--class` takes any case.
+- There is no `--module`, which runs Python code, and nobody can add kinds of rules from outside.
+- `--plain` takes the place of `--colour No`, and nothing that of `--colour Rich`, which is for notebooks. `--json`,
+  `--statistics` and `--version` are new.
+- Options cannot be shortened, and the puzzle cannot be given twice. `--class` takes any case, and a text may begin with `-`.
+- Which of several equal deductions comes first is fixed here and left to chance in the original. So the steps on the way can be
+  others, and a few more or less, but not the solutions.
 - Lines always end in `\n`.
 - At detail 11 and above only slow techniques are told, not slow rules.
 
 In corners:
 
 - Only `0` to `9` are digits. Python also takes `1_0` and the digits of other scripts, but no number of more than 4,300 digits.
-- Files that cannot be read, text that is no JSON and faults of the solver itself are reported in other words.
+  Numbers after an option have 64 bits here, and no blanks around them.
+- Wrong options, files that cannot be read, text that is no JSON and faults of the solver itself are reported in other words. A
+  fault that nobody foresaw, such as no memory left, ends with status 101 instead of 3.
+- For every guess that it is within, the solver keeps a copy of the grid, where the original keeps a list of changes. That is
+  much for a large board without clues: a Slitherlink of 50 x 50 places takes 1.1 GB.
 - Rare invisible characters stand in messages as they are; Python writes them as escapes.
 - `(solve 99999999999 0)` is refused. The original builds that many empty rows until the memory is full.
 - Totals of a Kakuro above 10^12 count as 10^12. No run comes to more than 45.

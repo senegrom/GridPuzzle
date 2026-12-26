@@ -1,0 +1,12 @@
+KillerSudoku::
+    aaabcccdd
+    efgbchhhd
+    efgbijjjk
+    efgiijllk
+    mnooopplk
+    mnnqrrstu
+    mqqqrvstu
+    wxxxyvstu
+    wwyyyvzzz
+    :
+    a8b11c20d18e18f21g11h10i16j29k6l22m15n22o17p9q14r13s7t15u18v16w16x14y20z19

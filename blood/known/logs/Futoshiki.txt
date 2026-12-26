@@ -1,0 +1,666 @@
+=== Examples/Futoshiki/ATK/7x7-H7170-W13.clp
+ForcingChain - (0, 2): 1 removed from (0, 2) (all 2 branches from (0, 3) eliminate)
+ForcingChain - (4, 2): 2 removed from (4, 2) (all 2 branches from (0, 3) eliminate)
+ForcingChain - (0, 5): 1 removed from (0, 5) (all 2 branches from (0, 3) eliminate)
+ForcingChain - (0, 6): 1 removed from (0, 6) (all 2 branches from (0, 3) eliminate)
+ForcingChain - (1, 0): 2 removed from (1, 0) (all 2 branches from (1, 3) eliminate)
+ForcingChain - (1, 2): 2 removed from (1, 2) (all 2 branches from (1, 3) eliminate)
+ForcingChain - (4, 2): 3 removed from (4, 2) (all 2 branches from (1, 3) eliminate)
+ForcingChain - (4, 3): 2 removed from (4, 3) (all 2 branches from (1, 3) eliminate)
+ForcingChain - (1, 5): 2 removed from (1, 5) (all 2 branches from (1, 3) eliminate)
+WingW - (0, 2): 2 removed from {1, 2} w/ wing [(0, 3), (0, 4), (3, 4), (3, 2)]
+ChainXY - (6, 4): 4 removed from {3, 4, 5, 6} w/ chain (1, 4)..(6, 5)
+ChainXY - (1, 5): 4 removed from {1, 4, 5, 6} w/ chain (1, 4)..(6, 5)
+ForcingChain - (2, 3): 1 of 2 branches contradict, forcing (2, 3)=6
+WingW - (0, 2): 2 removed from {1, 2} w/ wing [(0, 3), (0, 4), (3, 4), (3, 2)]
+ChainXY - (6, 4): 4 removed from {3, 4, 5, 6} w/ chain (1, 4)..(6, 5)
+ChainXY - (1, 5): 4 removed from {1, 4, 5, 6} w/ chain (1, 4)..(6, 5)
+ForcingChain - (3, 2): 1 of 2 branches contradict, forcing (3, 2)=2
+ChainXY - (0, 4): 5 removed from {2, 3, 4, 5, 6, 7} w/ chain (2, 4)..(0, 5)
+AIC - (0, 0): 5 removed (chain len 9: [(1, 0)]..[(0, 5)])
+ForcingChain - (3, 0): 1 of 2 branches contradict, forcing (3, 0)=6
+ChainXY - (0, 4): 5 removed from {2, 3, 4, 5, 6, 7} w/ chain (2, 4)..(0, 5)
+AIC - (0, 0): 5 removed (chain len 9: [(1, 0)]..[(0, 5)])
+WingXY - (4, 4): 6 removed from {2, 3, 6, 7} w/ (6, 1), pincers (6, 4), (4, 1)
+WingW - (4, 6): 3 removed from {3, 4} w/ wing [(0, 6), (6, 6), (6, 0), (4, 0)]
+ForcingChain - (0, 0): 5 removed from (0, 0) (all 2 branches from (5, 2) eliminate)
+ForcingChain - (0, 1): 3 removed from (0, 1) (all 2 branches from (5, 2) eliminate)
+ForcingChain - (1, 1): 3 removed from (1, 1) (all 2 branches from (5, 2) eliminate)
+ForcingChain - (2, 1): 5 removed from (2, 1) (all 2 branches from (5, 2) eliminate)
+ForcingChain - (0, 2): 3 removed from (0, 2) (all 2 branches from (5, 2) eliminate)
+ForcingChain - (6, 2): 3 removed from (6, 2) (all 2 branches from (5, 2) eliminate)
+ForcingChain - (6, 2): 4 removed from (6, 2) (all 2 branches from (5, 2) eliminate)
+ForcingChain - (5, 4): 3 removed from (5, 4) (all 2 branches from (5, 2) eliminate)
+ForcingChain - (6, 2): 1 of 2 branches contradict, forcing (6, 2)=5
+Solution 0
+Futoshiki(7,7)
+┏━━━━━━━━━━━━━┓
+┃1 5 6 2 7 4 3┃
+┃  v   ^      ┃
+┃5 2>1 3<4 6 7┃
+┃    ^   ^    ┃
+┃7 4 3<6>5 2>1┃
+┃  ^ v     ^  ┃
+┃6 7 2 4 1 3<5┃
+┃      v ^    ┃
+┃4<6 7>1 3 5 2┃
+┃v            ┃
+┃3 1<4<5 2 7>6┃
+┃        ^   v┃
+┃2<3<5<7>6 1<4┃
+┗━━━━━━━━━━━━━┛
+
+With every grid: 6419 lines, checksum 1655dcb0
+=== Examples/Futoshiki/ATK/7x7-H7176-W13.clp
+ForcingChain - (0, 4): 1 of 2 branches contradict, forcing (0, 4)=1
+ForcingChain - (2, 4): 1 of 2 branches contradict, forcing (2, 4)=5
+ForcingChain - (2, 0): 1 of 2 branches contradict, forcing (2, 0)=6
+Solution 0
+Futoshiki(7,7)
+┏━━━━━━━━━━━━━┓
+┃4<6 2 5 1 7 3┃
+┃v ^   v ^    ┃
+┃1 7 5 3>2 6 4┃
+┃             ┃
+┃6>2 3>1 5>4 7┃
+┃^       ^ v  ┃
+┃7 5 1<4 6 3>2┃
+┃v v ^   v    ┃
+┃5 4 7 2<3>1 6┃
+┃v v       ^  ┃
+┃3 1 6 7>4 2<5┃
+┃v   v        ┃
+┃2 3<4 6 7 5 1┃
+┗━━━━━━━━━━━━━┛
+
+With every grid: 2069 lines, checksum 5bfe0455
+=== Examples/Futoshiki/ATK/7x7-H733-W9,gW8,gB7.clp
+ForcingChain - (1, 1): 1 of 2 branches contradict, forcing (1, 1)=6
+ForcingChain - (0, 3): 1 of 2 branches contradict, forcing (0, 3)=5
+Solution 0
+Futoshiki(7,7)
+┏━━━━━━━━━━━━━┓
+┃1<2 3 5<6<7 4┃
+┃      v     v┃
+┃7 6>5 4>3>2 1┃
+┃  ^          ┃
+┃3 7 4<6>2>1 5┃
+┃            v┃
+┃6 1 7 2 5 4>3┃
+┃             ┃
+┃5>3>2 1 4<6 7┃
+┃             ┃
+┃4<5 6<7 1 3 2┃
+┃v         ^  ┃
+┃2 4>1<3 7 5 6┃
+┗━━━━━━━━━━━━━┛
+
+With every grid: 1684 lines, checksum 5a83f91f
+=== Examples/Futoshiki/ATK/9x9-H1117-gB7.clp
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃3 2 6 7<8 4<5 9 1┃
+┃^     v         ^┃
+┃4 8 3 6 1 9 7>5>2┃
+┃  v ^ v          ┃
+┃8>7 4 5 6 1<3>2 9┃
+┃  v   v v   v   v┃
+┃2<6 9 4 5>3 1 8 7┃
+┃  v   v ^ v ^    ┃
+┃6 1 5 3 9 2 8>7 4┃
+┃^     v          ┃
+┃7 9>8 1<2 5 6>4>3┃
+┃^   v   ^ ^     ^┃
+┃9>5<7 2<3 8 4>1 6┃
+┃  v       v     v┃
+┃1<4 2<8>7>6 9 3 5┃
+┃  v v ^   ^   ^  ┃
+┃5 3>1 9 4 7 2 6<8┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 942 lines, checksum c78b4a9c
+=== Examples/Futoshiki/ATK/9x9-H1157-NQ,W11.clp
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃2 6>5<8<9 1 7>4>3┃
+┃    v       v    ┃
+┃1 7 4>3>2 9 5 8>6┃
+┃^ ^ v       v   v┃
+┃7 8 3 9 6 4 2>1 5┃
+┃      v          ┃
+┃4 9 2 7>3 8>6 5 1┃
+┃      v     v v ^┃
+┃9 1 7>6<8 5>4>3>2┃
+┃v     v       ^  ┃
+┃5>4 6 2 1 3 8>7 9┃
+┃      v ^       v┃
+┃6 5 9 1 4 7>3 2 8┃
+┃v   v   ^ v v   v┃
+┃3>2<8 4<5<6 1 9 7┃
+┃                 ┃
+┃8>3 1<5 7 2 9>6>4┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 742 lines, checksum a9eef8ff
+=== Examples/Futoshiki/ATK/9x9-H2343-NT.clp
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃9 1<2 7 8 5 6 3 4┃
+┃        v       ^┃
+┃2<8>5>4 7 1<3 9 6┃
+┃  ^     v   ^   ^┃
+┃8 9 3>1<2 6>5 4 7┃
+┃v             v v┃
+┃5 3 9 8>6 4 7 1 2┃
+┃^   v   v       v┃
+┃6<7<8 9 4>3>2<5 1┃
+┃              ^ ^┃
+┃1 5<6 2<3 7>4 8 9┃
+┃  v     ^ ^   v  ┃
+┃3<4 7>6>5 9 1<2 8┃
+┃                 ┃
+┃7 2 4>3 1 8 9 6>5┃
+┃            v ^ v┃
+┃4 6 1 5<9 2 8 7 3┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 702 lines, checksum bffe089c
+=== Examples/Futoshiki/ATK/9x9-H337-BRT.clp
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃4>1<9>2<6>5>3<7<8┃
+┃^ ^ v ^ v ^ ^ v ^┃
+┃8>4>2<3<5<6<7>1<9┃
+┃^ v ^ ^ v v v ^ v┃
+┃9>3<5<8>1<4<6>2<7┃
+┃v v ^ v ^ ^ ^ ^ v┃
+┃1<2<8>6>3<7<9>4<5┃
+┃^ ^ v ^ ^ ^ v ^ v┃
+┃2<6>3<7<9>8>4<5>1┃
+┃^ ^ ^ v v ^ ^ ^ ^┃
+┃3<8>7>1<2<9>5<6>4┃
+┃^ ^ v ^ ^ v v ^ v┃
+┃5<9>6>4<7>2>1<8>3┃
+┃^ v v ^ v ^ ^ ^ v┃
+┃6<7>1<5>4>3<8<9>2┃
+┃^ v ^ ^ ^ v v v ^┃
+┃7>5>4<9>8>1<2<3<6┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 382 lines, checksum 42c43046
+=== Examples/Futoshiki/ATK/9x9-H4062-NT.clp
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃1 6>4>3>2 9>5<7<8┃
+┃            v v ^┃
+┃3<4 1 7 5<8 2 6 9┃
+┃  ^ ^ v          ┃
+┃5 8 2<6 3<4 9 1<7┃
+┃^         ^      ┃
+┃7 2<3 9>8 6>1 5 4┃
+┃^             ^  ┃
+┃9 3 7 2 6 1 4 8 5┃
+┃                 ┃
+┃4<5 8>1 9 7>3 2 6┃
+┃          v   ^  ┃
+┃2 7 9>8 4<5<6 3 1┃
+┃^ ^         ^ ^ ^┃
+┃8<9 6>5 1<2 7>4>3┃
+┃v   v v   ^ ^   v┃
+┃6 1<5 4 7 3 8 9 2┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 702 lines, checksum 35f0d23f
+=== Examples/Futoshiki/Tatham/7x7-Extreme-SHP.clp
+Skyscraper - (5, 0): 7 removed w/ tops (5, 3),(5, 5)
+Skyscraper - (5, 1): 7 removed w/ tops (5, 3),(5, 5)
+Skyscraper - (2, 0): 7 removed w/ tops (2, 3),(2, 5)
+Skyscraper - (2, 1): 7 removed w/ tops (2, 3),(2, 5)
+Skyscraper - (2, 6): 7 removed w/ tops (2, 3),(2, 5)
+Solution 0
+Futoshiki(7,7)
+┏━━━━━━━━━━━━━┓
+┃5 7 6>3 4 1 2┃
+┃  v          ┃
+┃2 6 7>5 1<4>3┃
+┃^         ^  ┃
+┃3 4 1 2 5 7 6┃
+┃             ┃
+┃7 1 5 6 2<3<4┃
+┃  ^          ┃
+┃4 2<3>1 7>6>5┃
+┃^   ^        ┃
+┃6 5>4 7 3 2>1┃
+┃             ┃
+┃1 3 2 4<6 5 7┃
+┗━━━━━━━━━━━━━┛
+
+With every grid: 503 lines, checksum cc226157
+=== Examples/Futoshiki/Tatham/9x9-Extreme-NQ.clp
+Skyscraper - (1, 8): 1 removed w/ tops (2, 8),(8, 8)
+Skyscraper - (5, 8): 1 removed w/ tops (2, 8),(8, 8)
+Skyscraper - (5, 2): 1 removed w/ tops (2, 2),(8, 2)
+Skyscraper - (0, 7): 2 removed w/ tops (3, 7),(6, 7)
+Skyscraper - (1, 7): 2 removed w/ tops (3, 7),(6, 7)
+Skyscraper - (7, 7): 2 removed w/ tops (3, 7),(6, 7)
+Skyscraper - (1, 4): 2 removed w/ tops (3, 4),(6, 4)
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃8 2 6 5<9 3<4 1 7┃
+┃v               v┃
+┃7 4 9 8 3 5 1 6 2┃
+┃v       ^     ^  ┃
+┃4>3>2 9 6<7 5 8 1┃
+┃            ^    ┃
+┃6>5>4>3 1 9 7 2 8┃
+┃      v   v     v┃
+┃1 9>5 2 7<8 3<4<6┃
+┃^   v         ^  ┃
+┃2 7 3 6<8 1<9 5 4┃
+┃  ^              ┃
+┃9>8 7 1<2<4 6>3<5┃
+┃          ^      ┃
+┃3>1 8 4<5 6 2 7<9┃
+┃^           ^    ┃
+┃5 6>1 7 4>2 8<9 3┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 909 lines, checksum 4164cea5
+=== Examples/Futoshiki/Tatham/9x9-Extreme-SHP.clp
+Skyscraper - (5, 8): 9 removed w/ tops (2, 8),(4, 8)
+Skyscraper - (1, 4): 9 removed w/ tops (2, 4),(4, 4)
+Skyscraper - (5, 0): 9 removed w/ tops (5, 3),(5, 5)
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃4<5 1 6 2 9 7<8 3┃
+┃  ^       v      ┃
+┃9>8>5 3 7>6>4>2>1┃
+┃    v            ┃
+┃3 2<4<5<9 1 8>7 6┃
+┃v             v v┃
+┃2 6<9 8 5 7 1 3 4┃
+┃  v v         ^ ^┃
+┃6>4<7 1 8>2 3 5 9┃
+┃^                ┃
+┃8 7 2 9 3<4 6 1 5┃
+┃    ^            ┃
+┃1 9 8 2<4 3<5<6<7┃
+┃        ^ ^     ^┃
+┃7 1<3<4 6 5 2 9>8┃
+┃v                ┃
+┃5>3 6 7 1 8<9 4>2┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 945 lines, checksum 067860db
+=== Examples/Futoshiki/Tatham/9x9-Extreme-SHQ.clp
+Skyscraper - (7, 7): 1 removed w/ tops (1, 7),(8, 7)
+Skyscraper - (0, 0): 1 removed w/ tops (1, 0),(8, 0)
+Skyscraper - (3, 0): 1 removed w/ tops (1, 0),(8, 0)
+Skyscraper - (6, 0): 1 removed w/ tops (1, 0),(8, 0)
+Skyscraper - (0, 8): 1 removed w/ tops (3, 8),(7, 8)
+Skyscraper - (6, 8): 1 removed w/ tops (3, 8),(7, 8)
+Skyscraper - (0, 2): 1 removed w/ tops (3, 2),(7, 2)
+Skyscraper - (6, 2): 1 removed w/ tops (3, 2),(7, 2)
+ChainXY - (1, 4): 5 removed from {4, 5} w/ chain (6, 4)..(1, 6)
+ChainXY - (1, 7): 8 removed from {1, 6, 7, 8, 9} w/ chain (1, 5)..(2, 7)
+WingW - (2, 6): 7 removed from {7, 8} w/ wing [(2, 8), (2, 7), (4, 7), (4, 6)]
+ALS-XY-Wing - (6, 8): 5 removed (X=4,Y=1) w/ ALS [(4, 8)]+[(6, 4), (6, 5)] hinge [(0, 5), (0, 6), (0, 8)]
+ALS-XY-Wing - (0, 2): 3 removed (X=4,Y=5) w/ ALS [(0, 6), (0, 8)]+[(3, 2), (4, 2), (7, 2)] hinge [(4, 8)]
+AIC - (7, 8): 4 removed (chain len 9: [(7, 5)]..[(7, 2), (7, 5)])
+AIC - (4, 7): 7 removed (chain len 9: [(4, 6)]..[(4, 5), (4, 6)])
+AIC - (8, 8): 7 removed (chain len 9: [(2, 8)]..[(1, 8), (2, 8), (6, 8)])
+WingW - (4, 7): 8 removed from {8, 9} w/ wing [(2, 7), (1, 7), (1, 2), (6, 2), (6, 8), (8, 8), (8, 1), (4, 1)]
+LoopW - (2, 7): 9 removed from {8, 9} w/ loop [(2, 7), (4, 7), (4, 1), (8, 1), (8, 8), (6, 8), (6, 2), (1, 2), (1, 7), (2, 7)] 
+WingW - (2, 0): 8 removed from {8, 9} w/ wing [(2, 7), (4, 7), (4, 1), (8, 1), (8, 8), (6, 8), (6, 2), (1, 2), (1, 7), (2, 7)]
+WingW - (2, 2): 8 removed from {8, 9} w/ wing [(2, 7), (4, 7), (4, 1), (8, 1), (8, 8), (6, 8), (6, 2), (1, 2), (1, 7), (2, 7)]
+WingW - (2, 6): 8 removed from {8, 9} w/ wing [(2, 7), (4, 7), (4, 1), (8, 1), (8, 8), (6, 8), (6, 2), (1, 2), (1, 7), (2, 7)]
+WingW - (2, 8): 8 removed from {8, 9} w/ wing [(2, 7), (4, 7), (4, 1), (8, 1), (8, 8), (6, 8), (6, 2), (1, 2), (1, 7), (2, 7)]
+ForcingChain - (5, 1): 1 of 2 branches contradict, forcing (5, 1)=5
+ALS-XY-Wing - (6, 8): 5 removed (X=4,Y=1) w/ ALS [(4, 8)]+[(6, 4), (6, 5)] hinge [(0, 5), (0, 6), (0, 8)]
+ALS-XY-Wing - (0, 2): 3 removed (X=4,Y=5) w/ ALS [(0, 6), (0, 8)]+[(3, 2), (4, 2), (7, 2)] hinge [(4, 8)]
+ForcingChain - (8, 1): 1 of 2 branches contradict, forcing (8, 1)=9
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃6 4 8 9 7 1<3 5 2┃
+┃        v   ^   ^┃
+┃1 6 9 2<4 8 5 7 3┃
+┃^ v v v ^ v ^   ^┃
+┃4 2 5 1 9 3 6<8>7┃
+┃          ^   v  ┃
+┃7 3>1 8 2 5 9 6>4┃
+┃        v ^ v    ┃
+┃2 8>4 3 1 6<7 9 5┃
+┃^     ^         ^┃
+┃3<5 2 7<8<9 1 4<6┃
+┃      v       v  ┃
+┃8 1 7 6>5>2 4 3 9┃
+┃^     v       v  ┃
+┃9 7 3 5<6 4<8 2 1┃
+┃      v         ^┃
+┃5<9>6>4>3 7>2>1 8┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 2768 lines, checksum 284aba8a
+=== Examples/Futoshiki/Tatham/9x9-Extreme-SHT.clp
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃5 8 3<7 6<9 1 4>2┃
+┃            ^ ^ v┃
+┃6 4 8 3 9 2<5 7 1┃
+┃v v         ^    ┃
+┃4 3>2 5>1 8 7 9 6┃
+┃v     ^     v    ┃
+┃1 9 7>6>5>3<4 2<8┃
+┃      v         ^┃
+┃8 5>1<2 7 4>3 6 9┃
+┃  ^     v       v┃
+┃3 6 4 9 2 7<8 1 5┃
+┃^           v ^ v┃
+┃7>2 9 1 8 5<6 3<4┃
+┃  v              ┃
+┃2 1<5>4>3 6 9>8 7┃
+┃    ^   ^        ┃
+┃9>7 6<8 4 1<2 5>3┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 862 lines, checksum 741694ee
+=== Examples/Futoshiki/Tatham/9x9-Extreme-W2.clp
+Skyscraper - (8, 3): 1 removed w/ tops (8, 0),(8, 8)
+Skyscraper - (8, 5): 1 removed w/ tops (8, 0),(8, 8)
+Skyscraper - (1, 5): 1 removed w/ tops (1, 0),(1, 8)
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃4 1 8 2 6>5 9>7 3┃
+┃v   v     v v v v┃
+┃1 7>4 9>5>3<8 6>2┃
+┃    v            ┃
+┃6>5 2 7 1 8 3 9>4┃
+┃^   v     v v    ┃
+┃7 9 1 3<8 6 2 4<5┃
+┃^     ^         ^┃
+┃8 2<3 5>4 9 6 1 7┃
+┃        ^     ^ ^┃
+┃3 6 9>1 7 4<5 2 8┃
+┃v             ^ ^┃
+┃2 4<5<6 3 7 1 8 9┃
+┃^ v             v┃
+┃9 3 7<8 2>1<4<5<6┃
+┃    v   ^   ^ v  ┃
+┃5 8 6>4 9 2<7 3>1┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 1105 lines, checksum ba918d41
+=== Examples/Futoshiki/Tatham/9x9-Extreme-W4.clp
+NakedTuple@2 - (0, 5): {1, 2} in [(1, 5), (6, 5)] - removed {1} from {1, 5, 8, 9}
+NakedTuple@2 - (2, 5): {1, 2} in [(1, 5), (6, 5)] - removed {2} from {2, 4, 5, 6}
+NakedTuple@2 - (4, 5): {1, 2} in [(1, 5), (6, 5)] - removed {1, 2} from {1, 2, 4, 5, 6, 8, 9}
+Skyscraper - (6, 3): 2 removed w/ tops (6, 5),(6, 6)
+Skyscraper - (6, 8): 2 removed w/ tops (6, 5),(6, 6)
+Skyscraper - (1, 1): 2 removed w/ tops (1, 5),(1, 6)
+Skyscraper - (1, 4): 2 removed w/ tops (1, 5),(1, 6)
+Skyscraper - (1, 7): 2 removed w/ tops (1, 5),(1, 6)
+Skyscraper - (1, 8): 2 removed w/ tops (1, 5),(1, 6)
+WingW - (1, 8): 4 removed from {1, 4} w/ wing [(6, 8), (6, 5), (1, 5), (1, 1)]
+ChainXY - (1, 1): 1 removed from {1, 4} w/ chain (4, 1)..(1, 5)
+ChainXY - (4, 4): 1 removed from {1, 2} w/ chain (4, 1)..(0, 4)
+ChainXY - (0, 8): 1 removed from {1, 5} w/ chain (0, 4)..(6, 8)
+LoopXY - (0, 4): all but 1 removed from {1, 3, 5, 8, 9} w/ loop (0, 4)
+ChainXY - (6, 5): 1 removed from {1, 2} w/ chain (1, 5)..(6, 8)
+ChainXY - (4, 1): 2 removed from {1, 2} w/ chain (3, 1)..(4, 4)
+ChainXY - (3, 7): 2 removed from {2, 3, 4, 5} w/ chain (3, 1)..(5, 7)
+LoopXY - (3, 1): all but 2 removed from {2, 4, 5} w/ loop (3, 1)
+ChainXY - (8, 4): 2 removed from {2, 4, 5, 8, 9} w/ chain (4, 4)..(8, 8)
+LoopXY - (4, 4): all but 2 removed from {2} w/ loop (4, 4)
+ChainXY - (1, 5): 2 removed from {1, 2} w/ chain (6, 5)..(1, 6)
+ChainXY - (6, 6): 2 removed from {2, 3, 4} w/ chain (6, 5)..(1, 6)
+LoopXY - (6, 5): all but 2 removed from {2} w/ loop (6, 5)
+ChainXY - (5, 8): 2 removed from {2, 4, 5, 6, 7, 8, 9} w/ chain (5, 7)..(8, 8)
+LoopXY - (5, 7): all but 2 removed from {2, 4, 5, 6, 8, 9} w/ loop (5, 7)
+ChainXY - (1, 0): 3 removed from {3, 6, 7, 8, 9} w/ chain (4, 0)..(1, 6)
+ChainXY - (4, 7): 3 removed from {3, 4, 5, 6} w/ chain (4, 0)..(3, 7)
+LoopXY - (4, 0): all but 3 removed from {3, 6, 7, 8} w/ loop (4, 0)
+ChainXY - (6, 6): 3 removed from {3, 4} w/ chain (6, 3)..(0, 6)
+ChainXY - (3, 3): 3 removed from {3, 4} w/ chain (6, 3)..(3, 7)
+ChainXY - (1, 6): 3 removed from {2, 3} w/ chain (1, 4)..(0, 6)
+LoopXY - (1, 4): all but 3 removed from {3, 4, 5, 7, 8} w/ loop (1, 4)
+LoopXY - (3, 7): all but 3 removed from {3, 4, 5} w/ loop (3, 7)
+ChainXY - (6, 3): 4 removed from {3, 4} w/ chain (3, 3)..(6, 8)
+LoopXY - (3, 3): all but 4 removed from {4} w/ loop (3, 3)
+ChainXY - (3, 4): 4 removed from {4, 5} w/ chain (3, 3)..(3, 3)
+LoopXY - (2, 1): all but 5 removed from {4, 5} w/ loop (2, 1)
+ChainXY - (2, 5): 5 removed from {4, 5, 6} w/ chain (2, 1)..(2, 1)
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃2 6 4 9 1 8 3<7>5┃
+┃      v     v    ┃
+┃7 4 5 8 3>1<2 6 9┃
+┃  ^     ^     v  ┃
+┃9>5 7 2 8 4<6 1 3┃
+┃      ^     ^ ^  ┃
+┃6 2 1 4<5 9>7 3 8┃
+┃v v   ^       ^ v┃
+┃3 1 9>5 2 6 8 4<7┃
+┃            v    ┃
+┃1 8>6 7<9 3 5 2 4┃
+┃^   ^ v     v    ┃
+┃5<7 8 3 6 2<4 9 1┃
+┃v             v  ┃
+┃4>3 2>1 7 5 9 8>6┃
+┃    ^         v  ┃
+┃8<9 3<6 4 7 1 5>2┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 1140 lines, checksum f9caebfe
+=== Examples/Futoshiki/Tatham/9x9-Extreme2-W4.clp
+Skyscraper - (3, 7): 9 removed w/ tops (4, 7),(8, 7)
+WingW - (4, 7): 4 removed from {4, 5} w/ wing [(1, 7), (0, 7), (0, 2), (4, 2)]
+ChainXY - (2, 0): 3 removed from {2, 3, 4, 6, 7} w/ chain (4, 0)..(2, 7)
+ChainXY - (4, 7): 3 removed from {3, 5, 8, 9} w/ chain (4, 0)..(2, 7)
+ChainXY - (8, 0): 3 removed from {2, 3, 4, 6, 7} w/ chain (4, 0)..(8, 1)
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃8 1 5<9 3>2 4<6<7┃
+┃    v       v v  ┃
+┃4 9 3 6<7<8 2 5>1┃
+┃          ^   v  ┃
+┃7 3 1 2<8 9 6 4 5┃
+┃      ^          ┃
+┃5 2 8 4 9>6 1 7>3┃
+┃    v     ^      ┃
+┃3 5>4>1 2 7 9 8 6┃
+┃                 ┃
+┃6<7 2 5 1 4 8 3 9┃
+┃                v┃
+┃9 6<7<8 4 3 5 1<2┃
+┃        ^        ┃
+┃1 8 9 7 6 5>3 2 4┃
+┃    v v          ┃
+┃2 4 6>3<5 1 7 9 8┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 1027 lines, checksum f59c9fbd
+=== Examples/Futoshiki/Tatham/9x9-Recursive-W10.clp
+Skyscraper - (1, 4): 7 removed w/ tops (1, 3),(1, 8)
+Skyscraper - (1, 6): 7 removed w/ tops (1, 3),(1, 8)
+Skyscraper - (1, 7): 7 removed w/ tops (1, 3),(1, 8)
+Skyscraper - (0, 4): 7 removed w/ tops (0, 3),(0, 8)
+Skyscraper - (0, 6): 7 removed w/ tops (0, 3),(0, 8)
+Skyscraper - (0, 7): 7 removed w/ tops (0, 3),(0, 8)
+AIC - (6, 4): 9 removed (chain len 5: [(2, 4)]..[(6, 0)])
+ForcingChain - (8, 4): all 2 branches force (8, 4)=5 from (2, 0)
+ForcingChain - (0, 4): 5 removed from (0, 4) (all 2 branches from (2, 0) eliminate)
+ForcingChain - (1, 4): 5 removed from (1, 4) (all 2 branches from (2, 0) eliminate)
+ForcingChain - (2, 4): 5 removed from (2, 4) (all 2 branches from (2, 0) eliminate)
+ForcingChain - (3, 4): 5 removed from (3, 4) (all 2 branches from (2, 0) eliminate)
+ForcingChain - (7, 4): 5 removed from (7, 4) (all 2 branches from (2, 0) eliminate)
+ForcingChain - (1, 6): 8 removed from (1, 6) (all 2 branches from (2, 0) eliminate)
+ForcingChain - (8, 6): 5 removed from (8, 6) (all 2 branches from (2, 0) eliminate)
+AIC - (6, 4): 9 removed (chain len 5: [(2, 4)]..[(6, 0)])
+AIC - (1, 7): 8 removed (chain len 7: [(1, 0)]..[(1, 0), (1, 4)])
+ForcingChain - (0, 3): 8 removed from (0, 3) (all 2 branches from (6, 0) eliminate)
+ForcingChain - (1, 3): 2 removed from (1, 3) (all 2 branches from (6, 0) eliminate)
+ForcingChain - (2, 3): 8 removed from (2, 3) (all 2 branches from (6, 0) eliminate)
+ForcingChain - (1, 4): 9 removed from (1, 4) (all 2 branches from (6, 0) eliminate)
+ForcingChain - (6, 4): 9 removed from (6, 4) (all 2 branches from (6, 0) eliminate)
+ForcingChain - (0, 6): 3 removed from (0, 6) (all 2 branches from (6, 0) eliminate)
+ForcingChain - (2, 6): 5 removed from (2, 6) (all 2 branches from (6, 0) eliminate)
+ForcingChain - (1, 7): 9 removed from (1, 7) (all 2 branches from (6, 0) eliminate)
+AIC - (1, 7): 8 removed (chain len 7: [(1, 0)]..[(1, 0), (1, 4)])
+AIC - (0, 7): 6 removed (chain len 5: [(6, 7)]..[(3, 7)])
+AIC - (1, 7): 6 removed (chain len 5: [(6, 7)]..[(3, 7)])
+AIC - (2, 7): 6 removed (chain len 5: [(6, 7)]..[(3, 7)])
+AIC - (7, 7): 6 removed (chain len 5: [(6, 7)]..[(3, 7)])
+ForcingChain - (1, 3): 6 removed from (1, 3) (all 2 branches from (5, 3) eliminate)
+AIC - (1, 7): 8 removed (chain len 7: [(1, 0)]..[(1, 0), (1, 4)])
+AIC - (0, 7): 6 removed (chain len 5: [(6, 7)]..[(3, 7)])
+AIC - (1, 7): 6 removed (chain len 5: [(6, 7)]..[(3, 7)])
+AIC - (2, 7): 6 removed (chain len 5: [(6, 7)]..[(3, 7)])
+AIC - (7, 7): 6 removed (chain len 5: [(6, 7)]..[(3, 7)])
+ForcingChain - (8, 3): 1 of 2 branches contradict, forcing (8, 3)=4
+ForcingChain - (1, 7): 8 removed from (1, 7) (all 2 branches from (2, 0) eliminate)
+AIC - (7, 2): 5 removed (chain len 9: [(1, 2)]..[(1, 2), (3, 2)])
+AIC - (0, 7): 6 removed (chain len 5: [(6, 7)]..[(3, 7)])
+AIC - (1, 7): 6 removed (chain len 5: [(6, 7)]..[(3, 7)])
+AIC - (2, 7): 6 removed (chain len 5: [(6, 7)]..[(3, 7)])
+AIC - (7, 7): 6 removed (chain len 5: [(6, 7)]..[(3, 7)])
+ForcingChain - (1, 3): 1 of 2 branches contradict, forcing (1, 3)=7
+ForcingChain - (1, 0): 1 of 2 branches contradict, forcing (1, 0)=8
+Skyscraper - (7, 7): 5 removed w/ tops (0, 7),(1, 7)
+Skyscraper - (3, 2): 5 removed w/ tops (0, 2),(1, 2)
+Skyscraper - (7, 2): 5 removed w/ tops (0, 2),(1, 2)
+ChainXY - (0, 4): 4 removed from {3, 4, 6, 8, 9} w/ chain (0, 1)..(5, 4)
+ChainXY - (1, 2): 4 removed from {1, 4, 5} w/ chain (3, 2)..(1, 5)
+ChainXY - (1, 4): 4 removed from {2, 4, 6} w/ chain (5, 4)..(1, 5)
+ChainXY - (3, 4): 6 removed from {2, 4, 6, 7} w/ chain (1, 4)..(3, 7)
+ChainXY - (2, 7): 6 removed from {6, 8, 9} w/ chain (2, 5)..(3, 7)
+WingW - (0, 4): 6 removed from {2, 6} w/ wing [(1, 4), (1, 7), (0, 7), (0, 0)]
+WingW - (7, 4): 2 removed from {2, 6} w/ wing [(1, 4), (0, 4), (0, 0), (7, 0)]
+Skyscraper - (2, 8): 6 removed w/ tops (3, 8),(6, 8)
+Skyscraper - (7, 8): 6 removed w/ tops (3, 8),(6, 8)
+WingW - (3, 8): 4 removed from {1, 4} w/ wing [(2, 8), (7, 8), (7, 6), (1, 6), (1, 2), (3, 2)]
+WingW - (3, 8): 1 removed from {1, 4} w/ wing [(2, 8), (6, 8), (6, 4), (5, 4), (5, 2), (3, 2)]
+ChainXY - (0, 5): 1 removed from {1, 4} w/ chain (0, 1)..(3, 5)
+ChainXY - (2, 1): 1 removed from {1, 4} w/ chain (0, 1)..(2, 8)
+LoopXY - (0, 1): all but 1 removed from {1, 4} w/ loop (0, 1)
+ChainXY - (3, 2): 1 removed from {1, 4} w/ chain (1, 2)..(3, 5)
+ChainXY - (1, 6): 1 removed from {1, 4} w/ chain (1, 2)..(7, 6)
+ChainXY - (7, 8): 1 removed from {1, 5} w/ chain (7, 6)..(2, 8)
+LoopXY - (7, 6): all but 1 removed from {1, 5} w/ loop (7, 6)
+ChainXY - (0, 3): 2 removed from {2, 3} w/ chain (2, 3)..(0, 7)
+ChainXY - (2, 4): 2 removed from {2, 8, 9} w/ chain (2, 3)..(3, 4)
+ChainXY - (3, 5): 2 removed from {1, 2} w/ chain (3, 4)..(1, 5)
+LoopXY - (3, 4): all but 2 removed from {2, 4, 7} w/ loop (3, 4)
+ChainXY - (1, 7): 2 removed from {2, 5} w/ chain (1, 5)..(0, 7)
+LoopXY - (1, 5): all but 2 removed from {2, 4} w/ loop (1, 5)
+ChainXY - (7, 2): 3 removed from {3, 9} w/ chain (5, 2)..(7, 3)
+ChainXY - (5, 4): 3 removed from {3, 4} w/ chain (5, 2)..(0, 4)
+ChainXY - (7, 3): 3 removed from {3, 6} w/ chain (7, 2)..(0, 3)
+ChainXY - (0, 4): 3 removed from {3, 8, 9} w/ chain (0, 3)..(5, 4)
+LoopXY - (0, 3): all but 3 removed from {3} w/ loop (0, 3)
+ChainXY - (2, 8): 4 removed from {1, 4} w/ chain (2, 1)..(6, 8)
+LoopXY - (2, 1): all but 4 removed from {4} w/ loop (2, 1)
+ChainXY - (5, 2): 4 removed from {3, 4} w/ chain (3, 2)..(5, 4)
+LoopXY - (3, 2): all but 4 removed from {4} w/ loop (3, 2)
+ChainXY - (3, 6): 4 removed from {4, 5} w/ chain (3, 2)..(3, 2)
+LoopXY - (5, 4): all but 4 removed from {4} w/ loop (5, 4)
+ChainXY - (6, 4): 4 removed from {4, 7, 8} w/ chain (5, 4)..(5, 4)
+LoopXY - (1, 6): all but 4 removed from {4} w/ loop (1, 6)
+LoopXY - (6, 8): all but 4 removed from {4, 6} w/ loop (6, 8)
+ChainXY - (1, 2): 5 removed from {1, 5} w/ chain (0, 2)..(1, 7)
+ChainXY - (0, 7): 5 removed from {2, 5} w/ chain (0, 2)..(1, 7)
+ChainXY - (3, 8): 5 removed from {5, 6} w/ chain (3, 6)..(7, 8)
+LoopXY - (1, 7): all but 5 removed from {5} w/ loop (1, 7)
+LoopXY - (7, 8): all but 5 removed from {5} w/ loop (7, 8)
+ChainXY - (2, 3): 6 removed from {2, 6} w/ chain (7, 3)..(2, 5)
+ChainXY - (7, 5): 6 removed from {6, 8} w/ chain (7, 3)..(2, 5)
+LoopXY - (2, 5): all but 6 removed from {6, 8} w/ loop (2, 5)
+ChainXY - (3, 7): 6 removed from {6, 7} w/ chain (6, 7)..(3, 8)
+LoopXY - (6, 7): all but 6 removed from {6, 7, 8} w/ loop (6, 7)
+LoopXY - (6, 4): all but 7 removed from {7, 8} w/ loop (6, 4)
+ChainXY - (6, 6): 7 removed from {7, 8} w/ chain (6, 4)..(6, 4)
+ChainXY - (4, 7): 7 removed from {7, 9} w/ chain (4, 5)..(3, 7)
+LoopXY - (4, 5): all but 7 removed from {7, 9} w/ loop (4, 5)
+ChainXY - (8, 5): 7 removed from {7, 9} w/ chain (4, 5)..(4, 5)
+LoopXY - (8, 6): all but 7 removed from {7, 9} w/ loop (8, 6)
+ChainXY - (2, 4): 8 removed from {8, 9} w/ chain (0, 4)..(2, 5)
+ChainXY - (7, 4): 8 removed from {3, 8, 9} w/ chain (0, 4)..(7, 5)
+ChainXY - (0, 6): 8 removed from {8, 9} w/ chain (0, 4)..(6, 6)
+LoopXY - (0, 4): all but 8 removed from {8, 9} w/ loop (0, 4)
+ChainXY - (7, 4): 9 removed from {3, 9} w/ chain (7, 2)..(2, 4)
+ChainXY - (0, 2): 9 removed from {5, 9} w/ chain (7, 2)..(0, 6)
+ChainXY - (2, 7): 9 removed from {8, 9} w/ chain (2, 4)..(4, 7)
+LoopXY - (2, 4): all but 9 removed from {9} w/ loop (2, 4)
+AIC - (0, 5): 8 removed (chain len 7: [(2, 5)]..[(0, 4), (0, 6), (0, 7)])
+ForcingChain - (7, 0): 6 removed from (7, 0) (all 2 branches from (2, 0) eliminate)
+ForcingChain - (2, 3): 6 removed from (2, 3) (all 2 branches from (2, 0) eliminate)
+ForcingChain - (2, 4): 6 removed from (2, 4) (all 2 branches from (2, 0) eliminate)
+ForcingChain - (0, 5): 8 removed from (0, 5) (all 2 branches from (2, 0) eliminate)
+ForcingChain - (2, 7): 6 removed from (2, 7) (all 2 branches from (2, 0) eliminate)
+ForcingChain - (2, 8): 6 removed from (2, 8) (all 2 branches from (2, 0) eliminate)
+ForcingChain - (7, 0): 1 of 2 branches contradict, forcing (7, 0)=2
+ForcingChain - (0, 7): 5 removed from (0, 7) (all 2 branches from (0, 0) eliminate)
+Skyscraper - (7, 2): 4 removed w/ tops (7, 5),(7, 7)
+Skyscraper - (7, 4): 4 removed w/ tops (7, 5),(7, 7)
+Skyscraper - (7, 6): 4 removed w/ tops (7, 5),(7, 7)
+Skyscraper - (7, 8): 4 removed w/ tops (7, 5),(7, 7)
+Skyscraper - (1, 2): 4 removed w/ tops (1, 5),(1, 7)
+Skyscraper - (1, 4): 4 removed w/ tops (1, 5),(1, 7)
+Skyscraper - (1, 6): 4 removed w/ tops (1, 5),(1, 7)
+ALS-XY-Wing - (6, 7): 6 removed (X=9,Y=5) w/ ALS [(3, 7), (4, 7)]+[(2, 8), (6, 8)] hinge [(2, 0), (2, 5), (2, 7)]
+ALS-XY-Wing - (3, 8): 6 removed (X=9,Y=5) w/ ALS [(3, 7), (4, 7)]+[(2, 8), (6, 8)] hinge [(2, 0), (2, 5), (2, 7)]
+ForcingChain - (0, 1): 1 of 2 branches contradict, forcing (0, 1)=1
+ForcingChain - (2, 4): 8 removed from (2, 4) (all 2 branches from (0, 0) eliminate)
+Skyscraper - (3, 8): 1 removed w/ tops (2, 8),(7, 8)
+Skyscraper - (1, 6): 1 removed w/ tops (2, 6),(7, 6)
+ForcingChain - (5, 2): 1 of 2 branches contradict, forcing (5, 2)=3
+Solution 0
+Futoshiki(9,9)
+┏━━━━━━━━━━━━━━━━━┓
+┃6>1 5 3<8 4 9 2 7┃
+┃^   v            ┃
+┃8 3 1 7 6 2 4<5 9┃
+┃v         ^      ┃
+┃5 4<7 2 9 6 3<8>1┃
+┃v           ^    ┃
+┃3 8>4 9>2>1 5<7>6┃
+┃              ^  ┃
+┃4 6 8 5 1 7 2 9 3┃
+┃          v     v┃
+┃7 9 3 8 4<5 6 1<2┃
+┃^   v       ^    ┃
+┃9 5 2>1 7 3 8 6>4┃
+┃                 ┃
+┃2 7 9 6 3 8>1 4 5┃
+┃v             v ^┃
+┃1 2 6>4 5 9 7 3 8┃
+┗━━━━━━━━━━━━━━━━━┛
+
+With every grid: 19435 lines, checksum 12b84433
+=== Examples/Futoshiki/times/times_202309xx.pzl
+Solution 0
+Futoshiki(5,5)
+┏━━━━━━━━━┓
+┃4 3 1<2<5┃
+┃v        ┃
+┃2 5 4 1 3┃
+┃         ┃
+┃3 1 5 4 2┃
+┃  ^      ┃
+┃1 2 3<5 4┃
+┃  ^ v   v┃
+┃5>4 2<3 1┃
+┗━━━━━━━━━┛
+
+With every grid: 147 lines, checksum d92ea896

@@ -1,0 +1,46 @@
+/// Every puzzle in `Examples/` is of the kind that its folder says and has one solution.
+namespace gridsolver.examples_tests
+
+/// Reads and solves all files in a folder and in the folders below it, but for the readme.
+fn solve_all(folder: str, family: gridsolver.Family) needs { std.sys.Fs, std.test.Asserts } fails { std.sys.IoError, std.Malformed, gridsolver.Unsound } {
+    let files = [entry.path.clone() for entry in std.fs_ops.walk_dir("../Examples/$folder")? if !entry.is_dir && !entry.path.ends_with("README.txt")]
+    assert !files.is_empty()
+    for file in files {
+        let text = std.sys.Fs.read_text(file)?
+        // Large boards have spaces between their numbers. Every failure names the file.
+        let p = gridsolver.read_file(text, gridsolver.Layout {}) ?? gridsolver.read_file(text, gridsolver.Layout { spaced: true }) catch {
+            gridsolver.Unreadable { message } => { std.r#test.fail_msg("$file: $message"); return }
+        }
+        assert "$file: ${p.family.name()}" == "$file: ${family.name()}"
+        let found = gridsolver.search_tests.all(p, gridsolver.Options { most: .Some(2) })?
+        assert "$file: ${found.len()} solutions" == "$file: 1 solutions"
+    }
+}
+
+/// The folders in this one, in the order of their names.
+fn folders(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let names = [entry.name.clone() for entry in std.sys.Fs.list(path)? if entry.kind is .Dir]
+    names.sort()
+    std.text.join(names, " ")
+}
+
+test "every folder of examples has a test here" {
+    provide { std.sys.SystemFs } {
+        // The first one has pictures for the web app's scanner.
+        assert folders("../Examples")? == "BrowserScanner Futoshiki Hidato Kakuro Kenken KillerSudoku LatinSquares Numbrix Slitherlink Sudoku"
+        assert folders("../Examples/LatinSquares")? == "LatinSquares Pandiagonals"
+    }
+}
+
+// The largest board has 49 x 49 cells and takes some 20 seconds, as tests are not built for speed.
+@timeout(secs: 300)
+test "Sudokus" { provide { std.sys.SystemFs } { solve_all("Sudoku", .Sudoku)? } }
+test "Killer Sudokus" { provide { std.sys.SystemFs } { solve_all("KillerSudoku", .KillerSudoku)? } }
+test "Futoshikis" { provide { std.sys.SystemFs } { solve_all("Futoshiki", .Futoshiki)? } }
+test "KenKens" { provide { std.sys.SystemFs } { solve_all("Kenken", .Kenken)? } }
+test "Latin squares" { provide { std.sys.SystemFs } { solve_all("LatinSquares/LatinSquares", .LatinSquare)? } }
+test "pandiagonal squares" { provide { std.sys.SystemFs } { solve_all("LatinSquares/Pandiagonals", .PandiagonalLatinSquare)? } }
+test "Hidatos" { provide { std.sys.SystemFs } { solve_all("Hidato", .Hidato)? } }
+test "Numbrixes" { provide { std.sys.SystemFs } { solve_all("Numbrix", .Numbrix)? } }
+test "Kakuros" { provide { std.sys.SystemFs } { solve_all("Kakuro", .Kakuro)? } }
+test "Slitherlinks" { provide { std.sys.SystemFs } { solve_all("Slitherlink", .Slitherlink)? } }

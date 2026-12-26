@@ -7,9 +7,8 @@ import json
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
-from tests.test_app_solver import example_puzzles  # noqa: E402
-
-puzzles = [{"name": name, "payload": payload} for name, payload in example_puzzles().items()]
+known = pathlib.Path(__file__).resolve().parents[1] / "known/puzzles.txt"
+lines = [line.split("\t") for line in known.read_text(encoding="utf-8").split("\n")[:-1]]
+puzzles = [{"name": name, "payload": json.loads(puzzle)} for name, puzzle, _ in lines if name.startswith("Examples/")]
 pathlib.Path(sys.argv[1]).write_text(json.dumps(puzzles), encoding="utf-8")
 print(f"{len(puzzles)} puzzles")
