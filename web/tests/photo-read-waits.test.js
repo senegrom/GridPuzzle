@@ -1486,6 +1486,16 @@ async function answered(h, answer) {
   const { imported, detection } = await h.photograph();
   detection.resolve(answer); await imported; await settle();
 }
+test("Hide photo goes by whether this photograph was read, whatever board Undo has brought back", async (t) => {
+  const h = harness(t), hides = () => { h.$("show-crop").onclick(); h.say("Last edit undone."); h.$("hide-photo").onclick(); return h.status; };
+  await answered(h, found()); await h.tapRead(); await settle(); const source = h.state.puzzleSource;
+  h.state.puzzleSource = null; assert.equal(hides(), "Last edit undone.", "read, and undone");
+  await answered(h, found()); h.state.puzzleSource = source; assert.equal(hides(), HIDDEN[0], "a new one, over the board of the one before");
+});
+test("Hide photo and Adjust scan draw the page anew: the button under the type list goes by them", async (t) => {
+  const h = harness(t); await answered(h, found());
+  for (const id of ["hide-photo", "show-crop"]) { const before = h.renders; h.$(id).onclick(); assert.equal(h.renders, before + 1, id); }
+});
 test("Hide photo on a photograph that nobody read says whose board is there and how to get the photo back; Adjust scan takes that back", async (t) => {
   const h = harness(t); await answered(h, found());
   h.$("hide-photo").onclick();

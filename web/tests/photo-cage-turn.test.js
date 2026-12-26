@@ -119,6 +119,15 @@ test("a cage reading with sums in at least half its cages is never read again", 
   const bare = killer(0, 0), fake = reader([bare]);
   assert.equal(await read(fake), bare); assert.equal(fake.calls.length, 1);
 });
+test("a page of another type that stands upright is not read again, and one that may lie turned is", async () => {
+  const cages = killer(10, 0), digits = (...texts) => ({ ...cages, misfit: true, entries: [...cages.entries, ...texts.map((text, cell) => ({ kind: "value", cell, text, confidence: 90 }))] });
+  const upright = digits("2", "3", "5", "12", "3", "7"), first = reader([upright]);
+  assert.equal(await read(first), upright); assert.equal(first.calls.length, 1);
+  for (const [what, found] of [["four that show the way up", digits("2", "3", "5", "12", "7", "8", "4")], ["read with doubt", { ...upright, entries: upright.entries.map((e) => ({ ...e, confidence: 60 })) }], ["its own type", { ...upright, misfit: false }]]) {
+    const fake = reader([found, killer(10, 0), killer(10, 0), killer(10, 0)]);
+    assert.equal(await read(fake), found, what); assert.equal(fake.calls.length, 4, what);
+  }
+});
 test("a turn that does not read clearly better keeps the first reading", async () => {
   for (const [why, first, readings] of [
     ["not more than twice the first, plus one", killer(20, 3), [killer(20, 6), killer(20, 0), killer(20, 1)]],

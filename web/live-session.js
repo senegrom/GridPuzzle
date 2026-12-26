@@ -1,6 +1,6 @@
 import { recoveryCells, clearerCells, mergeRecoveredClues } from "./clue-recovery.js";
-import { previewBlocker, overlayCells, CONFLICTING } from "./live-overlay.js";
-import { clone, checkShape } from "./model.js";
+import { previewBlocker, readingCounts, CONFLICTING } from "./live-overlay.js";
+import { clone, checkShape, MISFIT, TYPES } from "./model.js";
 import { glyphAspect, confidentDigits, wayUpDigits, HALF_TURN_BAR } from "./turn-cues.js";
 
 // Drops a canvas's pixels without waiting for the collector. Plain test
@@ -22,11 +22,7 @@ const LOSS_LIMIT = 5000, ALIGN_NOTICE = 2000;
 // line says which. Live video shows no clue digits, so it names the counts
 // the legend shows too.
 function solvingOff(found, playing) {
-  let recognised = 0, uncertain = 0;
-  for (const { kind } of overlayCells(found)) {
-    if (kind === "recognised") recognised++;
-    else if (kind === "uncertain") uncertain++;
-  }
+  const { recognised, uncertain } = readingCounts(found);
   const why = playing ? "Not solved automatically while Editing is set to Play" : "Automatic solving is off";
   return `Clues read (${recognised} recognised, ${uncertain} uncertain). ${why}; capture to review or play.`;
 }
@@ -64,9 +60,13 @@ export const TURNED_HELP = Object.freeze({
   sideways: "The grid looks sideways. Turn the page or the phone a quarter turn so the numbers stand upright; if they already do, move closer.",
   "upside-down": "The grid looks upside down. Turn the page or the phone half a turn so the numbers stand upright; if they already do, move closer.",
 });
+// A page that does not fit the type that was set by hand (misfit in model.js).
+// The camera is modal: the type is changed with it closed.
+const typeHelp = (found) => found.misfit ? `${MISFIT(found.asked)} Close the camera and choose Automatic detection.` : null;
 // The status of a complete reading that shows no solution: what its page's
-// turn calls for, if it looks turned, before anything else.
-const explained = (found, message) => TURNED_HELP[turnedPage(found)] ?? message;
+// turn calls for, if it looks turned (which can also spoil the type's marks),
+// then the type, and only then what the picture lacks.
+const explained = (found, message) => TURNED_HELP[turnedPage(found)] ?? typeHelp(found) ?? message;
 
 // A Sudoku's boxes that the camera guessed from the grid's size, the grid
 // settings being for another size (live-camera.js, locate), when the guess is
@@ -81,10 +81,12 @@ export function boxGuess(found) {
 }
 // The camera is modal: the settings are changed with it closed.
 export const SET_BOXES = "If the printed boxes differ, close the camera and set Rows, Columns, Box height and Box width in Grid size & settings.";
-// Why a complete reading cannot be solved yet (previewBlocker), naming a
-// guessed box layout when the readings conflict, which may be its doing.
+// Why a complete reading is not solved yet: its page does not fit the type, so
+// that a solution would be another puzzle's, or what previewBlocker finds,
+// naming a guessed box layout when the readings conflict, which may be its
+// doing.
 function unsolvable(found) {
-  const blocker = previewBlocker(found), guess = blocker === CONFLICTING ? boxGuess(found) : null;
+  const blocker = typeHelp(found) ?? previewBlocker(found), guess = blocker === CONFLICTING ? boxGuess(found) : null;
   return guess ? `Conflicting readings (uncertain ? in the legend) with ${guess}. ${SET_BOXES}` : blocker;
 }
 
@@ -282,7 +284,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     })();
   }
   function startSolve() {
-    if (!autoSolve() || pending || pendingRecovery || !stored?.readComplete || stored.solveFinished || previewBlocker(stored.found)) return;
+    if (!autoSolve() || pending || pendingRecovery || !stored?.readComplete || stored.solveFinished || unsolvable(stored.found)) return;
     const target = stored, id = generation, solveId = ++solveGeneration;
     // Only a freshly verified reading can start a solve. A result arriving
     // during movement remains queued until the grid reappears unchanged.
@@ -302,14 +304,16 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
         if (result?.status === "unique") answered = null;
         else if (result?.complete === true || over(result)) answered = { asked, result, tries };
         onEvent({ stage: "solving", reason: result?.status || "unfinished" });
-        const guess = boxGuess(target.found);
+        // The type that Automatic detection took the page for is a guess too.
+        const guess = boxGuess(target.found), as = target.found.asked === "auto" ? ` as a ${TYPES[target.found.puzzle.type]}` : "";
         if (result?.status === "unique" && result.complete === true) {
           target.result = result;
           status = "Solution preview — check the clues and rules. Tap the shutter to save this picture.";
         } else status = result?.status === "multiple" ? explained(target.found, guess
             ? `More than one solution with ${guess}. ${SET_BOXES}` : "More than one solution — check the readings and puzzle type.")
           : result?.status === "no-solution" ? explained(target.found, guess
-            ? `No solution with ${guess}. ${SET_BOXES}` : "No solution to these readings — move closer or review the clues.")
+            ? `No solution${as} with ${guess}. ${SET_BOXES}` : as
+            ? `No solution${as}. Close the camera to set the puzzle type, or move closer.` : "No solution to these readings — move closer or review the clues.")
           : over(result) && tries > 1 ? "No answer in the time the live view has. Check the readings, or capture and solve in the full editor."
           : "Preview search paused. Keep the grid in view to retry, or capture and use the full editor.";
       } catch (error) {
@@ -364,7 +368,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
       if (spent && stays) status = explained(stored.found, 'Automatic retries finished — capture to review the remaining clues.');
       // A page that looks turned waits for the turn, not for a clearer
       // frame, and the export says so in place of clearer-frame-needed.
-      else status = TURNED_HELP[turn] ?? 'Waiting for a clearer frame of the unclear clues (uncertain ? in the legend). Capture to review them manually.';
+      else status = explained(stored.found, 'Waiting for a clearer frame of the unclear clues (uncertain ? in the legend). Capture to review them manually.');
       say(status);
       onEvent({ stage: 'checking', reason: spent ? 'retry-exhausted' : turn ? `grid-${turn}` : 'clearer-frame-needed', targets });
       if (stays) return;

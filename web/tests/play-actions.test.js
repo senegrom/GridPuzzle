@@ -47,7 +47,7 @@ function harness(t, failure = "") {
   const context = vm.createContext({
     ...model, $, Worker, URL, console, performance,
     captureEdit, restoreEdit, prepareEdit, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {}, intoView: (_, block = "start") => seen.push(block),
-    render() { events.push("render"); }, persist() { events.push("persist"); }, setLayout() {}, savePrefs() {}, remember: () => rememberEdit(context.api.state),
+    render() { events.push("render"); }, persist() { events.push("persist"); }, setLayout() {}, savePrefs() { events.push(`savePrefs ${$("puzzle-type").value}`); }, remember: () => rememberEdit(context.api.state),
     setInterval: () => 0, clearInterval() {},
     setTimeout: (fn) => { timers.set(++timerId, fn); return timerId; },
     clearTimeout: (id) => timers.delete(id),
@@ -55,7 +55,7 @@ function harness(t, failure = "") {
   const code = [
     fs.readFileSync(new URL("../task-controller.js", import.meta.url), "utf8").replace(/^export /gm, ""),
     section("const state =", "const storage ="),
-    section("function reviewCells()", '$("puzzle-type").addEventListener("change", typeControl);'),
+    section("function typeControl()", '$("puzzle-type").addEventListener("change", typeControl);'),
     section("function status(", "function remember()"),
     section("const tasks =", "function svg("),
     section("function playMode()", "function cellAction("),
@@ -66,7 +66,8 @@ function harness(t, failure = "") {
     'const applyType = $("apply-type");',
     section("applyType.onclick =", "function openCell("),
     section("function ensureWorker()", '$("next-solution").onclick ='),
-    "globalThis.api = { state, tasks, requestSolve, playSolution, hintPlay, checkPlayAnswers, reportPlayProgress, loadPuzzle, drawBoard, mutate };",
+    section('$("apply-layout").onclick =', "function exportFile("),
+    "globalThis.api = { state, tasks, requestSolve, solveNow, playSolution, hintPlay, checkPlayAnswers, reportPlayProgress, loadPuzzle, drawBoard, mutate, typeControl };",
   ].join("\n").replaceAll("import.meta.url", '"http://localhost/app.js"');
   vm.runInContext(code, context);
   const { state, tasks } = context.api;
@@ -75,7 +76,7 @@ function harness(t, failure = "") {
   state.play = [null, 1, null, null];
   const unique = { status: "unique", complete: true, elapsed: 0.1, solutions: [{ cells: [1, 2, 2, 1], edges: [] }] };
   t.after(() => tasks.stop());
-  return { ...context.api, $, workers, timers, unique, events, seen,
+  return { ...context.api, $, workers, timers, unique, events, seen, ask: (confirm) => { context.confirm = confirm; },
     worker: () => workers.at(-1), text: () => $("status-text").textContent };
 }
 
@@ -529,6 +530,97 @@ test("rule changes between cage families leave one rule-change note beside the s
     h.$("puzzle-type").value = type; h.$("apply-type").onclick();
     assert.equal(h.state.puzzle.type, type);
     assert.deepEqual(plain(h.state.notes), [`Rules changed to ${model.TYPES[type]}. Printed clues have been kept.`, scan]);
+  }
+});
+
+// The button under the type list. While the photograph that the board was read
+// from is there, another type means another reading of it, since a reading holds
+// only what its type looks for.
+function photographed(t, type, asked = type, change = {}) {
+  const h = harness(t), presses = [];
+  h.state.puzzle = { ...model.makePuzzle(type, 6), ...change }; h.state.play = model.fitPlay(h.state.puzzle, []);
+  h.state.photo = { width: 600 }; h.state.puzzleSource = 7; h.state.photoReads = new Map([[7, { asked, empty: false }]]);
+  h.$("photo-panel").hidden = true; h.$("board-title").scrollIntoView = () => {}; h.$("read-photo").click = () => presses.push(`read as ${h.$("puzzle-type").value}`);
+  const choose = (next) => { h.$("puzzle-type").value = next; h.typeControl(); return h.$("apply-type").hidden ? null : h.$("apply-type").textContent; };
+  return { ...h, presses, choose };
+}
+test("with the photograph there, another type reads it again, and only a rename that loses nothing stays one", (t) => {
+  const kin = [["sudoku", "latinsquare", "diagonallatinsquare", "pandiagonallatinsquare"], ["hidato", "numbrix"]];
+  for (const from of Object.keys(model.TYPES)) {
+    const h = photographed(t, from);
+    for (const [type, name] of Object.entries(model.TYPES)) {
+      const renames = kin.some((group) => group.includes(from) && group.includes(type));
+      assert.equal(h.choose(type), type === from ? null : renames ? `Use ${name} for the current board` : `Read the photo again as ${name}`, `${from} to ${type}`);
+    }
+    assert.equal(h.choose("auto"), "Read the photo again with Automatic detection", from);
+  }
+  // Automatic detection would find the same again.
+  assert.equal(photographed(t, "sudoku", "auto").choose("auto"), null);
+});
+test("the button reads the photograph with the type in the list, and leaves the board to that reading", (t) => {
+  const h = photographed(t, "sudoku", "auto"), board = h.state.puzzle;
+  h.choose("kenken"); h.$("apply-type").onclick();
+  assert.deepEqual(h.presses, ["read as kenken"]);
+  assert.equal(h.state.puzzle, board); assert.equal(h.state.history.length, 0);
+  h.choose("latinsquare"); h.$("apply-type").onclick();
+  assert.equal(h.presses.length, 1); assert.equal(h.state.puzzle.type, "latinsquare"); assert.equal(h.text(), "Using Latin square.");
+});
+test("Automatic's Hidato becomes a Str8ts with its black digits, unless a number is too large for one", (t) => {
+  const cells = Array(36).fill(null); cells[0] = 5; cells[7] = "#";
+  const kept = photographed(t, "hidato", "auto", { cells }); kept.state.blackReadings = [{ cell: 7, value: 3 }];
+  assert.equal(kept.choose("str8ts"), "Use Str8ts for the current board"); kept.$("apply-type").onclick();
+  assert.deepEqual([kept.state.puzzle.type, kept.state.puzzle.cells[7], kept.presses.length], ["str8ts", 3, 0]);
+  // Read as a Hidato by the user's word, its black cells were not looked at; and a rename that would be refused is no way.
+  assert.equal(photographed(t, "hidato", "hidato", { cells }).choose("str8ts"), "Read the photo again as Str8ts");
+  assert.equal(photographed(t, "hidato", "auto", { cells: cells.with(0, 11) }).choose("str8ts"), "Read the photo again as Str8ts");
+  assert.equal(photographed(t, "hidato", "auto", { cells }).choose("numbrix"), "Read the photo again as Numbrix", "a Numbrix has no black cells");
+});
+test("a board that was not read from the photograph in the crop editor is renamed", (t) => {
+  // Undo has brought back the board of the photograph before.
+  const h = photographed(t, "sudoku", "auto"); h.state.puzzleSource = 3;
+  assert.equal(h.choose("kenken"), "Use KenKen for the current board"); assert.equal(h.choose("auto"), null);
+  h.state.puzzleSource = null; assert.equal(h.choose("kenken"), "Use KenKen for the current board");
+  h.state.photo = null; h.state.puzzleSource = 7; assert.equal(h.choose("kenken"), "Use KenKen for the current board");
+  // While a photograph waits in the crop editor for its first Read, the list speaks of that one.
+  const waiting = photographed(t, "sudoku"); waiting.state.puzzleSource = null; waiting.state.photoReads = new Map(); waiting.$("photo-panel").hidden = false;
+  assert.equal(waiting.choose("kenken"), null); waiting.$("photo-panel").hidden = true; assert.equal(waiting.choose("kenken"), "Use KenKen for the current board");
+});
+test("clues typed after a reading that found none are renamed, and stay", (t) => {
+  const h = photographed(t, "sudoku", "auto"); h.state.photoReads = new Map([[7, { asked: "auto", empty: true }]]);
+  assert.equal(h.choose("futoshiki"), "Read the photo again as Futoshiki", "nothing to lose yet");
+  h.mutate((draft) => { draft.puzzle.cells[0] = 3; });
+  assert.equal(h.choose("futoshiki"), "Use Futoshiki for the current board"); h.$("apply-type").onclick();
+  assert.deepEqual([h.state.puzzle.type, h.state.puzzle.cells[0], h.presses.length], ["futoshiki", 3, 0]);
+});
+test("the question before another layout names the button under the type list only where that keeps the clues", (t) => {
+  for (const [asked, list, kept] of [["sudoku", "latinsquare", "“Use Latin square for the current board” keeps them."], ["sudoku", "auto", null], ["auto", "kenken", null]]) {
+    const h = photographed(t, "sudoku", asked), questions = []; h.$("rows").value = h.$("cols").value = "4"; h.$("box-rows").value = h.$("box-cols").value = "2";
+    h.choose(list); h.ask((text) => { questions.push(text); return false; }); h.$("apply-layout").onclick();
+    assert.deepEqual(questions, [`Changing the board type or dimensions here clears existing clues.${kept ? ` ${kept}` : ""} Clear this board?`], `${asked}, ${list}`);
+  }
+});
+test("the question before solving names the boxes, but not the rows of a size that has none", (t) => {
+  for (const [n, boxes] of [[6, "Boxes: 2 rows × 3 columns."], [7, undefined]]) {
+    const h = harness(t); h.state.puzzle = model.makePuzzle("sudoku", n); h.state.needsReview = true;
+    h.$("solve").onclick(); assert.equal(h.$("confirm-dialog").open, true); assert.equal(/Boxes:[^.]*\./.exec(h.$("confirm-text").textContent)?.[0], boxes);
+  }
+});
+test("a type whose own clues the board lacks says how to give them", (t) => {
+  for (const [type, line] of [["kenken", "Draw the cages with Cages under Editing"], ["killersudoku", "Draw the cages with Cages under Editing"],
+    ["futoshiki", "Add the signs with Inequalities under Editing"], ["kakuro", "Tap a cell to block it and enter its sums"], ["str8ts", null]]) {
+    const h = harness(t); h.state.puzzle = model.makePuzzle("sudoku", 4); h.$("puzzle-type").value = type; h.$("apply-type").onclick();
+    assert.equal(h.text(), `Using ${model.TYPES[type]}.`);
+    assert.equal(h.$("status-detail").textContent, line ? `${line}, or choose a photo of it to read it as ${model.TYPES[type]}.` : "Printed clues and retained black-cell readings are preserved. Check the rules before solving.");
+  }
+});
+test("Read again with Automatic detection sets the list back and reads the photograph; the next line takes the offer away", (t) => {
+  const h = photographed(t, "killersudoku");
+  h.$("puzzle-type").value = "killersudoku"; h.$("read-automatic").onclick();
+  assert.equal(h.$("puzzle-type").value, "auto"); assert.deepEqual(h.presses, ["read as auto"]); assert.ok(h.events.includes("savePrefs auto"), "kept for the next visit");
+  h.mutate((draft) => { draft.puzzle.cells[0] = 1; }); h.$("edit-tool").value = "play";
+  // Undo; going on with the reading: an answer in Play, a check of them, Solve; another board.
+  for (const next of [() => h.$("undo").onclick(), () => h.reportPlayProgress(), () => h.$("check-play").onclick(), () => h.solveNow(), () => h.loadPuzzle(model.makePuzzle("sudoku", 4))]) {
+    h.$("read-automatic").hidden = false; next(); assert.equal(h.$("read-automatic").hidden, true, h.text());
   }
 });
 

@@ -81,6 +81,10 @@ for full checking and unique solutions.
 
 Automatic recognition is a proposal, not proof. A faint or cropped clue can look like an intentionally blank cell, so an **automatically identified puzzle type always requires one rules confirmation**, including boxed Sudoku. Structural families such as Str8ts remain review-gated. An explicitly selected type represents a separate user decision, but uncertainty flags still block silent trust of suspect readings.
 
+A reading holds only what its type looks for: a Sudoku's has no cages, signs or sums, and no number above its size. So while the photograph that the board was read from is still there, the button under the type list reads it again as the type chosen there ("Read the photo again as KenKen", or "… with Automatic detection"), and Undo brings the board before back. "Use … for the current board", which only renames it, stays where that loses nothing: between Sudoku and the Latin squares, between Hidato and Numbrix, from Automatic detection's Hidato to Str8ts, whose black digits it kept, where there is no such photograph, and for clues typed after a reading that found none. A rename that is refused names the way out.
+
+A type set by hand is doubted when the page speaks for another one (`misfit` in `model.js`): a plain Sudoku photographed with yesterday's Killer Sudoku still in the list, or a Sudoku's boxes under a Latin square. The status then says "This does not look like a Killer Sudoku, the puzzle type that is set.", with one button that sets the list back and reads the photograph again with Automatic detection. Such a reading waits for review and is never solved by itself, before the camera neither. It takes at least three digits read in the cells, and under a cage type one in ten cells with a digit and fewer than three cages with a number: a KenKen or Killer Sudoku has hardly a digit in a cell, and Automatic detection seldom names these two, so nothing is said of one whose clues were too small to read. The same button stands beside a refusal because the type cannot have the grid's size, and where no clue was found under a type set by hand (but for a cage type, whose numbers were then too small to read). A board without a single clue is not called read: the status says that the grid was found and no clue could be read, and names a cage puzzle where the page shows thick and thin borders and not one mark in a cell.
+
 A unique solution verifies only the transcribed rules and clues. It does not prove the photograph was read correctly. The live camera shows a solution only on a frozen view: the frame the solution was verified on, labelled PREVIEW, stays until Clear. Unread printed marks, inconsistent clues and nonunique results block blue entries. Captured readings transferred to the editor retain their uncertainty and still require the normal rules confirmation.
 
 Newsprint handling now uses solid-cell statistics to distinguish true black separators from gray Sudoku shading, connected-component cleanup to suppress paper/halftone specks, and local per-digit Otsu binarization before the bounded Tesseract atlas call. When a scan has at most 150 numeric crops, every single-glyph digit is then re-read on its own, once from its binary crop and once from its grayscale crop, and the three readings vote: unanimity clears the review flag even at low individual scores, any disagreement keeps it. The two user-provided newspaper crops are retained under `Examples/BrowserScanner/Newspaper/` and are not shipped in the PWA bundle.
@@ -229,10 +233,11 @@ Box height and Box width describe the printed Sudoku as it stands upright,
 whichever way the photograph lies (see [SCAN_INPUT.md](SCAN_INPUT.md)). When
 they do not fit the grid detection finds, or the number of rows typed, they take
 the size's usual boxes (boxes typed after the rows stay); where the size allows
-other boxes too (any size but 4, 9 and 25), readings with these suggested boxes,
-a live capture's included, say so in a note and wait for review until the user
-confirms one (Solve, Check or Hint) or sets other boxes. A digit read twice
-inside one of the chosen boxes is always highlighted for review.
+other boxes too (6, 8, 12 or 16, say, but not 4, 9 and 25, nor a prime like 7,
+which has no boxes but its rows), readings with these suggested boxes, a live
+capture's included, say so in a note and wait for review until the user confirms
+one (Solve, Check or Hint) or sets other boxes. A digit read twice inside one of
+the chosen boxes is always highlighted for review.
 
 ## Session backups and imported definitions
 

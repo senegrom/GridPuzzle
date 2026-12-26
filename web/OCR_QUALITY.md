@@ -80,12 +80,13 @@ and an explicit Sudoku ignores black cells. Two things more are asked now:
   dark (up to one and a half times and five levels), for the inside of a block.
   Paper where a shadow falls off softly has 0.48 or more, drawn black cells 0.14
   at most, the 22 of the repository's photographed Str8ts 0.28.
-- With the type left to Automatic, nothing around a black cell is much darker
-  than the cell. Paper in a hard shadow, whose edge can run along a grid line,
+- With the type left to Automatic, or to one without black cells (whose page
+  they speak against, below), nothing around a black cell is much darker than
+  the cell. Paper in a hard shadow, whose edge can run along a grid line,
   still shows the lines printed around it: the darkest 4 % of the cell with its
   lines lie 26 levels or more under its ground, under a black cell's 18 at most.
-  A family that the user has chosen is not asked this, since it costs grey cells
-  between black lines.
+  Where the user has set a family with black cells this is not asked, since it
+  costs grey cells between black lines.
 
 Clues that are read again by themselves (`Scanner.readCells`) are read on the
 board's own black cells if either form of the rule finds just them. Before that,
@@ -98,9 +99,8 @@ false black cells and 3 have, app screenshots with dark cells; of 8,260 black
 cells on 183 drawn pages none is lost. All pages of the corpus with black cells
 are drawn, also its "photo" variants (`corpus/SOURCES.md`).
 
-A board with black cells that is changed to a family without them now gets an
-error that says so, names the first one and says how to read the photograph
-again.
+A board with black cells that is changed to a family without them gets an error
+that says so, names the first one and the way out.
 
 ### What names the family
 
@@ -125,10 +125,33 @@ lines and in the corners. `classify` (`model.js`) weighs them now:
   player's notes in a Sudoku's corners came to 0.55 of its digits at most.
 - **Paths:** at least half of the numbers exceed the board's side. True ones
   have 0.54 or more, but for two misread pages of 80, which are named Sudoku; a
-  misread Sudoku has 0.42 at most.
+  misread Sudoku has 0.42 at most. Hidato and Numbrix are told apart by the
+  numbers: without diagonal steps row + column + number has one parity at every
+  clue. A path with three clues or more, and a quarter of all, on the other side
+  is a Hidato. By their true clues 39 of the corpus's 40 Hidatos are named, and
+  none of its 40 Numbrix is taken for one, nor in 8,000 trials with two of its
+  clues misread at random (1.6 % with three).
 - A grid that is not square is never proposed as Futoshiki, KenKen or Killer
-  Sudoku: one stray sign or two labels there failed the whole Read with "This
-  type needs a square grid."
+  Sudoku, which are: one stray sign or two labels there failed the whole Read.
+
+The same evidence doubts a type that was set by hand (`misfit`, what the app
+then does: [README.md](README.md), "Recognition trust model"). It is asked only
+where at least three digits were read in the cells, and never against digits in
+fewer than a tenth of a cage puzzle's cells, three cages with a number, a
+Slitherlink's digits up to four or a path without a number twice. Measured in
+Chromium (2026-12-26): of 16 real Sudokus read under nine other types all are
+doubted, but under a Latin square only where the thick lines of the boxes are
+seen (424 of 545 stored readings); a Str8ts is under Hidato on 36 of 40 pages
+and under Numbrix, which has no black cells, on all 40;
+under their own type none of 32 real Sudokus is, and none of 169 pages
+of the nine other families, half of them reduced to 1,000 pixels and softened by
+one. (The two limits for cage puzzles come from two of these, KenKens with eight
+and three stray digits.) A Futoshiki without a single sign, the corpus's no.
+420, is doubted; one with three signs read is not, though more were missed, as on
+the corpus's one newspaper page with separate boxes (14 read, 4 not). A
+Futoshiki, KenKen or Killer Sudoku read as a Sudoku mostly is
+not, since the reader looks for signs and cages only under their own type or
+Automatic.
 
 Every photograph below shows a Sudoku and was read in Automatic, by master and
 with these rules (Chromium, 2026-12-22; all newspapers and originals, every
@@ -163,11 +186,13 @@ dark colours.
 
 Of the drawn photo pages, 39 of 40 Futoshiki are named (18 before), 39 of 40
 Numbrix (37), 38 of 40 Str8ts (38) and 28 of 37 Slitherlink (25, with 8 failing
-outright). A Hidato without black cells is proposed as Numbrix and a Latin
-square as Sudoku, which the grid alone does not tell apart, for the user to
-confirm. No KenKen or Killer Sudoku page is named, before or now: the automatic
-probes do not read their clues as labels, so the rule above only keeps false
-ones out. The corpus's one photograph of a Futoshiki has separate boxes and its
+outright). A Latin square is proposed as Sudoku, which the grid alone does not
+tell apart, for the user to confirm. No KenKen or Killer Sudoku page is named,
+before or now: the automatic probes do not read their clues as labels, so the
+rule above only keeps false ones out. Where such a page shows thick and thin
+borders and not one mark in a cell, the app says that it looks like a cage
+puzzle: so do 11 of 100 cage pages of the corpus and nine KenKens of two
+publishers, and none of 223 other pages. The corpus's one photograph of a Futoshiki has separate boxes and its
 grid is not found; through corners half a gap outside those boxes it is named,
 with all 12 signs read right, and through the boxes' own corners it is not.
 
@@ -1266,7 +1291,11 @@ many as the first reading. A tie between two turns keeps the first reading, as
 does a turn whose reading fails; a cancellation stops the check. The kept
 reading carries `turns`, its first note names the turn ("…its cage sums read
 clearly better that way…"), the photo flow turns the crop corners with it, and
-like every cage reading it waits for review. The live camera, targeted
+like every cage reading it waits for review. A page that does not fit the type
+(`misfit`), such as a plain Sudoku under yesterday's Killer Sudoku, has no sums
+to find: with five clearly read digits that hold a 2, 3 or 5 it stands upright
+and is not read again (0.6 to 1.1 seconds instead of 5 to 6 on a PC in WebKit).
+The live camera, targeted
 re-reads, non-square grids and Automatic detection (whose cage readings come
 from per-cell clue strips, and were not measured turned) are not checked, and
 every other type's checks are as they were.

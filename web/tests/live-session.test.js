@@ -323,6 +323,61 @@ test('readings in conflict in a guessed box layout that is not square name it an
  const chosen=boxedSession(t,clash,{guessed:false});await flush();
  assert.equal(chosen.statuses.at(-1),'Conflicting readings (uncertain ? in the legend) must be corrected before a solution can be shown.');
 });
+// What a reading says of the type it was asked as (scanner.js, model.js misfit).
+function typedSession(t,change={},{autoSolve=true,playing=false,readCells=null}={}){
+ const statuses=[],solves=[],puzzle=makePuzzle('latinsquare',4);puzzle.cells=[1,2,3,4,...Array(12).fill(null)];
+ const s=createLiveSession({read:async()=>({puzzle,asked:'latinsquare',misfit:false,markedCells:[0,1,2,3],cellUncertain:[],notes:[],...change}),
+  solve:()=>{const d=defer();solves.push(d);return d.promise;},readCells,cancelRead(){},cancelSolve(){},onChange(){},onStatus:m=>statuses.push(m),
+  isCurrent:()=>true,sameScene:()=>true,autoSolve:()=>autoSolve,playing:()=>playing});
+ const corners=[{x:0,y:0},{x:60,y:0},{x:60,y:60},{x:0,y:60}],observe=()=>s.observe({key:'4',width:61,height:61,corners,sharpness:200,image:{width:61,height:61}});
+ s.start();t.after(()=>s.stop());observe();observe();
+ return {s,statuses,solves,observe};
+}
+const MISFIT_LINE='This does not look like a Latin square, the puzzle type that is set. Close the camera and choose Automatic detection.';
+test('a page that does not fit the type set by hand is not solved, and the line names the type before anything about the picture',async t=>{
+ const clash=makePuzzle('latinsquare',4);clash.cells=[1,1,3,4,...Array(12).fill(null)];
+ const cages=makePuzzle('killersudoku',9);cages.cells[0]=4;cages.cages=[{cells:cages.cells.map((_,i)=>i),target:null,op:'+'}];
+ for(const [what,change,options] of [['a clean reading',{}],['a conflict',{puzzle:clash}],['an unread mark',{markedCells:[0,1,2,3,7]}],['automatic solving off',{},{autoSolve:false}],['Play',{},{autoSolve:false,playing:true}],
+  // Unclear clues, for which a clearer frame would be asked.
+  ['unclear clues',{cellUncertain:[1,2]},{readCells:()=>new Promise(()=>{})}]]){
+  const h=typedSession(t,{misfit:true,...change},options);await flush();h.observe();h.observe();await flush();
+  assert.equal(h.statuses.at(-1),MISFIT_LINE,what);assert.equal(h.solves.length,0,what);
+  const fits=typedSession(t,change,options);await flush();fits.observe();await flush();
+  assert.doesNotMatch(fits.statuses.at(-1),/does not look like/,what);
+ }
+ // The cage of 81 cells that a plain Sudoku becomes under yesterday's Killer.
+ const killer=typedSession(t,{puzzle:cages,asked:'killersudoku',misfit:true});await flush();
+ assert.equal(killer.statuses.at(-1),MISFIT_LINE.replace('Latin square','Killer Sudoku'));
+});
+test('a page that looks turned is told to be turned before its type is doubted',async t=>{
+ // Twelve glyphs wider than tall, two of them read with confidence.
+ const entries=Array.from({length:12},(_,cell)=>({kind:'value',cell,text:'1',h:20,w:30})),puzzle=makePuzzle('latinsquare',4);puzzle.cells=[1,2,...Array(14).fill(null)];
+ const h=typedSession(t,{misfit:true,puzzle,entries});await flush();
+ assert.match(h.statuses.at(-1),/^The grid looks sideways\./);assert.equal(h.solves.length,0);
+});
+test('no solution names the type that Automatic detection took the page for, and only that one',async t=>{
+ const none={status:'no-solution',complete:true,solutions:[]},path=makePuzzle('numbrix',4);path.cells[0]=7;
+ for(const [asked,line] of [['auto','No solution as a Numbrix. Close the camera to set the puzzle type, or move closer.'],
+  ['numbrix','No solution to these readings — move closer or review the clues.']]){
+  const h=typedSession(t,{asked,puzzle:path,markedCells:[0]});await flush();assert.equal(h.solves.length,1);h.solves[0].resolve(none);await flush();
+  assert.equal(h.statuses.at(-1),line);
+ }
+ const six=makePuzzle('sudoku',6);six.cells[0]=1;
+ const h=typedSession(t,{asked:'auto',puzzle:six,guessedBoxes:true,markedCells:[0]});await flush();h.solves[0].resolve(none);await flush();
+ assert.equal(h.statuses.at(-1),`No solution as a Sudoku with boxes of 2 rows × 3 columns, guessed from the grid size. ${SET_BOXES_TEXT}`);
+});
+test('a cage puzzle is told how many of its clues are missing, and what to do',async t=>{
+ const cages=(targets)=>{const puzzle=makePuzzle('kenken',4);puzzle.cages=targets.map((target,i)=>({cells:[2*i,2*i+1],target,op:'+'}));return puzzle;};
+ for(const [targets,line] of [[[3,null,5,null,null,4,3,7],'3 of 8 cage clues could not be read. Move closer, or save the picture and fill them in.'],
+  [[3,6,5,null,5,4,3,7],'1 of 8 cage clues could not be read. Move closer, or save the picture and fill it in.'],
+  [Array(8).fill(null),'8 of 8 cage clues could not be read. Move closer, or save the picture and fill them in.']]){
+  const h=typedSession(t,{puzzle:cages(targets),asked:'kenken',markedCells:[]});await flush();
+  assert.equal(h.statuses.at(-1),line);assert.equal(h.solves.length,0);
+ }
+ const read=typedSession(t,{puzzle:cages([3,6,5,7,5,4,3,7]),asked:'kenken',markedCells:[]});await flush();assert.equal(read.solves.length,1,'all read: solved');
+ const off=typedSession(t,{puzzle:cages([3,6,5,7,5,4,3,7]),asked:'kenken',markedCells:[]},{autoSolve:false});await flush();
+ assert.equal(off.statuses.at(-1),'Clues read (8 recognised, 0 uncertain). Automatic solving is off; capture to review or play.');
+});
 // Only readings in conflict, which the guess may cause, name it: an unread
 // mark in a guessed layout, with nothing in conflict, asks to move closer
 // as in any other reading.

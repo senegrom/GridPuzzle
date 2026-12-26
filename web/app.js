@@ -18,6 +18,8 @@ import {
   fitBlackReadings,
   conflicts,
   isCage,
+  sameMarks,
+  clueless,
   boxShape,
   moveIndex,
   hasCageRemoval,
@@ -54,6 +56,9 @@ const state = {
   rectified: null,
   puzzleSource: null,
   photoSource: null,
+  // The readings of `photo`, by their source (puzzleSource): the type each was
+  // asked as, or "auto", and whether it came back without a single clue.
+  photoReads: new Map(),
   corners: null,
   photoRows: 0,
   photoCols: 0,
@@ -112,7 +117,6 @@ for (const [value, label] of Object.entries(TYPES)) {
 }
 const applyType = document.createElement("button");
 applyType.id = "use-type";
-applyType.className = "text-button";
 applyType.hidden = true;
 $("type-help").after(applyType);
 const prefs = storage.get("gridpuzzle-settings-v2");
@@ -154,9 +158,14 @@ for (const [key, id] of Object.entries(layoutFields))
     state.layout[key] = $(id).value;
   });
 function typeControl() {
-  const type = $("puzzle-type").value;
-  applyType.hidden = type === "auto" || type === state.puzzle.type;
-  applyType.textContent = `Use ${TYPES[type] || "this type"} for the current board`;
+  const type = $("puzzle-type").value, again = rereads(type),
+    // A photograph not read yet, in the crop editor: the list speaks of that
+    // one, which Read puzzle reads.
+    unread = state.photo && !state.photoReads.size && !$("photo-panel").hidden;
+  applyType.hidden = type === state.puzzle.type || (!again && (type === "auto" || Boolean(unread)));
+  applyType.textContent = again
+    ? `Read the photo again ${type === "auto" ? "with Automatic detection" : `as ${TYPES[type]}`}`
+    : `Use ${TYPES[type] || "this type"} for the current board`;
   // These controls configure the next scan/layout. Automatic detection may
   // propose Sudoku even when the current board belongs to another family.
   $("box-fields").hidden = !["auto", "sudoku", "killersudoku"].includes(type);
@@ -167,6 +176,7 @@ function reviewCells() {
 $("puzzle-type").addEventListener("change", typeControl);
 function status(text, detail = "", kind = "info", progress = null) {
   delete $("status").dataset.result;
+  $("read-automatic").hidden = true; // It belongs to the line it stands under.
   $("status").className = `status ${kind}`;
   $("status-text").textContent = text;
   $("status-detail").textContent = detail;
@@ -662,6 +672,7 @@ function render({ replaceDraft = false } = {}) {
 }
 const boxDefault = boxShape;
 applyType.onclick = () => {
+  if (rereads($("puzzle-type").value)) return readAgain();
   try {
     const type = $("puzzle-type").value,
       previous = state.puzzle.type,
@@ -690,16 +701,51 @@ applyType.onclick = () => {
       ];
       draft.selected = [];
     });
+    // The clues of its own that this type cannot be solved without.
+    const lacking = isCage(type) && !next.cages.length ? "Draw the cages with Cages under Editing"
+      : type === "futoshiki" && !next.inequalities.length ? "Add the signs with Inequalities under Editing"
+        : type === "kakuro" && !next.clues.length ? "Tap a cell to block it and enter its sums" : null;
     status(
       `Using ${TYPES[type]}.`,
       dropped
         ? `Printed clues are preserved. ${dropped} black-cell reading${dropped === 1 ? "" : "s"} did not fit this board and ${dropped === 1 ? "stays" : "stay"} highlighted. Check the rules before solving.`
-        : "Printed clues and retained black-cell readings are preserved. Check the rules before solving.",
+        : lacking ? `${lacking}, or choose a photo of it to read it as ${TYPES[type]}.`
+          : "Printed clues and retained black-cell readings are preserved. Check the rules before solving.",
     );
     intoView($("board-title"));
   } catch (error) {
     fail(error);
   }
+};
+// Whether another type means reading the photograph again, which it does while
+// the one the board was read from is there: a reading holds only what its type
+// looks for (a Sudoku's no cages, signs or sums, and no number above its size).
+// Not where the rename loses nothing, and keeps the corrections made since:
+// between types printed with the same marks (but a Killer's reading has no
+// operators), and from Automatic's Hidato to Str8ts, whose black digits it kept.
+// Nor where the photograph gave no clue: what is on the board was typed.
+function rereads(type) {
+  const read = state.photo ? state.photoReads.get(state.puzzleSource) : undefined, from = state.puzzle.type;
+  if (!read || (read.empty && !clueless(state.puzzle))) return false;
+  if (type === "auto") return read.asked !== "auto";
+  if (isCage(type) || !(sameMarks(type, from) || (type === "str8ts" && from === "hidato" && read.asked === "auto"))) return true;
+  try {
+    changePuzzleType(state.puzzle, type, state.blackReadings);
+    return false;
+  } catch {
+    return true;
+  }
+}
+// Read puzzle's own tap, with the lines that tell how it goes in view.
+function readAgain() {
+  $("read-photo").click();
+  intoView($("status-place"));
+}
+$("read-automatic").onclick = () => {
+  $("puzzle-type").value = "auto";
+  savePrefs();
+  typeControl();
+  readAgain();
 };
 function openCell(i) {
   playEditing = false;
@@ -1287,7 +1333,7 @@ function requestSolve(action = "solve") {
       }[action];
       $("confirm-text").textContent =
         `${TYPES[state.puzzle.type]} · ${state.puzzle.rows} × ${state.puzzle.cols}. ` +
-        (["sudoku", "killersudoku"].includes(state.puzzle.type)
+        (["sudoku", "killersudoku"].includes(state.puzzle.type) && state.puzzle.boxRows > 1
           ? `Boxes: ${state.puzzle.boxRows} rows × ${state.puzzle.boxCols} columns. `
           : "") +
         `${reviewCells().size} cells were highlighted for review.`;
@@ -1477,7 +1523,7 @@ $("apply-layout").onclick = () => {
       intoView($("board-title"));
     } else if (
       confirm(
-        "Changing the board type or dimensions here clears existing clues. To keep clues while changing only the rules, use the button below the puzzle-type selector. Clear this board?",
+        `Changing the board type or dimensions here clears existing clues.${applyType.hidden || rereads($("puzzle-type").value) ? "" : ` “${applyType.textContent}” keeps them.`} Clear this board?`,
       )
     )
       loadPuzzle(next);

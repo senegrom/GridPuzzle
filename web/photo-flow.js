@@ -3,12 +3,12 @@ import { fitReviewNotes } from "./session.js";
 import { createScanDiagnostics } from "./scan-diagnostics.js";
 import { setupDiagnosticsUI } from "./diagnostics-ui.js";
 import { rotatePhotoSource, photoDetail, hasPhotoSource } from './photo-detail.js';
-import { TYPES, checkShape, conflicts, fitPlay, fitBlackReadings, makePuzzle } from "./model.js";
+import { TYPES, MISFIT, CAGE_LIKE, CLUELESS, clueless, isCage, sizeNeeded, checkShape, conflicts, fitPlay, fitBlackReadings, makePuzzle } from "./model.js";
 import { fallbackCorners, turnCorners, validQuad } from "./geometry.js";
 import { importPhoto } from "./photo-import.js";
 import { turnCue } from "./turn-cues.js";
 import { createLiveCamera, PREVIEW_NAME } from "./live-camera.js";
-import { overlayCells } from "./live-overlay.js";
+import { readingCounts } from "./live-overlay.js";
 import { cameraModal } from "./camera-modal.js";
 import { intoView } from "./into-view.js";
 import { TASK_STOPPED, UNFINISHED } from "./task-controller.js";
@@ -478,6 +478,8 @@ export function setupPhotoFlow({
     // after Retake. Set here, in the tap and while the panel is still hidden,
     // so that the old line is never on screen.
     $("camera-help").textContent = CAMERA_START_HELP;
+    // The list of types is behind the panel: its small line names the one set.
+    $("camera-type").textContent = `Puzzle type: ${TYPES[$("puzzle-type").value] ?? "Automatic detection"}.`;
     const epoch = cameraEpoch;
     try {
       if (!navigator.mediaDevices?.getUserMedia)
@@ -597,8 +599,7 @@ export function setupPhotoFlow({
     if (canvas.width !== picture.width) canvas.width = picture.width;
     if (canvas.height !== picture.height) canvas.height = picture.height;
     canvas.getContext("2d").drawImage(picture, 0, 0);
-    const counts = { recognised: 0, uncertain: 0, unknown: 0, solution: 0 };
-    for (const cell of found ? overlayCells(found) : []) counts[cell.kind]++;
+    const counts = readingCounts(found);
     for (const [key, value] of Object.entries(counts)) canvas.setAttribute?.(`data-${key}`, String(value));
     canvas.setAttribute?.("data-delayed", "0");
     canvas.setAttribute?.("aria-label", found
@@ -656,6 +657,27 @@ export function setupPhotoFlow({
       "Its digits may be turned, so every one stays highlighted until the check ends."],
     CAPTURE_UNCHECKED = ["Captured clues ready for review.",
       "Which way up the captured picture is could not be checked, so every digit stays highlighted."];
+  // The way out of a wrong type stands beside the line that names it: a tap
+  // that reads the same photograph with Automatic detection (app.js). It goes
+  // with the next Read, and with the next line, whatever that says.
+  const offerAutomatic = (offered) => { $("read-automatic").hidden = !offered; };
+  // A reading that is no use as it is says so in place of the line just set:
+  // its page does not fit the type set by hand (model.js misfit), or the board
+  // holds no clue at all. `unsure`: through a crop that need not lie on the
+  // grid, whose cells say nothing of the type.
+  function sayUseless(found, type, unsure = false) {
+    if (found.misfit && !unsure) status(MISFIT(type), "If it is one after all, check the clues and solve it.", "warning");
+    else if (!clueless(found.puzzle)) return;
+    else if (unsure) status("No clue could be read.", "Adjust scan: set the corners on the grid, then read the puzzle again.", "warning");
+    else status(detectedLayout ? CLUELESS : "No clue could be read.",
+      found.cageLike ? CAGE_LIKE
+        : type === "auto" ? "Set the puzzle type and read the photo again, or enter the clues by hand."
+          : isCage(type) ? "Take the photo again from closer, or enter the clues by hand."
+            : "If the type is right, enter the clues by hand.", "warning");
+    // Automatic detection is no way out for cages without a number: they are the
+    // small print of a KenKen or a Killer, which it hardly ever names.
+    offerAutomatic(!unsure && type !== "auto" && (found.misfit || !isCage(type)));
+  }
   // A turn in words, as Scanner.orient's cue names it (turnCue: "half" or
   // "quarter") or the live help line does (live-session.js turnedPage:
   // "upside-down" or "sideways").
@@ -801,6 +823,7 @@ export function setupPhotoFlow({
       $("photo-panel").hidden = true;
       setLayout(found.puzzle);
       state.puzzleSource = state.photoSource = getJobId();
+      state.photoReads = new Map([[state.puzzleSource, { asked: found.asked, empty: clueless(found.puzzle) }]]);
       if (suggested) proposalSource = state.puzzleSource;
       // The stopped camera no longer owns diagnostics. Begin a fresh context
       // for the exact unannotated capture, clearing any earlier image consent.
@@ -813,10 +836,11 @@ export function setupPhotoFlow({
       persist(); render({ replaceDraft: true });
       warmSolver?.();
       status(...(check ? CAPTURE_CHECK : CAPTURE_READY));
+      if (!check) sayUseless(found, found.asked);
       intoView($("status-place"));
       // Read the way it lies, the capture gets its own review back, after a
       // note that the page may still be turned (liesNote).
-      if (check) void readPhoto({ capture: { ...review, notes: fitReviewNotes([liesNote(cue), ...review.notes]) } });
+      if (check) void readPhoto({ capture: { ...review, found, notes: fitReviewNotes([liesNote(cue), ...review.notes]) } });
     } catch (error) { fail(error); }
   };
   $("choose-photo").onclick = () => $("photo-file").click();
@@ -971,14 +995,12 @@ export function setupPhotoFlow({
       (key) => a[key] === b[key],
     );
   }
-  // Whether the grid's size settles its boxes: only 4, 9 and 25 cells a side
-  // have a single box shape (2 × 2, 3 × 3, 5 × 5). 6 has two (2 × 3 and
-  // 3 × 2), 16 three, and a prime size none but its rows, so there boxes
-  // taken from the size are a suggestion to confirm.
+  // Whether the grid's size settles its boxes: 4, 9 and 25 cells a side have a
+  // single box shape (2 × 2, 3 × 3, 5 × 5), and a prime size like 7 none but
+  // its rows. 6 has two (2 × 3 and 3 × 2) and 16 three, so there boxes taken
+  // from the size are a suggestion to confirm.
   function boxesSettled(n) {
-    const [boxRows, boxCols] = boxDefault(n);
-    if (boxRows !== boxCols || boxRows < 2) return false;
-    for (let a = 2; a < boxRows; a++) if (n % a === 0) return false;
+    for (let a = 2; a < n; a++) if (n % a === 0 && a * a !== n) return false;
     return true;
   }
   // The size with its usual boxes, which are a suggestion from here on.
@@ -1044,6 +1066,7 @@ export function setupPhotoFlow({
     // choice, December 2026): the board stays until the photograph is read,
     // and with it the edits or the game on it.
     state.puzzleSource = null;
+    state.photoReads = new Map();
     state.photo = canvas;
     cropRevision = {};
     clearPhotoMapping();
@@ -1145,7 +1168,7 @@ export function setupPhotoFlow({
       status(
         !sized ? "No grid found. Set the four corners."
           : found.confidence > 0.8 ? "Grid found." : "This may be the grid.",
-        $("photo-panel").hidden && !state.puzzleSource ? PHOTO_HIDDEN[1] : withTurn(canvas, sized
+        $("photo-panel").hidden && !state.photoReads.size ? PHOTO_HIDDEN[1] : withTurn(canvas, sized
           ? `Detected ${found.rows} × ${found.cols}. Check the corners, then read the puzzle.`
           : "Drag them onto the corners of the grid, without titles or margins, then read the puzzle."),
       );
@@ -1214,10 +1237,13 @@ export function setupPhotoFlow({
   };
   // A button that goes with its bar hands its keyboard focus on.
   const passFocus = (from, to) => { if (document.activeElement === $(from)) $(to).focus({ preventScroll: true }); };
+  // Whether the crop editor is open decides whose type the list speaks of
+  // (app.js typeControl), so the page is drawn anew with it.
   $("hide-photo").onclick = () => {
     $("photo-panel").hidden = true;
+    render();
     passFocus("hide-photo", "show-crop");
-    if (!state.puzzleSource && $("stop").hidden) status(...PHOTO_HIDDEN);
+    if (!state.photoReads.size && $("stop").hidden) status(...PHOTO_HIDDEN);
     intoView($("status-place"));
     // Closing the crop editor drops a Read waiting for its grid; the
     // detection itself goes on, as before, and its own line comes back in
@@ -1236,6 +1262,7 @@ export function setupPhotoFlow({
   };
   $("show-crop").onclick = () => {
     $("photo-panel").hidden = false;
+    render();
     drawCrop();
     passFocus("show-crop", "crop-canvas");
     if ($("status-text").textContent === PHOTO_HIDDEN[0]) status("Check the corners, then read the puzzle.");
@@ -1360,6 +1387,7 @@ export function setupPhotoFlow({
     // A new Read owns the next outcome even when its settings are invalid.
     // Supersede earlier OCR before preflight, just as a new import does.
     stopTask();
+    offerAutomatic(false);
     drag = -1;
     settleProposal();
     const rows = Number($("rows").value),
@@ -1413,6 +1441,8 @@ export function setupPhotoFlow({
       }
     } catch (error) {
       fail(error);
+      // The size is the grid's own, not one typed over it: then the type is wrong.
+      offerAutomatic(Boolean(detectedLayout && !resized && sizeNeeded(type, rows, cols)));
       return;
     }
     // A capture's check keeps the capture's report (its settings, geometry and
@@ -1457,6 +1487,7 @@ export function setupPhotoFlow({
         persist();
         render();
         status(...CAPTURE_READY);
+        sayUseless(capture.found, capture.found.asked);
         return;
       }
       // Snapshot settings belong to this scan. Validate the complete candidate
@@ -1512,8 +1543,10 @@ export function setupPhotoFlow({
         // guess its first note asks the user to check, and a wrong half turn
         // swaps 6s and 9s into confident clues: shown, and never auto-solved.
         // Quarter-turned readings auto-solve as before, except a capture's,
-        // which waits for review like every capture.
-        needsReview: capture !== null || found.needsReview || found.turns === 2 || needsBoxReview || reviewAllCells,
+        // which waits for review like every capture. Nor is a page solved that
+        // does not fit the type set by hand: under a Diagonal Latin square a few
+        // Sudokus have one solution too, another one.
+        needsReview: capture !== null || found.needsReview || found.misfit || found.turns === 2 || needsBoxReview || reviewAllCells,
         // What was confirmed on the board before says nothing of this reading,
         // also where it has the same clues; Undo brings both back.
         confirmed: null,
@@ -1524,6 +1557,7 @@ export function setupPhotoFlow({
         ...(found.turns ? { corners: turnCorners(corners, found.turns) } : {}),
         puzzleSource: id,
         photoSource: id,
+        photoReads: new Map([...(state.photoReads ?? []), [id, { asked: type, empty: clueless(found.puzzle) }]]),
         photoRows: rows,
         photoCols: cols,
         selected: [],
@@ -1566,6 +1600,7 @@ export function setupPhotoFlow({
         "Puzzle read.",
         `${type === "auto" ? `${TYPES[state.puzzle.type]} suggested` : TYPES[state.puzzle.type]}. Check highlighted cells and the puzzle rules.`,
       );
+      sayUseless(found, type, reviewAllCells);
       intoView($("status-place"));
       if (solves && !playing) solveNow();
     } catch (e) {
@@ -1575,7 +1610,10 @@ export function setupPhotoFlow({
         // The check is optional: the capture's reading stays, every digit
         // still highlighted under the note that the page may be turned.
         if (capture) status(...CAPTURE_UNCHECKED);
-        else fail(e);
+        else if (type !== "auto" && !reviewAllCells && /^No printed clues/.test(e.message)) {
+          fail(Error(`No ${TYPES[type]} clues found. Read again with Automatic detection, or adjust the crop, dimensions or lighting.`));
+          offerAutomatic(true);
+        } else fail(e);
       }
     }
   }

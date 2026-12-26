@@ -14,6 +14,20 @@ export const TYPES = Object.freeze({
 });
 export const clone = (value) => JSON.parse(JSON.stringify(value));
 export const isCage = (type) => ["killersudoku", "kenken"].includes(type);
+// Types whose pages are printed with the same marks: a Latin square with a
+// Sudoku's digits, a Numbrix with a Hidato's numbers, a KenKen with a Killer's
+// cages.
+const MARKS = { latinsquare: "sudoku", diagonallatinsquare: "sudoku", pandiagonallatinsquare: "sudoku", numbrix: "hidato", kenken: "killersudoku" };
+export const sameMarks = (a, b) => (MARKS[a] ?? a) === (MARKS[b] ?? b);
+// The grid that a type needs and this size is not, or null where it fits.
+export function sizeNeeded(type, rows, cols) {
+  if (rows !== cols && !["hidato", "numbrix", "kakuro", "slitherlink"].includes(type)) return "a square grid";
+  return type === "str8ts" && (rows < 2 || rows > 9) ? "a grid from 2 × 2 to 9 × 9" : null;
+}
+const sizeError = (type, rows, cols) => {
+  const needed = sizeNeeded(type, rows, cols);
+  return needed && `A ${TYPES[type]} needs ${needed}, not ${rows}\u00a0×\u00a0${cols}.`;
+};
 function dimension(n) {
   if (!Number.isInteger(n) || n < 1 || n > 25)
     throw Error("Board dimensions must be whole numbers from 1 to 25.");
@@ -91,11 +105,8 @@ export function checkShape(p) {
       throw Error("Board dimensions must be whole numbers from 1 to 25.");
   if (!Array.isArray(p.cells) || p.cells.length !== p.rows * p.cols)
     throw Error("The number of cells does not match the board dimensions.");
-  if (
-    !["hidato", "numbrix", "kakuro", "slitherlink"].includes(p.type) &&
-    p.rows !== p.cols
-  )
-    throw Error("This type needs a square grid.");
+  const size = sizeError(p.type, p.rows, p.cols);
+  if (size) throw Error(size);
   const allowed = new Set([
     "version", "type", "rows", "cols", "boxRows", "boxCols",
     "cells", "cages", "inequalities", "clues", "black",
@@ -112,8 +123,6 @@ export function checkShape(p) {
     throw Error("Invalid black-cell metadata.");
   if (p.type !== "str8ts" && black.size)
     throw Error("Black-cell metadata is only supported for Str8ts.");
-  if (p.type === "str8ts" && (p.rows !== p.cols || p.rows < 2 || p.rows > 9))
-    throw Error("Str8ts requires a square board from 2 × 2 through 9 × 9.");
   // Name the actual problem for a Str8ts # outside the black list before the
   // generic range check would report it as an out-of-range value.
   if (p.type === "str8ts")
@@ -229,32 +238,31 @@ export function fitBlackReadings(p, readings) {
 }
 
 // Explicit editor action, not import normalization: preserve clues and reject
-// incompatible structures instead of silently dropping them.
+// incompatible structures instead of silently dropping them. A refusal names
+// the way out: a photograph, since this board has none that app.js could read
+// again.
 export function changePuzzleType(p, type, blackReadings = []) {
   checkShape(p);
   if (!Object.hasOwn(TYPES, type))
     throw Error("Select an explicit puzzle type.");
-  if (
-    ((p.cages || []).length && !isCage(type)) ||
-    ((p.inequalities || []).length && type !== "futoshiki") ||
-    ((p.clues || []).length && type !== "kakuro") ||
-    ((p.black || []).length && type !== "str8ts")
-  )
-    throw Error(
-      "This board has structural clues for a different puzzle type. Remove those constraints explicitly or start a blank board; they will not be silently discarded.",
-    );
+  const again = `Choose a photo of it to read it as ${TYPES[type]}`,
+    place = (i) => `row ${Math.floor(i / p.cols) + 1}, column ${i % p.cols + 1}`,
+    foreign = [["cages", p.cages, isCage(type)], ["inequality signs", p.inequalities, type === "futoshiki"],
+      ["sums", p.clues, type === "kakuro"], ["black cells", p.black, type === "str8ts"]]
+      .find(([, clues, kept]) => clues?.length && !kept);
+  if (foreign)
+    throw Error(`This board has structural clues for a different puzzle type (${foreign[0]}). ${again}, or start a blank board.`);
   if (type === "killersudoku" && (p.cages || []).some((c) => c.op && c.op !== "+"))
     throw Error(
       "Killer Sudoku cages must be sums. Correct the operators before changing the type.",
     );
-  // A grid that the family cannot take at all gets that reason (checkShape
-  // below): reading it again would not help.
+  // A grid that the type cannot take at all gets that reason: reading it again
+  // would not help.
+  const size = sizeError(type, p.rows, p.cols);
+  if (size) throw Error(`${size} Choose another type, or start a blank board.`);
   const blocked = p.cells.flatMap((value, i) => (value === "#" ? [i] : []));
-  if (blocked.length && !["hidato", "kakuro", "str8ts"].includes(type) &&
-      (p.rows === p.cols || ["numbrix", "slitherlink"].includes(type)))
-    throw Error(
-      `${TYPES[type]} has no black cells, and this board has ${blocked.length} (the first in row ${Math.floor(blocked[0] / p.cols) + 1}, column ${blocked[0] % p.cols + 1}). Adjust scan → Read puzzle reads a photograph again as ${TYPES[type]}; otherwise clear them first.`,
-    );
+  if (blocked.length && !["hidato", "kakuro", "str8ts"].includes(type))
+    throw Error(`${TYPES[type]} has no black cells, and this board has ${blocked.length} (the first in ${place(blocked[0])}). ${again}, or clear them first.`);
   const next = clone(p);
   if (type === "str8ts" && p.type !== "str8ts")
     // Automatic recognition can propose Hidato for a Str8ts board without
@@ -264,6 +272,10 @@ export function changePuzzleType(p, type, blackReadings = []) {
     for (const { cell, value } of fitBlackReadings(p, blackReadings))
       if (value <= p.rows) next.cells[cell] = value;
   next.type = type;
+  const [low, high] = [type === "slitherlink" ? 0 : 1, maxValue(next)],
+    outside = next.cells.findIndex((n) => Number.isInteger(n) && (n < low || n > high));
+  if (outside >= 0)
+    throw Error(`The ${next.cells[outside]} in ${place(outside)} is outside the allowed range of a ${TYPES[type]} (${low} to ${high}). ${again}, or correct it first.`);
   checkShape(next);
   return next;
 }
@@ -508,6 +520,15 @@ export function demo(type = "sudoku") {
   if (type === "futoshiki") p.inequalities = [{ less: 0, greater: 1 }];
   return p;
 }
+// Without diagonal steps the numbers of a path alternate like the squares of a
+// chessboard: row + column + number has one parity at every clue. Clues on both
+// sides of it are a Hidato's, or a Numbrix's that were misread: so at least
+// three, and a quarter of all (OCR_QUALITY.md).
+const diagonalSteps = (values, cols) => {
+  const sides = [0, 0];
+  values.forEach((n, i) => { if (Number.isInteger(n)) sides[(Math.floor(i / cols) + (i % cols) + n) % 2]++; });
+  return Math.min(...sides) >= 3 && 4 * Math.min(...sides) >= sides[0] + sides[1];
+};
 // The family that a reading's evidence speaks for. No single mark decides: a
 // Sudoku with the player's notes in its cells holds strokes between cells that
 // read as signs, digits in the corners that read as cage clues, and now and
@@ -533,11 +554,44 @@ export function classify({ rows, cols, values = [], signs = 0, signMarks = signs
   if (rows === cols && boxes && !black)
     return { type:"sudoku", review:true, reason:"Sudoku box pattern detected. Confirm the type once because faint or cropped clues and extra variant rules may not be visible to automatic recognition." };
   if (black || path)
-    return { type:black?"hidato":"numbrix", review:true, reason:"Number-path layout: confirm Hidato (diagonals allowed) or Numbrix (orthogonal only)." };
+    return { type:black || diagonalSteps(values, cols) ? "hidato" : "numbrix", review:true, reason:"Number-path layout: confirm Hidato (diagonals allowed) or Numbrix (orthogonal only)." };
   if (dots && values.some(Number.isInteger) && values.filter(Number.isInteger).every((n) => n <= 4))
     return { type:"slitherlink", review:true, reason:"Loop layout suggested. Check the dimensions and clues, including zeroes." };
   return { type:rows===cols?"sudoku":"numbrix", review:true, reason:"The rules are ambiguous from the grid alone. Choose the correct type before solving." };
 }
+// Whether a page read under a type that was chosen by hand is printed as
+// another one (`suggested`: what classify names for the same reading). The app
+// then says so, solves nothing by itself and offers Automatic detection, so it
+// takes good evidence: three digits at least, read in the cells. A KenKen or a
+// Killer has none there, and Automatic hardly ever names these two.
+export function misfit(type, suggested, { values = [], signs = 0, labels = 0, black = 0, boxes = false } = {}) {
+  const digits = values.filter(Number.isInteger);
+  if (type === "auto" || digits.length < 3) return false;
+  // A cage puzzle whose cages were not all found puts some of their numbers into
+  // cells: hardly one cell in ten, or beside the numbers of three other cages,
+  // where another page shows one stray mark at most.
+  if (isCage(type) && (labels >= 3 || 10 * digits.length < values.length)) return false;
+  // What another page does not have, whatever else was read: a Str8ts's black
+  // cells; a Slitherlink, some of which are printed with lines like any grid,
+  // without a digit above four; and a path without a number twice, though on a
+  // small board most of them are small. A Numbrix has no black cells at all.
+  // Three signs between cells without a box's lines are a Futoshiki's, also
+  // where more of them were not read than classify allows.
+  if (type === "str8ts") return !black;
+  if (type === "numbrix" && black) return true;
+  if (type === "futoshiki" && signs >= 3 && !boxes) return false;
+  if (type === "slitherlink") return 4 * digits.filter((n) => n > 4).length > digits.length;
+  if (sameMarks(type, "hidato") && new Set(digits).size === digits.length) return false;
+  // A Latin square prints no boxes.
+  return !sameMarks(type, suggested) || (boxes && type !== "sudoku" && sameMarks(type, "sudoku"));
+}
+export const MISFIT = (type) => `This does not look like a ${TYPES[type]}, the puzzle type that is set.`;
+export const CAGE_LIKE = "This looks like a cage puzzle. Set KenKen or Killer Sudoku as the puzzle type, then read the photo again.";
+// Whether a board holds no clue at all: no digit, sum or sign, and no number on
+// any cage. (Black cells and the cages' outlines are none.)
+export const clueless = (p) => !p.cells.some(Number.isInteger) && !p.clues?.length && !p.inequalities?.length &&
+  !p.cages?.some((cage) => cage.target != null);
+export const CLUELESS = "The grid was found, but no clue could be read.";
 // What the structural review channel (cageUncertain) asks of the user: cage
 // checks in the cage families, inequality signs to confirm or add in Futoshiki.
 export function structuralReview(type, count) {

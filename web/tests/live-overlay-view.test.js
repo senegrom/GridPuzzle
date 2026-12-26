@@ -225,6 +225,18 @@ function simulation(t, { autoSolve = true, freezeWait, solve = "unique", read = 
     get held() { return held.length; }, get countWrites() { return countWrites; }, get sizeWrites() { return sizeWrites; } };
 }
 
+test("the legend counts the clues of a cage puzzle, which stand in no cell of their own", async (t) => {
+  const puzzle = makePuzzle("kenken", 4);
+  puzzle.cells[5] = 4;
+  puzzle.cages = [3, null, 7, null, null, 6, 2, 9].map((target, i) => ({ cells: [2 * i, 2 * i + 1], target, op: "+" }));
+  // The digit read in a cell of a cage puzzle always waits for review.
+  const h = simulation(t, { read: () => Promise.resolve({ puzzle, asked: "kenken", markedCells: [5], cellUncertain: [5], cageUncertain: [...Array(16).keys()], notes: [] }) });
+  assert.ok(await h.until(() => h.view.dataset.unknown === "3"));
+  assert.deepEqual(h.legend(), { recognised: "5", uncertain: "1", unknown: "3", solution: null });
+  assert.equal(h.view.attributes["aria-label"], "Live camera. Grid outline shown; reading: 5 recognised, 1 uncertain, 3 unread clues.");
+  assert.equal(h.help, "3 of 8 cage clues could not be read. Move closer, or save the picture and fill them in.");
+});
+
 test("live, the canvas holds only the outline: no camera frame, no digits, no solution", async (t) => {
   const h = simulation(t, { autoSolve: false });
   assert.equal(h.view.dataset.overlay, "none");

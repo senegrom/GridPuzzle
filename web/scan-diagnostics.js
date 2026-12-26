@@ -92,7 +92,8 @@ export function createScanDiagnostics({ now = () => performance.now(), build = '
     if (MISMATCHES.has(value.mismatch)) entry.mismatch = value.mismatch;
     if (Number.isInteger(value.region) && value.region >= 0 && value.region < 4096) entry.region = value.region;
     if (why === 'alignment-rejected') counters.unmatchedCandidates = (counters.unmatchedCandidates ?? 0) + 1;
-    for (const key of ['regions','calls','changed']) if (Number.isInteger(value[key]) && value[key] >= 0 && value[key] <= 10000) entry[key] = value[key];
+    // `read`: the regions that returned any text.
+    for (const key of ['regions','read','calls','changed']) if (Number.isInteger(value[key]) && value[key] >= 0 && value[key] <= 10000) entry[key] = value[key];
     if (value.cancelledRead) counters.cancelledReads = (counters.cancelledReads ?? 0) + 1;
     if (value.cancelledSolve) counters.cancelledSolves = (counters.cancelledSolves ?? 0) + 1;
     if (stage === 'reading' && value.regions === undefined && ['full-read','targeted'].includes(why)) {
@@ -101,7 +102,7 @@ export function createScanDiagnostics({ now = () => performance.now(), build = '
     if (value.found) reading = readingOf(value.found);
     if (firstReading === null && why === 'read-complete' && reading && !value.found?.refining)
       firstReading = number(now() - started);
-    if (!value.background) reason = why;
+    if (!value.background) reason = value.found?.unreadable ? 'no-digits' : why;
     const previous = events.at(-1);
     if (!previous || previous.stage !== next || previous.reason !== why || previous.mismatch !== entry.mismatch || previous.region !== entry.region || JSON.stringify(previous.targets) !== JSON.stringify(entry.targets) || value.calls !== undefined) {
       events.push(entry); events = events.slice(-64); notify();
@@ -197,6 +198,7 @@ export const REASON_LABELS = Object.freeze({ 'no-grid': 'No convincing grid foun
   'grid-lost': 'The grid was lost. Old readings are not being displayed.',
   'identical-crops': 'The retry has the same crop pixels; no additional OCR evidence was counted.',
   'alignment-rejected': 'A grid was detected, but its printed content did not match between frames. Capture a single picture for review; the report records the rejected region when available.',
+  'no-digits': 'Printed marks were found, but none could be read as a digit. The app may not know this print. If an update of the app is offered, install it and read again. The report holds the counts and the app’s version.',
   'no-solution': 'These transcribed clues have no solution. Check the readings and puzzle rules.',
   multiple: 'These clues allow more than one solution. Check for a missing clue or rule.',
   unfinished: 'Search ended before a definitive result.',

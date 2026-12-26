@@ -328,6 +328,13 @@ progress {
   height: 9px;
   accent-color: var(--teal);
 }
+/* The two buttons that read the photograph again: one line on a small phone. */
+#use-type,
+#read-automatic {
+  width: 100%;
+  padding-inline: 8px;
+  font-size: 0.8rem;
+}
 [hidden] {
   display: none !important;
 }
@@ -819,6 +826,9 @@ summary:focus-visible {
   }
   .status strong {
     margin-right: 6px;
+  }
+  .status > button {
+    margin-top: 6px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
