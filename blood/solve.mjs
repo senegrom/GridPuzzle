@@ -5,7 +5,7 @@ import { solve } from "./solver.mjs";
 import { wrong } from "../web/solution-check.js";
 
 const answers = JSON.parse(readFileSync(0, "utf8")).map((puzzle) => {
-  const answer = solve(puzzle);
+  const answer = solve(JSON.stringify(puzzle));
   const fault = (answer.solutions ?? []).map((solution) => wrong(puzzle, solution)).find(Boolean);
   return fault ? { ...answer, wrong: fault } : answer;
 });

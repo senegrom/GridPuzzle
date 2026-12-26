@@ -7,7 +7,7 @@ import { wrong } from "../web/solution-check.js";
 function fault(puzzle, solution) {
   // The solver refuses a puzzle that is not well formed before it searches. Whether it then finds one solution, several or
   // none says nothing against the target: a photograph shows what somebody printed or wrote.
-  const { status, message } = solve(puzzle);
+  const { status, message } = solve(JSON.stringify(puzzle));
   if (status === "invalid") return message;
   if (status === "error") throw Error(message);
   if (solution === null) return null;
