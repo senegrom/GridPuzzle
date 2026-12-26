@@ -196,7 +196,7 @@ The cells must hold distinct values that form one run of consecutive numbers, in
 Install the package and development dependencies from the repository metadata, then run the bounded suite as CI does on Linux and Windows:
 
 ```bash
-python -m pip install -e ".[dev,corpus]"
+python -m pip install -e ".[dev]"
 python -X dev -m pytest -q tests -m "not slow"
 node --test --test-timeout=60000 tests/*.test.mjs
 ```
@@ -205,6 +205,13 @@ The last line needs Node.js 22 or newer and tests what is not Python: the GitHub
 
 The `slow` marker holds the long example-corpus checks and the longest deterministic tests (blank-grid enumerations, the 100x100 Sudoku), which only extended CI runs (`python -X dev -m pytest -m slow`). [DEVELOPMENT.md](DEVELOPMENT.md) describes the CI workflows, the isolated corpus runner and its timeout policy.
 
+The tools in `corpus/` collect and draw the pictures on which the app's scanner is measured. They are Python programs too, with packages of their own. They need Node.js, in which the app's own files check their puzzles, and nothing of the solver above:
+
+```bash
+python -m pip install -r corpus/requirements.txt
+python -X dev -m pytest -q corpus
+```
+
 ## Documentation
 
 - [DEVELOPMENT.md](DEVELOPMENT.md): architecture, performance policy and the corpus runner.
@@ -212,6 +219,7 @@ The `slow` marker holds the long example-corpus checks and the longest determini
 - [TRAIL_DESIGN.md](TRAIL_DESIGN.md): the reversible trail the solver backtracks on.
 - [benchmarks/README.md](benchmarks/README.md): the index of measured and rejected changes.
 - [web/README.md](web/README.md): the phone scanner app and its own documents.
+- [corpus/SOURCES.md](corpus/SOURCES.md): the test pictures, where they come from and the tools that make them.
 
 ## Acknowledgements
 

@@ -5,8 +5,7 @@ import random
 import pytest
 
 from corpus.generate_puzzles import gen_killersudoku, gen_kenken, gen_path, payload
-from corpus.validate_target import validate_target
-from gridsolver.solver.validation import InvalidSolutionError
+from corpus.validate_target import InvalidTargetError, validate_target
 
 
 @pytest.mark.parametrize("size", [4, 6, 9])
@@ -36,7 +35,7 @@ def test_old_seed_one_impossible_cage_is_rejected():
     cages += [{"cells": [i], "target": v, "op": "+"}
               for i, v in enumerate(solution) if i not in impossible]
     puzzle = payload("killersudoku", 4, 4, [None] * 16, boxRows=2, boxCols=2, cages=cages)
-    with pytest.raises(InvalidSolutionError):
+    with pytest.raises(InvalidTargetError, match="cage"):
         validate_target(puzzle, solution)
 
 
@@ -45,7 +44,7 @@ def test_dense_witness_is_row_major_and_cannot_replace_givens():
     solution = [1, 2, 3, 3, 1, 2, 2, 3, 1]
     validate_target(puzzle, solution)
     puzzle["cells"][1] = 3
-    with pytest.raises(InvalidSolutionError):
+    with pytest.raises(InvalidTargetError, match="clue 1$"):
         validate_target(puzzle, solution)
 
 
@@ -58,7 +57,7 @@ def test_compact_witness_uses_board_keys(kind):
 def test_compact_witness_preserves_blocks():
     puzzle = payload("hidato", 2, 2, [1, None, None, "#"])
     validate_target(puzzle, [1, 2, 3, "#"])
-    with pytest.raises(ValueError, match="blocked"):
+    with pytest.raises(InvalidTargetError, match="clue 3$"):
         validate_target(puzzle, [1, 2, 3, 4])
 
 
@@ -70,11 +69,21 @@ def test_kenken_remains_valid_with_its_existing_cage_semantics():
 
 @pytest.mark.parametrize("solution", [[], [1, 2, 2], [True, 2, 2, 1], [None, 2, 2, 1]])
 def test_bad_solution_shape_or_values_are_rejected(solution):
-    with pytest.raises((ValueError, TypeError)):
+    with pytest.raises(InvalidTargetError, match="size$|blank 0$"):
         validate_target(payload("latinsquare", 2, 2, [None] * 4), solution)
 
 
 def test_no_witness_only_checks_payload_shape():
-    assert validate_target(payload("slitherlink", 1, 1, [None]), None) is not None
-    with pytest.raises(ValueError, match="edge assignments"):
+    validate_target(payload("slitherlink", 1, 1, [None]))
+    with pytest.raises(InvalidTargetError, match="edge assignments"):
         validate_target(payload("slitherlink", 1, 1, [None]), [4])
+    # A photographed grid with a mistake in it is a puzzle all the same.
+    validate_target(payload("latinsquare", 2, 2, [1, 1, None, None]))
+    with pytest.raises(InvalidTargetError, match="^This puzzle type requires a square board$"):
+        validate_target(payload("latinsquare", 2, 3, [None] * 6))
+
+
+def test_a_check_that_fails_refuses_nothing(break_check):
+    break_check()
+    with pytest.raises((RuntimeError, OSError)):
+        validate_target(payload("latinsquare", 1, 1, [None]))

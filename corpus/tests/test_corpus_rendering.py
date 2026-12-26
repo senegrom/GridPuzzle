@@ -1,4 +1,4 @@
-"""Real rendering and CLI resource tests, run with the optional corpus extra."""
+"""Real rendering and CLI resource tests."""
 import json
 import os
 from pathlib import Path
@@ -7,15 +7,13 @@ import subprocess
 import sys
 
 import pytest
+from PIL import Image, ImageFont
 
-pytest.importorskip("PIL")
-pytest.importorskip("numpy")
-from PIL import Image, ImageFont  # noqa: E402
-from corpus import fonts, render_puzzles as renderer  # noqa: E402
-from corpus.generate_puzzles import gen_sudoku  # noqa: E402
-from corpus.validate_target import validate_target  # noqa: E402
+from corpus import build_corpus as builder, fonts, render_puzzles as renderer
+from corpus.generate_puzzles import gen_sudoku
+from corpus.validate_target import validate_target
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def test_bundled_scalable_font_renders_without_system_fonts(monkeypatch):
@@ -87,6 +85,26 @@ def test_renderer_cli_writes_three_valid_variants_with_no_system_fonts(tmp_path)
         target = json.loads(path.with_suffix(".json").read_text())
         validate_target(target["puzzle"], target["solution"])
         assert len(target["corners"]) == 4
+
+
+def test_a_puzzle_whose_solution_breaks_a_rule_is_not_drawn(tmp_path, monkeypatch, capsys, break_check):
+    puzzle, solution = gen_sudoku(random.Random(1), 4)
+    puzzle["cells"] = [None] * 16
+    puzzles = [("right", puzzle, solution), ("wrong", puzzle, [solution[1], solution[0], *solution[2:]])]
+    monkeypatch.setattr(renderer, "sources", lambda *_: [("set", "sudoku", "", "", "", puzzles, "", None)])
+    for module in (builder, renderer):
+        monkeypatch.setattr(module, "CORPUS", tmp_path / "images")
+    monkeypatch.setattr(renderer, "INDEX", tmp_path / "index.json")
+    monkeypatch.setattr(fonts, "CANDIDATES", ())
+    monkeypatch.setattr(sys, "argv", ["render_puzzles.py"])
+    assert renderer.main() == 0
+    assert "sudoku/wrong: rejected by target validation: The stored solution breaks a rule: line 0\n" in capsys.readouterr().out
+    entries = json.loads((tmp_path / "index.json").read_text())["entries"]
+    assert [entry["path"] for entry in entries] == [f"sudoku/set/right-{name}" for name in ("clean.png", "photo.jpg", "print.jpg")]
+    break_check()
+    with pytest.raises((RuntimeError, OSError)):
+        renderer.main()
+    assert all((tmp_path / "images" / entry["path"]).exists() for entry in entries)
 
 
 def test_invalid_explicit_font_fails_before_changing_outputs(tmp_path):

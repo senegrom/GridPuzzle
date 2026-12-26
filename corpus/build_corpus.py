@@ -5,13 +5,12 @@ a per-image target file; every script, index and note stays in this repository.
 
 A target is ``<image stem>.json``::
 
-    {"puzzle": {...},          # exactly the payload gridsolver.web_api accepts
+    {"puzzle": {...},          # exactly the payload the app gives its solver
      "corners": [[x, y] x 4],  # grid outline in image pixels, when known
      "solution": [...]}        # complete grid, when the source supplies one
 
-Only ``puzzle`` is always present. Every payload is built through
-``gridsolver.web_api.build_grid`` so a target can never disagree with the
-solver's own contract.
+Only ``puzzle`` is always present. The app's own solver reads every payload
+(corpus/validate_target.py), so a target can never disagree with its contract.
 
 Usage::
 
@@ -40,6 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from corpus.config import CACHE, CORPUS, INDEX  # noqa: E402
+from corpus.validate_target import InvalidTargetError, validate_target  # noqa: E402
 
 
 # --------------------------------------------------------------------------
@@ -479,8 +479,6 @@ def write_json(path: Path, value: dict) -> None:
 
 def build(sources: list[Source], fetch: bool, verify: bool,
           previous: list[dict] | None = None) -> BuildResult:
-    from gridsolver.web_api import build_grid
-
     result = BuildResult()
     pending = []
     # Collect before changing outputs. An inaccessible cache is not an empty
@@ -502,8 +500,10 @@ def build(sources: list[Source], fetch: bool, verify: bool,
                     raise ValueError(f"Invalid corpus image name: {item.name!r}")
                 if verify:
                     try:
-                        build_grid(item.puzzle)
-                    except Exception as error:  # noqa: BLE001 - report rejected input
+                        # Without its solution: a person filled in the grid of
+                        # a solved photograph, and may have made mistakes.
+                        validate_target(item.puzzle)
+                    except InvalidTargetError as error:
                         print(f"  {source.slug}/{item.name}: rejected by the solver contract: {error}")
                         continue
                 target_name = Path(item.name).with_suffix(".json").name

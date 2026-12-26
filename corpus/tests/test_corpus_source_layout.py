@@ -2,6 +2,7 @@
 import json
 import sys
 
+import numpy as np
 import pytest
 
 from corpus import build_corpus as builder
@@ -173,8 +174,6 @@ def test_single_photo_is_required_even_when_shared_cache_exists(registered_corpu
 
 @pytest.mark.parametrize("missing", ["data.npy", "labels.npy"])
 def test_kuleuven_missing_extracted_arrays_preserve_source(registered_corpus, missing):
-    np = pytest.importorskip("numpy")
-    pytest.importorskip("PIL")
     cache, run, snapshot = registered_corpus
     folder = cache / "kuleuven/extracted/dataset"
     folder.mkdir(parents=True)

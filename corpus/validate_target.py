@@ -1,35 +1,44 @@
-"""Validate a rendered target and its optional solution without searching.
+"""Check a target before it is stored, by what the app itself goes by.
 
-The browser payload is row-major; dense engine storage is column-major, while
-compact families store only active board keys. Validate against the ORIGINAL
-puzzle so a completed witness cannot overwrite givens or bypass cage rules.
+blood/solver.wasm refuses a puzzle that is not well formed. web/solution-check.js
+holds the solution, where there is one, against the ORIGINAL puzzle, so that a
+completed witness cannot overwrite givens or blocked cells or bypass cage rules.
+Both run in Node, in validate_target.mjs.
 """
-from gridsolver.abstract_grids.immutable_grid import ImmutableGrid
-from gridsolver.grid_classes.compact_grid import CompactGrid
-from gridsolver.grid_classes.slitherlink import Slitherlink
-from gridsolver.solver.validation import validate_solution
-from gridsolver.web_api import build_grid
+import atexit
+import json
+import subprocess
+from functools import cache
+from pathlib import Path
+
+CHECK = Path(__file__).with_name("validate_target.mjs")
 
 
-def validate_target(puzzle: dict, solution: list | None):
-    grid = build_grid(puzzle)
-    if solution is None:
-        # A transcription with no witness has a checked shape, not a proved
-        # solution or uniqueness. Slitherlink currently supplies no edge witness.
-        return grid
-    if isinstance(grid, Slitherlink):
-        raise ValueError("Slitherlink solutions must be edge assignments, not cell values")
-    rows, cols = puzzle["rows"], puzzle["cols"]
-    if not isinstance(solution, list) or len(solution) != rows * cols:
-        raise ValueError("A stored solution must contain exactly one entry per board cell")
-    if isinstance(grid, CompactGrid):
-        active = set(grid.cell_to_key)
-        for i, value in enumerate(solution):
-            if divmod(i, cols) not in active and value != "#":
-                raise ValueError("A stored solution must preserve blocked cells")
-        known = [solution[r * cols + c] for r, c in grid.cell_to_key]
-    else:
-        known = [solution[r * cols + c] for c in range(cols) for r in range(rows)]
-    witness = ImmutableGrid(known, grid.rows, grid.cols, grid.max_elem)
-    validate_solution(grid, witness)
-    return grid
+class InvalidTargetError(ValueError):
+    """The puzzle is not well formed, or its stored solution breaks a rule."""
+
+
+@cache
+def checker() -> subprocess.Popen:
+    """One process for all targets of a run: they come by the thousand."""
+    process = subprocess.Popen(["node", str(CHECK)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8")
+    atexit.register(process.communicate)  # ends its input, and so the process
+    return process
+
+
+def validate_target(puzzle: dict, solution: list | None = None) -> None:
+    """Raise InvalidTargetError with what is wrong. Any other exception means
+    that the check itself failed, and says nothing about the target.
+
+    A transcription with no solution has a checked shape, not a proved solution
+    or uniqueness.
+    """
+    process = checker()
+    process.stdin.write(json.dumps([puzzle, solution]) + "\n")
+    process.stdin.flush()
+    answer = process.stdout.readline()
+    if not answer:
+        raise RuntimeError(f"{CHECK.name} has ended without an answer")
+    fault = json.loads(answer)
+    if fault is not None:
+        raise InvalidTargetError(fault)

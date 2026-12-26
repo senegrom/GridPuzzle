@@ -1,0 +1,12 @@
+# What the tools in this folder need. CI installs exactly the versions of this
+# file, and Dependabot proposes newer ones.
+numpy==2.5.5
+pillow==13.0.0
+# For their tests and the lint, with what pytest brings along.
+colorama==0.4.6; sys_platform == "win32"
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+pygments==2.21.1
+pytest==9.2.0
+ruff==0.17.8

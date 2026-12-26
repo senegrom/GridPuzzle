@@ -1,0 +1,18 @@
+target-version = "py314"
+
+[lint]
+# Named one by one, so that a newer ruff with other defaults finds the same.
+select = [
+    "E4", "E7", "E9", "F",  # pyflakes and the classic pycodestyle errors
+    "W",                    # pycodestyle warnings
+    "C4",                   # comprehension and literal simplifications
+    "SIM",                  # flake8-simplify
+    "RET",                  # return-statement hygiene
+    "A",                    # builtin shadowing
+    "DTZ",                  # naive datetimes
+    "G", "LOG",             # logging call hygiene
+    "ICN", "TID",           # import conventions and tidy imports
+    "PGH",                  # blanket noqa / type-ignore
+    "T10",                  # leftover debugger calls
+    "YTT",                  # sys.version misuse
+]

@@ -15,17 +15,18 @@ repository.
 Every image has a target. A target is:
 
 ```json
-{"puzzle": {…},              // exactly what gridsolver.web_api.build_grid accepts
+{"puzzle": {…},              // exactly what the phone app gives its solver
  "corners": [[x,y], …],      // grid outline in image pixels, clockwise from top-left
  "solution": [ … ]}          // complete grid, where the source gives one
 ```
 
-Only `puzzle` is always present. Every payload is built through
-`gridsolver.web_api.build_grid`, so a target can never disagree with the
-solver's input contract. Rendered targets with a supplied solution are also
-checked against every original rule by `corpus/validate_target.py` before any
-image or target is written. Shape acceptance alone does not prove a solution;
-no uniqueness claim is made for generated puzzles or witness-free targets.
+Only `puzzle` is always present. Before an image or target is written,
+`corpus/validate_target.py` checks it by the app's own files, in Node.js: the
+app's solver (`blood/solver.wasm`) has to accept the puzzle, so a target can
+never disagree with its input contract, and the solution of a rendered target
+has to keep every rule of the original puzzle (`web/solution-check.js`). Shape
+acceptance alone does not prove a solution; no uniqueness claim is made for
+generated puzzles or witness-free targets.
 
 ## Contents
 
@@ -125,9 +126,8 @@ identifying user agent; the `janko-kenken` puzzles come from 80 Kendoku
 pages, a second run (see Rebuilding). `corpus/parse_janko.py` converts them: it keeps the
 first copy of a block a page prints twice, drops the Kendoku pages whose
 multi-cell cages print no operator (the operation is left to be deduced, which
-the app cannot model), and checks every reading against the published solution
-with the native rule validator before it counts toward a set. Licence, quoted
-from every puzzle page:
+the app cannot model), and keeps a reading only if the published solution keeps
+its rules (`corpus/validate_target.py`). Licence, quoted from every puzzle page:
 *"Creative Commons 3.0 BY-NC-SA — Namensnennung, Keine kommerzielle Nutzung,
 Weitergabe unter gleichen Bedingungen"*. Non-commercial: private measurement
 only, and the corpus is not republished.
@@ -174,7 +174,7 @@ a puzzle with `sum_only` changes no random draw, only the clue text.
 ## Rebuilding
 
 ```bash
-python -m pip install -e ".[dev,corpus]" # renderer dependencies and tooling tests
+python -m pip install -r corpus/requirements.txt  # Python 3.14 or newer; Node.js as well
 python corpus/build_corpus.py          # fetch and normalise the downloaded sets
 python corpus/fetch_janko.py           # cache puzzle data, ~15 minutes, polite
 python corpus/fetch_janko.py --only kenken --count 80  # janko-kenken's 80 pages
@@ -217,12 +217,14 @@ labels crosswise on October 4 (see above) changed no count. Killer cages now gro
 through cells with distinct solution digits (the September 13 build had 17
 cages with a repeated digit across 14 puzzles), and the renderer rejects invalid
 stored solutions (including changed givens, sums, inequalities and blocked
-cells) using the native solution validator, without searching for a different
-solution that could conceal bad ground truth. The same validator caught two
+cells) by the puzzle's rules alone, without searching for a different
+solution that could conceal bad ground truth. The same check caught two
 parsing defects in the janko sets, both fixed: a page that prints its solution
 block twice had been stored with a doubled grid, and eight Kendoku pages whose
 multi-cell cages print no operator had been read as sums. Every target on disk,
-downloaded sets included, has been re-validated since.
+downloaded sets included, has been re-validated since, last on December 26, 2026,
+when the app's files took this check over from the Python solver: each of the two
+accepted all 4098.
 
 Benchmark JSON carried `scoreVersion: 2` from 2026-09-14. Do not compare its percentages
 or perfect counts directly with older reports. Every Futoshiki sign is keyed
@@ -313,10 +315,10 @@ record this contract in `recognition`, and each reading records `geometrySource`
 the detection-only and automatic live-camera gates.
 
 The pure scorer runs in the normal Node gate through
-`web/tests/corpus-score.test.js`. The bounded Python suite includes 150 seeded
-Killer witnesses at sizes 4, 6 and 9, plus validation of dense and compact target
-mappings, in `tests/test_corpus_targets.py`. The external image collection is not
-needed for these regressions and is not vendored.
+`web/tests/corpus-score.test.js`. `corpus/tests/test_corpus_targets.py` has 150
+seeded Killer witnesses at sizes 4, 6 and 9, and solutions that must be refused.
+The external image collection is not needed for these regressions and is not
+vendored.
 
 
 ## Reliable partial rebuilds and portable tooling
@@ -359,7 +361,7 @@ python corpus/render_puzzles.py --font /path/to/font.ttf --only sudoku --per-fam
 python corpus/render_puzzles.py --font-dir /path/to/fonts --only kenken
 ```
 
-Use `.[corpus]` to install Pillow with FreeType and NumPy. Cage labels use ASCII
+`corpus/requirements.txt` has Pillow with FreeType and NumPy. Cage labels use ASCII
 `-`, `x` and `/`, so missing mathematical-symbol glyphs cannot turn operators
 into replacement boxes (since September 14, 2026; `janko-kenken` on disk
 predates this and prints −, × and ÷). Fonts change regenerated pixels, and a fixed seed alone
@@ -367,11 +369,11 @@ does not make outputs portable: supply the same font files when comparing
 renderer output between machines.
 
 The benchmarks' checkpointing and report format are described in
-`web/TESTING.md`. CI installs the optional renderer dependencies on Linux and
-Windows, so the corpus tests run with the bounded suite on temporary fixtures,
-without fetching public datasets or touching the external corpus: full, partial
-and skipped rebuilds, cache overrides, a real three-variant render with the
-bundled font, bad-font preflight, benchmark failure and interrupt paths, and
-(`tests/test_corpus_source_layout.py`) the registered collectors with
-byte-for-byte output and index preservation, late failures in combined sources
-and the valid-empty control.
+`web/TESTING.md`. The tests of these tools are in `corpus/tests`, and
+`python -X dev -m pytest -q corpus` runs them, as the job "Corpus tools" of CI
+does on Linux and Windows. They work on temporary fixtures, without fetching
+public datasets or touching the external corpus: full, partial and skipped
+rebuilds, a check that fails, cache overrides, a real three-variant render with
+the bundled font, bad-font preflight, and (`test_corpus_source_layout.py`) the
+registered collectors with byte-for-byte output and index preservation, late
+failures in combined sources and the valid-empty control.

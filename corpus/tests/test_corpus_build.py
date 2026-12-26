@@ -103,6 +103,31 @@ def test_collector_failure_does_not_mutate_existing_outputs(corpus):
     assert {p: p.read_bytes() for p in before} == before
 
 
+def test_a_puzzle_that_the_solver_cannot_read_is_left_out_and_a_mistaken_answer_is_not(corpus, capsys):
+    root, _, _, run, inventory, sources = corpus
+    oblong = {**PUZZLE, "cols": 5, "cells": [None] * 20}
+    # What a person wrote into a photographed grid; the last row has two ones.
+    answer = [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 1, 1]
+    sources[2].collect = lambda folder: [
+        builder.Item(folder / "picture.png", "oblong.png", oblong),
+        builder.Item(folder / "picture.png", "solved.png", {**PUZZLE, "cells": answer}, solution=answer)]
+    assert run("third") == 0
+    assert "third/oblong.png: rejected by the solver contract: This puzzle type requires a square board\n" in capsys.readouterr().out
+    assert sorted(p.name for p in (root / "sudoku/third").iterdir()) == ["solved.json", "solved.png"]
+    (entry,) = inventory()["entries"]
+    assert entry["conflicts"] == 3
+
+
+def test_a_check_that_fails_stops_the_build_before_any_output_changes(corpus, break_check):
+    root, _, index, run, _, _ = corpus
+    run()
+    before = {p: p.read_bytes() for p in [index, *root.rglob("*")] if p.is_file()}
+    break_check()
+    with pytest.raises((RuntimeError, OSError)):
+        run()
+    assert {p: p.read_bytes() for p in [index, *root.rglob("*")] if p.is_file()} == before
+
+
 def test_retained_hashes_come_from_actual_files_not_stale_index(corpus):
     root, cache, _, run, inventory, _ = corpus
     run("first")

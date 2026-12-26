@@ -3,11 +3,11 @@
 Str8ts is missing on purpose: carving a Latin square almost never leaves valid
 consecutive compartments, and janko.at supplies real Str8ts puzzles instead.
 
-Each generator returns ``(payload, solution)`` where ``payload`` is exactly the
-dictionary ``gridsolver.web_api.build_grid`` accepts and ``solution`` is the
-complete grid the puzzle was cut from, or ``None`` when the family has no
-per-cell solution (Slitherlink). The puzzles are correct by construction: they
-are carved out of a solved grid, never searched for.
+Each generator returns ``(payload, solution)`` where ``payload`` is exactly what
+the app gives its solver and ``solution`` is the complete grid the puzzle was
+cut from, or ``None`` when the family has no per-cell solution (Slitherlink).
+The puzzles are correct by construction: they are carved out of a solved grid,
+never searched for.
 """
 from __future__ import annotations
 

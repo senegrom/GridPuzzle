@@ -190,7 +190,7 @@ def _constraints() -> dict[str, str]:
 
 def test_ci_installs_the_pinned_versions_dependabot_keeps_current():
     entry = _dependabot_entry("pip")
-    assert 'directory: "/.github/actions/setup-project"' in entry
+    assert '      - "/.github/actions/setup-project"\n' in entry
     assert "versioning-strategy: increase" in entry
     action = (_GITHUB / "actions" / "setup-project" / "action.yml").read_text(encoding="utf-8")
     assert 'constraints="$GITHUB_ACTION_PATH/constraints.txt"' in action
@@ -222,8 +222,8 @@ def test_ci_tests_the_lowest_versions_pyproject_allows():
     job = _jobs(_workflow("ci.yml"))["lower-bounds"]
     assert "uses: ./.github/actions/setup-project\n" in job
     assert 'lower-bounds: "true"' in job
-    # Every extra with lower bounds: the dependencies plus dev and corpus.
-    assert "extras: dev,corpus\n" in job
+    # Every extra with lower bounds: the dependencies plus dev.
+    assert "extras: dev\n" in job
     assert 'python -X dev -m pytest -q tests -m "not slow"' in job
     action = (_GITHUB / "actions" / "setup-project" / "action.yml").read_text(encoding="utf-8")
     assert 'python scripts/lower_bounds.py "$EXTRAS" | tee "$constraints"' in action
@@ -234,11 +234,6 @@ def test_ci_tests_the_lowest_versions_pyproject_allows():
 # stay at or above these, so that no installation it allows, the
 # lower-bounds job's included, gets a release with a known vulnerability.
 _FIRST_WITHOUT_ADVISORIES = {
-    # 12.3.0 fixes 13 CVEs, among them CVE-2026-59205 (a heap write in
-    # ImageCms), CVE-2026-59199 (paste and crop out of bounds) and
-    # CVE-2026-54058. 11.3.0 has 12 of them, and six more that 12.1.1 and
-    # 12.2.0 fixed.
-    "pillow": "12.3",
     # CVE-2025-71176, pytest's temporary directory handling
     "pytest": "9.0.3",
 }

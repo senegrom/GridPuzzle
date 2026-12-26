@@ -28,13 +28,9 @@ classifiers = [
 gridpuzzle = "gridsolver.cli:main"
 
 [project.optional-dependencies]
-# The oldest releases with Python 3.14 wheels, or for Pillow and pytest the
-# first without a published advisory (tests/test_workflows.py lists them);
-# the lowest-dependencies CI job installs exactly these.
-corpus = [
-    "Pillow>=12.3",
-    "numpy>=2.3.2",
-]
+# The oldest releases with Python 3.14 wheels, or for pytest the first without
+# a published advisory (tests/test_workflows.py lists them); the
+# lowest-dependencies CI job installs exactly these.
 dev = [
     "pytest>=9.0.3",
     "ruff>=0.16",

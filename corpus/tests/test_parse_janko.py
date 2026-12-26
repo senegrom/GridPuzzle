@@ -1,5 +1,7 @@
 """janko.at page parsing: doubled blocks and unsupported variants must not become targets."""
-from corpus.parse_janko import READERS, consistent, sections
+import pytest
+
+from corpus.parse_janko import READERS, consistent, parse_janko, sections
 
 HIDOKU_TWICE = """\
 [begin]
@@ -14,6 +16,22 @@ size 2
 [solution]
 1 2
 3 4
+[end]
+"""
+
+SUDOKU = """\
+[begin]
+size 4
+[problem]
+1 - - -
+- - - -
+- - - -
+- - - -
+[solution]
+1 2 3 4
+3 4 1 2
+2 1 4 3
+{last_row}
 [end]
 """
 
@@ -47,6 +65,18 @@ def test_repeated_block_keeps_the_first_copy_only():
 def test_solution_of_the_wrong_length_is_inconsistent():
     puzzle, _ = READERS["hidato"](*sections(HIDOKU_TWICE))
     assert not consistent(puzzle, [1, 2, 3, 4, 1, 2, 3, 4])
+
+
+def test_a_page_whose_solution_breaks_a_rule_is_dropped(tmp_path, break_check):
+    folder = tmp_path / "sudoku"
+    folder.mkdir()
+    (folder / "0001.txt").write_text(SUDOKU.format(last_row="4 3 1 2"))
+    (folder / "0002.txt").write_text(SUDOKU.format(last_row="4 3 2 1"))
+    collected = parse_janko(tmp_path)
+    assert [name for name, _, _ in collected["sudoku", "sudoku"]] == ["janko-sudoku-0002"]
+    break_check()
+    with pytest.raises((RuntimeError, OSError)):
+        parse_janko(tmp_path)
 
 
 def test_operator_less_multi_cell_cage_is_an_unsupported_variant():
