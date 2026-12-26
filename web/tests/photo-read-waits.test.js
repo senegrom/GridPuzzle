@@ -849,7 +849,7 @@ function appHandlers(h) {
   Object.assign(h.$("cell-value"), { select: noop });
   const context = vm.createContext({ $: h.$, state: h.state, status: h.say, tasks: h.tasks, TASK_STOPPED, isPlayableCell, maxValue,
     TYPES, fitPlay, normalizePuzzle, playable, prepareEdit, restoreEdit,
-    stopTask: (message) => h.tasks.stop(message), clueReread: { open: noop, cancel: noop }, drawBoard: noop, render: noop,
+    stopTask: (message) => h.tasks.stop(message), drawBoard: noop, render: noop,
     remember: () => rememberEdit(h.state), persist: noop, savePrefs: noop, setLayout: h.setLayout, warmSolver: noop,
     stopCamera: () => h.flow.stopCamera(), boardLoaded: () => h.flow.boardLoaded(), intoView: noop });
   vm.runInContext(["let editing = null, focused = null, playEditing = false;",

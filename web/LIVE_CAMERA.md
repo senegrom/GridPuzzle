@@ -1150,25 +1150,6 @@ manual review instead of promising another retry, and so does the status line
 of a reading that has its solution or is not to be solved; any other is still
 read again in full, and its line waits for a clearer frame.
 
-### Re-reading one clue in the editor
-
-After **Review captured clues**, or a photo import, the editor's cell dialog
-offers **Re-read this clue** for a clue that is still flagged uncertain, is
-numeric, and whose cell matches the retained straightened photograph. It is not
-offered in Play mode, for confirmed or confident clues, or for Kakuro, KenKen
-and Killer puzzles, whose cage and sum targets keep the full-read path. The
-re-read is a numeric-only `Scanner.readCells` call on the retained rectified
-photograph; it shows OCR's proposal beside the field and changes nothing by
-itself: **Use proposal** copies the number into the field, and the ordinary
-**Save** confirms that one clue and stays undoable. Identical source pixels
-reuse a cached proposal, up to eight per source, for crops of at most 65,536
-pixels; new pixels cause a new read. A proposal belongs to the generation,
-image, cell, source and photo signature that requested it and to an open dialog
-with an unchanged draft: closing or reopening the editor, changing the source or
-puzzle, or editing the field discards a late result, and a read that takes
-longer than ninety seconds leaves the field as it was. The cache never promotes
-confidence, and nothing comes from a solution.
-
 ### Tracking failures and Restart
 
 A stalled grid detection has an eight-second deadline and retries while the
@@ -1511,8 +1492,8 @@ Unit tests (`node --test web/tests/*.test.js`):
   taken to the board), where under Clues each opening asks once.
 - `live-tracker.test.js` and `clue-recovery.test.js`: stopped workers, late
   results, failures, changed sources and manually protected cells in the
-  tracking worker and targeted retries; `clue-reread.test.js`: the editor's
-  per-clue re-read. `live-tracker.test.js` also covers a verification's
+  tracking worker and targeted retries. `live-tracker.test.js` also covers
+  a verification's
   deadline growing with its anchors' cells (two seconds up to three 9 × 9
   anchors, about five for one 25 × 25 anchor, at most the anchor deadline;
   only anchors the worker was asked to keep count, and none of a worker

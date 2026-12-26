@@ -45,7 +45,7 @@ function harness(t, failure = "") {
     }
   }
   const context = vm.createContext({
-    ...model, $, Worker, URL, console, performance, clueReread: { cancel() {}, open() {} },
+    ...model, $, Worker, URL, console, performance,
     captureEdit, restoreEdit, prepareEdit, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {}, intoView: (_, block = "start") => seen.push(block),
     render() { events.push("render"); }, persist() { events.push("persist"); }, setLayout() {}, savePrefs() {}, remember: () => rememberEdit(context.api.state),
     setInterval: () => 0, clearInterval() {},
@@ -112,7 +112,7 @@ test("a line that says the same as the stopped task's, but came after it, stays"
   assert.equal(h.text(), "Stopped.", "left over from before the task");
 });
 test("the warning that the puzzle is not being saved outlasts a task that the same tap stops", (t) => {
-  const h = harness(t), code = section("const storage = {", "const clueReread =");
+  const h = harness(t), code = section("const storage = {", "let storageWarned =");
   const timers = [], shown = [];
   const storage = vm.runInNewContext(`let storageWarned = false; ${code}\nstorage`, {
     localStorage: { setItem() { throw Error("full"); } }, setTimeout: (run) => timers.push(run), queueMicrotask: (run) => run(),

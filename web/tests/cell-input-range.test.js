@@ -29,7 +29,7 @@ function harness(t) {
   };
   class Worker { postMessage() {} terminate() {} }
   const context = vm.createContext({
-    ...model, $, Worker, URL, console, performance, clueReread: { cancel() {}, open() {} },
+    ...model, $, Worker, URL, console, performance,
     captureEdit, restoreEdit, prepareEdit, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {}, intoView() {},
     render() {}, persist() {}, setLayout() {}, savePrefs() {}, remember: () => rememberEdit(context.api.state),
     setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
