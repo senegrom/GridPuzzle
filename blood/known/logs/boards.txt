@@ -93,7 +93,7 @@ KillerSudoku(9,9)
 ┃534│269│178┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 4596 lines, checksum f07eddac
+With every grid: 4596 lines, checksum d9c88543
 === built-in c
 Solution 0
 KillerSudoku(9,9)
@@ -111,7 +111,7 @@ KillerSudoku(9,9)
 ┃541│792│368┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1096 lines, checksum 7e3368a0
+With every grid: 1096 lines, checksum 4c5d5a7d
 === built-in d
 Solution 0
 KillerSudoku(9,9)
@@ -129,7 +129,7 @@ KillerSudoku(9,9)
 ┃638│427│591┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1016 lines, checksum 06949512
+With every grid: 1016 lines, checksum cf93e645
 === built-in f
 Solution 0
 Futoshiki(5,5)
@@ -163,7 +163,7 @@ Sudoku(9,9)
 ┃948│372│615┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 976 lines, checksum 37f223dc
+With every grid: 976 lines, checksum 58be9b79
 === built-in s
 NakedTuple@3 - (1, 4): {4, 5, 7} in [(1, 0), (1, 1), (1, 2)] - removed {4} from {2, 4}
 NakedTuple@3 - (1, 7): {4, 5, 7} in [(1, 0), (1, 1), (1, 2)] - removed {4, 5, 7} from {4, 5, 6, 7, 9}
@@ -203,7 +203,7 @@ Sudoku(9,9)
 ┃561│734│928┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 718 lines, checksum fd83f6c0
+With every grid: 718 lines, checksum 9ad875f6
 === board diagonallatinsquare 8x8, one solution
 Skyscraper - (5, 4): 6 removed w/ tops (0, 4),(5, 3)
 Skyscraper - (3, 7): 6 removed w/ tops (3, 2),(0, 7)
@@ -277,7 +277,7 @@ DiagonalLatinSquare(8,8)
 ┃25174683┃
 ┗━━━━━━━━┛
 
-With every grid: 4608 lines, checksum 21ae18c2
+With every grid: 4608 lines, checksum eda8c0e2
 === board diagonallatinsquare 7x7, several solutions
 Nishio - (2, 0): 2 removed (empty candidates at (1, 1))
 Step [0] - Trial (guarantee) [0,0] == 2 with 0 previous solutions
@@ -371,7 +371,7 @@ DiagonalLatinSquare(7,7)
 ┃5614273┃
 ┗━━━━━━━┛
 
-With every grid: 7900 lines, checksum ab244143
+With every grid: 7900 lines, checksum 323a1c9d
 === board diagonallatinsquare 6x6, no solution
 Skyscraper - (5, 4): 5 removed w/ tops (1, 4),(5, 5)
 Skyscraper - (2, 1): 5 removed w/ tops (4, 1),(2, 2)
@@ -428,7 +428,7 @@ WingW - (5, 1): 5 removed from {4, 5} w/ wing [(5, 5), (5, 3), (4, 3), (4, 1)]
 WingW - (4, 5): 5 removed from {4, 5} w/ wing [(5, 5), (5, 3), (4, 3), (4, 1)]
 WingW - (2, 2): 5 removed from {4, 5} w/ wing [(5, 5), (0, 0), (0, 2), (1, 2)]
 No solution found.
-With every grid: 2519 lines, checksum 2d38bd53
+With every grid: 2519 lines, checksum f3036872
 === board futoshiki 6x6, several solutions
 IneqBounds - (0, 2): [4] removed (0 below, 4 above)
 ForcingChain - (2, 4): 5 removed from (2, 4) (all 3 branches from (2, 2) eliminate)
@@ -498,7 +498,7 @@ Futoshiki(6,6)
 ┃3 6 1 2<5 4┃
 ┗━━━━━━━━━━━┛
 
-With every grid: 7328 lines, checksum 79a1eb9f
+With every grid: 7328 lines, checksum 9f42b6bf
 === board futoshiki 8x8, no solution
 Skyscraper - (1, 3): 4 removed w/ tops (5, 3),(7, 3)
 Skyscraper - (4, 1): 4 removed w/ tops (5, 1),(7, 1)
@@ -530,7 +530,7 @@ ChainXY - (2, 0): 5 removed from {2, 3, 4, 5} w/ chain (6, 0)..(6, 0)
 LoopXY - (3, 5): all but 5 removed from {5} w/ loop (3, 5)
 ChainXY - (3, 6): 5 removed from {5, 6, 7} w/ chain (3, 5)..(3, 5)
 No solution found.
-With every grid: 534 lines, checksum e769d6f0
+With every grid: 534 lines, checksum 58d6267b
 === board hidato 8x6, one solution
 Step [0] - Trial [0,3] == 13 with 0 previous solutions
 Step [0, 0] - Trial [0,9] == 15 with 0 previous solutions
@@ -898,7 +898,7 @@ Solution 1
 # 5 8 6 1 7 4 2 9
 # 4 2 7 3 8 6 1 5
 # 6 7 9 5 # 1 5 4
-With every grid: 1573 lines, checksum c4f8efb2
+With every grid: 1573 lines, checksum b2f5c685
 === board kakuro 13x10, several solutions
 Nishio - (0, 38): 9 removed (empty candidates at (0, 44))
 Step [0] - Trial [0,0] == 5 with 0 previous solutions
@@ -1162,7 +1162,7 @@ Solution 1
 # # # # # 3 9 5 4 #
 # # # # # 9 3 4 7 #
 # # # # # # # # # #
-With every grid: 10766 lines, checksum 66d9c76d
+With every grid: 10766 lines, checksum b29db018
 === board kakuro 8x9, no solution
 No solution found.
 With every grid: 17 lines, checksum 54257dd2
@@ -1264,7 +1264,7 @@ Kenken(8,8)
 ┃23456718┃
 ┗━━━━━━━━┛
 
-With every grid: 13669 lines, checksum 85cc27f7
+With every grid: 13669 lines, checksum 0d2de0b1
 === board kenken 9x9, no solution
 NakedTuple@3 - (0, 8): {2, 5, 8} in [(2, 8), (3, 8), (4, 8)] - removed {5} from {1, 3, 5, 7}
 NakedTuple@3 - (1, 8): {2, 5, 8} in [(2, 8), (3, 8), (4, 8)] - removed {5} from {1, 3, 5, 9}
@@ -1308,7 +1308,7 @@ Fish@2 - (1, 4): 5 removed from {2, 5, 6} w/ fish-set {(0, 4), (5, 4), (6, 4), (
 Fish@2 - (1, 5): 5 removed from {2, 3, 5, 6} w/ fish-set {(0, 4), (5, 4), (6, 4), (0, 5), (4, 5), (5, 5), (6, 5)}
 Fish@2 - (2, 5): 5 removed from {2, 5, 6} w/ fish-set {(0, 4), (5, 4), (6, 4), (0, 5), (4, 5), (5, 5), (6, 5)}
 No solution found.
-With every grid: 4122 lines, checksum 1183b642
+With every grid: 4122 lines, checksum 7de96f50
 === board killersudoku 6x6, several solutions
 AIC - (3, 3): 5 removed (chain len 5: [(4, 3)]..[(2, 5), (3, 5)])
 AIC - (3, 3): 5 removed (chain len 5: [(4, 3)]..[(2, 5), (3, 5)])
@@ -1380,7 +1380,7 @@ KillerSudoku(6,6)
 ┃215│364┃
 ┗━━━┷━━━┛
 
-With every grid: 16130 lines, checksum 86030397
+With every grid: 16130 lines, checksum 37390b7b
 === board killersudoku 9x9, no solution
 EmptyRectangle - (4, 6): 7 removed w/ ER [(3, 3), (3, 4), (5, 4), (3, 5), (4, 5), (5, 5)] pair (3, 0)-(4, 0)
 EmptyRectangle - (0, 6): 8 removed w/ ER [(6, 5), (7, 5), (3, 6), (4, 6)] pair (2, 5)-(2, 6)
@@ -1442,7 +1442,7 @@ ForcingChain - (6, 0): 1 of 2 branches contradict, forcing (6, 0)=4
 ALS-XZ - (5, 7): 9 removed (X=3) w/ ALS [(4, 2), (4, 7), (4, 8)]+[(4, 3), (4, 4), (5, 4)]
 ALS-XZ - (5, 8): 9 removed (X=3) w/ ALS [(4, 2), (4, 7), (4, 8)]+[(4, 3), (4, 4), (5, 4)]
 No solution found.
-With every grid: 23300 lines, checksum 4d53a8c0
+With every grid: 23300 lines, checksum 7aa3d1b8
 === board latinsquare 9x9, several solutions
 AIC - (1, 0): 8 removed (chain len 7: [(1, 2)]..[(1, 2), (1, 5), (1, 7)])
 ChainXY - (7, 0): 8 removed from {2, 5, 7, 8} w/ chain (0, 0)..(7, 4)
@@ -1520,7 +1520,7 @@ LatinSquare(9,9)
 ┃128794365┃
 ┗━━━━━━━━━┛
 
-With every grid: 23796 lines, checksum 712207ac
+With every grid: 23796 lines, checksum f9de4398
 === board latinsquare 9x9, no solution
 No solution found.
 With every grid: 81 lines, checksum 35652575
@@ -1663,7 +1663,7 @@ PandiagonalLatinSquare(7,7)
 ┃3175426┃
 ┗━━━━━━━┛
 
-With every grid: 4111 lines, checksum c732f376
+With every grid: 4111 lines, checksum ac644983
 === board pandiagonallatinsquare 7x7, no solution
 No solution found.
 With every grid: 65 lines, checksum 102795f9
@@ -2251,7 +2251,7 @@ Sudoku(9,9)
 ┃453│169│827┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 23166 lines, checksum f981f538
+With every grid: 23166 lines, checksum e3c6d01d
 === board sudoku 8x8, no solution
 No solution found.
 With every grid: 73 lines, checksum d9f405e5

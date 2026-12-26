@@ -16,8 +16,8 @@ pub enum Technique {
 pub fn Technique.label(t: Technique) -> str {
     match t {
         .LockedCandidate => "locked_candidate", .Skyscraper => "skyscraper", .EmptyRectangle => "empty_rectangle",
-        .InequalityBounds => "ineq_bounds", .UnequalPairs => "rulehelper_atmostonce", .CageSums => "rulehelper_sum_atmostonce",
-        .HouseSums => "rulehelper_house_sums", .XyWing => "xy_wing", .XyzWing => "xyz_wing", .WWing => "w_wing",
+        .InequalityBounds => "ineq_bounds", .UnequalPairs => "unequal_pairs", .CageSums => "cage_sums",
+        .HouseSums => "house_sums", .XyWing => "xy_wing", .XyzWing => "xyz_wing", .WWing => "w_wing",
         .XChain => "x_chain", .XyChain => "xy_chain", .AlsXz => "als_xz", .AlsXyWing => "als_xy_wing", .SueDeCoq => "sue_de_coq",
         .NakedTuples => "naked_tuples",
         .HiddenTuples { most } => if most < 7 { "hidden_tuples$most" } else { "hidden_tuples" },

@@ -15,7 +15,7 @@ KillerSudoku(9,9)
 ┃138│764│529┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 616 lines, checksum 648d98f0
+With every grid: 616 lines, checksum 9563603a
 === Examples/KillerSudoku/20230918_times_deadly.pzl
 Solution 0
 KillerSudoku(9,9)
@@ -33,7 +33,7 @@ KillerSudoku(9,9)
 ┃854│916│732┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 976 lines, checksum 608724b4
+With every grid: 976 lines, checksum 64114c06
 === Examples/KillerSudoku/26-cages.pzl
 Solution 0
 KillerSudoku(9,9)
@@ -51,4 +51,4 @@ KillerSudoku(9,9)
 ┃258│416│937┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 776 lines, checksum 6018f483
+With every grid: 776 lines, checksum 7657e7db

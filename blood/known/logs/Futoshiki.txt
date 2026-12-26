@@ -50,7 +50,7 @@ Futoshiki(7,7)
 ┃2<3<5<7>6 1<4┃
 ┗━━━━━━━━━━━━━┛
 
-With every grid: 6419 lines, checksum 0bdbc80e
+With every grid: 6419 lines, checksum 3d575a3b
 === Examples/Futoshiki/ATK/7x7-H7176-W13.clp
 ForcingChain - (0, 4): 1 of 2 branches contradict, forcing (0, 4)=1
 ForcingChain - (2, 4): 1 of 2 branches contradict, forcing (2, 4)=5
@@ -73,7 +73,7 @@ Futoshiki(7,7)
 ┃2 3<4 6 7 5 1┃
 ┗━━━━━━━━━━━━━┛
 
-With every grid: 2069 lines, checksum 262bc9a9
+With every grid: 2069 lines, checksum b002d3a9
 === Examples/Futoshiki/ATK/7x7-H733-W9,gW8,gB7.clp
 ForcingChain - (1, 1): 1 of 2 branches contradict, forcing (1, 1)=6
 ForcingChain - (0, 3): 1 of 2 branches contradict, forcing (0, 3)=5
@@ -95,7 +95,7 @@ Futoshiki(7,7)
 ┃2 4>1<3 7 5 6┃
 ┗━━━━━━━━━━━━━┛
 
-With every grid: 1684 lines, checksum 1c2a6b35
+With every grid: 1684 lines, checksum 9eeb85ce
 === Examples/Futoshiki/ATK/9x9-H1117-gB7.clp
 Solution 0
 Futoshiki(9,9)
@@ -348,7 +348,7 @@ Futoshiki(9,9)
 ┃5<9>6>4>3 7>2>1 8┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 2768 lines, checksum cd32c109
+With every grid: 2768 lines, checksum 4e8dd234
 === Examples/Futoshiki/Tatham/9x9-Extreme-SHT.clp
 Solution 0
 Futoshiki(9,9)
@@ -461,7 +461,7 @@ Futoshiki(9,9)
 ┃8<9 3<6 4 7 1 5>2┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 1140 lines, checksum 9f3ceb8b
+With every grid: 1140 lines, checksum a56c83f7
 === Examples/Futoshiki/Tatham/9x9-Extreme2-W4.clp
 Skyscraper - (3, 7): 9 removed w/ tops (4, 7),(8, 7)
 WingW - (4, 7): 4 removed from {4, 5} w/ wing [(1, 7), (0, 7), (0, 2), (4, 2)]
@@ -490,7 +490,7 @@ Futoshiki(9,9)
 ┃2 4 6>3<5 1 7 9 8┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 1027 lines, checksum fba7d260
+With every grid: 1027 lines, checksum 72e4d125
 === Examples/Futoshiki/Tatham/9x9-Recursive-W10.clp
 Skyscraper - (1, 4): 7 removed w/ tops (1, 3),(1, 8)
 Skyscraper - (1, 6): 7 removed w/ tops (1, 3),(1, 8)
@@ -647,7 +647,7 @@ Futoshiki(9,9)
 ┃1 2 6>4 5 9 7 3 8┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 19435 lines, checksum c946db93
+With every grid: 19435 lines, checksum 3afa0e36
 === Examples/Futoshiki/times/times_202309xx.pzl
 Solution 0
 Futoshiki(5,5)

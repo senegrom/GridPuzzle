@@ -12,10 +12,6 @@ Boards that hardly anybody has can take long: random Kakuros of 20 x 20 and more
 with many clues missing, and empty Hidatos and Numbrixes of that size
 ([record](benchmarks/blood_solver_speed_2026-12-26.md#where-the-first-solver-was-better)).
 
-An XY-chain that comes back to its first cell through that cell's own two values is passed over, although it can say something
-in a KenKen. The forcing chain finds that later, so no solution is lost. In `blood/chains.blood` the exact condition would be
-`steps[i].from == 0`; with it many recorded logs change.
-
 ## Rejected, with the measurements
 
 - **Fish that start from the guarantees** instead of the covers (June 2026): the same finds, but five times as slow. In a grid
@@ -24,5 +20,8 @@ in a KenKen. The forcing chain finds that later, so no solution is lost. In `blo
   half found something). It looked good on ordinary puzzles, but a search for all solutions of a pandiagonal square took twice
   as long, and one of 13 x 13 four times. How often a technique finds something does not tell what that is worth. A better sign
   would be whether it ends the branch of a forcing chain.
+- **XY-chains that come back to their first cell through its own two values** (December 2026). They are passed over, although
+  they can say something in a KenKen, where the forcing chain finds that later. With the exact condition in `blood/chains.blood`,
+  `steps[i].from == 0`, no step changed on 4,931 boards with all techniques, but the log told many findings twice.
 - **Limits on techniques by the depth of the search, as an option.** Nobody would have set it. One limit is built in: after the
   first guess the solver only deduces ([record](benchmarks/exact_rules_2026-12-24.md)).

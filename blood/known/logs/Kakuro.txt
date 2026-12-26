@@ -62,7 +62,7 @@ Solution 0
 # 3 2 # # 7 2 # 5 2
 # # 9 5 8 6 # 5 9 6
 # # # 3 6 # # 4 7 #
-With every grid: 8282 lines, checksum e7196295
+With every grid: 8282 lines, checksum b9727454
 === Examples/Kakuro/ATK/14x14-H1852-W7-Sums.clp
 Solution 0
 # # # # # # # # # # # # # #
@@ -98,7 +98,7 @@ Solution 0
 # 4 1 2 # 3 9 4 8 6 1 # 2 3
 # 5 2 4 3 1 6 8 7 # 8 2 7 1
 # 8 5 # 1 2 4 3 5 # 7 3 1 #
-With every grid: 505 lines, checksum 66b3e329
+With every grid: 505 lines, checksum 8f60e984
 === Examples/Kakuro/ATK/14x14-H34551-W22.clp
 ForcingChain - (0, 0): 1 of 2 branches contradict, forcing (0, 0)=9
 ForcingChain - (0, 8): 1 of 2 branches contradict, forcing (0, 8)=1
@@ -121,7 +121,7 @@ Solution 0
 # 9 3 # 9 7 # 6 4 # 9 7 3 8
 # 3 5 7 6 1 2 4 # 8 2 3 1 5
 # 7 6 9 8 4 3 5 # 6 1 2 4 3
-With every grid: 1197 lines, checksum 43cdff43
+With every grid: 1197 lines, checksum 237f35de
 === Examples/Kakuro/ATK/14x14-H53902-W7.clp
 ForcingChain - (0, 0): 1 of 2 branches contradict, forcing (0, 0)=9
 ForcingChain - (0, 5): 1 of 2 branches contradict, forcing (0, 5)=5
@@ -193,7 +193,7 @@ Solution 0
 # # # # 4 5 3 9 # 2 1 6 9 3
 # 9 6 8 2 # 2 7 3 4 8 # 6 1
 # 7 9 3 # # # # 2 7 9 # 8 6
-With every grid: 16918 lines, checksum 6defb40a
+With every grid: 16918 lines, checksum 608bc589
 === Examples/Kakuro/ATK/14x14-H6602-W21-gW4.clp
 Solution 0
 # # # # # # # # # # # # # #

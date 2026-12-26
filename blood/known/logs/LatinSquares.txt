@@ -24,7 +24,7 @@ LatinSquare(9,9)
 ┃964371528┃
 ┗━━━━━━━━━┛
 
-With every grid: 1745 lines, checksum 00c82136
+With every grid: 1745 lines, checksum 15d7aa61
 === Examples/LatinSquares/LatinSquares/9x9-#2-W6.clp
 NakedTuple@6 - (1, 0): {1, 2, 3, 6, 8, 9} in [(1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (1, 8)] - removed {1, 2, 3, 6, 9} from {1, 2, 3, 4, 6, 7, 9}
 NakedTuple@6 - (1, 2): {1, 2, 3, 6, 8, 9} in [(1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (1, 8)] - removed {1, 9} from {1, 4, 7, 9}
@@ -85,7 +85,7 @@ LatinSquare(9,9)
 ┃918342657┃
 ┗━━━━━━━━━┛
 
-With every grid: 1139 lines, checksum f1d64675
+With every grid: 1139 lines, checksum f3e15498
 === Examples/LatinSquares/LatinSquares/9x9-#3-W7.clp
 Skyscraper - (0, 5): 8 removed w/ tops (4, 5),(8, 5)
 Skyscraper - (6, 5): 8 removed w/ tops (4, 5),(8, 5)
@@ -186,7 +186,7 @@ LatinSquare(9,9)
 ┃942861573┃
 ┗━━━━━━━━━┛
 
-With every grid: 4419 lines, checksum 7dfa5231
+With every grid: 4419 lines, checksum 1d9ce39d
 === Examples/LatinSquares/LatinSquares/9x9-#4-W9.clp
 NakedTuple@5 - (6, 2): {2, 3, 5, 6, 7} in [(6, 0), (6, 1), (6, 3), (6, 6), (6, 7)] - removed {3, 5, 6, 7} from {1, 3, 4, 5, 6, 7, 8, 9}
 NakedTuple@5 - (6, 4): {2, 3, 5, 6, 7} in [(6, 0), (6, 1), (6, 3), (6, 6), (6, 7)] - removed {5, 6} from {1, 4, 5, 6, 9}
@@ -322,7 +322,7 @@ LatinSquare(9,9)
 ┃972568134┃
 ┗━━━━━━━━━┛
 
-With every grid: 7574 lines, checksum e13111c8
+With every grid: 7574 lines, checksum 6651ef57
 === Examples/LatinSquares/LatinSquares/9x9-#5-W19.clp
 ChainXY - (8, 5): 5 removed from {1, 3, 5} w/ chain (5, 5)..(8, 6)
 ChainXY - (3, 7): 6 removed from {6, 8} w/ chain (3, 4)..(5, 7)
@@ -426,7 +426,7 @@ LatinSquare(9,9)
 ┃286513947┃
 ┗━━━━━━━━━┛
 
-With every grid: 6822 lines, checksum 537d410d
+With every grid: 6822 lines, checksum 13598cb6
 === Examples/LatinSquares/LatinSquares/9x9-#6-W15.clp
 ForcingChain - (3, 0): 2 removed from (3, 0) (all 2 branches from (1, 0) eliminate)
 ForcingChain - (6, 0): 2 removed from (6, 0) (all 2 branches from (1, 0) eliminate)
@@ -601,7 +601,7 @@ LatinSquare(9,9)
 ┃451376829┃
 ┗━━━━━━━━━┛
 
-With every grid: 32053 lines, checksum ecb67c92
+With every grid: 32053 lines, checksum 378680ac
 === Examples/LatinSquares/Pandiagonals/11x11-1to9only-W4.clp
 Solution 0
 PandiagonalLatinSquare(11,11)
@@ -648,7 +648,7 @@ PandiagonalLatinSquare(13,13)
 ┃ 910111213 1 2 3 4 5 6 7 8┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
-With every grid: 2994 lines, checksum a7ab1aa5
+With every grid: 2994 lines, checksum 73f141b7
 === Examples/LatinSquares/Pandiagonals/13x13-DB#1-15-W4.clp
 Solution 0
 PandiagonalLatinSquare(13,13)
@@ -699,7 +699,7 @@ PandiagonalLatinSquare(13,13)
 ┃ 2 813 110 5 31211 9 7 6 4┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
-With every grid: 3755 lines, checksum ca489db4
+With every grid: 3755 lines, checksum d8d45200
 === Examples/LatinSquares/Pandiagonals/13x13-DB#2-8-W3.txt
 Solution 0
 PandiagonalLatinSquare(13,13)
@@ -783,7 +783,7 @@ PandiagonalLatinSquare(13,13)
 ┃1312 6 910 311 4 8 5 7 1 2┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
-With every grid: 614 lines, checksum f51351f6
+With every grid: 614 lines, checksum 15042f54
 === Examples/LatinSquares/Pandiagonals/7x7-1to9only#4-Z2-SHT.clp
 NakedTuple@2 - (6, 0): {4, 5} in [(5, 1), (3, 3)] - removed {4, 5} from {2, 4, 5, 6}
 NakedTuple@2 - (0, 6): {4, 5} in [(5, 1), (3, 3)] - removed {5} from {1, 3, 5}
@@ -799,7 +799,7 @@ PandiagonalLatinSquare(7,7)
 ┃6371542┃
 ┗━━━━━━━┛
 
-With every grid: 302 lines, checksum 3dcb20fd
+With every grid: 302 lines, checksum eacd36d2
 === Examples/LatinSquares/Pandiagonals/7x7-1to9only#6-Z2-SHT.clp
 NakedTuple@2 - (0, 0): {2, 3} in [(0, 1), (0, 3)] - removed {2} from {2, 6}
 NakedTuple@1 - (0, 2): {6} in [(0, 0)] - removed {6} from {1, 4, 6, 7}
@@ -821,7 +821,7 @@ PandiagonalLatinSquare(7,7)
 ┃2571634┃
 ┗━━━━━━━┛
 
-With every grid: 276 lines, checksum 34105cf0
+With every grid: 276 lines, checksum 00fa0f5e
 === Examples/LatinSquares/Pandiagonals/7x7-1to9only#7-Z2-SHT.clp
 NakedTuple@2 - (2, 3): {2, 3} in [(0, 3), (1, 3)] - removed {3} from {3, 5, 6}
 NakedTuple@2 - (5, 3): {2, 3} in [(0, 3), (1, 3)] - removed {2, 3} from {2, 3, 4, 7}
@@ -837,7 +837,7 @@ PandiagonalLatinSquare(7,7)
 ┃3457126┃
 ┗━━━━━━━┛
 
-With every grid: 302 lines, checksum 3f943d63
+With every grid: 302 lines, checksum b558048e
 === Examples/LatinSquares/Pandiagonals/7x7-1to9only-Z3-NT.clp
 NakedTuple@3 - (5, 1): {2, 3, 7} in [(6, 0), (1, 5), (0, 6)] - removed {3} from {3, 4, 5, 6}
 NakedTuple@3 - (4, 2): {2, 3, 7} in [(6, 0), (1, 5), (0, 6)] - removed {7} from {1, 5, 7}
@@ -855,4 +855,4 @@ PandiagonalLatinSquare(7,7)
 ┃7231456┃
 ┗━━━━━━━┛
 
-With every grid: 304 lines, checksum 6a336a36
+With every grid: 304 lines, checksum f06d24fb

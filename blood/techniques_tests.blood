@@ -256,7 +256,7 @@ fn labels(profile: gridsolver.Profile, trial: bool) -> str { std.text.join([tech
 
 /// Within a trial nothing further is tried, and the expensive techniques are left out.
 test "the techniques in their order" {
-    let new_rules = "rulehelper_atmostonce rulehelper_sum_atmostonce rulehelper_house_sums"
+    let new_rules = "unequal_pairs cage_sums house_sums"
     let first = "locked_candidate skyscraper empty_rectangle ineq_bounds $new_rules naked_tuples xy_wing xyz_wing w_wing x_chain xy_chain als_xz als_xy_wing sue_de_coq"
     assert labels(.Full, false) == "$first forcing_chain hidden_tuples3 fish2 hidden_tuples4 fish3 finned-fish2 hidden_tuples aic nishio fish finned-fish forcing_net"
     assert labels(.Full, true) == "$first hidden_tuples3 fish2 hidden_tuples4 aic"
