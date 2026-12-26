@@ -68,4 +68,4 @@ What a change does to puzzles from elsewhere shows with the program `trace`, bui
     out/trace ../web/tests/fixtures/payloads.json
 
 It says in a line for each puzzle of the file how the solver got to its solutions, with a checksum of the log. If the lines of
-both programs are the same, so are the logs. `trace.blood` tells the options, such as `--full` for the logs themselves.
+both programs are the same, so are the logs. `--help` tells the options, such as `--full` for the logs themselves.

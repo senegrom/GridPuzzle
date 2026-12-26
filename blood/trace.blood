@@ -1,55 +1,40 @@
 /// Says in a line for every puzzle of a file how the solver gets to two solutions: the name, a checksum of the log, how many
 /// lines that has, and how many solutions there are. To see on many puzzles what a change of the solver does, build this
-/// program before and after it, and compare what the two print about the same file:
-///
-///     trace PUZZLES.json [--name TEXT] [--only LABEL,...] [--root] [--quick N] [--lines N] [--grids] [--full]
-///
-/// The file is a list of `{"name": ..., "payload": ...}`, each payload a puzzle in the web app's JSON.
+/// program before and after it, and compare what the two print about the same file.
 namespace gridsolver.trace
 
+@derive(cli.Command)
+@cli.Command(about: "Says in a line for every puzzle of a file how the solver gets to two solutions")
 struct Options {
-    /// Only puzzles whose name contains this.
-    name: str = ""
-    /// Only the techniques with these labels. With "none", which no technique has, the rules work alone.
-    only: Vec<str> = []
-    /// Go no further than deduction leads.
-    root: bool = false
-    /// Print the logs themselves instead of their checksums.
-    full: bool = false
-    /// Every deduction and trial. With --grids also the grid after every step, which is some fifty times as much.
-    level: u64 = 999
-    /// The search ends with the log, after so many lines.
-    lines: u64 = 2000
-    /// Search by the rules and naked tuples alone first, for so many steps.
-    quick: u64 = 0
+    @cli.Command(positional: true, value_name: "FILE", help: "A list of {\"name\": ..., \"payload\": ...}, each payload a puzzle in the web app's JSON")
+    file: str
+    @cli.Command(value_name: "TEXT", default: "", help: "Only puzzles whose name contains this")
+    name: str
+    @cli.Command(value_name: "LABEL,...", delimiter: ",", help: "Only the techniques with these labels. With \"none\", which no technique has, the rules work alone")
+    only: Vec<str>
+    @cli.Command(help: "Go no further than deduction leads")
+    root: bool
+    @cli.Command(help: "Print the logs themselves instead of their checksums")
+    full: bool
+    @cli.Command(help: "Log the grid after every step too, which is some fifty times as much")
+    grids: bool
+    @cli.Command(value_name: "N", default: "2000", help: "The search ends with the log, after so many lines")
+    lines: u64
+    @cli.Command(value_name: "N", default: "0", help: "Search by the rules and naked tuples alone first, for so many steps")
+    quick: u64
 }
 
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
-    let file = ""
-    let o = Options {}
-    let args = std.os.args()
-    let i: u64 = 0
-    while i < args.len() {
-        match args[i] {
-            "--only" => { i += 1; o.only = std.text.split(args[i], ",") },
-            "--name" => { i += 1; o.name = args[i].clone() },
-            "--lines" => { i += 1; o.lines = std.num.parse_u64(args[i]) ?? o.lines },
-            "--quick" => { i += 1; o.quick = std.num.parse_u64(args[i]) ?? o.quick },
-            "--root" => o.root = true,
-            "--full" => o.full = true,
-            "--grids" => o.level = gridsolver.EVERYTHING,
-            _ => file = args[i].clone(),
+    cli.run_as<Options>("trace", "") { o =>
+        try { trace(o)?; 0 } catch {
+            std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("cannot read or write $path"); 2 },
+            std.json.Bad { .. } | std.Malformed { .. } => { std.sys.Stdio.eprintln("${o.file} is not JSON"); 2 },
         }
-        i += 1
-    }
-    try { trace(file, o)?; 0 } catch {
-        std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("cannot read or write $path"); 2 },
-        std.json.Bad { .. } | std.Malformed { .. } => { std.sys.Stdio.eprintln("$file is not JSON"); 2 },
     }
 }
 
-fn trace(file: str, o: Options) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.json.Bad, std.Malformed } {
-    let cases = std.json.Value.parse(std.sys.Fs.read_text(file)?)?
+fn trace(o: Options) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.json.Bad, std.Malformed } {
+    let cases = std.json.Value.parse(std.sys.Fs.read_text(o.file)?)?
     for i in 0..cases.len() {
         let case = cases.at(i) ?? .Null
         let name = (case.get("name") ?? .Null).as_str() ?? ""
@@ -57,7 +42,7 @@ fn trace(file: str, o: Options) needs { std.sys.Fs, std.sys.Stdio } fails { std.
         let p = try { gridsolver.from_json(case.get("payload") ?? .Null)? } catch {
             gridsolver.Invalid { message } => { std.sys.Stdio.write_out("$name\tinvalid: $message\n")?; continue },
         }
-        let run = gridsolver.Run.new(gridsolver.Report.new(o.level, false))
+        let run = gridsolver.Run.new(gridsolver.Report.new(if o.grids { gridsolver.EVERYTHING } else { gridsolver.EVERYTHING - 1 }, false))
         run.only = o.only.clone()
         run.patience = std.u64.MAX
         let text = ""
