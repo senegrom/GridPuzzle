@@ -5,7 +5,7 @@ Questions to the solver in the folder above, with the answers that it gave. `blo
 
 | File | What is in it |
 |---|---|
-| `puzzles.txt` | In each line a name, a puzzle in the web app's JSON, and the answer, with tabs between: the examples of up to 25 rows, the payloads of the app's own tests, boards from the Python solver's tests, boards made up at random (small ones, and larger ones for the logs), and damaged data, most of which is refused. `tests/app-solver.test.mjs` sends the same through `solver.wasm`. |
+| `puzzles.txt` | In each line a name, a puzzle in the web app's JSON, and the answer, with tabs between: the examples of up to 25 rows, the payloads of the app's own tests, small boards that each turn on one rule, boards made up at random (small ones, and larger ones for the logs), and damaged data, most of which is refused. `tests/app-solver.test.mjs` sends the same through `solver.wasm`. |
 | `logs/` | Every deduction and trial on the way to the solutions: a file for each folder of `Examples/`, and `boards.txt` for kinds and outcomes that the examples lack. The checksum under a log stands for the same log with every grid, so a rule that says more or less than before shows too. Boards of more than 15 rows go without it. |
 | `techniques.txt` | Positions, each a line of JSON, and below what every technique finds there. |
 | `texts.txt` | In each line a text and how it is given, and after a tab the puzzle that is read from it, or why it is refused. |

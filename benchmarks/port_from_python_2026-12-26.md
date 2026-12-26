@@ -65,6 +65,8 @@ the solver in Blood 0.9, those with mistakes 76 and 1.3.
 - Wrong options, files that cannot be read and text that is no JSON are reported in
   other words. A fault that nobody foresaw, such as no memory left, ends with status
   101 instead of 3.
+- Messages that named arguments or functions of the Python solver, such as
+  `row_wise=False`, say in plain words what is wrong.
 - At detail 11 and above only slow techniques are told, not slow rules.
 - For every guess that it is within, the solver keeps a copy of the grid, where
   Python kept a list of changes. That takes more memory on large boards without

@@ -8,20 +8,18 @@ Recognition and the solver ([blood/](../blood/README.md)) run on-device. Photogr
 
 ## Build and deploy
 
-Requirements: Python 3.14+, Node.js 22+, and network access while `npm ci` fetches the pinned browser packages.
+Requirements: Node.js 22+, and network access while `npm ci` fetches the pinned browser packages. The last line serves the site at http://localhost:8000, with the web server of the browser suites.
 
 ```sh
-python -m pip install -e '.[dev]'
-python -m pytest -q tests -m 'not slow'
 node --test --test-timeout=60000 web/tests/*.test.js tests/*.test.mjs
 npm ci --ignore-scripts
 node scripts/build_web.cjs
-python -m http.server 8000 --directory _site
+node -e 'require("child_process").spawn("node", require("./scripts/watch.cjs").staticServer(8000, "_site"), { stdio: "inherit" })'
 ```
 
-Camera permissions require localhost or HTTPS. The existing `Build and deploy phone scanner` workflow is the single expensive deployment gate: it builds `_site`, runs the browser unit tests (on pushes and manual runs; on pull requests `Browser branch tests` runs them), packs that build as the Pages artifact, executes the real Chromium/mobile-WebKit solver and OCR acceptance suites on it (including the real-newspaper fixtures), and, on master, deploys the packed artifact once every suite has passed, through the repository's `github-pages` environment. It publishes only a changed app, since every publication asks each installed app to update: a build whose content digest is the one online is tested and not published, unless the run was started by hand. And it never publishes an older commit: re-running an old run stops there once a newer commit has reached master. The Python test suite runs in the separate `CI` workflow, which the deployment does not wait for.
+Camera permissions require localhost or HTTPS. The existing `Build and deploy phone scanner` workflow is the single expensive deployment gate: it builds `_site`, runs the browser unit tests (on pushes and manual runs; on pull requests `Browser branch tests` runs them), packs that build as the Pages artifact, executes the real Chromium/mobile-WebKit solver and OCR acceptance suites on it (including the real-newspaper fixtures), and, on master, deploys the packed artifact once every suite has passed, through the repository's `github-pages` environment. It publishes only a changed app, since every publication asks each installed app to update: a build whose content digest is the one online is tested and not published, unless the run was started by hand. And it never publishes an older commit: re-running an old run stops there once a newer commit has reached master. The solver's own tests run in the separate `CI` workflow, which the deployment does not wait for.
 
-The app is a multi-file static site, not a Python server. The solver, OCR, English training data and icons are self-hosted. The build ships `blood/solver.wasm` as it is in the repository; `blood/web.blood` says how that file is built, and CI builds it again on Linux and compares. The npm packages come from `npm ci`, which checks each against its SHA-512 in `package-lock.json`, and the build ships only the LSTM Tesseract cores the bundled model uses. `build-info.json` records the exact source commit, the content digest (of the build script and every shipped file but this one and `assets.json`, which that script writes last, with the build id taken out) and package integrity metadata; `assets.json` records SHA-256 digests.
+The app is a multi-file static site, not a server. The solver, OCR, English training data and icons are self-hosted. The build ships `blood/solver.wasm` as it is in the repository; `blood/web.blood` says how that file is built, and CI builds it again on Linux and compares. The npm packages come from `npm ci`, which checks each against its SHA-512 in `package-lock.json`, and the build ships only the LSTM Tesseract cores the bundled model uses. `build-info.json` records the exact source commit, the content digest (of the build script and every shipped file but this one and `assets.json`, which that script writes last, with the build id taken out) and package integrity metadata; `assets.json` records SHA-256 digests.
 
 ## Features
 
@@ -36,7 +34,7 @@ The app is a multi-file static site, not a Python server. The solver, OCR, Engli
 - Editors for values/blocked or black cells, cages, inequalities and Kakuro directional clues, plus undo and validated JSON import/export.
 - **Play mode** (Editing → Play): enter your own answers in blank cells, see clashes with rows, columns, boxes and printed clues, check answers privately, and take one-cell hints. Check, Hint and automatic completion checking require confirmation of unreviewed scans; confirming resumes only the action that asked, Back and Escape leave warnings and answers untouched, and replacing the board cancels a pending confirmation. Per-cell verdicts and hints require a completed unique solution, which only a finished search supplies; ambiguous puzzles keep your answers unchanged instead of comparing them with an arbitrary completion, and Reveal stays available to inspect multiple solutions. Play hides photo overlays that show the full solution and disables photo view, photo export and alternative-solution controls until you leave it. A still photograph that reads clearly while Editing is set to Play is not solved automatically: the status says so, and **Reveal solution** shows the solution and ends Play. The live camera shows no solution there either: it only reads, its shutter keeps the reading with the picture, and **Review captured clues** takes it to the board, still in Play (unless it is a Slitherlink, which cannot be played). Answers persist with the puzzle; the checking solution is never stored.
 - The solver loads in the background whenever a puzzle comes onto the board (an example, a new blank or resized grid, an imported file or applied puzzle data, or a reading from a photograph or the camera), so Solve, Check and Hint then respond without a first-load wait. The board the page opens with (the one saved from last time, or the blank one of a first visit) does not start it. There it loads at the first Solve, Check or Hint, at the automatic check when the last blank cell is filled in Play, or when the live camera opens with automatic solving ticked and Editing not set to Play: the camera's previews load it, and closing the camera hands it to the page. It stays loaded while the camera is open with Editing set to Play, so the first Check or Hint after the camera does not wait for it again.
-- A strict data boundary and a solver for all twelve families in a cancellable worker: one WebAssembly file of 360 KB that imports nothing and needs neither SIMD nor threads. It stops at two solutions, which is enough to tell no, one and several apart. The worker checks every solution against the puzzle's rules (`solution-check.js`, which shares nothing with the solver) before the page shows it.
+- A strict data boundary and a solver for all twelve families in a cancellable worker: one WebAssembly file of 880 KB that imports nothing and needs neither SIMD nor threads. It stops at two solutions, which is enough to tell no, one and several apart. The worker checks every solution against the puzzle's rules (`solution-check.js`, which shares nothing with the solver) before the page shows it.
 - Clean-board and captured-photo overlays, including Slitherlink edges, plus PNG overlay export.
 - Local puzzle/settings persistence. Recognition uncertainty is persisted atomically. Only an explicit live-camera shutter press saves a photograph: one annotated PNG is retained locally, with download and delete controls. Imported photos, uncaptured frames and editor solver results are not stored.
 - Installable PWA icons, hash-verified offline preparation and a request for persistent browser storage. A banner at the top of the page announces a ready update; nothing reloads until the user chooses to.
@@ -77,7 +75,7 @@ background state.
 Kakuro Play feedback checks run duplicates and reachable sum bounds. Killer
 cages enforce distinct values and sum bounds; KenKen checks sum/product bounds
 and two-cell subtraction/division compatibility. These are necessary local
-conditions, not proof of correctness. The native solver remains responsible
+conditions, not proof of correctness. The solver remains responsible
 for full checking and unique solutions.
 
 ## Recognition trust model
@@ -237,9 +235,9 @@ cancelling the file picker supersedes nothing.
 
 Cells are zero-based row-major. `null` is blank; `"#"` is a blocked/blank-black cell where the family supports it; Slitherlink `0` is a real face clue. Str8ts uses `black` as a distinct list of black-cell indices; an index in `black` may contain either `"#"` or an integer printed on that black cell. Cages use `{ "cells": [0,1], "target": 3, "op": "+" }`; inequalities use `{ "less": 0, "greater": 1 }`; a Kakuro clue on a blocked cell can use `{ "cell": 0, "across": 16, "down": 23 }`.
 
-Omitting a cage operator defaults to `+`; explicit `null` is invalid in both JavaScript and Python.
+Omitting a cage operator defaults to `+`; explicit `null` is invalid in the app and in the solver.
 
-The browser rejects malformed dimensions, boxes, Str8ts black metadata (explicitly malformed metadata is rejected, not normalized to an empty list), overlapping/disconnected cages, invalid cage arity/operators, nonadjacent inequalities and empty Kakuro clue objects before they can become solve requests. Incomplete cage coverage, missing OCR targets, fully blocked Str8ts and Hidato drafts and duplicate Hidato and Numbrix clues remain editable states, but **Solve** performs a solve-ready check before the solver starts, consistently with the native loaders; numbered black cells do not count as Str8ts white cells. Browser editability and solve-readiness are separate contracts, checked against the native adapter on shared fixtures. The solver checks every puzzle once more and has the last word.
+The browser rejects malformed dimensions, boxes, Str8ts black metadata (explicitly malformed metadata is rejected, not normalized to an empty list), overlapping/disconnected cages, invalid cage arity/operators, nonadjacent inequalities and empty Kakuro clue objects before they can become solve requests. Incomplete cage coverage, missing OCR targets, fully blocked Str8ts and Hidato drafts and duplicate Hidato and Numbrix clues remain editable states, but **Solve** performs a solve-ready check before the solver starts; numbered black cells do not count as Str8ts white cells. Browser editability and solve-readiness are separate contracts, checked against the solver on shared fixtures (`web/tests/fixtures/payloads.json`). The solver checks every puzzle once more and has the last word.
 
 The 25×25 browser limit is a phone resource policy, not a native solver limit. Str8ts itself is limited to square 2×2 through 9×9 boards. A deadline/cancellation means unfinished, never unsatisfiable or unique.
 
@@ -314,12 +312,13 @@ read-back, hash-verified stored assets authorize offline readiness.
 
 Every browser suite, what it proves and which workflow job runs it, and the
 unit tests by area, are in [TESTING.md](TESTING.md). `tests/app-solver.test.mjs`
-holds the solver to the answers and messages in `blood/known/puzzles.txt`, which
-the Python solver gives as well. `tests/test_web_api.py` verifies the data
-contract there, and `tests/test_str8ts.py` Str8ts street semantics and the
-uniquely solved newspaper puzzle. The newspaper images and hand-checked ground
-truth live in `Examples/BrowserScanner/Newspaper/`, outside `web/`, so they do
-not inflate the deployed or offline bundle.
+holds the app's solver to the answers and messages in
+`blood/known/puzzles.txt`, among them those to the payloads of the app's own
+tests and to the newspaper's Str8ts. The tests in `blood/` hold the solver's
+sources to the data contract and to the rules of every family. The newspaper
+images and hand-checked ground truth live in
+`Examples/BrowserScanner/Newspaper/`, outside `web/`, so they do not inflate the
+deployed or offline bundle.
 
 ## Input, build and lifecycle hardening
 

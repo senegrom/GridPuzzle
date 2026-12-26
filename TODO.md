@@ -1,82 +1,28 @@
 # TODO
 
-Solver work that is open, and the experiments that were measured and rejected
-so they are not repeated blindly. Accepted optimizations are indexed with their
-measurements in `benchmarks/README.md`; the trail invariants are in
-`TRAIL_DESIGN.md`; the technique profiles and their evidence in `DEVELOPMENT.md`.
-GridPuzzle requires Python 3.14 or newer.
+Solver work that is open, and ideas that were measured and rejected, so that nobody repeats them blindly. The records in
+[benchmarks/](benchmarks/README.md) have more of these at their ends, under "Tried and left out".
 
-## OPEN: a search that still does not finish (measured, left by choice)
+## Open
 
-A 25x25 Killer board of 12- and 13-cell row cages with no givens does not
-finish within 300 s CPU. Since the byte-bounded partition cache it peaks at
-68 MiB instead of 1,579 MiB, so what remains is search time
-(`benchmarks/solver_memory_pruning_2026-09-23.md`).
+A Killer Sudoku of 25 x 25 whose cages are parts of rows with 12 and 13 cells, without any given digit, is not done after five
+minutes ([record](benchmarks/solver_memory_pruning_2026-09-23.md)).
+
+Boards that hardly anybody has can take long: random Kakuros of 20 x 20 and more with several solutions, Sudokus of 25 x 25
+with many clues missing, and empty Hidatos and Numbrixes of that size
+([record](benchmarks/blood_solver_speed_2026-12-26.md#where-the-first-solver-was-better)).
+
+An XY-chain that comes back to its first cell through that cell's own two values is passed over, although it can say something
+in a KenKen. The forcing chain finds that later, so no solution is lost. In `blood/chains.blood` the exact condition would be
+`steps[i].from == 0`; with it many recorded logs change.
 
 ## Rejected, with the measurements
 
-- **Base-first fish rewrite** (2026-06-11): enumerating disjoint guarantee
-  combinations before solving their cover was byte-identical on every captured
-  state but 5.5x slower (554 s against 100 s), because on house-rich grids
-  almost every combination of guarantees is disjoint and coverable, so the
-  pattern space stays about C(houses, f). What remains would need a choice:
-  textbook bases (changes behaviour) or incremental re-examination of changed
-  patterns (exact, with per-pattern bookkeeping). Since December 2026 the
-  enumeration is left out instead where it cannot find anything, which two
-  exact tests show for most states (`_open_pairs` and `_every_place_fits`,
-  `benchmarks/faster_techniques_2026-12-24.md`). The fish semantics are in
-  `gridsolver/solver/solve_fish.py`; the equivalence harness and the write-up
-  were removed on 2026-09-25 and remain in git history
-  (`tests/fish_rewrite_harness.py`, `FISH_REWRITE.md`).
-
-- **Adaptive technique gating by inner hit rate** (skip AIC inside forcing
-  chains after 30 inner tries below a 50% hit rate). The representative corpus
-  looked promising (`t-hard` 218 s to 137 s), but full enumeration exposed the
-  flaw: the pandiagonal test doubled from 1006 s to 2072 s, and one 13x13
-  puzzle went from about 450 s to 1871 s despite an early root hit rate below
-  the supposedly unproductive threshold. Hit rate alone does not order
-  technique value across grid families; a future signal must measure
-  downstream value, such as whether a hit concludes a forcing-chain branch.
-  `tests/technique_stats_harness.py` collects the per-technique statistics.
-- **Depth-gated technique tiers as an option**: 86x on blank-4x4 enumeration at
-  gate 0, but nobody would have set it; removed on 2026-08-14 (the "depth gate"
-  row of `benchmarks/README.md`). Since 2026-12-24 one gate is built in: the
-  techniques that try values themselves stop at the first guess
-  (`benchmarks/exact_rules_2026-12-24.md`).
-- **Pruned recursion in fish enumeration**: equivalent, but 12% slower than
-  the per-value dirty-fingerprint memo the fish rules use.
-- **Mutating the worker root inside a guarded trail scope** instead of one
-  clone per parallel task: correct but slower; keep clone-per-task unless a
-  materially cheaper rollback is demonstrated
-  (`benchmarks/worker_trail_reuse_rejected_2026-08-09.md`).
-- **Free-threaded thread-pool top-level search**: rejected as a default
-  (`benchmarks/free_threaded_threads_rejected_2026-08-09.md`). The opt-in
-  `parallel_backend="thread"` executor that followed was removed on
-  2026-09-25 after it measured at parity with the process pool, 0.967x on
-  free-threaded Python 3.14 (`benchmarks/thread_executor_314t_2026-09-24.md`);
-  the forward-compatibility workflow still runs the bounded suite on that
-  build.
-- **Full AIC peer-edge rebuild**, **lazy chain logging**, **whole-object size
-  guard**: see the rejected rows of `benchmarks/README.md`.
-
-## Standing rules
-
-- Do not change the trail representation without full solution-set
-  equivalence and fresh corpus measurements; the journaling overhead was
-  repaid by the hot-path series and the design is performance-neutral on
-  enumeration (`benchmarks/trail_baseline_2026-08-08.md`).
-- Parallel search (`solve(grid, processes=N)`) returns, for a positive
-  `max_sols`, a deterministic subset per mode: sequential search keeps the
-  first solutions it finds, while the pool consumes top-level branches in
-  branch-priority order, stops after the first consumed branch prefix reaches
-  the cap and trims the prefix by content key. It does not exhaust later
-  branches for a global minimum, so different `processes` settings may return
-  different subsets of the same solution space. Capped solves cancel pending
-  futures and call `terminate_workers()`; outstanding futures are bounded to
-  the worker count; each worker gets one serialized root and clones it per
-  task.
-- The ALS pass and Sue de Coq share one ALS enumerator, `solve_als.iter_als`
-  (`benchmarks/als_enumerator_merge_2026-09-25.md`). Do not similarly merge
-  solve_chain's `_find_link_ends`/`_find_link_ends_with_num`: superficially
-  twins, but they walk different state spaces (cell vs value-cell) and
-  unification would tax the single-digit hot path.
+- **Fish that start from the guarantees** instead of the covers (June 2026): the same finds, but five times as slow. In a grid
+  with many houses nearly every choice of guarantees can be covered, so hardly any can be left out early.
+- **Leaving techniques out by their success so far** (inference chains within forcing chains, after 30 tries of which less than
+  half found something). It looked good on ordinary puzzles, but a search for all solutions of a pandiagonal square took twice
+  as long, and one of 13 x 13 four times. How often a technique finds something does not tell what that is worth. A better sign
+  would be whether it ends the branch of a forcing chain.
+- **Limits on techniques by the depth of the search, as an option.** Nobody would have set it. One limit is built in: after the
+  first guess the solver only deduces ([record](benchmarks/exact_rules_2026-12-24.md)).
