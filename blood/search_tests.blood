@@ -93,16 +93,23 @@ test "guarantees that overlap, with and without a limit" (seed: u64) {
     let rng = std.rand.seeded(seed)
     for _ in 0..12u64 {
         let p = gridsolver.rules_tests.open_cells(3 + rng.below(2), 2 + rng.below(3))
+        p.profile = .RulesOnly
         let cells = p.start.known.len()
         for _ in 0..1 + rng.below(3) { p.start.add_guarantee(about(1 + rng.below(p.values), [rng.below(cells), rng.below(cells), rng.below(cells)])) }
-        // Now and then two of the cells have to differ.
-        let (one, other) = (rng.below(cells), rng.below(cells))
-        let differ = one != other && rng.below(2) == 0
-        if differ { p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: gridsolver.Bits.of([one, other]) }) }
-        let expected = gridsolver.soundness_tests.ways(p.start).filter { way => gridsolver.soundness_tests.keeps(p.start, way) && !(differ && way[one] == way[other]) }
+        // Now and then two of the cells have to differ, or all add up to something, which does not keep a value from having two
+        // places.
+        let ways = gridsolver.soundness_tests.ways(p.start)
+        match rng.below(3) {
+            0 => p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: gridsolver.Bits.of([rng.below(cells), rng.below(cells)]) }),
+            1 => p.start.add_rule(gridsolver.Rule { kind: .Sum { target: gridsolver.total(ways[rng.below(ways.len())]) }, cells: gridsolver.Bits.range(0, cells) }),
+            _ => {},
+        }
+        let rules = p.start.rules.items()
+        let expected = ways.filter { way => gridsolver.soundness_tests.keeps(p.start, way) && rules.all { rule => rule.holds(p, way) } }
         let count = expected.len()
         assert all(p, gridsolver.Options {})? == expected
         provide { std.tasks.PoolTasks } {
+            assert in_parallel(p, .None, 2)? == expected
             for most in [1u64, count / 2, std.num.max(count, 1) - 1, count, count + 1] {
                 assert within_limit(all(p, gridsolver.Options { most: .Some(most) })?, most, expected)
                 assert within_limit(in_parallel(p, .Some(most), 2)?, most, expected)

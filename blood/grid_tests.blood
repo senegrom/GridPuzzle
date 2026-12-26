@@ -36,6 +36,13 @@ test "the grid knows which cells are open, and where each value can be" (seed: u
     }
 }
 
+test "a rule about one cell and others links them both ways" {
+    let g = gridsolver.Grid.new(4, 4)
+    g.add_rule(gridsolver.Rule.unequal(0, gridsolver.Bits.of([2, 3])))
+    let linked: Vec<Vec<u64>> = [[2, 3], [], [0], [0]]
+    assert [cells.items() for cells in g.weak_links()] == linked
+}
+
 test "a given that its cell can no longer hold leaves no solution" {
     let choices: Vec<Vec<u64>> = [[2], [2, 3], []]
     for left in choices {

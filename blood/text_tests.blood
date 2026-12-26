@@ -233,7 +233,7 @@ test "refused texts say why, the first fault first" {
     assert values("LatinSquare::1.2 . . .", SPACED).ends_with("Cannot parse grid value '1.2'")
     assert values("Futoshiki::....<---", COLUMNS).ends_with("row_wise=False is only supported for payloads without inequality symbols; transposing the inequality sections is not implemented")
     // Characters that would not show are written as escapes, and a quote chooses the other kind of quotes.
-    assert values("LatinSquare::\u{200b}", ROWS).ends_with("Cannot parse grid value '\\u200b'")
+    assert values("LatinSquare::\u{200b}", ROWS).ends_with("Cannot parse grid value '\\u200b'") && values("LatinSquare::\u{ad}", ROWS).ends_with("'\\xad'")
     assert values("LatinSquare::'", ROWS).ends_with("Cannot parse grid value \"'\"")
 }
 

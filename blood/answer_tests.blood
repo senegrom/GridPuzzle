@@ -53,6 +53,8 @@ test "cages and signs" {
     // 1 2 / 2 1 is fixed by the difference cage's neighbours alone.
     assert only("{'type':'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[0],'target':1,'op':'='},{'cells':[2],'target':2,'op':'='},{'cells':[1,3],'target':1,'op':'-'}]}") == "[1,2,2,1] []"
     assert only("{'type':'futoshiki','rows':3,'cols':3,'cells':[_,_,_,_,_,_,_,_,_],'inequalities':[{'less':1,'greater':0},{'less':0,'greater':3}]}") == "[2,1,3,3,2,1,1,3,2] []"
+    // The first cage goes down, across, and up again.
+    assert only("{'type':'kenken','rows':3,'cols':3,'cells':[1,_,_,2,_,_,_,_,_],'cages':[{'cells':[0,2,3,4,5],'target':10},{'cells':[1],'target':2},{'cells':[6,7,8],'target':6}]}") == "[1,2,3,2,3,1,3,1,2] []"
     // A sum cage may repeat a value, a killer cage may not.
     let corner = "'rows':4,'cols':4,'boxRows':2,'boxCols':2,'cells':[1,2,3,4,3,4,1,2,2,1,4,3,4,3,2,1],'cages':[{'cells':[0,1,5],'target':7},{'cells':[4,8,9],'target':6},{'cells':[2,3,6,7,10,11,12,13,14,15],'target':27}]}"
     assert status("{'type':'kenken',${corner.replace("'boxRows':2,'boxCols':2,", "")}") == "unique"
@@ -125,6 +127,9 @@ test "refused data says why, the first fault first" {
         ("{'type':'kakuro','rows':1,'cols':11,'cells':['#',_,_,_,_,_,_,_,_,_,_],'clues':[{'cell':0,'across':45}]}", "Kakuro runs cannot contain more than nine cells"),
         ("{'type':'futoshiki','rows':2,'cols':2,'cells':[_,_,_,_],'inequalities':[{'less':0,'greater':3}]}", "Futoshiki inequality cells (0, 0) and (1, 1) must be orthogonally adjacent"),
         ("{'type':'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[0,3],'target':1}]}", "Cage cells must be orthogonally connected"),
+        // The end of a row is not beside the start of the next one.
+        ("{'type':'kenken','rows':3,'cols':3,'cells':[_,_,_,_,_,_,_,_,_],'cages':[{'cells':[2,3],'target':1}]}", "Cage cells must be orthogonally connected"),
+        ("{'type':'kenken','rows':3,'cols':3,'cells':[_,_,_,_,_,_,_,_,_],'cages':[{'cells':[0,2,3],'target':1}]}", "Cage cells must be orthogonally connected"),
         ("{'type':'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[],'target':1}]}", "Cages must not be empty"),
         ("{'type':'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[0,0],'target':1}]}", "Cages may not overlap or repeat cells"),
         ("{'type':'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[0,1],'target':1,'op':_}]}", "Unsupported cage operator"),
@@ -136,7 +141,7 @@ test "refused data says why, the first fault first" {
     // Of two fields with one name the last counts, and a name with a quote in it is still legible.
     assert status("{'type':'sudoku','type':'latinsquare','rows':1,'cols':1,'cells':[1]}") == "unique"
     assert gridsolver.answer("{\"it's\":1}") == "{\"status\":\"invalid\",\"message\":\"Unsupported puzzle fields: [\\\"it's\\\"]\"}"
-    assert status("{'type':'sudoku'") == "invalid"
+    assert ask("{'type':'sudoku'") == "{\"status\":\"invalid\",\"message\":\"Puzzle data is not valid JSON\"}"
     assert ask(std.text.repeat(" ", 200_001)) == "{\"status\":\"invalid\",\"message\":\"Puzzle data is too large\"}"
     // However deep it is nested.
     assert status("${std.text.repeat("[", 100_000)}${std.text.repeat("]", 100_000)}") == "invalid"

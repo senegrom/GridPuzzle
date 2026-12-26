@@ -73,6 +73,16 @@ test "a guarantee of the start holds in the end" {
     assert refused(p, [1, 2, 2, 1]) && !refused(p, [2, 1, 1, 2])
 }
 
+test "every value stands on one of its placements" {
+    // The rows, columns and diagonals of a pandiagonal square say the same, so they are left out here.
+    let p = gridsolver.pandiagonal_latin_square(5)
+    for n in p.start.rules.numbers().items() { if !(p.start.rules.at(n).kind is .Placements { .. }) { p.start.retire_rule(n) } }
+    let right = [(2 * (c % 5) + c / 5) % 5 + 1 for c in 0..25u64]
+    let wrong = right.clone()
+    wrong.swap(0, 1)
+    assert !refused(p, right) && refused(p, wrong)
+}
+
 test "two cells apart are no path" {
     let blocked = gridsolver.Bits.of([1])
     assert refused(gridsolver.path_puzzle(.Hidato, 1, 3, blocked, Vec.filled(3, 0)), [1, 2])

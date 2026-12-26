@@ -15,6 +15,14 @@ fn position(p: gridsolver.Puzzle, drawn: str) -> gridsolver.Grid {
     g
 }
 
+/// The same upside down: the last cell comes first, and the largest value is the smallest.
+fn upside_down(p: gridsolver.Puzzle, g: gridsolver.Grid) -> gridsolver.Grid {
+    let (cells, end) = (g.known.len(), p.values + 1)
+    let other = p.start.clone()
+    for c in 0..cells { other.restrict(cells - 1 - c, gridsolver.Bits.pick(end) { v => v > 0 && g.candidates[c].contains(end - v) }) }
+    other
+}
+
 /// Goes as far as the rules lead, and notes which cells must differ: this is where techniques start.
 fn follow_rules(p: gridsolver.Puzzle, mut g: gridsolver.Grid) -> gridsolver.Status {
     if gridsolver.propagate(p, mut g) == .Open { gridsolver.unequal_pairs(mut g) }
@@ -38,6 +46,13 @@ fn taken(p: gridsolver.Puzzle, technique: gridsolver.Technique, line: str, drawn
     let before = g.candidates.clone()
     let (possible, report) = tell(technique, p, mut g)
     assert possible && (if report.contains("$line\n") { line.clone() } else { report }) == line
+    // Those without a definition in `technique_definitions_tests` find the same upside down, where they come to cells and values
+    // in another order.
+    if technique is .Skyscraper | .EmptyRectangle | .XyWing | .XyzWing | .SueDeCoq {
+        let other = upside_down(p, position(p, drawn))
+        assert follow_rules(p, mut other) == .Open && attempt(technique, p, mut other)
+        assert other.candidates == upside_down(p, g).candidates
+    }
     let gone = [(before[c].difference(g.candidates[c]), p.at(c)) for c in 0..before.len()]
     std.text.join(["${std.text.join([std.text.show(v) for v in lost.items()], "")} from $at" for (lost, at) in gone if !lost.is_empty()], ", ")
 }
@@ -64,12 +79,15 @@ test "skyscraper" {
 }
 
 test "empty rectangle" {
-    // The top left box has its 1 in row 0 or in column 0. If in row 0, then column 2 has its 1 at the bottom.
-    assert taken(gridsolver.sudoku(.Sudoku, 2, 2), .EmptyRectangle, "EmptyRectangle - (3, 0): 1 removed w/ ER [(2, 0), (2, 1), (2, 3)] pair (1, 3)-(1, 0)", "
-        .     .     .     .
-        .     234   234   .
-        .     .     234   .
-        .     .     .     .") == "1 from (3, 0)"
+    // Row 1 has its 1 in the top right box or in column 0. If in the box, there is none in (0, 4), so column 4 has its 1 in
+    // row 4. No other pair of cells leads there.
+    assert taken(gridsolver.sudoku(.Sudoku, 2, 3), .EmptyRectangle, "EmptyRectangle - (4, 0): 1 removed w/ ER [(1, 0), (1, 3), (1, 5)] pair (0, 4)-(4, 4)", "
+        .     .     .     .     .     .
+        .     23456 23456 .     23456 .
+        .     .     .     .     23456 .
+        .     .     .     .     23456 .
+        .     .     .     .     .     .
+        .     .     .     .     23456 .") == "1 from (4, 0)"
 }
 
 test "inequalities" {
@@ -184,6 +202,14 @@ test "almost locked sets" {
         24    .     .     .
         .     .     .     .
         .     .     .     .") == "24 from (1, 1), 13 from (0, 2)"
+    // Here two cells of the box take 1, 2 and 3, all but one.
+    assert taken(gridsolver.sudoku(.Sudoku, 2, 3), .SueDeCoq, "SueDeCoq - (1, 2): 3 removed from box-rem (locked to ALS+intersection)", "
+        .     .     .     45    .     .
+        12    23    .     .     .     .
+        .     .     .     .     .     .
+        .     .     .     .     .     .
+        .     .     .     .     .     .
+        .     .     .     .     .     .") == "123 from (1, 2), 45 from (0, 4), 45 from (0, 5)"
 }
 
 test "fish" {
@@ -273,6 +299,16 @@ test "a trial may fail" {
     p.start.add_rule(gridsolver.Rule { kind: .Sum { target: 5 }, cells: gridsolver.Bits.of([0, 2]) })
     p.start.add_rule(gridsolver.Rule { kind: .Street, cells: gridsolver.Bits.of([1, 2]) })
     assert tell(.Nishio, p, mut p.start.clone()).1 == "Nishio - (0, 0): 1 removed (invalid grid)\n"
+    // Two of three values go well, and so do two of six pairs.
+    let cage = gridsolver.Kind.cage([[1, 4], [2, 5]], 2, 9)
+    p = gridsolver.rules_tests.row("123 456")
+    p.start.add_rule(gridsolver.Rule { kind: cage.clone(), cells: gridsolver.Bits.of([0, 1]) })
+    assert tell(.ForcingChain, p, mut p.start.clone()).1 == "ForcingChain - (0, 0): 3 contradicts, removed from (0, 0)\n"
+    p = gridsolver.rules_tests.row("12 456 789")
+    p.start.add_rule(gridsolver.Rule { kind: move cage, cells: gridsolver.Bits.of([0, 1]) })
+    p.start.add_rule(gridsolver.Rule { kind: .Sum { target: 9 }, cells: gridsolver.Bits.of([2]) })
+    assert tell(.ForcingNet, p, mut p.start.clone()).1
+        == "ForcingNet - (0, 2): all 2 branches force (0, 2)=9 from net (0, 0)+(0, 1)\nForcingNet - (0, 1): 6 removed (contradicts with all values of (0, 0))\n"
 }
 
 /// Completes a grid by trying random values in random cells.
