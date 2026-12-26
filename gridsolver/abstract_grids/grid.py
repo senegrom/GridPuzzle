@@ -605,12 +605,20 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         """What speaks for guessing at each cell, besides few candidates: how often that failed."""
         return self.trouble
 
+    @property
+    def learns(self) -> bool:
+        """Whether the search weighs failed guesses against few options, and starts over when many have failed.
+
+        In most puzzles that have techniques this costs more than it saves.
+        """
+        return self.technique_profile is TechniqueProfile.RULES_ONLY
+
     def _rank(self, options: int, failures: int) -> float:
         """How good it is to choose from so many values, or places: the lower the better.
 
-        In puzzles that have techniques failures only decide between equally many.
+        Unless the puzzle learns, failures only decide between equally many.
         """
-        half = _HALF if self.technique_profile is TechniqueProfile.RULES_ONLY else 1 << 40
+        half = _HALF if self.learns else 1 << 40
         return options / (half + failures)
 
     def rank_cell(self, cell: int) -> float:

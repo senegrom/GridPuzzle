@@ -78,6 +78,11 @@ def _normalise_run_cells(
 class Kakuro(CompactGrid):
     """Cross-sum puzzle using existing sum-plus-all-different constraints."""
 
+    @property
+    def learns(self) -> bool:
+        """A large board with several solutions needs it."""
+        return True
+
     def __init__(
         self,
         board_rows: int,

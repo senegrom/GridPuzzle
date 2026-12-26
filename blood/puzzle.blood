@@ -42,6 +42,10 @@ pub struct Puzzle {
     pub start: Grid
 }
 
+/// Whether the search weighs failed guesses against few options, and starts over when many have failed. In most puzzles that
+/// have techniques this costs more than it saves, but a large Kakuro with several solutions needs it.
+fn Puzzle.learns(p: Puzzle) -> bool { p.profile == .RulesOnly || p.family == .Kakuro }
+
 /// The board as it is printed. Its places count row by row.
 pub struct Board {
     pub rows: u64

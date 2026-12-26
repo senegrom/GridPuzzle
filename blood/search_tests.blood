@@ -94,6 +94,32 @@ test "failed guesses make up for more options where there are no techniques" {
     assert next(p) == (2, 3)
 }
 
+test "a Kakuro with several solutions needs a search that starts over" {
+    // Without that this one, made by a program, took 5,883 steps instead of 248.
+    let p = gridsolver.read_puzzle("(solve 10
+        16 . . . . 20 . . . . /
+        21 . . . . 16 . . . . /
+        b b 7 . . b 18 . . . /
+        b b 23 . . . 11 . . . /
+        b b 19 . . . b b b b /
+        b b b b 20 . . . . . /
+        10 . . 29 . . . . . . /
+        14 . . 16 . . . . b b /
+        b b b b b b b b b b //
+        10 . . b b b 15 . . b /
+        11 . . b b b 9 . . b /
+        22 . . . . . b b b b /
+        26 . . . . . 3 . . b /
+        b b b 30 . . . . . b /
+        7 . . b b 16 . . . b /
+        13 . . . . 16 . . . b /
+        25 . . . . 13 . . b b /
+        20 . . . . 4 . . b b //)", gridsolver.Layout {})?
+    let run = gridsolver.Run.new(gridsolver.Report.quiet())
+    run.profile = .Some(.Tuples)
+    assert (gridsolver.search(p, mut p.begin(), [], .Some(2), 1000, mut run, { _text => () }) ?? []).len() == 2
+}
+
 test "techniques that try things out run before the first guess only" {
     let run = gridsolver.Run.new(gridsolver.Report.quiet())
     assert gridsolver.solve(gridsolver.latin_square(3), gridsolver.Options {}, mut run, { _text => () })?.len() == 12
