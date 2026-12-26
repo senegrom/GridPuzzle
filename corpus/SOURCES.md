@@ -371,9 +371,9 @@ renderer output between machines.
 The benchmarks' checkpointing and report format are described in
 `web/TESTING.md`. The tests of these tools are in `corpus/tests`, and
 `python -X dev -m pytest -q corpus` runs them, as the job "Corpus tools" of CI
-does on Linux. They work on temporary fixtures, without fetching public datasets
-or touching the external corpus: full, partial and skipped rebuilds, a check
-that fails, cache overrides, a real three-variant render with the bundled font,
-bad-font preflight, and (`test_corpus_source_layout.py`) the registered
-collectors with byte-for-byte output and index preservation, late failures in
-combined sources and the valid-empty control.
+does on Linux and Windows. They work on temporary fixtures, without fetching
+public datasets or touching the external corpus: full, partial and skipped
+rebuilds, a check that fails, cache overrides, a real three-variant render with
+the bundled font, bad-font preflight, and (`test_corpus_source_layout.py`) the
+registered collectors with byte-for-byte output and index preservation, late
+failures in combined sources and the valid-empty control.
