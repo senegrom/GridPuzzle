@@ -1,5 +1,5 @@
 import { homography, project, validQuad } from "./geometry.js";
-import { checkShape, checkSolveReady, conflicts } from "./model.js";
+import { blackCells, checkShape, checkSolveReady, conflicts, lacksSum, clueless, CLUELESS } from "./model.js";
 
 export const SCAN_COLOURS = Object.freeze({
   recognised: "#22c55e", uncertain: "#facc15", unknown: "#ef4444", solution: "#3b82f6",
@@ -29,6 +29,22 @@ export function overlayCells(found, result = null) {
     return []; // An empty answer slot is not a failed printed clue.
   });
 }
+// The counts that the legend and the accessible names give of a reading: its
+// cells as the pictures colour them, and the clues that stand in no cell of
+// their own.
+export function readingCounts(found, result = null) {
+  const counts = { recognised: 0, uncertain: 0, unknown: 0, solution: 0 };
+  for (const { kind } of overlayCells(found, result)) counts[kind]++;
+  for (const cage of found?.puzzle?.cages ?? []) counts[cage.target == null ? "unknown" : "recognised"]++;
+  // A Kakuro's sums stand in black cells, which the pictures leave alone.
+  if (found?.puzzle?.type === "kakuro")
+    for (const cell of blackCells(found.puzzle)) for (const direction of ["across", "down"])
+      if (found.puzzle.clues.some((clue) => clue.cell === cell && clue[direction] != null)) counts.recognised++;
+      else if (lacksSum(found.puzzle, cell, direction)) counts.unknown++;
+  // A Slitherlink's solution is its loop, drawn edge by edge.
+  counts.solution += result?.solutions?.[0]?.edges?.length ?? 0;
+  return counts;
+}
 
 // Why a reading cannot carry a solution preview yet, or null when it can. The
 // message names the actual obstacle instead of blaming red cells for everything.
@@ -40,10 +56,13 @@ const UNREAD = "Some printed marks could not be read (unread clue ? in the legen
 export const CONFLICTING = "Conflicting readings (uncertain ? in the legend) must be corrected before a solution can be shown.";
 export function previewBlocker(found) {
   try {
-    const p = found.puzzle;
+    const p = found.puzzle, cages = p.cages ?? [], unread = cages.filter((cage) => cage.target == null).length;
+    if (unread) return `${unread} of ${cages.length} cage clues could not be read. Move closer, or save the picture and fill ${unread === 1 ? "it" : "them"} in.`;
+    // Not one clue on a grid that was sharp enough to be read: the type or the
+    // print is the cause, and no other distance helps.
+    if (clueless(p)) return `${CLUELESS} ${found.cageLike ? "This looks like a cage puzzle: close the camera and set KenKen or Killer Sudoku."
+      : "Close the camera and check the puzzle type, or save the picture and enter the clues."}`;
     checkSolveReady(p);
-    if (!p.cells.some(Number.isInteger) && !p.cages.length && !p.clues.length && !p.inequalities.length)
-      return "No printed clues were read yet. Move closer for a clearer read.";
     if (conflicts(p).size) return CONFLICTING;
     const marked = new Set(found.markedCells ?? []);
     for (const cell of Array.isArray(found.markedCells) ? [] : found.cellUncertain ?? found.uncertain ?? [])

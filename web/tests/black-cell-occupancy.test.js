@@ -84,6 +84,8 @@ test("where the family is not known, paper in a hard shadow is no black cell: it
   gray.forEach((level, i) => data.set([level, level, level, 255], 4 * i));
   const scan = (type) => prepareScan({ width: 450, height: 450, data }, type, 9, 9), black = (type) => scan(type).black.flatMap((is, i) => (is ? [i] : []));
   assert.deepEqual(black("auto"), [10, 40, 79, 80]); assert.ok(black("hidato").length > 20);
+  // Nor does that shadow speak against a type set by hand that has no black cells.
+  for (const type of ["sudoku", "killersudoku", "latinsquare", "futoshiki"]) assert.deepEqual(black(type), [10, 40, 79, 80], type);
   assert.deepEqual([8, 44].map((cell) => scan("auto").entries.some((e) => e.kind === "value" && e.cell === cell)), [true, true]);
   // Once Automatic has named it a Str8ts, its clues are read again on the board's own black cells, and on others as before.
   const again = (known) => prepareScan({ width: 450, height: 450, data }, "str8ts", 9, 9, known).black.flatMap((is, i) => (is ? [i] : []));

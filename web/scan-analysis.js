@@ -506,7 +506,8 @@ export function prepareScan(image, type, rows, cols, known = null) {
     g = contrast.gray,
     mask = thresholdGray(g, w, h),
     cellBounds = refineCellBounds(g, w, h, rows, cols),
-    black = blackLayout(g, w, h, rows, cols, type === "auto", known),
+    // For a type without black cells they are only what speaks against it (model.js misfit).
+    black = blackLayout(g, w, h, rows, cols, !["kakuro", "hidato", "str8ts"].includes(type), known),
     anyBlack = black.some(Boolean),
     entries = [], sums = [], unreadCells = [],
     // A dim photograph's paper sits well under the 150 that bright paper

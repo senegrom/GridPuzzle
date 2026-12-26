@@ -23,7 +23,8 @@ can trail the video by a verification. The outline is 2.5 CSS pixels wide with
 a thin dark edge, so it shows on white paper whatever the frame's size (at the
 frame's own scale it was under a CSS pixel on a phone). The clue numbers are
 not drawn over the moving video, and a solution never is: the legend below the viewfinder counts
-the reading instead (recognised, uncertain and unread clues), each count in
+the reading instead (recognised, uncertain and unread clues, the clues of a
+KenKen's or Killer Sudoku's cages among them), each count in
 place of its colour's name ("14 · recognised"), so the legend and the
 viewfinder above it keep their size whether counts show or not; the help line
 says what the camera is doing, naming unread or uncertain clues by their
@@ -34,7 +35,16 @@ camera. Before, the canvas covered the video with snapshots of it, 3 to 8 new
 pictures a second, which looked like a slideshow. The camera stays open while
 recognition and the local solver work in the background; the preview
 needs no second board or confirmation dialog. **Read stable camera frames
-automatically** can pause recognition; it never presses the shutter.
+automatically** can pause recognition; it never presses the shutter. A camera
+that gives no frame within eight seconds of its opening, as during a call, gets
+**Start preview**; a first frame that comes later starts the scan by itself.
+
+On a phone held on its side the picture takes the whole height on the left, and
+the lines and buttons stand beside it. Where the lines, or an open "Why isn't
+this working?", need more room than there is, they scroll, and the panel's
+answer is brought into view as it opens. The buttons keep their place in every
+state of the panel, and so does the picture on its side; upright it gives way,
+down to 160 pixels.
 
 In the frozen and captured pictures, green numbers are recognised printed
 values, yellow numbers with a question mark are uncertain readings, and a red
@@ -131,9 +141,36 @@ selected, a 12 × 12 Str8ts), the help line gives the reason and asks to keep
 the whole grid in view or to change the puzzle type or the grid settings; such
 a grid is neither outlined nor read.
 
+Nor is a grid that may go on outside the picture ([GRID_DETECTION.md](GRID_DETECTION.md)),
+unless it is 9 × 9 or has the size in the grid settings: a part of a puzzle would
+be read as another, and can have a solution of its own. The help line names what is
+in view, and the way out for a whole grid that fills the picture: "Only 9 × 8 cells
+are in view. Move back to show the whole grid. If there are no more, close the
+camera and set 9 × 8 in Grid size & settings." 9 × 9 always counts, since the
+settings hold the size of the last puzzle; for a lattice of dots it does not, which
+shows 9 × 9 where a corner of a 10 × 10 Slitherlink is out of view. A grid that is
+outlined counts as whole when it is found again at its size, however near to the
+edge it has come. A part whose picture was read in the editor counts too from then
+on: the editor puts the size it found into the settings.
+
+The list of puzzle types is behind the panel, so its small line names the one
+that is set. A reading of a page that does not fit a type set by hand (what
+counts as that: [README.md](README.md)) is not solved, and the help line says
+so and to close the camera and choose Automatic detection, before anything that
+speaks of the picture. Only the line about a turned page (below) goes first,
+since such a page's marks are read poorly too. Under Automatic detection the
+type is itself a guess, and a reading without a solution names it: "No solution
+as a Numbrix. Close the camera to set the puzzle type, or move closer." A
+KenKen or Killer Sudoku is told how many of its cages' clues could not be read,
+and to move closer or to save the picture and fill them in. Where a grid was
+read without a single clue, the line says that and to check the puzzle type,
+not to move closer, since only a sharp enough picture is read; thick and thin
+borders without one mark in a cell are called a cage puzzle's.
+
 A Sudoku whose size the grid settings are not for (they are 9 × 9 by default)
 gets its boxes from its size: 3 × 3 for 9 × 9, 2 rows × 3 columns for 6 × 6,
-3 × 4 for 12 × 12. A square guess is the usual layout. One that is not can be
+3 × 4 for 12 × 12. A square guess is the usual layout, and a size like 7 has no
+boxes but its rows, which is no guess. One that is not square can be
 the wrong one, since a 6 × 6 Sudoku's boxes are 2 × 3 or 3 × 2 alike, and the
 solver is given the guess: with tall boxes the reading mostly has no solution
 or conflicts in the guessed boxes, and now and then a wrong unique solution
@@ -149,7 +186,8 @@ after **Review captured clues**. Before, the help line said "No solution to
 these readings — move closer or review the clues." on every re-read, and the
 freeze said nothing of the boxes. The live view does not try the transposed
 layout. Boxes from the settings (the grid's size set, and Sudoku, Killer
-Sudoku or automatic detection chosen) are used as they are.
+Sudoku or automatic detection chosen) are used as they are, and named as a guess
+where the page put them there by itself, with a typed or a found size.
 
 The live camera never turns a reading: only a still photograph is checked for
 a quarter or a half turn, by reading it again turned ([SCAN_INPUT.md](SCAN_INPUT.md),
@@ -202,9 +240,9 @@ is not square, and the crop editor of one without a reading whose help line
 named the turn says that Read puzzle checks it; a Read that keeps that
 picture the way it lies by its sums says the turn in a first note, as on any
 square grid. Only a grid detected at, or left by the controls at, a size
-that is not square, which a cage type cannot be read at ("This type needs a
-square grid."), gets the Rotate hint there, and Read puzzle refuses that
-size without a note.
+that is not square, which a cage type cannot be read at ("A KenKen needs a
+square grid, not 6 × 7."), gets the Rotate hint there, and Read puzzle refuses
+that size without a note.
 
 The camera waits for stable detections and reads the sharper sampled frame.
 One recognition job and one preview solve run at a time, and a sampled frame is
@@ -353,8 +391,8 @@ not kept, because a kept reading would freeze again on the next verified
 frame; the warm OCR engine, the geometry worker and an idle solver
 are. If playback is refused, interrupted (WebKit rejects play() while a call
 holds the media session) or stays silent for eight seconds, the frozen view
-stays and **Start preview** retries; on a phone held upright it takes a line of
-its own above Save picture and Clear. A stream that plays but delivers no frame
+stays and **Start preview** retries; it takes a line of its own above Save
+picture and Clear. A stream that plays but delivers no frame
 for three seconds offers Start preview too, frames that arrive later take it
 back (also after a failed retry), and the camera says when no picture has
 arrived a second after Clear.
@@ -443,10 +481,10 @@ for arbitrary photographs or handwriting.
 
 ## Shutter and saved pictures
 
-**Save picture** stores an annotated camera frame, with the colour legend and
-the PREVIEW label, and the panel then shows exactly the stored picture, whose
-accessible label and counts then describe it ("Saved picture: 14 recognised,
-…", or "Saved picture without a reading"). While
+**Save picture**, which is off until the live camera runs, stores an annotated
+camera frame, with the colour legend and the PREVIEW label, and the panel then
+shows exactly the stored picture, whose accessible label and counts then describe
+it ("Saved picture: 14 recognised, …", or "Saved picture without a reading"). While
 the solution is frozen it stores exactly the frozen picture, its frame and its
 reading, also after the camera was turned off. A capture whose own
 revalidation shows a solved reading freezes the view and stores the frozen
@@ -557,7 +595,11 @@ usual looks have found none for a second and a half, closer ones come in between
   steady and no longer asks for the grid.
 - While the view follows a grid that only the closer look found, a usual look
   that misses it changes nothing. The closer look's own miss counts.
-- A closer look counts only where it finds the size in the controls, or 9 × 9.
+- What a closer look finds by its lines counts only at the size in the controls, or
+  9 × 9. A lattice of dots, which no usual look sees, counts at any size for the
+  types Automatic and Slitherlink, where a further row would have been in the
+  picture on every side. Where it would not, the usual looks between two closer
+  ones leave the line that says so as it is.
 - It comes with the usual copy, and the frame's sharpness and the size of its
   numbers are judged on that one: both depend on the scale, and the advice to
   hold still or to move closer is set for 640 pixels.
@@ -591,12 +633,12 @@ can finish off-screen and is queued, solving starts only after the exact sample
 verifies again, and a late solver result stays hidden until reverified too.
 Two mutually matching fresh detections of changed content retire the old job;
 settings changes and Stop do so at once. A smaller grid counts as changed
-content like any other: with its outer column out of the picture for a moment,
-a 9 × 9 grid is found as 9 × 8, and until December 2026 one such detection
-dropped the read in progress, or the finished reading, at once. A larger grid
-than the one followed still takes its place at once, since over the picture's
-edge a grid only loses rows and columns. A size that the chosen type cannot
-take only hides the view, and so does no grid at all; the help line keeps
+content like any other, unless it may go on outside the picture: a 9 × 9 grid
+whose outer column is out of view for a moment is found as 9 × 8, which only hides
+the view, and says nothing at all while the followed grid still verifies, all of its
+cells in view. A larger grid than the one followed takes its place at once, since over
+the picture's edge a grid only loses rows and columns. A size that the chosen type
+cannot take only hides the view, and so does no grid at all; the help line keeps
 saying which, in place of "Aligning the grid" and "Grid lost", until a grid is
 followed again or the detector finds another. Five seconds of unverified loss retire
 retained work, and the 90-second OCR timeout still applies. A grid that was
@@ -1150,25 +1192,6 @@ manual review instead of promising another retry, and so does the status line
 of a reading that has its solution or is not to be solved; any other is still
 read again in full, and its line waits for a clearer frame.
 
-### Re-reading one clue in the editor
-
-After **Review captured clues**, or a photo import, the editor's cell dialog
-offers **Re-read this clue** for a clue that is still flagged uncertain, is
-numeric, and whose cell matches the retained straightened photograph. It is not
-offered in Play mode, for confirmed or confident clues, or for Kakuro, KenKen
-and Killer puzzles, whose cage and sum targets keep the full-read path. The
-re-read is a numeric-only `Scanner.readCells` call on the retained rectified
-photograph; it shows OCR's proposal beside the field and changes nothing by
-itself: **Use proposal** copies the number into the field, and the ordinary
-**Save** confirms that one clue and stays undoable. Identical source pixels
-reuse a cached proposal, up to eight per source, for crops of at most 65,536
-pixels; new pixels cause a new read. A proposal belongs to the generation,
-image, cell, source and photo signature that requested it and to an open dialog
-with an unchanged draft: closing or reopening the editor, changing the source or
-puzzle, or editing the field discards a late result, and a read that takes
-longer than ninety seconds leaves the field as it was. The cache never promotes
-confidence, and nothing comes from a solution.
-
 ### Tracking failures and Restart
 
 A stalled grid detection has an eight-second deadline and retries while the
@@ -1429,8 +1452,11 @@ Unit tests (`node --test web/tests/*.test.js`):
   changes a clue (the solution withdrawn, the changed puzzle solved, and no
   solution kept when it has none; a clue read as before keeps the solution), a
   finished retry that waits for its own frame and is dropped five seconds
-  after it finished, the messages for boxes guessed from the grid's size, and
-  the turn cue (`turnedPage`: sideways and upside down in place of "Move
+  after it finished, the messages for boxes guessed from the grid's size, a
+  page that does not fit the type set by hand (not solved, and its line before
+  a conflict's, an unread mark's, the counts' and the wait's, after a turned
+  page's), the type named where Automatic detection's reading has no solution,
+  the missing clues of cages, and the turn cue (`turnedPage`: sideways and upside down in place of "Move
   closer" and the wait for a clearer frame, and after a retry that found
   nothing new, a merged retry and the last one, for no solution or several,
   and with solving off, also switched off with the answer on screen; nothing
@@ -1445,7 +1471,7 @@ Unit tests (`node --test web/tests/*.test.js`):
   `live-guessed-boxes.test.js` runs the production camera on a 6 × 6 grid
   under the 9 × 9 settings (the solver given 2 × 3 boxes, the frozen help, the
   no- and multiple-solution lines and the editor's note) and checks that boxes
-  from the settings and a square guess are not flagged; and
+  from the settings, a square guess and a 7 × 7 grid's are not flagged; and
   `photo-flow.test.js` the shutter drawing a live capture's stored picture on
   the panel, with that picture's label and counts, and the camera reading the
   freeze's wait from its checkbox at every call, which the diagnostics record
@@ -1464,9 +1490,10 @@ Unit tests (`node --test web/tests/*.test.js`):
   snapshot itself, and a copy only of a frame tracking verifies, whose copy
   a detection finding no grid releases at once. Closer looks: they start where the
   usual ones have found nothing for a second and a half, take a quarter of the
-  time at most, count for two sizes only, and end where a usual one finds the
-  grid; one that fails or runs out of time changes nothing, and neither does a
-  usual one that misses a grid only they find. Once nothing is left to
+  time at most, count for two sizes only but for a lattice of dots, and end where a
+  usual one finds the grid; one that fails or runs out of time changes nothing, and
+  neither does a usual one that misses a grid only they find. A grid that may go on
+  outside the picture is not read, but for those sizes, and the line names it. Once nothing is left to
   verify (a guide's grid aimed away, a failing detection, a lost reading
   retired) it is back to one snapshot per detection, and the back-off and
   the pause after tracking failures sample nothing. The scratch canvases
@@ -1511,8 +1538,8 @@ Unit tests (`node --test web/tests/*.test.js`):
   taken to the board), where under Clues each opening asks once.
 - `live-tracker.test.js` and `clue-recovery.test.js`: stopped workers, late
   results, failures, changed sources and manually protected cells in the
-  tracking worker and targeted retries; `clue-reread.test.js`: the editor's
-  per-clue re-read. `live-tracker.test.js` also covers a verification's
+  tracking worker and targeted retries. `live-tracker.test.js` also covers
+  a verification's
   deadline growing with its anchors' cells (two seconds up to three 9 × 9
   anchors, about five for one 25 × 25 anchor, at most the anchor deadline;
   only anchors the worker was asked to keep count, and none of a worker

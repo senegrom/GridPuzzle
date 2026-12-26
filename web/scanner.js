@@ -3,7 +3,7 @@ import { numericCropBounds } from './cell-boundaries.js';
 import { targetPixels } from "./corner-targets.js";
 import { createOCRRuntime } from "./ocr-runtime.js";
 import { visibleTimers } from "./visible-time.js";
-import { blackCells, makePuzzle, classify, conflicts, isCage } from "./model.js";
+import { blackCells, clashingDigits, lacksSum, FILLED_IN, makePuzzle, classify, misfit, CAGE_LIKE, isCage, playable, plural } from "./model.js";
 import { mapAtlas, atlasLayout, voteDigit } from "./ocr-map.js";
 import { separatedCrops, applySeparatedReading } from "./ocr-segments.js";
 import { aspectEligible, aspectSamples, applyAspectReading } from "./ocr-aspect.js";
@@ -297,13 +297,20 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
     signMarks: signMarks.length,
     labels: labels.length,
     operators: labels.filter((e) => /[+\-xX*\/÷×=]/.test(e.text)).length,
-    black: black.filter(Boolean).length,
+    // Black cells alone would name a path (classify), so one that was set by
+    // hand is judged by its numbers: a Str8ts repeats them.
+    black: ["hidato", "numbrix"].includes(type) ? 0 : black.filter(Boolean).length,
     blackNumbers: blackValueCells.size,
     triangles: triangles.length,
     boxes: meta.boxes,
     uneven: meta.uneven,
     dots: !meta.rows && !meta.cols,
-  });
+  }),
+    // Borders of two clearly different thicknesses and not one mark in a cell:
+    // a cage puzzle whose clues Automatic does not see, and whose borders it
+    // takes for a Sudoku's boxes. (Either alone says nothing: a third of the
+    // newspapers' Sudokus have such borders.)
+    cageLike = type === "auto" && Boolean(meta.uneven) && !valueEntries.length && !isCage(suggested.type);
   const chosen = type === "auto" ? suggested.type : type,
     puzzle = makePuzzle(chosen, rows, cols),
     notes = [],
@@ -330,7 +337,7 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
       uncertain.add(i);
       v = null;
     }
-    if (black[i] && chosen === "str8ts") { uncertain.add(i); return v ?? "#"; }
+    if (black[i] && chosen === "str8ts") { if (v !== null) uncertain.add(i); return v ?? "#"; }
     if (black[i] && ["hidato", "kakuro"].includes(chosen)) return "#";
     return v;
   });
@@ -351,6 +358,11 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
     notes.push(small.size === 1
       ? "1 highlighted digit is much smaller than the grid's other clues, so it may be a pencil or app note. Clear it if it is not a printed clue."
       : `${small.size} highlighted digits are much smaller than the grid's other clues, so they may be pencil or app notes. Clear them if they are not printed clues.`);
+  // A printed puzzle seldom gives almost half of its digits: 1 of the 203 real
+  // newspaper Sudokus of the corpus does, and 9 of 10 of them with twenty digits
+  // written in. In a Slitherlink nobody writes digits.
+  if (playable(puzzle) && puzzle.cells.filter(Number.isInteger).length > 0.45 * puzzle.cells.filter((v) => v !== "#").length)
+    notes.push(FILLED_IN);
   // A cage puzzle rarely prints a digit in its cells, and part of a cage's
   // clue can still read as one, with every reader agreeing. Its structural
   // review ("check cage") is about boundaries, targets and operators, and
@@ -378,27 +390,28 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
       const smallerFirst = ["<", "^"].includes(text);
       return [{ less: smallerFirst ? e.cell : e.other, greater: smallerFirst ? e.other : e.cell }];
     });
-    const unread = regions.filter((e) => !read(e)).length, proposed = regions.length - unread,
-      plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    // What to do about them is said beside it while their cells are highlighted
+    // (structuralReview in model.js).
+    const unread = regions.filter((e) => !read(e)).length, proposed = regions.length - unread;
     if (regions.length)
-      notes.push(`${plural(proposed, "inequality sign")} read for checking${unread ? `, ${unread} more could not be read` : ""}. Their cells are highlighted: confirm each sign, and add any missing one with Inequality under Editing.`);
+      notes.push(`${plural(proposed, "inequality sign")} read for checking${unread ? `, ${unread} more could not be read` : ""}.`);
   }
+  // A sum that was not read, or not as 1 to 45, stays out: the board shows "?"
+  // there, and its note counts them (sumsToMend in model.js).
   if (chosen === "kakuro") {
     for (let i = 0; i < puzzle.cells.length; i++)
       if (puzzle.cells[i] === "#") {
         const clue = { cell: i };
         for (const d of ["across", "down"]) {
-          const e = triangles.find((e) => e.cell === i && e.kind === d),
-            raw = entries.find((entry) => entry.cell === i && entry.kind === d),
-            note = "A Kakuro target could not be read. Check the highlighted black cells.";
+          const e = triangles.find((e) => e.cell === i && e.kind === d);
           if (e && +e.text >= 1 && +e.text <= 45) clue[d] = +e.text;
-          // A triangle that read as something other than 1..45 (a stray operator,
-          // a third digit) is an unread target too, not a blank corner.
-          else if ((e || raw?.text) && !notes.includes(note)) notes.push(note);
         }
         if (clue.across || clue.down) puzzle.clues.push(clue);
-        uncertain.add(i);
       }
+    // Every sum is to be compared with the paper, also a missing one and a mark
+    // that could not be read. A plain black cell prints nothing.
+    for (const i of blackCells(puzzle))
+      if (entries.some((e) => e.cell === i) || lacksSum(puzzle, i, "across") || lacksSum(puzzle, i, "down")) uncertain.add(i);
   }
   if (isCage(chosen)) {
     // An explicit cage type arrives partitioned (scan-analysis.js cagePartition).
@@ -415,17 +428,15 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
           chosen === "killersudoku"
             ? "+"
             : matches[0]?.operator || text.match(/[+\-xX*\/÷×=]/)?.[0] || "+";
-      if (matches.length !== 1)
-        notes.push(
-          `A cage covering ${cells.length} cells needs its boundary/target checked.`,
-        );
+      // Without a number, or with two, it shows "?", and the note below the board
+      // counts such cages (sumsToMend in model.js).
       cells.forEach((i) => cageUncertain.add(i));
       const operator = op.replace(/[xX×]/, "*").replace("÷", "/");
       if ((["-", "/"].includes(operator) && cells.length !== 2) ||
           (operator === "=" && cells.length !== 1)) {
         // Do not invent a different operator or partition to make bad OCR
         // valid. Leave these cells uncovered so Solve requires a cage edit.
-        notes.push(`A cage covering ${cells.length} cells has an incompatible “${text.match(/^\d*/)[0]}${op}” reading. Check its boundary, target and operator.`);
+        notes.push(`A cage covering ${plural(cells.length, "cell")} has an incompatible “${text.match(/^\d*/)[0]}${op}” reading. Check its boundary, target and operator.`);
         return [];
       }
       return [{
@@ -435,7 +446,7 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
       }];
     });
   }
-  conflicts(puzzle).forEach((i) => uncertain.add(i));
+  clashingDigits(puzzle).forEach((i) => uncertain.add(i));
   // Only now, after every other flag: the cells highlighted for their size
   // alone, which say nothing about how well the grid was read (confidentDigits).
   const noteSized = [...small].filter((cell) => !uncertain.has(cell) && !cageUncertain.has(cell));
@@ -449,24 +460,29 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
     );
   if (contrastAdjusted)
     notes.unshift("Low-contrast photo adjusted for recognition. Check the printed clues and any black cells against the original photograph.");
-  if (type === "auto") notes.unshift(suggested.reason);
+  if (type === "auto") notes.unshift(cageLike ? CAGE_LIKE : suggested.reason);
   if (isCage(chosen))
     notes.unshift(
       "Cage recognition is experimental. Check the entire partition: missing boundaries can merge cages.",
     );
   if (blackReadings.length)
     notes.unshift("Digits were read on black cells. They remain highlighted; choosing Str8ts restores compatible numbered clues. Check these readings against the photograph.");
-  if (chosen === "str8ts") notes.unshift("Str8ts black cells may be blank or numbered; check every black cell before solving.");
-  // A scan that marks printed cells but reads none of them is an engine or
-  // version problem rather than a review task; say so, with the evidence a
-  // remote diagnosis needs.
-  const readDigits = valueEntries.filter((e) => values[e.cell] !== null).length;
-  if (valueEntries.length >= 3 && readDigits === 0)
-    notes.unshift(
-      `Recognition found ${valueEntries.length} printed marks but could not read any digit (${entries.filter((e) => e.text).length} of ${entries.length} regions returned text; app build __BUILD_ID__). Install the app update if one is offered, then scan again; otherwise retake the photo straight on, in even light.`,
-    );
+  if (["str8ts", "kakuro"].includes(chosen))
+    notes.unshift("Compare the pattern of black cells with the photograph: a plain one is not marked for checking.");
+  // Marks in the cells and not one digit, sum or cage number read is a print the
+  // app does not know, or an engine that failed, rather than a review task. The
+  // note says what the user can do; the counts and the app's version are in the
+  // report (scan-diagnostics.js).
+  const unreadable = valueEntries.length >= 3 && !values.some(Number.isInteger) && !triangles.length && !labels.length;
+  if (unreadable)
+    notes.unshift("None of the printed marks could be read as a digit. Check the puzzle type, or enter the clues by hand. The app may not know this print.");
   return {
     puzzle,
+    // The type this reading was asked as, and what it says of that type.
+    asked: type,
+    misfit: misfit(type, suggested.type, { values, signs: signMarks.filter((e) => e.chevron).length, labels: labels.length, black: black.filter(Boolean).length, boxes: meta.boxes }),
+    cageLike,
+    unreadable,
     blackReadings,
     markedCells: [...new Set([...unreadCells, ...valueEntries.map((entry) => entry.cell)])],
     uncertain: [...new Set([...uncertain, ...cageUncertain])],
@@ -664,6 +680,11 @@ export class Scanner {
   async cageTurn(found, canvas, corners, type, rows, cols, onProgress, options, check) {
     const first = cageSums(found);
     if (first.sums >= first.cages / 2) return found;
+    // A page of another type has no sums that a turn could find. Its digits show
+    // that it stands upright, as they do for the half turn (wayUpDigits), but on
+    // a cage board they are all under review.
+    if (found.misfit && found.entries.filter((e) => e.kind === "value" && e.confidence >= 85 && /[235]/.test(e.text)).length >= HALF_TURN_BAR)
+      return found;
     const left = CAGE_TURN_BUDGET - (found.timings?.total ?? 0);
     if (!(left > 0)) return found;
     let ranOut = false;
@@ -856,7 +877,7 @@ export class Scanner {
       e.confidence = readings[i].confidence;
     });
     applyDigitVotes(entries, data.singles);
-    onDiagnostic({ stage: "checking", reason: "ocr-complete", regions: entries.length, calls: data.ocrStats?.calls ?? 0 });
+    onDiagnostic({ stage: "checking", reason: "ocr-complete", regions: entries.length, read: entries.filter((e) => e.text).length, calls: data.ocrStats?.calls ?? 0 });
     return {
       ...puzzleFromReadings({ entries, black, meta, mask, width: w, height: h, contrastAdjusted, unreadCells, cageAreas }, type, rows, cols),
       rectified,

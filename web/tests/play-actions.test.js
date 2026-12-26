@@ -18,6 +18,7 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 function harness(t, failure = "") {
   const nodes = new Map(), workers = [], timers = new Map(), events = [];
   let timerId = 0;
+  const seen = []; // how far the page was asked to move to its message
   const $ = (id) => {
     if (!nodes.has(id)) nodes.set(id, {
       value: id === "edit-tool" ? "play" : id === "time-limit" ? "30" : "",
@@ -44,9 +45,9 @@ function harness(t, failure = "") {
     }
   }
   const context = vm.createContext({
-    ...model, $, Worker, URL, console, performance, clueReread: { cancel() {}, open() {} },
-    captureEdit, restoreEdit, prepareEdit, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {},
-    render() { events.push("render"); }, persist() { events.push("persist"); }, setLayout() {}, savePrefs() {}, remember: () => rememberEdit(context.api.state),
+    ...model, $, Worker, URL, console, performance,
+    captureEdit, restoreEdit, prepareEdit, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {}, intoView: (_, block = "start") => seen.push(block),
+    render() { events.push("render"); }, persist() { events.push("persist"); }, setLayout() {}, savePrefs() { events.push(`savePrefs ${$("puzzle-type").value}`); }, remember: () => rememberEdit(context.api.state),
     setInterval: () => 0, clearInterval() {},
     setTimeout: (fn) => { timers.set(++timerId, fn); return timerId; },
     clearTimeout: (id) => timers.delete(id),
@@ -54,7 +55,7 @@ function harness(t, failure = "") {
   const code = [
     fs.readFileSync(new URL("../task-controller.js", import.meta.url), "utf8").replace(/^export /gm, ""),
     section("const state =", "const storage ="),
-    section("function reviewCells()", '$("puzzle-type").addEventListener("change", typeControl);'),
+    section("function typeControl()", '$("puzzle-type").addEventListener("change", typeControl);'),
     section("function status(", "function remember()"),
     section("const tasks =", "function svg("),
     section("function playMode()", "function cellAction("),
@@ -65,7 +66,8 @@ function harness(t, failure = "") {
     'const applyType = $("apply-type");',
     section("applyType.onclick =", "function openCell("),
     section("function ensureWorker()", '$("next-solution").onclick ='),
-    "globalThis.api = { state, tasks, requestSolve, playSolution, hintPlay, checkPlayAnswers, reportPlayProgress, loadPuzzle, drawBoard, mutate };",
+    section('$("apply-layout").onclick =', "function exportFile("),
+    "globalThis.api = { state, tasks, requestSolve, solveNow, playSolution, hintPlay, checkPlayAnswers, reportPlayProgress, loadPuzzle, drawBoard, mutate, typeControl };",
   ].join("\n").replaceAll("import.meta.url", '"http://localhost/app.js"');
   vm.runInContext(code, context);
   const { state, tasks } = context.api;
@@ -74,10 +76,20 @@ function harness(t, failure = "") {
   state.play = [null, 1, null, null];
   const unique = { status: "unique", complete: true, elapsed: 0.1, solutions: [{ cells: [1, 2, 2, 1], edges: [] }] };
   t.after(() => tasks.stop());
-  return { ...context.api, $, workers, timers, unique, events,
+  return { ...context.api, $, workers, timers, unique, events, seen, ask: (confirm) => { context.confirm = confirm; },
     worker: () => workers.at(-1), text: () => $("status-text").textContent };
 }
 
+test("a hint leaves the page where its button is, and what it says in words is brought into view", async (t) => {
+  for (const [button, status, moves] of [["hint-play", "unique", 0], ["hint-play", "no-solution", 1], ["hint-play", "multiple", 1], ["check-play", "unique", 1]]) {
+    const h = harness(t); h.$(button).onclick(); await new Promise(setImmediate);
+    h.worker().result(status === "unique" ? h.unique : { status, complete: true, solutions: [] }); await new Promise(setImmediate);
+    assert.deepEqual(h.seen, Array(moves).fill("nearest"), `${button}, ${status}: ${h.text()}`);
+  }
+  const done = harness(t); done.state.play = [null, 2, 2, 1]; done.$("hint-play").onclick(); await new Promise(setImmediate);
+  done.worker().result(done.unique); await new Promise(setImmediate);
+  assert.match(done.text(), /already right/); assert.deepEqual(done.seen, ["nearest"]);
+});
 for (const next of [null, "Another line."])
   test(`a check ended by another editing tool ${next ? "leaves the line that came next" : "says that it stopped, not that it runs"}`, (t) => {
     const h = harness(t); h.$("check-play").onclick();
@@ -101,7 +113,7 @@ test("a line that says the same as the stopped task's, but came after it, stays"
   assert.equal(h.text(), "Stopped.", "left over from before the task");
 });
 test("the warning that the puzzle is not being saved outlasts a task that the same tap stops", (t) => {
-  const h = harness(t), code = section("const storage = {", "const clueReread =");
+  const h = harness(t), code = section("const storage = {", "let storageWarned =");
   const timers = [], shown = [];
   const storage = vm.runInNewContext(`let storageWarned = false; ${code}\nstorage`, {
     localStorage: { setItem() { throw Error("full"); } }, setTimeout: (run) => timers.push(run), queueMicrotask: (run) => run(),
@@ -133,8 +145,9 @@ const DOUBTS = { uncertain: [0], black: [{ cell: 0, value: 2 }], cages: [3], rev
   NONE = { uncertain: [], black: [], cages: [], review: false, notes: [] };
 const answer = (status, count = 0) => ({ status, complete: true, elapsed: 0.1, solutions: Array.from({ length: count }, (_, i) => ({ cells: i ? [1, 2, 2, 1] : [1, 1, 2, 2], edges: [] })) });
 for (const [name, press] of [["Solve", "solve"], ["Check", "check-play"], ["Hint", "hint-play"]])
-  test(`${name} highlights the doubtful clues again where the board has no solution, and only there`, async (t) => {
-    for (const [result, after] of [[answer("no-solution"), DOUBTS], [answer("multiple", 2), NONE], [answer("unique", 1), NONE],
+  test(`${name} highlights the doubtful clues again where the board has no solution or several, and only there`, async (t) => {
+    for (const [result, after, line] of [[answer("no-solution"), DOUBTS, /^The highlighted clues were read with doubt: check those first/],
+      [answer("multiple", 2), DOUBTS, /A clue may be missing: check the highlighted cells first, then the puzzle type\.$/], [answer("unique", 1), NONE],
       [{ status: "error", message: "It stopped." }, NONE], [{ status: "invalid", message: "Bad data." }, NONE]]) {
       const h = harness(t), review = doubtful(h);
       h.$(press).onclick(); h.$("confirm-solve").onclick();
@@ -143,7 +156,8 @@ for (const [name, press] of [["Solve", "solve"], ["Check", "check-play"], ["Hint
       assert.deepEqual(review(), after, result.status);
       if (after === NONE) continue;
       assert.deepEqual(h.events, ["persist", "render"], "kept over a reload, and shown");
-      assert.match(h.$("status-detail").textContent, /^The highlighted clues were read with doubt: check those first/);
+      assert.match(h.$("status-detail").textContent, line);
+      if (press === "solve" && result.status === "multiple") assert.deepEqual([...h.state.result.solutions[0].cells], [1, 1, 2, 2], "both solutions stay to be seen");
       // As after the reading: the next Solve asks about them again.
       h.$(press).onclick(); assert.equal(h.$("confirm-dialog").open, true);
       assert.match(h.$("confirm-text").textContent, /2 cells were highlighted/);
@@ -157,6 +171,38 @@ test("a board without a solution whose clues were not in doubt is told so in the
   h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.worker().result(answer("no-solution"));
   assert.deepEqual(plain([h.state.needsReview, h.state.notes]), [true, ["Boxes suggested."]]);
   assert.match(h.$("status-detail").textContent, /^Check the transcription/);
+});
+test("a board with several solutions whose clues were not in doubt points to a missed clue and the type, and to no highlight", async (t) => {
+  const h = harness(t); h.$("solve").onclick(); h.worker().result(answer("multiple", 2));
+  assert.deepEqual([h.text(), h.$("status-detail").textContent], ["More than one solution", "Check for a missed clue or an incorrect puzzle type."]);
+  h.$("edit-tool").value = "play"; h.$("check-play").onclick(); h.worker().result(answer("multiple", 2)); await flush();
+  assert.match(h.$("status-detail").textContent, /^Your answers are unchanged\. Check for missing printed clues/);
+});
+// The question before solving counts the cells still marked, and says nothing
+// of marks where there are none: after a review, or after a clean reading.
+test("the question before solving names marked cells only where there are any", (t) => {
+  const h = harness(t), asked = () => { h.$("solve").onclick(); assert.equal(h.$("confirm-dialog").open, true); h.$("confirm-back").onclick(); return h.$("confirm-text").textContent.trim(); };
+  h.state.needsReview = true; assert.equal(asked(), "Latin square · 2 × 2.");
+  h.state.uncertain.add(0); assert.equal(asked(), "Latin square · 2 × 2. 1 cell was highlighted for review: check it first.");
+  h.state.cageUncertain.add(3); assert.equal(asked(), "Latin square · 2 × 2. 2 cells were highlighted for review: check them first.");
+  // The dialog's own words, below, speak of the photograph and the rules alone.
+  const dialog = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8").match(/<dialog id="confirm-dialog"[\s\S]*?<\/dialog>/)[0];
+  assert.doesNotMatch(dialog, /highlight/);
+});
+// The app cannot tell a digit written into the puzzle from print. It says so
+// where that may be why nothing fits: a photograph was read, and it holds digits.
+test("no solution to a photograph's digits ends with the word about digits filled in by hand", async (t) => {
+  const last = / Digits written on the paper count as printed clues: clear them, or photograph an empty copy\.$/;
+  for (const press of ["solve", "check-play"]) for (const review of [false, true]) {
+    const h = harness(t), said = async (source) => {
+      h.state.puzzleSource = source; h.$("edit-tool").value = "play"; if (review) doubtful(h);
+      h.$(press).onclick(); if (review) h.$("confirm-solve").onclick(); h.worker().result(answer("no-solution")); await flush();
+      return h.$("status-detail").textContent;
+    };
+    assert.match(await said(7), last, press); assert.match(await said(7), review ? /^The highlighted clues were read with doubt/ : /^Check the /);
+    assert.doesNotMatch(await said(null), last, "a typed or imported puzzle");
+    h.state.puzzle.cells[0] = null; assert.doesNotMatch(await said(7), last, "no digit was read");
+  }
 });
 test("the doubts outlast a solve that was stopped, and belong to that board alone", (t) => {
   const h = harness(t), review = doubtful(h);
@@ -212,6 +258,21 @@ test("a doubtful clue without the review flag comes back too", (t) => {
   const h = harness(t); h.state.uncertain.add(0);
   h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.worker().result(answer("no-solution"));
   assert.deepEqual([...h.state.uncertain], [0]);
+});
+
+test("clashing answers are counted in words that are true of every family", async (t) => {
+  const h = harness(t); h.state.puzzle = model.makePuzzle("hidato", 2); h.state.puzzle.cells[0] = 1; h.state.play = [null, 1, null, null];
+  const said = async () => { await h.reportPlayProgress(); return [h.text(), h.$("status-detail").textContent]; };
+  assert.deepEqual(await said(), ["1 of 3 cells filled.", "1 answer clashes with another answer or a printed clue."]);
+  h.state.play = [null, 1, 1, null];
+  assert.deepEqual(await said(), ["2 of 3 cells filled.", "2 answers clash with another answer or a printed clue."]);
+});
+test("a board loaded in Play is answered in the words of Play", (t) => {
+  const h = harness(t), said = (type) => { h.loadPuzzle(model.demo(type)); return [h.text(), h.$("status-detail").textContent]; };
+  assert.deepEqual(said("sudoku"), ["Puzzle loaded.", "Sudoku · Tap a blank cell to enter your answer."]);
+  h.$("edit-tool").value = "value";
+  assert.deepEqual(said("sudoku"), ["Puzzle loaded.", "Sudoku · Tap a cell to edit its printed clue, or choose Play under Editing to solve it yourself."]);
+  assert.deepEqual(said("slitherlink"), ["Puzzle loaded.", "Slitherlink · Tap any cell to edit its printed clue."]);
 });
 
 for (const action of ["check", "hint"]) {
@@ -481,6 +542,21 @@ test("saved signs leave sign review in place, so a chain's unread middle stays h
   assert.deepEqual([...h.state.uncertain], [1], "a doubtful digit stays doubtful");
 });
 
+// Going through the signs one by one, a person enters a right one again, or taps
+// its cells the other way round: both said only "Puzzle changed."
+test("a sign entered again is said to be there already, and one entered the other way to be turned round", (t) => {
+  const h = harness(t); h.state.puzzle = model.makePuzzle("futoshiki", 4); h.state.puzzle.inequalities = [{ less: 0, greater: 1 }];
+  const enter = (...cells) => { h.state.selected = cells; h.$("save-inequality").onclick(); return [h.text(), h.$("status-detail").textContent]; };
+  const before = h.state.puzzle;
+  assert.deepEqual(enter(0, 1), ["That sign is there already.", "Nothing was changed."]);
+  assert.equal(h.state.puzzle, before); assert.equal(h.state.history.length, 0, "no step for Undo");
+  assert.deepEqual([...h.state.selected], [], "the next two taps select again, as after a sign that was added");
+  assert.deepEqual(enter(1, 0), ["Sign turned round.", "The cell tapped first is now the smaller one. Undo turns the sign back."]);
+  assert.deepEqual(plain(h.state.puzzle.inequalities), [{ less: 1, greater: 0 }]);
+  h.$("undo").onclick(); assert.deepEqual(plain(h.state.puzzle.inequalities), [{ less: 0, greater: 1 }]);
+  assert.equal(enter(4, 5)[0], "Puzzle changed."); assert.equal(h.state.puzzle.inequalities.length, 2);
+});
+
 test("re-applying Futoshiki keeps its sign review and notes; another family clears it", (t) => {
   const h = harness(t);
   h.state.puzzle = model.makePuzzle("futoshiki", 4);
@@ -518,6 +594,97 @@ test("rule changes between cage families leave one rule-change note beside the s
     h.$("puzzle-type").value = type; h.$("apply-type").onclick();
     assert.equal(h.state.puzzle.type, type);
     assert.deepEqual(plain(h.state.notes), [`Rules changed to ${model.TYPES[type]}. Printed clues have been kept.`, scan]);
+  }
+});
+
+// The button under the type list. While the photograph that the board was read
+// from is there, another type means another reading of it, since a reading holds
+// only what its type looks for.
+function photographed(t, type, asked = type, change = {}) {
+  const h = harness(t), presses = [];
+  h.state.puzzle = { ...model.makePuzzle(type, 6), ...change }; h.state.play = model.fitPlay(h.state.puzzle, []);
+  h.state.photo = { width: 600 }; h.state.puzzleSource = 7; h.state.photoReads = new Map([[7, { asked, empty: false }]]);
+  h.$("photo-panel").hidden = true; h.$("board-title").scrollIntoView = () => {}; h.$("read-photo").click = () => presses.push(`read as ${h.$("puzzle-type").value}`);
+  const choose = (next) => { h.$("puzzle-type").value = next; h.typeControl(); return h.$("apply-type").hidden ? null : h.$("apply-type").textContent; };
+  return { ...h, presses, choose };
+}
+test("with the photograph there, another type reads it again, and only a rename that loses nothing stays one", (t) => {
+  const kin = [["sudoku", "latinsquare", "diagonallatinsquare", "pandiagonallatinsquare"], ["hidato", "numbrix"]];
+  for (const from of Object.keys(model.TYPES)) {
+    const h = photographed(t, from);
+    for (const [type, name] of Object.entries(model.TYPES)) {
+      const renames = kin.some((group) => group.includes(from) && group.includes(type));
+      assert.equal(h.choose(type), type === from ? null : renames ? `Use ${name} for the current board` : `Read the photo again as ${name}`, `${from} to ${type}`);
+    }
+    assert.equal(h.choose("auto"), "Read the photo again with Automatic detection", from);
+  }
+  // Automatic detection would find the same again.
+  assert.equal(photographed(t, "sudoku", "auto").choose("auto"), null);
+});
+test("the button reads the photograph with the type in the list, and leaves the board to that reading", (t) => {
+  const h = photographed(t, "sudoku", "auto"), board = h.state.puzzle;
+  h.choose("kenken"); h.$("apply-type").onclick();
+  assert.deepEqual(h.presses, ["read as kenken"]);
+  assert.equal(h.state.puzzle, board); assert.equal(h.state.history.length, 0);
+  h.choose("latinsquare"); h.$("apply-type").onclick();
+  assert.equal(h.presses.length, 1); assert.equal(h.state.puzzle.type, "latinsquare"); assert.equal(h.text(), "Using Latin square.");
+});
+test("Automatic's Hidato becomes a Str8ts with its black digits, unless a number is too large for one", (t) => {
+  const cells = Array(36).fill(null); cells[0] = 5; cells[7] = "#";
+  const kept = photographed(t, "hidato", "auto", { cells }); kept.state.blackReadings = [{ cell: 7, value: 3 }];
+  assert.equal(kept.choose("str8ts"), "Use Str8ts for the current board"); kept.$("apply-type").onclick();
+  assert.deepEqual([kept.state.puzzle.type, kept.state.puzzle.cells[7], kept.presses.length], ["str8ts", 3, 0]);
+  // Read as a Hidato by the user's word, its black cells were not looked at; and a rename that would be refused is no way.
+  assert.equal(photographed(t, "hidato", "hidato", { cells }).choose("str8ts"), "Read the photo again as Str8ts");
+  assert.equal(photographed(t, "hidato", "auto", { cells: cells.with(0, 11) }).choose("str8ts"), "Read the photo again as Str8ts");
+  assert.equal(photographed(t, "hidato", "auto", { cells }).choose("numbrix"), "Read the photo again as Numbrix", "a Numbrix has no black cells");
+});
+test("a board that was not read from the photograph in the crop editor is renamed", (t) => {
+  // Undo has brought back the board of the photograph before.
+  const h = photographed(t, "sudoku", "auto"); h.state.puzzleSource = 3;
+  assert.equal(h.choose("kenken"), "Use KenKen for the current board"); assert.equal(h.choose("auto"), null);
+  h.state.puzzleSource = null; assert.equal(h.choose("kenken"), "Use KenKen for the current board");
+  h.state.photo = null; h.state.puzzleSource = 7; assert.equal(h.choose("kenken"), "Use KenKen for the current board");
+  // While a photograph waits in the crop editor for its first Read, the list speaks of that one.
+  const waiting = photographed(t, "sudoku"); waiting.state.puzzleSource = null; waiting.state.photoReads = new Map(); waiting.$("photo-panel").hidden = false;
+  assert.equal(waiting.choose("kenken"), null); waiting.$("photo-panel").hidden = true; assert.equal(waiting.choose("kenken"), "Use KenKen for the current board");
+});
+test("clues typed after a reading that found none are renamed, and stay", (t) => {
+  const h = photographed(t, "sudoku", "auto"); h.state.photoReads = new Map([[7, { asked: "auto", empty: true }]]);
+  assert.equal(h.choose("futoshiki"), "Read the photo again as Futoshiki", "nothing to lose yet");
+  h.mutate((draft) => { draft.puzzle.cells[0] = 3; });
+  assert.equal(h.choose("futoshiki"), "Use Futoshiki for the current board"); h.$("apply-type").onclick();
+  assert.deepEqual([h.state.puzzle.type, h.state.puzzle.cells[0], h.presses.length], ["futoshiki", 3, 0]);
+});
+test("the question before another layout names the button under the type list only where that keeps the clues", (t) => {
+  for (const [asked, list, kept] of [["sudoku", "latinsquare", "“Use Latin square for the current board” keeps them."], ["sudoku", "auto", null], ["auto", "kenken", null]]) {
+    const h = photographed(t, "sudoku", asked), questions = []; h.$("rows").value = h.$("cols").value = "4"; h.$("box-rows").value = h.$("box-cols").value = "2";
+    h.choose(list); h.ask((text) => { questions.push(text); return false; }); h.$("apply-layout").onclick();
+    assert.deepEqual(questions, [`Changing the board type or dimensions here clears existing clues.${kept ? ` ${kept}` : ""} Clear this board?`], `${asked}, ${list}`);
+  }
+});
+test("the question before solving names the boxes, but not the rows of a size that has none", (t) => {
+  for (const [n, boxes] of [[6, "Boxes: 2 rows × 3 columns."], [7, undefined]]) {
+    const h = harness(t); h.state.puzzle = model.makePuzzle("sudoku", n); h.state.needsReview = true;
+    h.$("solve").onclick(); assert.equal(h.$("confirm-dialog").open, true); assert.equal(/Boxes:[^.]*\./.exec(h.$("confirm-text").textContent)?.[0], boxes);
+  }
+});
+test("a type whose own clues the board lacks says how to give them", (t) => {
+  for (const [type, line] of [["kenken", "Draw the cages with Cages under Editing"], ["killersudoku", "Draw the cages with Cages under Editing"],
+    ["futoshiki", "Add the signs with Inequalities under Editing"], ["kakuro", "Tap a cell to block it and enter its sums"], ["str8ts", null]]) {
+    const h = harness(t); h.state.puzzle = model.makePuzzle("sudoku", 4); h.$("puzzle-type").value = type; h.$("apply-type").onclick();
+    assert.equal(h.text(), `Using ${model.TYPES[type]}.`);
+    assert.equal(h.$("status-detail").textContent, line ? `${line}, or choose a photo of it to read it as ${model.TYPES[type]}.` : "Printed clues and retained black-cell readings are preserved. Check the rules before solving.");
+  }
+});
+test("Read again with Automatic detection sets the list back and reads the photograph; the next line takes the offer away", (t) => {
+  const h = photographed(t, "killersudoku");
+  h.$("puzzle-type").value = "killersudoku"; h.$("read-automatic").onclick();
+  assert.equal(h.$("puzzle-type").value, "auto"); assert.deepEqual(h.presses, ["read as auto"]); assert.ok(h.events.includes("savePrefs auto"), "kept for the next visit");
+  h.mutate((draft) => { draft.puzzle.cells[0] = 1; }); h.$("edit-tool").value = "play";
+  // Undo; going on with the reading: an answer in Play, a check of them, Solve; another board.
+  for (const next of [() => h.$("undo").onclick(), () => h.reportPlayProgress(), () => h.$("check-play").onclick(), () => h.solveNow(), () => h.loadPuzzle(model.makePuzzle("sudoku", 4))]) {
+    h.$("read-automatic").hidden = false; next(); assert.equal(h.$("read-automatic").hidden, true, h.text());
   }
 });
 

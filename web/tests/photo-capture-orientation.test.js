@@ -473,8 +473,8 @@ for (const [type, rows, cols, hint] of CONTROLS)
     const h = sized(t, type, rows, cols, NOT_FOUND);
     await h.still("sideways");
     assert.deepEqual(["rows", "cols"].map((id) => h.$(id).value), [String(rows), String(cols)], "the controls keep their size");
-    assert.equal(h.statuses.at(-1), "Set the four crop corners.");
-    assert.equal(h.details.at(-1), `Drag the numbered handles. Set rows and columns in Grid size & settings. ${hint("sideways")}`);
+    assert.equal(h.statuses.at(-1), "No grid found. Set the four corners.");
+    assert.equal(h.details.at(-1), `Drag them onto the corners of the grid, without titles or margins, then read the puzzle. ${hint("sideways")}`);
   });
 // The hint for a grid of `rows` × `cols`.
 const hintFor = (rows, cols) => (rows === cols ? READ_HINT : ROTATE_HINT);
@@ -625,7 +625,7 @@ for (const [type, rows, cols, hint] of CONTROLS)
     let again = null;
     const h = sized(t, type, rows, cols, () => again?.promise ?? NOT_FOUND());
     await h.still("upside-down");
-    assert.equal(h.statuses.at(-1), "Set the four crop corners.");
+    assert.equal(h.statuses.at(-1), "No grid found. Set the four corners.");
     again = deferred();
     void h.$("detect-photo").onclick(); await settle();
     assert.deepEqual([h.statuses.at(-1), h.details.at(-1)],
@@ -768,7 +768,7 @@ const KEEPS_TURN = [
   ["a corner moved by pointer", 1, async (h) => {
     const crop = h.$("crop-canvas"), [first] = h.state.corners.map((p) => ({ ...p }));
     crop.onpointerdown({ clientX: first.x, clientY: first.y, pointerId: 1, preventDefault() {} });
-    crop.onpointermove({ clientX: first.x - 20, clientY: first.y + 10 }); crop.onpointerup();
+    crop.onpointermove({ clientX: first.x - 20, clientY: first.y + 10 }); crop.onpointerup({ pointerId: 1 });
     assert.deepEqual(h.state.corners[0], { x: first.x - 20, y: first.y + 10 });
   }],
   ["an Undo of the turned Read after a corner moved", 3, async (h) => {
@@ -797,7 +797,7 @@ const KEEPS_TURN = [
     const reply = h.answer();
     h.$("read-photo").onclick(); await settle();
     reply.reject(Error("No printed clues found. Adjust the crop, dimensions or lighting.")); await settle();
-    assert.deepEqual(h.errors, ["No printed clues found. Adjust the crop, dimensions or lighting."]);
+    assert.deepEqual(h.errors, ["No Sudoku clues found. Read again with Automatic detection, or adjust the crop, dimensions or lighting."]);
     h.errors.length = 0;
   }],
   ["a Read that is stopped", 3, async (h) => {
@@ -1006,11 +1006,11 @@ for (const type of ["killersudoku", "kenken"]) {
   test(`a ${type} capture without a reading whose grid is not found under 6 × 7 controls gets the Rotate hint, and Read puzzle refuses that size, adding no note`, async (t) => {
     const h = sized(t, type, 6, 7, NOT_FOUND);
     await h.still("sideways");
-    assert.equal(h.details.at(-1), `Drag the numbered handles. Set rows and columns in Grid size & settings. ${ROTATE_HINT("sideways")}`);
+    assert.equal(h.details.at(-1), `Drag them onto the corners of the grid, without titles or margins, then read the puzzle. ${ROTATE_HINT("sideways")}`);
     const notes = h.state.notes;
     h.answer();
     h.$("read-photo").onclick(); await settle();
-    assert.deepEqual(h.errors, ["This type needs a square grid."]);
+    assert.deepEqual(h.errors, [`A ${type === "kenken" ? "KenKen" : "Killer Sudoku"} needs a square grid, not 6\u00a0×\u00a07.`]);
     assert.deepEqual(h.reads, []);
     assert.equal(h.state.notes, notes);
   });

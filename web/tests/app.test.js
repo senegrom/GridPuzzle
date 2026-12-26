@@ -172,10 +172,10 @@ test("every button's accessible name begins with the words it shows", () => {
   }
 });
 
-// The stroke and its width a board cell's square gets from style.css: the
-// rules for ".cell-hit" and "<.classes and :focus> .cell-hit", by specificity
-// and then order, for a cell with `classes` (and focus, if `focused`).
-function cellStroke(stylesheet, classes, focused) {
+// The ground, the stroke and its width a board cell's square gets from
+// style.css: the rules for ".cell-hit" and "<.classes and :focus> .cell-hit", by
+// specificity and then order, for a cell with `classes` (and focus, if `focused`).
+function cellLook(stylesheet, classes, focused = false) {
   const css = stylesheet.replace(/\/\*[\s\S]*?\*\//g, "");
   const root = Object.fromEntries([...css.match(/:root\s*\{([^}]*)\}/)[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)]
     .map(([, name, value]) => [name, value.trim()]));
@@ -186,14 +186,14 @@ function cellStroke(stylesheet, classes, focused) {
       if (compound === undefined) continue;
       const parts = compound.match(/\.[\w-]+|:focus/g) ?? [];
       if (!parts.every((part) => part === ":focus" ? focused : classes.includes(part.slice(1)))) continue;
-      for (const [, property, value] of body.matchAll(/(stroke(?:-width)?)\s*:\s*([^;]+);/g)) {
+      for (const [, property, value] of body.matchAll(/(fill|stroke(?:-width)?)\s*:\s*([^;]+);/g)) {
         const rank = [parts.length, order], held = won[property];
         if (!held || rank[0] > held.rank[0] || (rank[0] === held.rank[0] && rank[1] > held.rank[1]))
           won[property] = { rank, value: value.trim().replace(/var\((--[\w-]+)\)/, (_, name) => root[name]) };
       }
     }
   });
-  return { stroke: won.stroke?.value, width: won["stroke-width"]?.value };
+  return { fill: won.fill?.value, stroke: won.stroke?.value, width: won["stroke-width"]?.value };
 }
 
 // WCAG 2.4.7 (Focus Visible): in the Cages and Inequalities tools Enter and
@@ -202,7 +202,7 @@ function cellStroke(stylesheet, classes, focused) {
 // own colour, a pixel or two wider, is not a mark anyone tells apart: focus
 // changes the colour.
 test("a focused board cell keeps a visible mark when it is also selected", () => {
-  const css = read("style.css"), look = (classes, focused) => cellStroke(css, ["board-cell", ...classes], focused);
+  const css = read("style.css"), look = (classes, focused) => cellLook(css, ["board-cell", ...classes], focused);
   assert.notDeepEqual(look([], true), look([], false), "focus marks a plain cell");
   for (const state of [[], ["uncertain"], ["conflict"]]) {
     const selected = [...state, "selected"], focused = look(selected, true), plain = look(selected, false);
@@ -213,6 +213,21 @@ test("a focused board cell keeps a visible mark when it is also selected", () =>
   const fill = css.match(/\.board-cell\.selected \.cell-hit\s*\{[^}]*fill:\s*(#[0-9a-f]{6})/i)[1];
   const mark = look(["selected"], true).stroke;
   assert.ok(contrast(mark, fill) >= 3, `${mark} on ${fill} is ${contrast(mark, fill).toFixed(2)}:1`);
+});
+
+// Every clue of a Kakuro stands on a black cell, and so do some of a Str8ts:
+// "tap a highlighted cell" needs a look of its own for a black cell in doubt.
+test("a black cell in doubt, one in a clash and a checked one have three grounds, and focus shows on the first two", () => {
+  const css = read("style.css"), look = (classes, focused) => cellLook(css, ["board-cell", "blocked", ...classes], focused);
+  const [checked, doubt, clash] = [[], ["uncertain"], ["conflict"]].map((classes) => look(classes).fill);
+  assert.equal(new Set([checked, doubt, clash]).size, 3, JSON.stringify([checked, doubt, clash]));
+  assert.equal(look(["uncertain", "conflict"]).fill, clash, "a clash shows on a cell in doubt too, as on a white one");
+  // The white cells keep their pale grounds, on which digits of every colour can be read.
+  for (const [state, black] of [["uncertain", doubt], ["conflict", clash]]) assert.notEqual(cellLook(css, ["board-cell", state]).fill, black);
+  for (const classes of [["uncertain"], ["conflict"], ["uncertain", "conflict"]]) {
+    const { fill, stroke } = look(classes, true);
+    assert.ok(contrast(stroke, fill) >= 3, `focus on a ${classes.join(" ")} black cell: ${stroke} on ${fill} is ${contrast(stroke, fill).toFixed(2)}:1`);
+  }
 });
 
 const source = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
@@ -241,7 +256,7 @@ function viewHarness() {
   $("solution-photo").toBlob = () => exports++;
   $("edit-tool").value = "value";
   const context = vm.createContext({ ...model, $, state, setLayout() {}, typeControl() {},
-    reviewCells: () => state.uncertain, drawBoard() {}, stopTask() {}, status: (...lines) => statuses.push(lines),
+    reviewCells: () => new Set([...state.uncertain, ...state.cageUncertain]), drawBoard() {}, stopTask() {}, status: (...lines) => statuses.push(lines),
     drawOverlay: () => overlays++, download() {}, downloadBlob: (...args) => downloads.push(args), renderedJson: "" });
   vm.runInContext([
     section("function playMode()", "function openPlayCell("),
@@ -254,6 +269,109 @@ function viewHarness() {
   ].join("\n"), context);
   return { $, state, statuses, downloads, ...context.api, counts: () => ({ overlays, exports }) };
 }
+
+// The board as drawBoard writes it: each cell's class, name and texts.
+function drawn(puzzle, { uncertain = [], cageUncertain = [], tool = "value", play = [], result = null } = {}) {
+  const make = (tag) => ({ tag, attributes: {}, children: [], textContent: "", style: { setProperty(k, v) { this[k] = v; } },
+    setAttribute(k, v) { this.attributes[k] = v; }, append(...nodes) { this.children.push(...nodes); }, replaceChildren() { this.children = []; } });
+  const nodes = new Map(), $ = (id) => { if (!nodes.has(id)) nodes.set(id, make(id)); return nodes.get(id); };
+  $("edit-tool").value = tool;
+  const state = { puzzle, play: model.fitPlay(puzzle, play), hints: new Set(), playFeedback: null, result, solution: 0, selected: [],
+    uncertain: new Set(uncertain), cageUncertain: new Set(cageUncertain) };
+  vm.runInContext([section("function svg(", "function canOverlay()"), section("function reviewCells()", '$("puzzle-type").addEventListener("change", typeControl);'),
+    section("function playMode()", "function openPlayCell("), "drawBoard();"].join("\n"),
+    vm.createContext({ ...model, $, state, focused: 0, NS: "", document: { createElementNS: (_, tag) => make(tag) } }));
+  const all = $("board").children;
+  return { cells: all.filter((n) => "data-cell" in n.attributes).map((g) => ({ classes: g.attributes.class.split(" "), name: g.attributes["aria-label"],
+      texts: g.children.filter((n) => n.tag === "text").map((n) => n.textContent), y: Number(g.children.find((n) => n.tag === "text")?.attributes.y) })),
+    labels: all.filter((n) => n.tag === "text"), clash: !$("legend-clash").hidden };
+}
+// Colour is not the only cue: the legend names a clash while there is one, and
+// so does the cell's name.
+test("a clash is told in the legend and in the names of its cells, in Play too", () => {
+  const p = model.demo("sudoku"), calm = drawn(p);
+  assert.equal(calm.clash, false); assert.equal(calm.cells[0].name, "Row 1, column 1: 5");
+  const answers = []; answers[2] = 5;
+  const clash = drawn(p, { tool: "play", play: answers, uncertain: [0] });
+  assert.equal(clash.clash, true);
+  assert.equal(clash.cells[0].name, "Row 1, column 1: 5, check reading, clash"); assert.equal(clash.cells[2].name, "Row 1, column 3: your answer 5, clash");
+  assert.equal(drawn(p, { play: answers }).clash, true, "an answer clashes under Clues as well");
+});
+test("a Kakuro corner whose run has no sum shows a question mark and says so, and no other corner does", () => {
+  const p = model.demo("kakuro"), corners = (board) => [0, 1, 2, 3, 6].map((i) => board.cells[i].texts.join("/"));
+  assert.deepEqual(corners(drawn(p)), ["", "4", "6", "3", "7"]);
+  p.clues = [{ cell: 1, down: 4 }, { cell: 6, across: 20 }];
+  const board = drawn(p, { uncertain: [6] });
+  assert.deepEqual(corners(board), ["", "4", "?", "?", "20"]);
+  assert.equal(board.cells[3].name, "Row 2, column 1: blocked, no across sum"); assert.equal(board.cells[2].name, "Row 1, column 3: blocked, no down sum");
+  assert.equal(board.cells[6].name, "Row 3, column 1: blocked, across 20, check reading, clash");
+  assert.deepEqual(board.cells[6].classes, ["board-cell", "blocked", "uncertain", "conflict"]);
+});
+
+test("a Kakuro typed by hand shows no clash before every run has its sum, and a scanned one at once", () => {
+  // Down 4 over three white cells is too little, but the fourth row's black cell is still to come.
+  const p = model.makePuzzle("kakuro", 4); p.cells[1] = "#"; p.clues = [{ cell: 1, down: 4 }];
+  const typed = drawn(p); assert.equal(typed.clash, false); assert.deepEqual(typed.cells[1].classes, ["board-cell", "blocked"]);
+  assert.equal(drawn(p, { uncertain: [1] }).clash, true);
+  const whole = model.demo("kakuro"); assert.equal(drawn(whole).clash, false);
+  whole.clues.find((clue) => clue.cell === 6).across = 20; assert.equal(drawn(whole).clash, true, "all sums are there, and one does not fit");
+});
+
+// A 9 × 9 Killer showed its sums in type of 6.4 px on an iPhone. The board is
+// 311 px wide there at the least, and a cell never narrower than 34 px.
+test("cage numbers can be read on a phone, clear a digit below them, and a long product stays in its cell", () => {
+  const label = (cols, target) => {
+    const p = model.makePuzzle("kenken", cols); p.cages = [{ cells: [0, 1, cols, cols + 1], target, op: "*" }]; p.cells[0] = 1;
+    const { labels: [text], cells: [digit] } = drawn(p), [font, x, y] = ["font-size", "x", "y"].map((name) => Number(text.attributes[name]));
+    return { text: text.textContent, font, x, y, digit: digit.y };
+  };
+  for (const cols of [4, 5, 6, 7, 8, 9, 12, 16, 25]) {
+    const { font, y, digit } = label(cols, 24), pixels = font * Math.max(34, 311 / cols) / 72;
+    assert.ok(pixels >= 10, `${cols} columns: ${pixels.toFixed(1)} px`);
+    assert.ok(y - 0.72 * font > 4 && y + 5 < digit - 0.72 * 30 && digit < 60, `${cols} columns: between the cage's line and the digit, with room`);
+    for (const target of [1680, 15120, 1e6, 1e12]) {
+      const long = label(cols, target); // Digits of a phone's own font are 0.62 of its size wide.
+      assert.ok(long.x + 0.62 * long.font * long.text.length <= 68, `${long.text} in ${cols} columns`);
+    }
+  }
+});
+// The note below the board. A tap opens a clue in doubt while Editing is set to
+// Clues or Play; elsewhere, and where a cage puzzle's cells are all marked, the
+// button below the note is the way.
+test("the review note counts in words that fit the number, and names a way that works", () => {
+  const h = viewHarness(), lines = () => { h.render(); return h.$("review-note").textContent.split("\n"); };
+  h.state.uncertain = new Set([0, 1]);
+  assert.deepEqual(lines(), ["2 cells need checking. Tap a highlighted cell to compare it with the photograph."]);
+  assert.equal(h.$("review-clues").textContent, "Review 2 highlighted clues");
+  h.state.uncertain = new Set([0]);
+  assert.deepEqual(lines(), ["1 cell needs checking. Tap a highlighted cell to compare it with the photograph."]);
+  assert.equal(h.$("review-clues").textContent, "Review 1 highlighted clue");
+  h.state.rectified = null; // The photograph is no longer open: after a reload, or with another one chosen.
+  assert.deepEqual(lines(), ["1 cell needs checking. Check the highlighted clues against the original puzzle."]);
+  h.state.rectified = {}; h.$("edit-tool").value = "play";
+  assert.deepEqual(lines(), ["1 cell needs checking. Tap a highlighted cell to compare it with the photograph."]);
+  h.$("edit-tool").value = "cage";
+  assert.deepEqual(lines(), ["1 cell needs checking. The button below opens it."]);
+  h.$("edit-tool").value = "value"; h.state.uncertain = new Set([0, 1]); h.state.cageUncertain = new Set([0, 1, 2, 3]);
+  assert.equal(lines()[0], "2 cells need checking. The button below opens them one by one.");
+});
+// A note about highlighted cells goes with the last of them; the reading keeps
+// it, so that Undo and a failed solve bring it back.
+test("notes about highlighted cells are shown only while a cell is highlighted for them", () => {
+  const h = viewHarness(), about = "2 highlighted digits are much smaller than the grid's other clues.", rules = "Rules changed to Sudoku. Printed clues have been kept.";
+  h.state.notes = [about, rules]; h.state.needsReview = true; h.state.uncertain = new Set([3]); h.render();
+  assert.match(h.$("review-note").textContent, /2 highlighted digits.*\nRules changed/);
+  h.state.uncertain = new Set(); h.render();
+  assert.equal(h.$("review-note").textContent, `Confirm the puzzle type and structural clues.\n${rules}`); assert.deepEqual(h.state.notes, [about, rules]);
+  // On a cage board the cells stay yellow for their cages: the digits are checked all the same.
+  h.state.cageUncertain = new Set([0, 1]); h.render(); assert.doesNotMatch(h.$("review-note").textContent, /highlighted digits/);
+});
+test("the review note names the cage numbers that do not fit, after what is to be checked and before the reading's notes", () => {
+  const h = viewHarness(), p = model.makePuzzle("killersudoku", 4); p.cages = [{ cells: [0, 1], target: 1, op: "+" }];
+  Object.assign(h.state, { puzzle: p, cageUncertain: new Set([0, 1]), needsReview: true, notes: ["Cages detected."] }); h.render();
+  assert.deepEqual(h.$("review-note").textContent.split("\n").slice(2), ["This cage number does not fit its cells: 1 in row 1, column 1. Correct it with Cages under Editing.", "Cages detected."]);
+  p.cages[0].target = 3; h.render(); assert.doesNotMatch(h.$("review-note").textContent, /does not fit/);
+});
 
 // Save overlay hands the canvas to the browser to encode. A canvas it cannot
 // encode, for lack of memory as a rule, gives no blob: the tap then says so,

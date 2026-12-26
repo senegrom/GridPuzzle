@@ -4,7 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { setupPhotoFlow } from "../photo-flow.js";
 import { restoreSession, saveSession } from "../session.js";
-import { TYPES, boxShape, fitPlay, isPlayableCell, makePuzzle, maxValue, normalizePuzzle, playable } from "../model.js";
+import { TYPES, boxShape, fitPlay, isPlayableCell, makePuzzle, maxValue, plural, isCage, normalizePuzzle, playable } from "../model.js";
 import { prepareEdit, rememberEdit, restoreEdit } from "../edit-history.js";
 import { TASK_STOPPED, createTaskController } from "../task-controller.js";
 
@@ -94,7 +94,7 @@ function harness(t, { type = "latinsquare", layout = { rows: 4, cols: 4, boxRows
   // Each detection waits for the test to answer it. Stopping a task cancels
   // the scanner, which, as the real one does, rejects the detection it runs.
   const detections = [], reads = [], errors = [], statuses = [];
-  let cancels = 0, solves = 0, saved, capture = null, flow = null, release = null;
+  let cancels = 0, solves = 0, renders = 0, saved, capture = null, flow = null, release = null;
   // app.js status(): the two lines the page shows, whose second the task
   // controller's elapsed time rewrites while a task runs.
   const status = (text, detail = "") => {
@@ -121,7 +121,7 @@ function harness(t, { type = "latinsquare", layout = { rows: 4, cols: 4, boxRows
         notes: [], rectified: canvas(200, 200) };
     },
   }, stopTask, invalidate: () => { stopTask(); status("Puzzle changed.", "Solve again to check the updated clues and rules."); },
-  begin: () => tasks.begin(), finish: () => tasks.finish(), render: noop, status,
+  begin: () => tasks.begin(), finish: () => tasks.finish(), render() { renders++; }, status,
   fail(e) {
     errors.push(e.message);
     if (failLine && e?.name !== "AbortError") status(e.message, "Nothing was uploaded or sent to a remote solver.");
@@ -149,6 +149,7 @@ function harness(t, { type = "latinsquare", layout = { rows: 4, cols: 4, boxRows
   return { $, state, tasks, detections, reads, errors, statuses, storage, canvas, setLayout,
     get flow() { return flow; },
     get cancels() { return cancels; }, get solves() { return solves; }, get solverEnds() { return solverEnds; },
+    get renders() { return renders; },
     get status() { return statuses.at(-1)?.[0]; },
     // A held reading answers (`holdReads`).
     releaseRead() { release(); },
@@ -436,7 +437,7 @@ const interruptions = {
   async "a corner moved with the pointer"(h) {
     const crop = h.$("crop-canvas"), [first] = fallback(800, 600);
     crop.onpointerdown({ clientX: first.x, clientY: first.y, pointerId: 1, preventDefault() {} });
-    crop.onpointermove({ clientX: first.x + 20, clientY: first.y + 10 }); crop.onpointerup();
+    crop.onpointermove({ clientX: first.x + 20, clientY: first.y + 10 }); crop.onpointerup({ pointerId: 1 });
     await settle();
     assert.deepEqual(h.state.corners[0], { x: first.x + 20, y: first.y + 10 }); h.ended();
   },
@@ -501,7 +502,7 @@ const firstEndings = {
   "was stopped by a touch on a corner handle"(h) {
     const crop = h.$("crop-canvas"), [corner] = fallback(800, 600);
     crop.onpointerdown({ clientX: corner.x, clientY: corner.y, pointerId: 1, preventDefault() {} });
-    crop.onpointerup();
+    crop.onpointerup({ pointerId: 1 });
   },
 };
 for (const [how, first] of Object.entries(firstEndings))
@@ -544,7 +545,7 @@ const setCrops = {
     detection.reject(Error("Image processing failed")); await imported; await settle();
     const crop = h.$("crop-canvas"), moved = fallback(800, 600), [, second] = moved;
     crop.onpointerdown({ clientX: second.x, clientY: second.y, pointerId: 1, preventDefault() {} });
-    crop.onpointermove({ clientX: second.x - 30, clientY: second.y + 5 }); crop.onpointerup();
+    crop.onpointermove({ clientX: second.x - 30, clientY: second.y + 5 }); crop.onpointerup({ pointerId: 1 });
     moved[1] = { x: second.x - 30, y: second.y + 5 };
     assert.deepEqual(h.state.corners, moved);
     return moved;
@@ -846,17 +847,17 @@ function appHandlers(h) {
   Object.assign(h.$("board"), { querySelector: () => null });
   Object.assign(h.$("cell-dialog"), { showModal() { this.open = true; } });
   Object.assign(h.$("cell-value"), { select: noop });
-  const context = vm.createContext({ $: h.$, state: h.state, status: h.say, tasks: h.tasks, TASK_STOPPED, isPlayableCell, maxValue,
+  const context = vm.createContext({ $: h.$, state: h.state, status: h.say, tasks: h.tasks, TASK_STOPPED, isPlayableCell, maxValue, plural, isCage,
     TYPES, fitPlay, normalizePuzzle, playable, prepareEdit, restoreEdit,
-    stopTask: (message) => h.tasks.stop(message), clueReread: { open: noop, cancel: noop }, drawBoard: noop, render: noop,
+    stopTask: (message) => h.tasks.stop(message), drawBoard: noop, render: noop,
     remember: () => rememberEdit(h.state), persist: noop, savePrefs: noop, setLayout: h.setLayout, warmSolver: noop,
-    stopCamera: () => h.flow.stopCamera(), boardLoaded: () => h.flow.boardLoaded() });
-  vm.runInContext(["let editing = null, focused = null, playEditing = false;",
+    stopCamera: () => h.flow.stopCamera(), boardLoaded: () => h.flow.boardLoaded(), intoView: noop });
+  vm.runInContext(["let editing = null, focused = null, playEditing = false, roundAt = null;",
     section("function invalidate()", "export function loadPuzzle("),
     section("export function loadPuzzle(", "export function getState()"),
     section("function openCell(", "function numberInput("),
     section("function playMode()", "function savePlayCell()"),
-    section("function cellAction(", '$("board").onclick ='),
+    section("let cageTyped =", '$("board").onclick ='),
     section('$("edit-tool").onchange =', '$("clear-selection").onclick ='),
     section('$("undo").onclick =', '$("stop").onclick ='),
     "globalThis.app = { cellAction, openCell, mutate, loadPuzzle };"].join("\n"), context);
@@ -878,7 +879,7 @@ const silentStops = {
   "a corner moved with the pointer"(h) {
     const crop = h.$("crop-canvas"), [first] = fallback(800, 600);
     crop.onpointerdown({ clientX: first.x, clientY: first.y, pointerId: 1, preventDefault() {} });
-    crop.onpointermove({ clientX: first.x + 20, clientY: first.y + 10 }); crop.onpointerup();
+    crop.onpointermove({ clientX: first.x + 20, clientY: first.y + 10 }); crop.onpointerup({ pointerId: 1 });
   },
   "a corner moved with the keyboard"(h) {
     const crop = h.$("crop-canvas");
@@ -888,7 +889,7 @@ const silentStops = {
   "a corner handle touched but not moved"(h) {
     const crop = h.$("crop-canvas"), [corner] = fallback(800, 600);
     crop.onpointerdown({ clientX: corner.x, clientY: corner.y, pointerId: 1, preventDefault() {} });
-    crop.onpointerup();
+    crop.onpointerup({ pointerId: 1 });
   },
   "a Play cell opened"(h) {
     tapCell(h, "play", 5);
@@ -931,9 +932,9 @@ const ownLines = {
   Rotate: [(h) => h.$("rotate-photo").onclick(), FINDING],
   "the camera": [(h) => h.$("camera").onclick(), ["Camera ready.", "Hold a clear grid steady; the shutter saves the view."]],
   "a cell selected with the Cages tool": [(h) => { tapCell(h, "cage", 5); h.ended(); },
-    ["1 cells selected.", "Enter the target and save the cage."]],
+    ["1 cell selected.", "Enter the target and save the cage."]],
   "a cell selected with the Inequalities tool": [(h) => { tapCell(h, "inequality", 5); h.ended(); },
-    ["1 cells selected.", "Select the smaller cell first, then the larger adjacent cell."]],
+    ["1 cell selected.", "Select the smaller cell first, then the larger adjacent cell."]],
 };
 for (const late of [false, true])
   for (const [what, [stop, line]] of Object.entries(ownLines))
@@ -1043,8 +1044,8 @@ for (const late of [false, true])
 // The real scanner rejects a stopped detection at once, so the answer goes
 // one microtask after a stop without a status. Where a detection answered only
 // later, "Stopped." is there by then (task-controller.js), and neither it nor a
-// line set since is replaced; and Hide photo tapped at once says what a Read
-// does now, since no detection runs.
+// line set since is replaced; and Hide photo tapped at once says that the board
+// is the one from before, since no detection runs.
 test("a stop without a status whose detection answers late: the answer goes at once, and never a line set since", async (t) => {
   const line = (h) => [h.$("status-text").textContent, h.$("status-detail").textContent];
   await t.test("nothing set meanwhile", async (t) => {
@@ -1067,9 +1068,10 @@ test("a stop without a status whose detection answers late: the answer goes at o
     const h = harness(t, { late: true }), { detection } = await h.photograph();
     await h.tapRead(); h.tasks.stop();
     h.$("hide-photo").onclick();
-    assert.deepEqual(line(h), DROPPED, "no detection runs, so not its line");
+    const hidden = ["The photo is hidden and not read yet.", "This is the board from before. Adjust scan brings the photo back."];
+    assert.deepEqual(line(h), hidden, "no detection runs, so not its line");
     detection.resolve(found(STRAY)); await settle();
-    assert.deepEqual(line(h), DROPPED); assert.equal(h.reads.length, 0); h.ended();
+    assert.deepEqual(line(h), hidden); assert.equal(h.reads.length, 0); h.ended();
   });
 });
 
@@ -1200,7 +1202,7 @@ const editorTaps = {
   "a corner moved with the pointer"(h) {
     const crop = h.$("crop-canvas"), [corner] = GRID;
     crop.onpointerdown({ clientX: corner.x, clientY: corner.y, pointerId: 1, preventDefault() {} });
-    crop.onpointermove({ clientX: corner.x + 20, clientY: corner.y + 10 }); crop.onpointerup();
+    crop.onpointermove({ clientX: corner.x + 20, clientY: corner.y + 10 }); crop.onpointerup({ pointerId: 1 });
   },
   "a corner moved with the keyboard"(h) {
     const crop = h.$("crop-canvas");
@@ -1318,9 +1320,9 @@ const openingStops = {
     ["Stopped for editing.", NOT_OPENED]],
   "an edit": [(h) => appHandlers(h).mutate(EDIT), ["Puzzle changed.", `Solve again to check the updated clues and rules. ${NOT_OPENED}`]],
   Undo: [(h) => h.$("undo").onclick(), ["Last edit undone.", NOT_OPENED], (h) => appHandlers(h).mutate(EDIT)],
-  "a cell selected with the Cages tool": [(h) => tapCell(h, "cage", 5), ["1 cells selected.", `Enter the target and save the cage. ${NOT_OPENED}`]],
+  "a cell selected with the Cages tool": [(h) => tapCell(h, "cage", 5), ["1 cell selected.", `Enter the target and save the cage. ${NOT_OPENED}`]],
   "a cell selected with the Inequalities tool": [(h) => tapCell(h, "inequality", 5),
-    ["1 cells selected.", `Select the smaller cell first, then the larger adjacent cell. ${NOT_OPENED}`]],
+    ["1 cell selected.", `Select the smaller cell first, then the larger adjacent cell. ${NOT_OPENED}`]],
   "a Play cell opened": [(h) => { tapCell(h, "play", 5); assert.equal(h.$("cell-dialog").open, true); }, OPEN_DROPPED],
   "a change of editing tool": [(h) => { appHandlers(h); h.$("edit-tool").value = "play"; h.$("edit-tool").onchange(); }, OPEN_DROPPED],
   "a task stop without a message": [(h) => h.tasks.stop(), OPEN_DROPPED],
@@ -1476,6 +1478,162 @@ test("a picture handed from the camera to the crop editor, and the photograph Ro
   assert.equal(h.status, "Grid found."); h.ended();
 });
 
+// ---- The crop editor's own lines, corners and places ----------------------
+const HIDDEN = ["The photo is hidden and not read yet.", "This is the board from before. Adjust scan brings the photo back."];
+const NONE = (corners = fallback(800, 600)) => ({ rows: 0, cols: 0, confidence: 0, corners });
+// A photograph in the crop editor, its grid search answered.
+async function answered(h, answer) {
+  const { imported, detection } = await h.photograph();
+  detection.resolve(answer); await imported; await settle();
+}
+test("Hide photo goes by whether this photograph was read, whatever board Undo has brought back", async (t) => {
+  const h = harness(t), hides = () => { h.$("show-crop").onclick(); h.say("Last edit undone."); h.$("hide-photo").onclick(); return h.status; };
+  await answered(h, found()); await h.tapRead(); await settle(); const source = h.state.puzzleSource;
+  h.state.puzzleSource = null; assert.equal(hides(), "Last edit undone.", "read, and undone");
+  await answered(h, found()); h.state.puzzleSource = source; assert.equal(hides(), HIDDEN[0], "a new one, over the board of the one before");
+});
+test("Hide photo and Adjust scan draw the page anew: the button under the type list goes by them", async (t) => {
+  const h = harness(t); await answered(h, found());
+  for (const id of ["hide-photo", "show-crop"]) { const before = h.renders; h.$(id).onclick(); assert.equal(h.renders, before + 1, id); }
+});
+test("Hide photo on a photograph that nobody read says whose board is there and how to get the photo back; Adjust scan takes that back", async (t) => {
+  const h = harness(t); await answered(h, found());
+  h.$("hide-photo").onclick();
+  assert.deepEqual(h.statuses.at(-1), HIDDEN);
+  h.$("show-crop").onclick();
+  assert.deepEqual(h.statuses.at(-1), ["Check the corners, then read the puzzle.", ""]);
+  // Once read, the board is the photograph's: its own line stays.
+  await h.tapRead(); await settle();
+  h.$("show-crop").onclick(); h.$("hide-photo").onclick();
+  assert.equal(h.status, "Puzzle read.");
+});
+test("Hide photo leaves the line of a grid search that runs, whose end then says how to get the photo back", async (t) => {
+  const h = harness(t), { imported, detection } = await h.photograph();
+  h.$("hide-photo").onclick();
+  assert.deepEqual(h.statuses.at(-1), FINDING); h.running();
+  detection.resolve(found()); await imported; await settle();
+  assert.deepEqual(h.statuses.at(-1), ["Grid found.", HIDDEN[1]]); h.ended();
+  // Once the photograph is read, the board is its own.
+  h.$("show-crop").onclick(); await h.tapRead(); await settle();
+  h.$("show-crop").onclick(); void h.$("detect-photo").onclick(); h.$("hide-photo").onclick();
+  h.detections.at(-1).resolve(found()); await settle();
+  assert.deepEqual(h.statuses.at(-1), ["Grid found.", "Detected 4 × 4. Check the corners, then read the puzzle."]);
+});
+
+const size = (h) => h.$("read-size").textContent;
+const READ_AS = (rows, cols) => `The puzzle will be read as ${rows}\u00a0×\u00a0${cols}; change that in Grid size & settings.`;
+test("where no grid is found the crop editor names the size that a Read takes, and follows what is typed", async (t) => {
+  const h = harness(t, { type: "numbrix" }); await answered(h, NONE());
+  assert.deepEqual(h.statuses.at(-1), ["No grid found. Set the four corners.", "Drag them onto the corners of the grid, without titles or margins, then read the puzzle."]);
+  assert.equal(size(h), READ_AS(4, 4));
+  for (const [id, value, says] of [["rows", "6", READ_AS(6, 4)], ["cols", "7", READ_AS(6, 7)], ["cols", "", READ_AS(6, "?")]]) {
+    h.$(id).value = value; h.state.layout[id] = value; h.$(id).oninput();
+    assert.equal(size(h), says);
+  }
+  h.$("cols").value = "7"; h.$("read-photo").onclick(); await settle();
+  assert.deepEqual([h.reads[0].rows, h.reads[0].cols], [6, 7], "and a Read takes it");
+  // The next photograph's own search has the word again.
+  const { imported, detection } = await h.photograph();
+  assert.equal(size(h), "", "while its grid is looked for");
+  detection.resolve(found()); await imported; await settle();
+  assert.equal(size(h), "", "the size was found");
+  h.$("rows").value = "5"; h.$("rows").oninput();
+  assert.equal(size(h), "");
+});
+for (const [how, end] of [["fails", (h, detection) => detection.reject(Error("Image processing failed"))], ["is stopped", (h) => h.stop()]])
+  test(`a new photograph's grid search that ${how} leaves the size named too, whatever the photograph before it had`, async (t) => {
+    const h = harness(t); await answered(h, found());
+    const { detection } = await h.photograph();
+    end(h, detection); await settle();
+    assert.equal(size(h), READ_AS(4, 4));
+  });
+test("a line about the size does not move the photograph under a finger that stops the grid search", async (t) => {
+  const h = harness(t), crop = h.$("crop-canvas"), [first] = fallback(800, 600);
+  await h.photograph();
+  crop.onpointerdown({ clientX: first.x, clientY: first.y, pointerId: 1, preventDefault() {} }); await settle();
+  crop.onpointermove({ clientX: first.x + 5, clientY: first.y });
+  assert.equal(size(h), ""); h.ended();
+  crop.onpointerup({ pointerId: 1 });
+  assert.equal(size(h), READ_AS(4, 4));
+});
+
+// The photograph, 800 pixels wide, is shown 400 wide: 28 CSS pixels are 56 of
+// its own.
+test("a finger takes a corner by its handle alone and moves it by its own way; a mouse takes the nearest, which comes to it", async (t) => {
+  const h = harness(t), crop = h.$("crop-canvas"), at = (x, y) => ({ clientX: x, clientY: y }); await answered(h, found());
+  crop.getBoundingClientRect = () => ({ left: 10, top: 20, width: 400, height: 300 });
+  const prevented = (...targetTouches) => { let called = false; crop.ontouchstart({ targetTouches, preventDefault() { called = true; } }); return called; };
+  // The first corner, at 100, 80 of the photograph, is at 60, 60 of the window.
+  assert.deepEqual([at(60, 60), at(60, 87), at(60, 89), at(200, 200)].map((touch) => prevented(touch)), [true, true, false, false],
+    "the page stays under a finger on a handle, and scrolls under any other");
+  assert.equal(prevented(at(60, 60), at(200, 200)), false, "two fingers zoom the page");
+  const drag = (pointerType, from, to) => {
+    crop.onpointerdown({ ...from, pointerType, pointerId: 1, preventDefault() {} });
+    for (const point of to) crop.onpointermove(point);
+    crop.onpointerup({ pointerId: 1 });
+    return h.state.corners[0];
+  };
+  assert.deepEqual(drag("touch", at(60, 89), [at(90, 120)]), GRID[0], "beside the handle");
+  assert.deepEqual(drag("touch", at(70, 75), [at(70, 75), at(80, 95)]), { x: 120, y: 120 }, "10 across and 20 down, without a jump");
+  // 15 % of the width, 60 pixels of the window.
+  assert.deepEqual(drag("mouse", at(70, 141), [at(90, 100)]), { x: 120, y: 120 }, "too far away");
+  assert.deepEqual(drag("mouse", at(70, 139), [at(90, 100)]), { x: 160, y: 160 });
+});
+test("a second finger on the photograph takes no corner and stops nothing, and the first lets its corner go", async (t) => {
+  const h = harness(t), crop = h.$("crop-canvas"), [first, second] = fallback(800, 600), finger = (pointerId, { x, y }, more = {}) => ({ clientX: x, clientY: y, pointerType: "touch", pointerId, preventDefault() {}, ...more });
+  crop.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 600 });
+  await h.photograph(); const before = JSON.stringify(h.state.corners), corners = () => JSON.stringify(h.state.corners);
+  // The first beside the handles, as when the page is zoomed in: the search goes on.
+  crop.onpointerdown(finger(1, { x: 400, y: 300 }, { isPrimary: true })); crop.onpointerdown(finger(2, second));
+  crop.onpointermove(finger(2, { x: second.x - 60, y: second.y + 40 }));
+  assert.equal(corners(), before); h.running();
+  crop.onpointerup(finger(2, second)); crop.onpointerup(finger(1, first));
+  // The first on a handle: its corner stays where the second finger came.
+  crop.onpointerdown(finger(3, first, { isPrimary: true })); crop.onpointerdown(finger(4, second));
+  for (const id of [3, 4]) crop.onpointermove(finger(id, { x: 300, y: 300 }));
+  assert.equal(corners(), before);
+  // A finger whose end nobody heard of does not lock the corners.
+  crop.onpointerdown(finger(5, first, { isPrimary: true })); crop.onpointermove(finger(5, { x: first.x + 10, y: first.y }));
+  assert.equal(h.state.corners[0].x, first.x + 10);
+});
+for (const [how, move] of [
+  ["a finger", (crop, { x, y }) => { crop.onpointerdown({ clientX: x, clientY: y, pointerType: "touch", pointerId: 1, preventDefault() {} }); return (step) => crop.onpointermove({ clientX: x + step, clientY: y }); }],
+  ["the arrow keys", (crop) => () => crop.onkeydown({ key: "ArrowRight", preventDefault() {} })],
+])
+  test(`a board that loses its photograph to a corner moved by ${how} is drawn anew at once, and once`, async (t) => {
+    const h = harness(t); await answered(h, found()); await h.tapRead(); await settle();
+    assert.ok(h.state.photoSource);
+    const before = h.renders, step = move(h.$("crop-canvas"), h.state.corners[0]);
+    assert.equal(h.renders, before);
+    step(1); step(2);
+    assert.equal(h.state.photoSource, null); assert.equal(h.renders, before + 1);
+  });
+
+// Where the page goes: to the message with a photograph, a capture or a
+// reading, and for a camera that is refused as far as its line needs.
+test("the page goes to the answer of every tap on a photograph", async (t) => {
+  const h = harness(t), went = [];
+  for (const id of ["status-place", "status", "board-title", "photo-panel"])
+    h.$(id).scrollIntoView = ({ block }) => went.push(`${id} ${block}`);
+  const goes = async (tap, ...places) => { went.length = 0; await tap(); await settle(); assert.deepEqual([...new Set(went)], places); };
+  let photograph;
+  await goes(async () => { photograph = await h.photograph(); }, "status-place start");
+  await goes(() => photograph.detection.resolve(found()));
+  await goes(async () => { void h.$("detect-photo").onclick(); h.detections.at(-1).resolve(found()); }, "status nearest");
+  await goes(async () => { h.$("rotate-photo").onclick(); h.detections.at(-1).resolve(found(TURNED)); }, "status-place start");
+  await goes(() => h.$("hide-photo").onclick(), "status-place start");
+  await goes(() => h.$("show-crop").onclick(), "status-place start");
+  await goes(() => h.tapRead(), "status nearest", "status-place start");
+  const puzzle = makePuzzle("latinsquare", 4); puzzle.cells[0] = 1;
+  await h.capture({ corners: GRID, found: { puzzle, entries: [], notes: [], cellUncertain: [0], blackReadings: [] } }, { handOver: false });
+  await goes(() => h.$("use-live-capture").onclick(), "status-place start");
+  await h.capture({ corners: null, found: null }, { handOver: false });
+  await goes(() => h.$("use-live-capture").onclick(), "status-place start");
+  navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("Denied", "NotAllowedError"); };
+  await goes(() => h.$("camera").onclick(), "status nearest");
+  assert.equal(h.status, "Live camera could not open.");
+});
+
 // The page itself hands the photo flow the task controller's keep.
 test("app.js gives the photo flow the task controller's keep", () => {
   const app = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
@@ -1492,10 +1650,11 @@ test("app.js tells the photo flow when a task stops, and keeps the warm solver w
   assert.ok(rest.startsWith("onStop: (wasBusy) => {") && end > 0, "app.js has the task controller's onStop, its last option");
   const onStop = rest.slice("onStop: ".length, end) + "\n}";
   const outcome = (busy, opening) => {
-    const calls = [], worker = { terminate() { calls.push("terminate"); } };
+    const calls = [], worker = { terminate() { calls.push("terminate"); } }; let told;
     const context = vm.createContext({ cancelSolver: null, worker, state: { solverWarm: true },
-      stopCamera() { calls.push("stopCamera"); }, taskStopped() { calls.push("taskStopped"); return opening; } });
+      stopCamera() { calls.push("stopCamera"); }, taskStopped(running) { told = running; calls.push("taskStopped"); return opening; } });
     vm.runInContext(`(${onStop})(${busy})`, context);
+    assert.equal(told, busy, "with whether a task was running");
     return { calls, warm: context.worker === worker && context.state.solverWarm };
   };
   assert.deepEqual(outcome(true, false), { calls: ["stopCamera", "taskStopped", "terminate"], warm: false }, "a running task's stop ends it");

@@ -11,6 +11,7 @@ import { retainPhotoSource } from "../photo-detail.js";
 import { createFrameScheduler } from "../live-frame-scheduler.js";
 import { overlayCells } from "../live-overlay.js";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 const { readGrid, readingCorners, photoFlowReview } = createRequire(import.meta.url)("../../corpus/benchmark-runner.cjs");
 
 function deferred() {
@@ -21,7 +22,7 @@ function deferred() {
 function photoImports(t) {
   const nodes = new Map(), queue = [], errors = [];
   const $ = (id) => {
-    if (!nodes.has(id)) nodes.set(id, { style: {}, hidden: false });
+    if (!nodes.has(id)) nodes.set(id, { style: {}, hidden: false, scrollIntoView() {} });
     return nodes.get(id);
   };
   const originals = ["document", "Image"].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
@@ -107,7 +108,7 @@ async function cameraHarness(t, { capture = null, play = async () => {}, freshSt
         setAttribute(name, value) { this.attributes[name] = value; },
         removeAttribute(name) { delete this.attributes[name]; },
         getAttributeNames() { return Object.keys(this.attributes); },
-        focus() { this.focused = (this.focused || 0) + 1; }, getContext: () => context });
+        focus() { this.focused = (this.focused || 0) + 1; }, scrollIntoView() {}, getContext: () => context });
     }
     return nodes.get(id);
   };
@@ -143,7 +144,7 @@ async function cameraHarness(t, { capture = null, play = async () => {}, freshSt
     return { getTracks: () => own };
   };
   const stream = makeStream();
-  let requests = 0, refusal = null, playback = play, plays = 0, pauses = 0, gate = null;
+  let requests = 0, refusal = null, playback = play, plays = 0, pauses = 0, gate = null, storing = null;
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: { mediaDevices: { getUserMedia: async () => {
     requests++;
     if (gate) await gate.promise;
@@ -158,7 +159,7 @@ async function cameraHarness(t, { capture = null, play = async () => {}, freshSt
   let liveStarted = 0, liveStopped = 0;
   flow = setupPhotoFlow({
     $, state: {}, scanner: {}, stopTask() {}, status: (...args) => statuses.push(args),
-    savePicture: async (annotated, createdAt) => { saved.push({ annotated, createdAt }); return true; },
+    savePicture: async (annotated, createdAt) => { saved.push({ annotated, createdAt }); return storing ?? true; },
     // The page's interpreter, for a test that watches who asks for it.
     releaseSolver, adoptSolver,
     liveFactory: (options) => {
@@ -175,7 +176,7 @@ async function cameraHarness(t, { capture = null, play = async () => {}, freshSt
     get live() { return lives.at(-1); }, get diagnostics() { return diagnostics; }, get liveOptions() { return liveOptions; },
     get liveStarted() { return liveStarted; }, get liveStopped() { return liveStopped; },
     get requests() { return requests; }, refuse(error) { refusal = error; },
-    holdRequests() { gate = deferred(); return gate; },
+    holdRequests() { gate = deferred(); return gate; }, holdSave(promise) { storing = promise; },
     get plays() { return plays; }, get pauses() { return pauses; }, setPlay(fn) { playback = fn; },
     hide() { globalThis.document.hidden = true; listeners.visibilitychange(); globalThis.document.hidden = false; } };
 }
@@ -521,6 +522,50 @@ test("a page hidden while Start preview is offered says that the camera was clos
   assert.equal(h.$("camera-panel").hidden, true);
   assert.equal(h.track.stopped, 1);
   assert.deepEqual(h.statuses.at(-1), CLOSED_HIDDEN);
+});
+
+// A camera that a call or another app holds, or that is slow to start, gives
+// its first frame after the eight seconds: the scan then starts by itself.
+// `late(h, playing)` is what happens once Start preview is offered; one live
+// camera comes of it, whatever is tapped at that moment.
+for (const [what, late, starts] of [
+  ["comes", (h, playing) => { playing[0].resolve(); }, 1],
+  // The tap makes a new player, whose own first frame follows.
+  ["comes as Start preview is tapped", (h, playing) => { playing[0].resolve(); const tapped = h.$("start-camera").onclick(); playing[1].resolve(); return tapped; }, 1],
+  ["comes just after Start preview was tapped", async (h, playing) => { const tapped = h.$("start-camera").onclick(); await tick(); playing[0].resolve(); await tick(); playing[1].resolve(); return tapped; }, 1],
+  ["comes just before Start preview is tapped", async (h, playing) => { playing[0].resolve(); await tick(); return h.$("start-camera").onclick(); }, 1],
+  ["comes as Start preview is tapped twice", (h, playing) => { playing[0].resolve(); const tapped = h.$("start-camera").onclick(); h.$("start-camera").onclick(); playing[1].resolve(); return tapped; }, 1],
+  ["never comes, as the player gives up", (h, playing) => { playing[0].reject(Object.assign(Error("aborted"), { name: "AbortError" })); }, 0],
+  ["comes after the camera was closed", (h, playing) => { h.$("close-camera").onclick(); playing[0].resolve(); }, 0],
+  ["comes after the page was hidden", (h, playing) => { h.hide(); playing[0].resolve(); }, 0],
+]) test(`a first camera frame that ${what} after eight seconds: ${starts ? "the scan starts by itself, once" : "nothing starts"}`, async (t) => {
+  const { CAMERA_START_HELP } = await import("../photo-flow.js");
+  const playing = [], h = await cameraHarness(t, { play: () => { playing.push(deferred()); return playing.at(-1).promise; } });
+  const timers = manualTimers(t), save = h.$("take-photo"), start = h.$("start-camera"), help = h.$("camera-help");
+  const opening = h.$("camera").onclick(); await tick();
+  assert.equal(save.disabled, true, "nothing to save before the live camera runs");
+  [...timers.values()].find((timer) => timer.ms === 8000).fn(); await opening;
+  assert.deepEqual([start.hidden, start.disabled, save.hidden, save.disabled, h.liveStarted], [false, false, false, true, 0]);
+  assert.equal(help.textContent, "No camera frame arrived. Tap Start preview to retry.");
+  const tapped = late(h, playing); await tick(); await tick(); await tapped; await tick();
+  assert.equal(h.liveStarted, starts); assert.equal(save.disabled, !starts);
+  if (starts) {
+    assert.deepEqual([start.hidden, start.disabled], [true, false]); assert.equal(h.statuses.at(-1)[0], "Camera ready.");
+    // Its offer is gone: a late tap starts nothing more.
+    await start.onclick(); assert.equal(h.liveStarted, 1);
+    // The next opening has nothing to save again, until its own frame.
+    playing.length = 0; const again = h.$("camera").onclick(); await tick(); assert.deepEqual([save.disabled, help.textContent], [true, CAMERA_START_HELP]);
+    playing[0].resolve(); await again; assert.equal(save.disabled, false);
+  }
+});
+
+test("Save picture is off while the last picture is stored, and with no live camera", async (t) => {
+  const stored = deferred(), h = await cameraHarness(t, { capture: stillPicture() }), save = h.$("take-photo");
+  await h.$("camera").onclick(); assert.equal(save.disabled, false);
+  h.holdSave(stored.promise);
+  const taking = save.onclick(); await tick(); await h.$("retake-photo").onclick(); await tick();
+  assert.equal(save.disabled, true, "the next camera runs, the last picture is still being stored");
+  stored.resolve(true); await taking; await tick(); assert.equal(save.disabled, false);
 });
 
 test("track-ended listeners are attached before playback is awaited", async (t) => {
@@ -1130,9 +1175,9 @@ for (const [how, turnOff] of [["an app switch", (h) => h.hide()], ["the track en
     const h = await cameraHarness(t);
     await h.$("camera").onclick(); h.live.freeze();
     const reasons = () => h.diagnostics.snapshot().events.map((e) => `${e.stage}:${e.reason}`);
-    assert.equal(reasons().includes("tracking:camera-released"), false);
+    assert.equal(reasons().includes("complete:camera-released"), false);
     turnOff(h);
-    assert.equal(reasons().at(-1), "tracking:camera-released");
+    assert.equal(reasons().at(-1), "complete:camera-released", "of a finished scan, not of one that is still tracked");
     assert.equal(h.diagnostics.snapshot().reason, "camera-released", "the reason the diagnostics panel shows");
   });
 
@@ -1428,7 +1473,7 @@ function node(id) {
   };
 }
 
-function photoHarness(t) {
+function photoHarness(t, { live = () => {} } = {}) {
   const globals = ['document', 'window', 'navigator'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
   const nodes = new Map(), $ = id => { if (!nodes.has(id)) nodes.set(id, node(id)); return nodes.get(id); };
   for (const id of ['scan-diagnostics', 'live-diagnostics'])
@@ -1465,7 +1510,7 @@ function photoHarness(t) {
   clearPhotoMapping() { state.rectified = state.photoSource = null; }, solveNow() { solves++; }, boxDefault: boxShape,
   setLayout, getJobId: () => epoch, setDeadline() {}, savePicture: async () => true,
   releaseSolver(handOff) { handed.push(handOff); return null; },
-  liveFactory({ diagnostics }) { return {
+  liveFactory(options) { const { diagnostics } = options; live(options); return {
     start() { diagnostics.event({ stage: 'checking', reason: 'read-complete', found: capture.found }); },
     // Deliberately leave the prepared report in place: the handoff itself must
     // retire consent, independently of whether camera shutdown already did so.
@@ -1476,10 +1521,78 @@ function photoHarness(t) {
   } });
   const diag = (id = 'scan-diagnostics') => Object.fromEntries(
     ['prepare', 'image-toggle', 'preview', 'error', 'image', 'download'].map(key => [key, $(id + '/' + key)]));
-  return { $, state, errors, statuses, handed, storage, encoded, diag, setLayout, solves: () => solves,
+  return { $, flow, state, errors, statuses, handed, storage, encoded, diag, setLayout, solves: () => solves,
     setFound: value => { found = value; }, setCapture: value => { capture = value; },
     setDetection: value => { detection = value; } };
 }
+
+// The panel "Why isn't this working?" names no step that is over.
+test('the panel says what has become of a photograph: found, read, stopped, replaced by another board', async t => {
+  const h = photoHarness(t), panel = () => ['summary', 'reason'].map(key => h.$('scan-diagnostics/' + key).textContent);
+  h.setFound(cleanReading()); h.setDetection(detected(.94)); await h.$('detect-photo').onclick();
+  assert.deepEqual(panel(), ['Ready', 'The grid was found.'], 'in words that are true of the live camera too, which reports it as well');
+  h.setDetection(detected(.45)); await h.$('detect-photo').onclick();
+  assert.deepEqual(panel(), ['Ready', 'The grid was not found for certain. Put the four corners on it, then read the puzzle.']);
+  h.$('read-photo').onclick(); await tick();
+  assert.deepEqual(panel(), ['Checking the readings', 'Check the clues and confirm the rules.'], 'every cell is under review');
+  h.setDetection(detected(.94)); await h.$('detect-photo').onclick(); h.$('auto-solve').checked = true; h.$('edit-tool').value = 'play';
+  h.$('read-photo').onclick(); await tick(); assert.equal(h.solves(), 0);
+  assert.deepEqual(panel(), ['Checking the readings', 'Clues can be read without revealing a solution.'], 'in Play');
+  h.flow.taskStopped(false); assert.equal(panel()[0], 'Checking the readings', 'nothing ran');
+  h.flow.taskStopped(true); assert.deepEqual(panel(), ['Ready', 'The last task was stopped before it was done.']);
+  h.flow.boardLoaded(); assert.equal(panel()[0], 'Ready'); assert.match(panel()[1], /^The report below/);
+});
+test('the panel says that the camera is off after a refusal, and after a close before its first frame', async t => {
+  const h = photoHarness(t), OFF = ['Ready', 'The camera is off.'], panel = id => ['summary', 'reason'].map(key => h.$(`${id}/${key}`).textContent);
+  h.setFound(cleanReading()); h.setDetection(detected(.94)); await h.$('detect-photo').onclick(); h.$('read-photo').onclick(); await tick();
+  assert.equal(panel('live-diagnostics')[0], 'Checking the readings');
+  // A camera that gives no frame: its panel starts over, and does not go on about the photograph.
+  h.$('video').play = () => new Promise(() => {});
+  void h.$('camera').onclick(); await tick(); assert.equal(h.$('camera-panel').hidden, false); assert.equal(panel('live-diagnostics')[0], 'Ready');
+  h.$('close-camera').onclick(); assert.deepEqual(panel('scan-diagnostics'), OFF);
+  h.$('read-photo').onclick(); await tick(); assert.equal(panel('scan-diagnostics')[0], 'Checking the readings');
+  navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(Error('Permission denied'), { name: 'NotAllowedError' }); };
+  await h.$('camera').onclick(); assert.equal(h.statuses.at(-1)[0], 'Live camera could not open.');
+  for (const id of ['scan-diagnostics', 'live-diagnostics']) assert.deepEqual(panel(id), OFF, id);
+});
+test('the panel keeps the word about marks that could not be read, after the line on what to check', async t => {
+  const h = photoHarness(t), said = async (more) => { h.setFound({ ...cleanReading(), needsReview: true, ...more }); h.$('read-photo').onclick(); await tick(); return h.$('scan-diagnostics/reason').textContent; };
+  assert.match(await said({ unreadable: true }), /^Printed marks were found, but none could be read as a digit\./);
+  assert.equal(await said({}), 'Check the clues and confirm the rules.');
+});
+test('the camera opens with its report closed, and is told whether the boxes in the controls are a suggestion', async t => {
+  let options = null;
+  const h = photoHarness(t, { live: (given) => { options = given; } }); h.$('live-diagnostics').open = true; h.$('puzzle-type').value = 'sudoku';
+  await h.$('camera').onclick(); assert.equal(h.$('live-diagnostics').open, false);
+  const suggested = () => options.getSettings().suggestedBoxes;
+  assert.equal(suggested(), false);
+  // app.js keeps what is typed in state.layout first.
+  h.setLayout({ rows: 6, cols: 6, boxRows: 3, boxCols: 3 }); h.$('rows').oninput();
+  assert.deepEqual([h.$('box-rows').value, h.$('box-cols').value, suggested()], ['2', '3', true]);
+  h.$('box-rows').value = '3'; h.$('box-cols').value = '2'; assert.equal(suggested(), false, 'chosen by the user');
+});
+test("only where Safari is too old to read pictures the page says so, under the scan buttons", async (t) => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /<button id="choose-photo">[^\n]*\r?\n\s*<p id="reading-needs" class="muted" hidden>Reading pictures needs iOS 16\.4 or newer/);
+  const own = Object.getOwnPropertyDescriptor(Array, "fromAsync"), navigators = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  t.after(() => { if (own) Object.defineProperty(Array, "fromAsync", own); else delete Array.fromAsync; Object.defineProperty(globalThis, "navigator", navigators); });
+  const hidden = (vendor, newer) => {
+    if (newer) Array.fromAsync = () => {}; else delete Array.fromAsync;
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { vendor } });
+    const nodes = new Map(), $ = (id) => { if (!nodes.has(id)) nodes.set(id, { style: {}, hidden: true }); return nodes.get(id); };
+    setupPhotoFlow({ $, state: {}, scanner: {}, stopTask() {} }); return $("reading-needs").hidden;
+  };
+  globalThis.document = { addEventListener() {} }; t.after(() => { delete globalThis.document; });
+  assert.equal(hidden("Apple Computer, Inc.", false), false);
+  for (const [vendor, newer] of [["Apple Computer, Inc.", true], ["", false], ["Google Inc.", false], [undefined, false]]) assert.equal(hidden(vendor, newer), true, `${vendor}, ${newer}`);
+});
+test("a camera error ends with one full stop before the way out", async t => {
+  const h = photoHarness(t);
+  for (const [message, said] of [['Could not start video source', 'Could not start video source.'], ['The device was not found. ', 'The device was not found.'], ['', 'unavailable.']]) {
+    navigator.mediaDevices.getUserMedia = async () => { throw Error(message); };
+    await h.$('camera').onclick(); assert.deepEqual(h.statuses.at(-1).slice(0, 2), ['Live camera could not open.', `${said} Choose a photo or use the phone’s camera app instead.`]);
+  }
+});
 
 // Read on the crop of a detection that asked for manual corners (confidence at
 // most 0.8) must not return clean-looking clues when nobody moved the handles.
@@ -1511,7 +1624,7 @@ const adjustments = {
     crop.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 600 });
     crop.setPointerCapture = () => {};
     crop.onpointerdown({ clientX: 12, clientY: 12, pointerId: 1, preventDefault() {} });
-    crop.onpointermove({ clientX: 30, clientY: 25 }); crop.onpointerup();
+    crop.onpointermove({ clientX: 30, clientY: 25 }); crop.onpointerup({ pointerId: 1 });
   },
   keyboard(crop) {
     crop.onkeydown({ key: '3', preventDefault() {} });
@@ -1664,9 +1777,10 @@ function cageWarnings(n = 9) {
     if (r < n - 1 && groups[r * n + c] !== groups[(r + 1) * n + c])
       for (const offset of [-3, 3]) paint(c * cw, (r + 1) * cw + offset - 1, cw, 2);
   }
+  // As many notes as a reading can have (a photograph adds its own: fitReviewNotes).
   return { ...puzzleFromReadings({ entries: [], black: Array(n * n).fill(false),
     meta: { boxes: true, rows: n, cols: n }, mask, width, height: width }, 'killersudoku', n, n),
-  rectified: canvas(900, 900) };
+  notes: Array.from({ length: 8 }, (_, i) => `Cage note ${i + 1}.`), rectified: canvas(900, 900) };
 }
 
 // With suggested boxes the board is 12 × 12: a 9 × 9 board's 3 × 3 boxes are
@@ -1689,6 +1803,30 @@ for (const proposed of [false, true]) test(`maximum cage warnings plus photo con
     assert.deepEqual(value.cageUncertain, [...h.state.cageUncertain]);
   }
   assert.throws(() => puzzleDefinition(h.state), /review/i);
+});
+
+test('a Read, and a capture brought to the board, say how many cells to check and the way to them', async t => {
+  const h = photoHarness(t), found = () => ({ ...cleanReading(), cellUncertain: [0, 1] }), way = '2 cells to check: tap a highlighted one, Save & next leads through them.';
+  h.$('edit-tool').value = 'value'; h.setFound(found());
+  h.$('read-photo').onclick(); await tick(); assert.deepEqual(h.errors, []);
+  assert.deepEqual(h.statuses.at(-1), ['Puzzle read.', `Latin square. ${way}`]);
+  h.setCapture({ photo: canvas(), annotated: canvas(), corners: h.state.corners, createdAt: 1, found: { ...found(), needsReview: true } });
+  await h.$('camera').onclick(); h.$('take-photo').onclick(); await tick(); h.$('use-live-capture').onclick(); await tick();
+  assert.deepEqual(h.errors, []); assert.deepEqual(h.statuses.at(-1), ['Captured clues ready for review.', way]);
+});
+// The board's own rules flag a digit that clashes, never an empty cell beside a
+// sum that does not fit: for a photograph and for a capture alike.
+for (const way of ['Read puzzle', 'Review captured clues']) test(`${way} lists a clashing digit, and no empty cell beside a sum that does not fit`, async t => {
+  const h = photoHarness(t), puzzle = makePuzzle('killersudoku', 4);
+  puzzle.cages = [{ cells: [0, 1], target: 1, op: '+' }, { cells: [2, 3], target: 5, op: '+' }]; puzzle.cells[8] = puzzle.cells[9] = 2;
+  const found = { puzzle, cellUncertain: [], cageUncertain: [], blackReadings: [], needsReview: true, notes: [], rectified: canvas(200, 200) };
+  if (way === 'Read puzzle') { h.setFound(found); h.setLayout(puzzle); h.$('puzzle-type').value = 'killersudoku'; h.$('read-photo').onclick(); }
+  else {
+    h.setCapture({ photo: canvas(), annotated: canvas(), corners: h.state.corners, createdAt: 1, found });
+    await h.$('camera').onclick(); h.$('take-photo').onclick(); await tick(); h.$('use-live-capture').onclick();
+  }
+  await tick(); assert.deepEqual(h.errors, []); assert.deepEqual(h.state.puzzle.cages, puzzle.cages);
+  assert.deepEqual([...h.state.uncertain].sort(), [8, 9]);
 });
 
 for (const turns of [0, 1, 2, 3]) test(`a reading taken ${turns} quarter turns off turns the crop corners with it`, async t => {
@@ -1749,7 +1887,7 @@ test('a clean Read is solved automatically only with automatic solving ticked', 
 // was solved and names the button that shows the solution. Under every other
 // editing tool the automatic solve is as it was. (That Play stays on, in the
 // saved preference too, is for the real page to show: scanner_settings.)
-const READ = 'Latin square. Check highlighted cells and the puzzle rules.',
+const READ = 'Latin square. No cell is in doubt. Check the puzzle type and rules.',
   READ_IN_PLAY = 'Latin square. Not solved automatically while Editing is set to Play: enter your answers, or tap Reveal solution.';
 test('a clean Read is not solved automatically while Editing is set to Play, and the status says so', async t => {
   const h = photoHarness(t);
@@ -1767,19 +1905,139 @@ test('a clean Read is not solved automatically while Editing is set to Play, and
     assert.deepEqual(h.statuses.at(-1), ['Puzzle read.', READ]);
   }
 });
-// A reading that would wait anyway keeps the status it has under any tool:
+// A reading that would wait anyway says what is left to check, under any tool:
 // the line about Play explains only a solve that Play held back. (A reading
 // that needs review, as a half-turned one or one with suggested boxes does,
 // is not among `gated`, whose test expects needsReview to stay false.)
 const waiting = { 'automatic solving unticked': () => cleanReading(), ...gated,
   'nothing flagged but its review to confirm': () => ({ ...cleanReading(), needsReview: true }) };
-for (const [what, reading] of Object.entries(waiting)) test(`in Play a Read with ${what} keeps the usual status`, async t => {
+for (const [what, reading] of Object.entries(waiting)) test(`in Play a Read with ${what} says what is left to check, by a way that works in Play`, async t => {
   const h = photoHarness(t);
   h.$('auto-solve').checked = what !== 'automatic solving unticked'; h.$('edit-tool').value = 'play';
   h.setFound(reading());
   h.$('read-photo').onclick(); await tick(); assert.deepEqual(h.errors, []);
   assert.equal(h.solves(), 0);
-  assert.deepEqual(h.statuses.at(-1), ['Puzzle read.', READ]);
+  // A board without one clue was not read.
+  assert.deepEqual(h.statuses.at(-1), what === 'no given at all' ? ['No clue could be read.', EMPTY.set, 'warning']
+      : ['Puzzle read.', what === 'a flagged clue' ? 'Latin square. 1 cell to check: tap the highlighted one.'
+        : what === 'a flagged structural clue' ? 'Latin square. 1 cell needs cage review. Choose Cages under Editing to check boundaries, targets and operators.' : READ]);
+});
+
+// What a reading says that is no use as it is, and the way out beside it: a
+// tap that reads the photograph again with Automatic detection.
+const EMPTY = { auto: 'Set the puzzle type and read the photo again, or enter the clues by hand.', set: 'If the type is right, enter the clues by hand.' },
+  FOUND_EMPTY = 'The grid was found, but no clue could be read.';
+const blank = (type = 'latinsquare') => ({ ...cleanReading(), puzzle: makePuzzle(type, 2) });
+async function readFound(h, found, { type = 'latinsquare', confidence = .99 } = {}) {
+  h.$('puzzle-type').value = type; h.setDetection(detected(confidence)); await h.$('detect-photo').onclick();
+  h.$('rows').value = h.$('cols').value = '2'; h.setFound(found); h.$('read-automatic').hidden = true;
+  h.$('read-photo').onclick(); await tick();
+  return { status: h.statuses.at(-1), offered: !h.$('read-automatic').hidden };
+}
+test('a page that does not fit the type set by hand says so, offers Automatic detection and is not solved at once', async t => {
+  const h = photoHarness(t); h.$('auto-solve').checked = true;
+  assert.deepEqual(await readFound(h, { ...cleanReading(), misfit: true }), { offered: true,
+    status: ['This does not look like a Latin square, the puzzle type that is set.', 'If it is one after all, check the clues and solve it.', 'warning'] });
+  assert.equal(h.state.needsReview, true); assert.equal(h.solves(), 0); assert.deepEqual(h.errors, []);
+  // Also in Play, and also a reading that its type leaves without a clue.
+  h.$('edit-tool').value = 'play';
+  assert.match((await readFound(h, { ...cleanReading(), misfit: true })).status[0], /^This does not look like/);
+  assert.match((await readFound(h, { ...blank(), misfit: true })).status[0], /^This does not look like/);
+  h.$('edit-tool').value = 'value';
+  assert.deepEqual(await readFound(h, cleanReading()), { offered: false, status: ['Puzzle read.', READ] });
+  assert.equal(h.solves(), 1);
+});
+test('the way out goes as soon as the photograph is read again', async t => {
+  const h = photoHarness(t); await readFound(h, { ...cleanReading(), misfit: true });
+  h.setFound(new Promise(() => {})); h.$('read-photo').onclick();
+  assert.equal(h.$('read-automatic').hidden, true);
+});
+for (const [what, confidence, rows] of [['a crop nobody confirmed', 0, 2], ['another size than the grid that was found', .99, 3]])
+  test(`a reading through ${what} says nothing of the type`, async t => {
+    const h = photoHarness(t); h.$('puzzle-type').value = 'latinsquare'; h.setDetection(detected(confidence)); await h.$('detect-photo').onclick();
+    h.$('rows').value = h.$('cols').value = String(rows); h.$('read-automatic').hidden = true;
+    h.setFound({ ...cleanReading(), misfit: true }); h.$('read-photo').onclick(); await tick();
+    assert.deepEqual(h.statuses.at(-1), ['Puzzle read.', 'Latin square. 4 cells to check: “Review 4 highlighted clues” below the board leads through them.']); assert.equal(h.$('read-automatic').hidden, true); assert.equal(h.state.needsReview, true);
+    h.setFound(blank()); h.$('read-photo').onclick(); await tick();
+    assert.deepEqual(h.statuses.at(-1), ['No clue could be read.', 'Adjust scan: set the corners on the grid, then read the puzzle again.', 'warning']);
+    assert.equal(h.$('read-automatic').hidden, true);
+  });
+test('a board without one clue is not called read', async t => {
+  const h = photoHarness(t);
+  assert.deepEqual(await readFound(h, blank(), { type: 'auto' }), { status: [FOUND_EMPTY, EMPTY.auto, 'warning'], offered: false });
+  assert.deepEqual(await readFound(h, blank()), { status: [FOUND_EMPTY, EMPTY.set, 'warning'], offered: true });
+  // Cages whose numbers are too small to read: Automatic detection would not name them.
+  assert.deepEqual(await readFound(h, blank('kenken'), { type: 'kenken' }), { status: [FOUND_EMPTY, 'Take the photo again from closer, or enter the clues by hand.', 'warning'], offered: false });
+  // Its borders speak of cages, which Automatic detection does not read.
+  assert.deepEqual(await readFound(h, { ...blank('sudoku'), cageLike: true }, { type: 'auto' }), { offered: false,
+    status: [FOUND_EMPTY, 'This looks like a cage puzzle. Set KenKen or Killer Sudoku as the puzzle type, then read the photo again.', 'warning'] });
+  // One clue is a reading.
+  assert.deepEqual((await readFound(h, cleanReading(), { type: 'auto' })).status, ['Puzzle read.', 'Latin square suggested. No cell is in doubt. Check the puzzle type and rules.']);
+});
+test('no clue at all under a type set by hand names it, beside the way out', async t => {
+  const h = photoHarness(t), none = message => ({ then: (_, no) => no(Error(message)) }), NONE = 'No printed clues found. Adjust the crop, dimensions or lighting.';
+  const failed = async (type, message = NONE) => { h.errors.length = 0; const { offered } = await readFound(h, none(message), { type }); return [h.errors, offered]; };
+  assert.deepEqual(await failed('hidato'), [['No Hidato clues found. Read again with Automatic detection, or adjust the crop, dimensions or lighting.'], true]);
+  assert.deepEqual(await failed('auto'), [[NONE], false]);
+  assert.deepEqual(await failed('hidato', 'The OCR engine stopped.'), [['The OCR engine stopped.'], false]);
+  // Through a crop nobody confirmed (a blank page, say) the crop is what to look at first.
+  h.errors.length = 0; assert.equal((await readFound(h, none(NONE), { type: 'hidato', confidence: 0 })).offered, false); assert.deepEqual(h.errors, [NONE]);
+  assert.equal(h.state.puzzle.cells[0], 1, 'the board from before stays');
+});
+test('a grid of a size that the type cannot have is refused by name, beside the way out', async t => {
+  const h = photoHarness(t), size = (rows, cols) => { h.$('rows').value = String(rows); h.$('cols').value = String(cols); };
+  h.$('puzzle-type').value = 'killersudoku'; h.setDetection({ ...detected(.99), rows: 10, cols: 12 }); await h.$('detect-photo').onclick();
+  const refused = () => { h.errors.length = 0; h.$('read-automatic').hidden = true; h.$('read-photo').onclick(); return [h.errors[0], !h.$('read-automatic').hidden]; };
+  assert.deepEqual(refused(), ['A Killer Sudoku needs a square grid, not 10\u00a0×\u00a012.', true]);
+  // Sizes typed over the grid's own, and box fields that do not fit, are no wrong type.
+  size(9, 12); assert.deepEqual(refused(), ['A Killer Sudoku needs a square grid, not 9\u00a0×\u00a012.', false]);
+  h.setDetection({ ...detected(.99), rows: 9, cols: 9 }); await h.$('detect-photo').onclick(); h.$('box-rows').value = '2';
+  assert.deepEqual(refused(), ['Box dimensions must tile the board and contain one of each value.', false]);
+  // Nor is the size of the puzzle before, where no grid was found.
+  h.setDetection(detected(0)); await h.$('detect-photo').onclick(); size(10, 12);
+  assert.deepEqual(refused(), ['A Killer Sudoku needs a square grid, not 10\u00a0×\u00a012.', false]);
+});
+test('the photograph knows its own readings and the type each was asked as; a new one starts without any', async t => {
+  const h = photoHarness(t); await readFound(h, cleanReading()); const first = h.state.puzzleSource;
+  await readFound(h, cleanReading(), { type: 'auto' });
+  assert.deepEqual([...h.state.photoReads], [[first, { asked: 'latinsquare', empty: false }], [h.state.puzzleSource, { asked: 'auto', empty: false }]]);
+  await readFound(h, blank()); assert.deepEqual([...h.state.photoReads.values()].at(-1), { asked: 'latinsquare', empty: true });
+  h.setCapture({ photo: canvas(), annotated: canvas(), corners: h.state.corners, createdAt: 1, found: { ...cleanReading(), asked: 'kenken' } });
+  await h.$('camera').onclick(); h.$('take-photo').onclick(); await tick(); h.$('use-live-capture').onclick();
+  assert.deepEqual([...h.state.photoReads], [[h.state.puzzleSource, { asked: 'kenken', empty: false }]]);
+  h.setCapture({ photo: canvas(), annotated: canvas(), corners: null, createdAt: 1, found: null });
+  await h.$('camera').onclick(); h.$('take-photo').onclick(); await tick(); h.$('use-live-capture').onclick(); await tick();
+  assert.deepEqual([...h.state.photoReads], []);
+});
+test('a capture of a page that does not fit the type, or without a clue, says so on the board too', async t => {
+  const h = photoHarness(t), capture = async found => {
+    h.setCapture({ photo: canvas(), annotated: canvas(), corners: h.state.corners, createdAt: 1, found }); h.$('read-automatic').hidden = true;
+    await h.$('camera').onclick(); h.$('take-photo').onclick(); await tick(); h.$('use-live-capture').onclick();
+    return [h.statuses.at(-1)[0], !h.$('read-automatic').hidden];
+  };
+  assert.deepEqual(await capture({ ...cleanReading(), asked: 'killersudoku', misfit: true }), ['This does not look like a Killer Sudoku, the puzzle type that is set.', true]);
+  assert.deepEqual(await capture({ ...blank(), asked: 'auto', misfit: false }), [FOUND_EMPTY, false]);
+  assert.deepEqual(await capture({ ...cleanReading(), asked: 'latinsquare', misfit: false }), ['Captured clues ready for review.', false]);
+  assert.deepEqual(h.errors, []);
+});
+test('the camera panel names the type that is set', async t => {
+  const h = photoHarness(t);
+  for (const [type, name] of [['auto', 'Automatic detection'], ['killersudoku', 'Killer Sudoku'], ['auto', 'Automatic detection']]) {
+    h.$('puzzle-type').value = type; await h.$('camera').onclick();
+    assert.equal(h.$('camera-type').textContent, `Puzzle type: ${name}.`);
+  }
+});
+test('boxes are suggested only where the size allows several', async t => {
+  const h = photoHarness(t), read = async (n) => {
+    h.setLayout({ rows: 9, cols: 9, boxRows: 3, boxCols: 3 }); h.$('puzzle-type').value = 'sudoku';
+    h.setDetection({ ...detected(.99), rows: n, cols: n }); await h.$('detect-photo').onclick();
+    const puzzle = makePuzzle('sudoku', n); puzzle.cells[0] = 1; h.setFound({ ...cleanReading(), puzzle });
+    h.$('read-photo').onclick(); await tick(); assert.deepEqual(h.errors, []);
+    return h.state.notes.some(note => /was suggested from the grid size/.test(note));
+  };
+  for (const [n, suggested] of [[2, false], [4, false], [5, false], [6, true], [7, false], [8, true], [9, false], [11, false], [12, true], [16, true], [25, false]]) {
+    assert.equal(await read(n), suggested, `${n} × ${n}`); assert.equal(h.state.needsReview, suggested, `${n} × ${n}`);
+  }
 });
 
 test('notes have one bounded session/backup contract without losing flags, pending evidence or Play', t => {
@@ -1880,8 +2138,8 @@ test('the captures above carry every field of a review: flagged clues, structure
 // size's usual 2 × 3 boxes, where these two sit apart, so its reading flags
 // neither; the live camera then gives it the boxes set (live-camera.js), and
 // the captured picture shows both 4s yellow (overlayCells). The editor
-// highlights them too, as a photograph's Read does, so Solve counts them and
-// offers their re-read. Read with 2 × 3 boxes, the same 4s are no duplicate.
+// highlights them too, as a photograph's Read does, so Solve counts them. Read
+// with 2 × 3 boxes, the same 4s are no duplicate.
 const sorted = cells => [...cells].sort((a, b) => a - b);
 for (const [boxRows, boxCols, repeated] of [[3, 2, [0, 13]], [2, 3, []]])
   test(`Review captured clues highlights a digit read twice inside one of the capture's ${boxRows} × ${boxCols} boxes`, async t => {
@@ -2116,11 +2374,24 @@ test("the grid is looked for with the size that the controls hold", async (t) =>
   assert.deepEqual(asked, [[true, { rows: 3, cols: 3 }], [true, { rows: 6, cols: 4 }]]); assert.deepEqual(h.errors, []);
 });
 test("a grid seen along one axis alone is not called detected, and a proposed one is", async (t) => {
-  const lines = [], h = harness(t, { status: (...line) => lines.push(line) }), manual = "Drag the numbered handles. Set rows and columns in Grid size & settings.";
-  for (const [rows, cols, confidence, detail] of [[9, 0, 0.45, manual], [0, 9, 0.45, manual], [0, 0, 0.45, manual], [6, 4, 0.7, "Detected 6 × 4. Check the corners, then read the puzzle."]]) {
+  const lines = [], h = harness(t, { status: (...line) => lines.push(line) }), none = ["No grid found. Set the four corners.", "Drag them onto the corners of the grid, without titles or margins, then read the puzzle."];
+  for (const [rows, cols, confidence, line] of [[9, 0, 0.45, none], [0, 9, 0.45, none], [0, 0, 0.45, none],
+    [6, 4, 0.7, ["This may be the grid.", "Detected 6 × 4. Check the corners, then read the puzzle."]]]) {
     h.scanner.detect = async () => ({ rows, cols, confidence, corners: h.state.corners });
     await h.$("detect-photo").onclick();
-    assert.deepEqual(lines.at(-1), ["Set the four crop corners.", detail], `${rows} x ${cols}`);
+    assert.deepEqual(lines.at(-1), line, `${rows} x ${cols}`);
+  }
+});
+
+test("a photograph whose grid may go on outside it says so after its size, but for 9 x 9", async (t) => {
+  const lines = [], h = harness(t, { status: (...line) => lines.push(line) }), check = "Check the corners, then read the puzzle.";
+  for (const [rows, cols, cut, detail] of [
+    [9, 8, true, `Detected 9 × 8. If rows or columns are missing at the edge of the photo, take a new one with the whole grid in it. ${check}`],
+    [9, 8, false, `Detected 9 × 8. ${check}`], [9, 9, true, `Detected 9 × 9. ${check}`], [9, 9, false, `Detected 9 × 9. ${check}`],
+  ]) {
+    h.scanner.detect = async () => ({ rows, cols, cut, confidence: 0.94, corners: h.state.corners });
+    await h.$("detect-photo").onclick();
+    assert.deepEqual(lines.at(-1), ["Grid found.", detail], `${rows} x ${cols}, cut ${cut}`);
   }
 });
 

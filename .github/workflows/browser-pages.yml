@@ -127,6 +127,8 @@ jobs:
         run: node scripts/scanner_repair_regressions.cjs
       - name: Photo Read transaction regressions
         run: node scripts/photo_read_regressions.cjs
+      - name: Answers in sight, the crop editor and touch on phone screens
+        run: node scripts/phone_screen_regressions.cjs
       - name: Play mode and solver warm-up regressions
         run: node scripts/play_regressions.cjs
       - name: Play confirmation, uniqueness and cancellation regressions
@@ -205,8 +207,8 @@ jobs:
         run: node scripts/live_noise_regressions.cjs
       - name: Real degraded-to-clear live recovery and stalled-frame safety
         run: node scripts/live_recovery_regressions.cjs
-      - name: Clue editor re-read proposals and confirmation
-        run: node scripts/editor_reread_regressions.cjs
+      - name: The window for one cell on a phone's screen
+        run: node scripts/cell_editor_regressions.cjs
       - name: Repeated-session worker and image ownership soak
         run: node scripts/live_soak_regressions.cjs
 

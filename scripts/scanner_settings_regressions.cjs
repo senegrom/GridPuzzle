@@ -162,8 +162,8 @@ async function exercise(page, base) {
     Scanner.prototype.read = async (_photo, _corners, type, rows, cols) => {
       settingsReads++;
       const rectified = document.createElement("canvas"); rectified.width = rectified.height = 600;
-      return { puzzle: settingsModel.makePuzzle(type, rows, cols), uncertain: [], cageUncertain: [],
-        needsReview: true, notes: [], rectified };
+      const puzzle = settingsModel.makePuzzle(type, rows, cols); puzzle.cells[0] = 1; // An empty board is not called read.
+      return { puzzle, uncertain: [], cageUncertain: [], needsReview: true, notes: [], rectified };
     };
   });
   await page.locator("#layout-settings").evaluate(el => { el.open = true; });
@@ -186,7 +186,53 @@ async function exercise(page, base) {
     await page.waitForFunction(() => /Board dimensions/.test(document.getElementById("status-text").textContent));
   }
   assert.equal(await page.evaluate(() => settingsReads), 8, "boxed-family preflight must still reject invalid settings");
+  await wrongType(page, image);
   return image;
+}
+// Yesterday's Killer Sudoku is still in the list, and a plain Sudoku is
+// photographed. What the reading says of the type is the production code's.
+async function wrongType(page, image) {
+  await page.evaluate(async () => {
+    settingsMode = { rows: 4, cols: 4 };
+    document.getElementById("auto-solve").checked = true;
+    window.settingsTypes = [];
+    const { Scanner, puzzleFromReadings } = await import("./scanner.js");
+    const clues = [1, null, 3, 4, 3, 4, null, 2, 2, 1, 4, null, null, 3, 2, 1];
+    Scanner.prototype.read = async (_photo, _corners, type, rows, cols) => {
+      settingsTypes.push(type);
+      const rectified = document.createElement("canvas"); rectified.width = rectified.height = 600;
+      return { ...puzzleFromReadings({
+        entries: clues.flatMap((n, cell) => (n ? [{ kind: "value", cell, text: String(n), confidence: 99, x: 0, y: 0, w: 20, h: 40 }] : [])),
+        black: Array(16).fill(false), meta: { rows: 4, cols: 4, boxes: true }, mask: new Uint8Array(1600), width: 40, height: 40,
+      }, type, rows, cols), rectified };
+    };
+  });
+  const line = () => page.textContent("#status-text"), list = () => page.inputValue("#puzzle-type"), button = page.locator("#use-type"), again = page.locator("#read-automatic"),
+    board = () => page.evaluate(() => settingsApp.getState().puzzle), read = (n) => page.waitForFunction((n) => settingsTypes.length === n && !settingsApp.getState().busy, n);
+  await page.selectOption("#puzzle-type", "killersudoku");
+  await photograph(page, image, "wrong-type");
+  assert.equal(await button.isVisible(), false, "the list speaks of the photograph that Read puzzle reads");
+  await page.click("#read-photo"); await read(1);
+  assert.equal(await line(), "This does not look like a Killer Sudoku, the puzzle type that is set.");
+  assert.equal(await again.isVisible(), true);
+  assert.equal(await page.evaluate(() => settingsApp.getState().result), null, "and nothing is solved");
+  // One tap: the list goes back to Automatic detection, for the next visit too, and the photograph is read again.
+  await again.click(); await read(2);
+  assert.equal(await line(), "Puzzle read."); assert.equal(await again.isVisible(), false);
+  assert.deepEqual([await list(), await page.evaluate(() => JSON.parse(localStorage.getItem("gridpuzzle-settings-v2")).type)], ["auto", "auto"]);
+  assert.equal((await board()).type, "sudoku");
+  // Another type means another reading of the photograph; a Latin square prints the same marks, so that one is a rename.
+  await page.selectOption("#puzzle-type", "kenken");
+  assert.equal(await button.textContent(), "Read the photo again as KenKen");
+  await button.click(); await read(3);
+  assert.equal((await board()).type, "kenken"); assert.equal(await again.isVisible(), true);
+  await page.click("#undo");
+  assert.equal((await board()).type, "sudoku"); assert.equal(await again.isVisible(), false);
+  await page.selectOption("#puzzle-type", "latinsquare");
+  assert.equal(await button.textContent(), "Use Latin square for the current board");
+  await button.click();
+  assert.deepEqual([(await board()).type, await line()], ["latinsquare", "Using Latin square."]);
+  assert.deepEqual(await page.evaluate(() => settingsTypes), ["killersudoku", "auto", "kenken"]);
 }
 async function run() {
   const server = await serve({ pages: true });

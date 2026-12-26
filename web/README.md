@@ -26,8 +26,7 @@ The app is a multi-file static site, not a server. The solver, OCR, English trai
 - Rear-facing live camera with automatic stable-frame recognition and a solution preview on the same screen. Green values are recognised, yellow values are uncertain, red question marks are unknown, and blue values are solved entries. The shutter saves the exact annotated picture; it is never pressed automatically.
 - Photo-library import and a native camera-file fallback for denied/unavailable live camera access.
 - Four draggable crop corners, rotation, projective straightening, automatic continuous-grid size detection, explicit dimensions and puzzle-type selection.
-- Local printed-clue OCR with confidence/review flags and guided **Review highlighted clues → Save & next**.
-- **Re-read this clue** in the cell editor: a numeric OCR re-read of one unconfirmed clue against the retained photograph, shown as a proposal that only **Save** confirms.
+- Local printed-clue OCR with confidence/review flags and guided **Review highlighted clues → Save & next** (or **Clear**). It needs iOS 16.4 or newer (Safari 16.4 on a Mac); before that the page says so, and puzzles can still be typed in and solved.
 - **Restart live scanning** when grid tracking has failed three times in a row; the shutter keeps working meanwhile.
 - All twelve solver families: Sudoku, Killer Sudoku, Futoshiki, KenKen, Latin square, diagonal Latin square, pandiagonal Latin square, Hidato, Numbrix, Kakuro, Slitherlink and Str8ts.
 - Str8ts support includes solid black street separators and numbered black cells. Numbered black cells constrain row/column uniqueness but do not join a street.
@@ -69,8 +68,9 @@ freeze decision, so a change applies to the reading on screen and starts
 nothing over ([LIVE_CAMERA.md](LIVE_CAMERA.md)).
 
 The full-screen camera is modal: background controls are inert, Tab and
-Shift+Tab remain inside it, and closing it restores the previous focus and
-background state.
+Shift+Tab remain inside it, and closing it restores the background state and
+gives the focus back to what had it, or to **Scan with camera** where nothing
+had, as after a tap in Safari.
 
 Kakuro Play feedback checks run duplicates and reachable sum bounds. Killer
 cages enforce distinct values and sum bounds; KenKen checks sum/product bounds
@@ -82,17 +82,23 @@ for full checking and unique solutions.
 
 Automatic recognition is a proposal, not proof. A faint or cropped clue can look like an intentionally blank cell, so an **automatically identified puzzle type always requires one rules confirmation**, including boxed Sudoku. Structural families such as Str8ts remain review-gated. An explicitly selected type represents a separate user decision, but uncertainty flags still block silent trust of suspect readings.
 
+A reading holds only what its type looks for: a Sudoku's has no cages, signs or sums, and no number above its size. So while the photograph that the board was read from is still there, the button under the type list reads it again as the type chosen there ("Read the photo again as KenKen", or "… with Automatic detection"), and Undo brings the board before back. "Use … for the current board", which only renames it, stays where that loses nothing: between Sudoku and the Latin squares, between Hidato and Numbrix, from Automatic detection's Hidato to Str8ts, whose black digits it kept, where there is no such photograph, and for clues typed after a reading that found none. A rename that is refused names the way out.
+
+A type set by hand is doubted when the page speaks for another one (`misfit` in `model.js`): a plain Sudoku photographed with yesterday's Killer Sudoku still in the list, or a Sudoku's boxes under a Latin square. The status then says "This does not look like a Killer Sudoku, the puzzle type that is set.", with one button that sets the list back and reads the photograph again with Automatic detection. Such a reading waits for review and is never solved by itself, before the camera neither. It takes at least three digits read in the cells, and under a cage type one in ten cells with a digit and fewer than three cages with a number: a KenKen or Killer Sudoku has hardly a digit in a cell, and Automatic detection seldom names these two, so nothing is said of one whose clues were too small to read. The same button stands beside a refusal because the type cannot have the grid's size, and where no clue was found under a type set by hand (but for a cage type, whose numbers were then too small to read). A board without a single clue is not called read: the status says that the grid was found and no clue could be read, and names a cage puzzle where the page shows thick and thin borders and not one mark in a cell.
+
 A unique solution verifies only the transcribed rules and clues. It does not prove the photograph was read correctly. The live camera shows a solution only on a frozen view: the frame the solution was verified on, labelled PREVIEW, stays until Clear. Unread printed marks, inconsistent clues and nonunique results block blue entries. Captured readings transferred to the editor retain their uncertainty and still require the normal rules confirmation.
 
 Newsprint handling now uses solid-cell statistics to distinguish true black separators from gray Sudoku shading, connected-component cleanup to suppress paper/halftone specks, and local per-digit Otsu binarization before the bounded Tesseract atlas call. When a scan has at most 150 numeric crops, every single-glyph digit is then re-read on its own, once from its binary crop and once from its grayscale crop, and the three readings vote: unanimity clears the review flag even at low individual scores, any disagreement keeps it. The two user-provided newspaper crops are retained under `Examples/BrowserScanner/Newspaper/` and are not shipped in the PWA bundle.
 
 The measured results on those crops and on the generated fixtures are in [TESTING.md](TESTING.md); current measurements are retained in the workflow reports.
 
-Cage boundaries/targets, inequalities, Kakuro directions and path-puzzle identification remain experimental and require review. A digit read in a cell of a KenKen or Killer Sudoku puzzle is always highlighted for digit review, however clearly it was read: such puzzles rarely print digits in their cells, and part of a cage's clue can read as one. Handwriting, alphabetic large-grid clues, arbitrary publisher layouts and invisible variant rules are not promised.
+Cage boundaries/targets, inequalities, Kakuro directions and path-puzzle identification remain experimental and require review. A digit read in a cell of a KenKen or Killer Sudoku puzzle is always highlighted for digit review, however clearly it was read: such puzzles rarely print digits in their cells, and part of a cage's clue can read as one. Handwriting, alphabetic large-grid clues, arbitrary publisher layouts and invisible variant rules are not promised. Digits filled in by hand, where they are read, count as printed clues: the note says so where a reading fills more than 45 % of the cells, as few printed puzzles do, and so does the line after a photographed puzzle turned out to have no solution.
+
+On the board a cell in doubt is yellow and a cell in a clash pink; a black cell is gold or red instead, and black again once it is checked and its sum fits. A plain black cell, with nothing read or missing in it, is not on the list; a note asks to compare the pattern. The note below the board names the first three sums or cage numbers that do not fit their cells, and counts those that are missing. A Kakuro typed by hand shows no clash before every run has its sum. Empty cells beside a sum that does not fit show the clash, but it does not put them on the list of clues to check: nothing is printed in them.
 
 No automated suite is a physical-device test. VoiceOver and physical usability, autofocus and exposure, installed-mode camera behaviour, storage eviction, airplane-mode use, decoder memory and phone speed still require hardware testing, and generated fixtures are regression baselines, not substitutes for it.
 
-Digit cleanup retains neighbouring glyphs in multi-digit numbers and preserves ink in pure black-and-white scans. Invalid Str8ts values and Kakuro targets become highlighted blanks for correction. An incompatible cage reading leaves its cells uncovered; missing or ambiguous targets remain unset. These incomplete structures are editable, and Solve requires their correction rather than accepting an invented operator or target.
+Digit cleanup retains neighbouring glyphs in multi-digit numbers and preserves ink in pure black-and-white scans. Invalid Str8ts values become highlighted blanks for correction, and an unread or invalid Kakuro sum shows `?` in its corner. An incompatible cage reading leaves its cells uncovered; missing or ambiguous targets remain unset and show `?` too. These incomplete structures are editable, and Solve requires their correction rather than accepting an invented operator or target.
 
 The documents beside this one:
 
@@ -101,6 +107,41 @@ The documents beside this one:
 - [OCR_QUALITY.md](OCR_QUALITY.md): how printed clues are read and recovered, with the measured improvements and acceptance suites.
 - [SCAN_INPUT.md](SCAN_INPUT.md): original-detail crops of still photographs, the clue-focused frame quality score and local cell-boundary refinement.
 - [TESTING.md](TESTING.md): the test method, every suite and the corpus benchmarks.
+
+## On a phone's screen
+
+Every tap is answered where the user can read it. The message stays at the top
+of a screen up to 760 px wide while its card is there (not in a window lower or
+narrower than 300 px, such as a page zoomed in a lot, nor under the Cages tool on
+a screen lower than 600 px); on a wider one, such as a
+newer phone on its side, the page goes to it. A chosen or a turned photograph,
+the end of a Read, a reviewed capture, Hide photo and Adjust scan bring the
+message to the top; a new board (an example, a blank one, an import, a new
+layout) and **Use … for the current board** bring "Your puzzle", with Undo
+beside it. An error, a refused camera, the beginning of a Read, the end of Find
+grid, Solve, Check and Stop move the page only as far as the message needs; an
+answer entered in Play, a hint and the progress of a task move nothing. The
+page glides, and jumps where the system asks for less motion: `into-view.js` is
+the only module that scrolls. What the keyboard reaches comes out from under the
+message. On a screen up to 480 px high the message runs on in one paragraph,
+which saves lines.
+
+The second tap of a double tap does not press what the first one has put under
+the finger (`double-tap.js`): Read puzzle stands where Adjust scan was, and a
+Read replaces the clues corrected by hand.
+
+The crop editor is at least as tall as a phone's screen, and its own bar keeps **Read
+puzzle**, the one dark button, at the foot of it under a photograph of any
+height. The board's buttons act on the puzzle from before the photograph, so
+they are away while the crop editor is open; only Stop stands beside Read puzzle
+while a task runs. A finger on the photograph scrolls the page, and two zoom it;
+a single one that starts on a corner's handle, within 28 CSS pixels of its
+middle, moves that corner by its own way. A mouse takes the nearest corner
+within 15% of the photograph's
+width, which comes to it; the keys 1 to 4 choose a corner for the arrow keys.
+Where no grid is found the editor names the size that the puzzle will be read
+with, and follows what is typed into Rows and Columns; **Apply layout to board**
+then leads back to the photograph instead of closing it.
 
 ## Photo imports and retained readings
 
@@ -124,9 +165,9 @@ Hidato/Kakuro type remains highlighted and is retained in editor/session
 metadata, separately from puzzle JSON. Choosing Str8ts restores compatible
 numbered clues. Saving that cell explicitly or confirming the transcription
 clears the pending evidence; Undo restores it with the prior edit. Where a
-transcription that was confirmed has no solution, everything the confirmation
-cleared comes back, the highlighted clues and the notes: one of those clues is
-probably the wrong one.
+transcription that was confirmed has no solution, or more than one, everything
+the confirmation cleared comes back, the highlighted clues and the notes: one
+of those clues is probably wrong or missing.
 Find grid preserves puzzle edit history and does not discard the old crop
 or mapping on failure or cancellation. A new photograph and Rotate preserve that
 history too. While a photograph is in the crop editor, or a capture, Undo changes
@@ -151,8 +192,10 @@ promising it: a stop or task with a status of its own shows that one; one
 without (a corner moved or touched, a Play cell, a change of editing tool, or
 a puzzle file chosen, while it is read) leaves "Stopped." over "Read puzzle
 reads the crop as it is.", since a Read then reads the crop as it stands, at
-once; and Hide photo puts back the detection's own "Finding the grid…". A
-second tap adds nothing. Find grid makes a Read wait the same way while the
+once; and Hide photo puts back the detection's own "Finding the grid…". Where
+nothing runs, Hide photo on a photograph that nobody has read says that the
+board is the one from before and that Adjust scan brings the photo back. A
+second tap on Read puzzle adds nothing. Find grid makes a Read wait the same way while the
 crop is still that untouched crop (no detection has answered for it and no
 corner has moved); on a crop that a detection, a capture or the user set, a
 Read during Find grid stops it and reads that crop.
@@ -191,12 +234,13 @@ incompatible mappings.
 
 Box height and Box width describe the printed Sudoku as it stands upright,
 whichever way the photograph lies (see [SCAN_INPUT.md](SCAN_INPUT.md)). When
-they do not fit the grid detection finds, they take the size's usual boxes;
-where the size allows other boxes too (any size but 4, 9 and 25), readings
-with these suggested boxes, a live capture's included, say so in a note and
-wait for review until the user confirms one (Solve, Check or Hint) or sets
-other boxes. A digit read twice inside one of the
-chosen boxes is always highlighted for review.
+they do not fit the grid detection finds, or the number of rows typed, they take
+the size's usual boxes (boxes typed after the rows stay); where the size allows
+other boxes too (6, 8, 12 or 16, say, but not 4, 9 and 25, nor a prime like 7,
+which has no boxes but its rows), readings with these suggested boxes, a live
+capture's included, say so in a note and wait for review until the user confirms
+one (Solve, Check or Hint) or sets other boxes. A digit read twice inside one of
+the chosen boxes is always highlighted for review.
 
 ## Session backups and imported definitions
 
@@ -330,7 +374,8 @@ The page declares a same-origin Content Security Policy and a no-referrer policy
 The expandable **Why isn’t this working?** panel appears in the editor and live
 camera. It distinguishes finding/alignment, image quality, clue preparation,
 reading, checking and solving, with specific reasons where the pipeline knows
-them. It is a bounded in-memory trace, not telemetry.
+them, and says of a step that is over how it ended (found, stopped, the camera
+off). It is a bounded in-memory trace, not telemetry.
 
 **Preview diagnostic report** freezes a JSON report containing the build,
 settings, timings, grid geometry, last recognized cells/review flags (and the

@@ -332,7 +332,15 @@ for (const phase of ["reading", "solving", "solved"]) test(`new pixels retire ${
 // --- live-overlay: blocker reasons and balanced context state ------------
 test("the preview blocker names the actual obstacle", () => {
   const puzzle = makePuzzle("latinsquare", 2);
-  assert.match(previewBlocker({ puzzle, markedCells: [] }), /No printed clues/);
+  // A grid was read and holds not one clue, with marks in it or without: another
+  // distance does not help a type or a print that the reader does not know.
+  for (const markedCells of [[], [0, 1, 2]]) assert.equal(previewBlocker({ puzzle, markedCells }),
+    "The grid was found, but no clue could be read. Close the camera and check the puzzle type, or save the picture and enter the clues.");
+  assert.equal(previewBlocker({ puzzle, markedCells: [], cageLike: true }),
+    "The grid was found, but no clue could be read. This looks like a cage puzzle: close the camera and set KenKen or Killer Sudoku.");
+  // A Kakuro without a sum: the same, not that its white cells lack their runs.
+  const kakuro = makePuzzle("kakuro", 2); kakuro.cells[0] = "#";
+  assert.match(previewBlocker({ puzzle: kakuro, markedCells: [] }), /^The grid was found, but no clue could be read\./);
   // The live video shows no clue digits: the cells meant are named by their
   // legend entry, never by a colour on screen.
   puzzle.cells = [1, 1, null, null];

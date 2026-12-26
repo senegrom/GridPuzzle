@@ -6,6 +6,7 @@
   --paper: #f5f5ee;
   --line: #dce4de;
   --gold: #d9a441;
+  --clash: #c8452b;
   --soft: #eaf4ec;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 16px;
@@ -76,7 +77,7 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: max(28px, calc(env(safe-area-inset-top) + 16px)) 32px 4px;
+  padding: max(28px, calc(env(safe-area-inset-top) + 16px)) max(32px, env(safe-area-inset-right)) 4px max(32px, env(safe-area-inset-left));
 }
 .brand {
   display: flex;
@@ -111,11 +112,11 @@ button:disabled {
 main {
   max-width: 1220px;
   margin: auto;
-  padding: 0 32px;
+  padding: 0 max(32px, env(safe-area-inset-right)) 0 max(32px, env(safe-area-inset-left));
 }
 .update-banner {
   box-sizing: border-box;
-  width: min(100% - 64px, 1156px);
+  width: min(100% - 2 * max(32px, env(safe-area-inset-left), env(safe-area-inset-right)), 1156px);
   margin: 4px auto 0;
   padding: 12px 16px;
   border-radius: 12px;
@@ -187,6 +188,13 @@ h1 em {
 }
 .section-heading p {
   margin: 6px 0 0;
+}
+/* Where the page goes (into-view.js): to the title, to the empty place before
+   the message, which does not stick as the message can, or to the message. */
+#board-title,
+#status-place,
+#status {
+  scroll-margin: 12px 0;
 }
 .step {
   font-size: 0.7rem;
@@ -321,6 +329,13 @@ progress {
   height: 9px;
   accent-color: var(--teal);
 }
+/* The two buttons that read the photograph again: one line on a small phone. */
+#use-type,
+#read-automatic {
+  width: 100%;
+  padding-inline: 8px;
+  font-size: 0.8rem;
+}
 [hidden] {
   display: none !important;
 }
@@ -424,6 +439,27 @@ progress {
   font-size: 19px;
   fill: white;
 }
+/* A black cell in doubt takes the gold of the legend, one in a clash a red
+   ground: the black above would hide the yellow and the pink. The focus mark's
+   teal hardly shows on either. */
+.board-cell.blocked.uncertain .cell-hit {
+  fill: var(--gold);
+}
+.board-cell.blocked.uncertain > text {
+  fill: var(--ink);
+}
+.board-cell.blocked.uncertain:focus .cell-hit {
+  stroke: var(--ink);
+}
+.board-cell.blocked.conflict .cell-hit {
+  fill: var(--clash);
+}
+.board-cell.blocked.conflict > text {
+  fill: #fff;
+}
+.board-cell.blocked.conflict:focus .cell-hit {
+  stroke: #fff;
+}
 .board-cell .cage-label {
   font-size: 14px;
   fill: #687b73;
@@ -499,6 +535,9 @@ progress {
 .review-dot {
   background: var(--gold);
 }
+.clash-dot {
+  background: var(--clash);
+}
 .solve-actions {
   display: flex;
   gap: 8px;
@@ -569,10 +608,54 @@ progress {
   display: block;
   border-radius: 10px;
 }
-#crop-canvas {
-  touch-action: none;
-  max-height: 75vh;
-  object-fit: contain;
+/* The crop editor is as tall as the screen at least, and its own bar keeps Read
+   puzzle at the foot of it, under a picture of any height. The board's buttons
+   act on the puzzle from before the photograph and are away meanwhile, but for
+   Stop: while a task runs it stands on the same line, at the bar's right end. */
+#photo-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  /* The message above it can grow: a browser that keeps the photograph in its
+     place meanwhile would lay the message over the first lines here. */
+  overflow-anchor: none;
+}
+/* On a tablet held upright that would leave a hole under the photograph. */
+@media (min-width: 500px) and (min-height: 900px) {
+  #photo-panel {
+    min-height: 0;
+  }
+}
+#photo-panel > p {
+  margin: 0 0 10px;
+}
+#photo-panel > .inline-buttons > button {
+  padding-inline: 8px;
+}
+#photo-panel > .solve-actions,
+#photo-panel:not([hidden]) ~ .solve-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+  background: #ffffffed;
+  backdrop-filter: blur(8px);
+  z-index: 2;
+}
+#photo-panel > .solve-actions {
+  margin-top: auto;
+}
+#photo-panel:not([hidden]) ~ .solve-actions {
+  width: max-content;
+  margin-left: auto;
+}
+#photo-panel:not([hidden]) ~ .solve-actions > :not(#stop) {
+  display: none;
+}
+#photo-panel:not([hidden]) ~ .solve-actions > #stop {
+  width: 76px;
+}
+#photo-panel:has(~ .solve-actions > #stop:not([hidden])) > .solve-actions {
+  padding-right: 84px;
 }
 dialog {
   border: 1px solid var(--line);
@@ -597,14 +680,69 @@ dialog p {
 dialog .section-heading {
   justify-content: space-between;
 }
+/* The window for one cell: the piece of the photograph on the left; what is
+   typed, and the buttons, on its right. An iPhone's keyboard opens with the
+   window, and Safari then puts the field's middle into the middle of the height
+   that is left: 240 px on an iPhone SE, 110 on its side. So "Save & next" ends
+   50 px below the field, or stands beside it where the window is wide enough. */
+#cell-dialog {
+  max-width: 480px;
+  padding: 16px 20px;
+}
+#cell-dialog .section-heading,
+#cell-dialog .check,
+#cell-dialog p {
+  margin: 0 0 10px;
+}
+#cell-dialog p:empty {
+  margin: 0;
+}
+.cell-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
 #clue-crop {
-  display: block;
-  width: 140px;
-  height: 140px;
+  flex: none;
+  width: min(128px, 34vw);
+  height: min(128px, 34vw);
   border-radius: 12px;
-  margin: 12px auto;
   border: 1px solid var(--line);
-  image-rendering: auto;
+}
+.cell-entry {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 8px;
+}
+.cell-entry > .field,
+.cell-entry > .fields {
+  flex: 9 1 130px;
+  margin: 0;
+}
+.cell-entry input,
+.cell-entry button {
+  min-height: 44px;
+}
+/* iOS Safari zooms in on a smaller one and stays there. */
+.cell-entry input {
+  font-size: 16px;
+}
+.cell-entry input:focus-visible {
+  outline-offset: 0;
+}
+.cell-entry button {
+  flex: 1;
+  min-width: auto;
+  padding-inline: 8px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.cell-entry > .inline-buttons {
+  flex: 1 1 250px;
+  margin: 0;
 }
 .error-text {
   color: #a23d2b;
@@ -629,19 +767,23 @@ summary:focus-visible {
   outline: 3px solid var(--teal);
   outline-offset: 3px;
 }
+/* iOS Safari zooms the page when a control smaller than 16 px gains focus
+   and leaves it zoomed. So every field has 16 px on a phone, also on its side,
+   where the page is wider than the phone layout goes. */
+@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
+  input,
+  select,
+  textarea,
+  .board-toolbar select {
+    font-size: 16px;
+  }
+}
 @media (max-width: 760px) {
   .masthead {
     padding: max(20px, calc(env(safe-area-inset-top) + 10px)) max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left));
   }
   main {
     padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
-  }
-  /* iOS Safari zooms the page when a control smaller than 16 px gains focus
-     and leaves it zoomed. Every field on the phone layout stays at 16 px. */
-  input,
-  select,
-  textarea {
-    font-size: 16px;
   }
   .intro {
     padding: 26px 4px 18px;
@@ -702,6 +844,11 @@ summary:focus-visible {
     backdrop-filter: blur(8px);
     z-index: 2;
   }
+  /* From above, the page moves until the message is clear of the bar at the
+     foot, which can have three lines. */
+  #status {
+    scroll-margin-bottom: calc(190px + env(safe-area-inset-bottom));
+  }
   .board-toolbar {
     gap: 5px;
   }
@@ -720,6 +867,52 @@ summary:focus-visible {
   }
   footer {
     padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+}
+/* The message stays at the head of a phone's screen as long as its card is
+   there. Not in a window lower or narrower than any phone's, such as a page
+   zoomed in a lot: with the bar at the foot it would leave nothing of the
+   board. */
+@media (min-width: 300px) and (max-width: 760px) and (min-height: 300px) {
+  #status {
+    position: sticky;
+    top: calc(6px + env(safe-area-inset-top));
+    z-index: 2; /* The bar at the foot, which comes later, lies over it where they meet. */
+    box-shadow: 0 0 0 6px #fff;
+    /* With very large letters it scrolls, and leaves room for the board. */
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+  /* What the keyboard reaches comes out from under it. The three places above
+     go to the top all the same: they are the message, or stand before it. */
+  html {
+    scroll-padding-top: calc(104px + env(safe-area-inset-top));
+  }
+  #board-title,
+  #status-place,
+  #status {
+    scroll-margin-top: -98px;
+  }
+}
+/* The Cages tool has its fields above the board: a small phone needs the room. */
+@media (max-height: 600px) {
+  #status:has(~ #cage-editor:not([hidden])) {
+    position: static;
+  }
+}
+/* A phone on its side has few lines to spare: the message runs on in one
+   paragraph. */
+@media (max-height: 480px) {
+  .status {
+    display: block;
+    padding: 8px 14px;
+    margin-bottom: 10px;
+  }
+  .status strong {
+    margin-right: 6px;
+  }
+  .status > button {
+    margin-top: 6px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -781,6 +974,13 @@ body.camera-open { overflow: hidden; }
    WebKit can show native playback controls. */
 #live-preview { z-index: 1; }
 #camera-panel video { pointer-events: none; }
+/* Where the lines find no room, they scroll: the picture above them and the
+   buttons below keep their place on the screen, and none is painted over the
+   next. (A scrolling box cuts off what stands out of it: the focus mark of
+   "Why isn't this working?" goes inside.) */
+.camera-text { display: flex; flex-direction: column; gap: .65rem; overflow: auto; }
+.camera-text > *, .camera-actions { flex: none; }
+#live-diagnostics > summary:focus-visible { outline-offset: -3px; }
 .live-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem 1rem; font-size: .8rem; font-weight: 650; }
 /* The counts of the live or frozen reading, which the camera sets on each
    colour's name: a count takes the name's place in the same box ("14 ·
@@ -805,7 +1005,7 @@ body.camera-open { overflow: hidden; }
    Start preview joins it (a Clear whose playback was refused or stayed
    silent), the row may wrap rather than squeeze three buttons into one
    line, and Start preview takes a line of its own above Save picture and
-   Clear, except on a short landscape screen, where all three fit one. */
+   Clear. */
 .view-state { margin-left: auto; padding: .2rem .65rem; border-radius: 999px; background: #2563eb; color: #fff; font-size: .8rem; font-weight: 700; letter-spacing: .02em; }
 .camera-actions #clear-freeze { min-height: 58px; min-width: 104px; border-radius: 40px; font-size: 1.1rem; }
 #camera-panel[data-view="frozen"] .camera-actions:not(:has(> #start-camera:not([hidden]))) { flex-wrap: nowrap; }
@@ -818,11 +1018,19 @@ body.camera-open { overflow: hidden; }
 #camera-panel[data-view="captured"] #video { visibility: hidden; }
 .saved-capture { margin: 1rem 0; padding: 1rem; border: 1px solid #d7e3dd; border-radius: 12px; }
 .saved-capture img { display: block; width: 100%; max-height: 360px; object-fit: contain; margin: .65rem 0; }
+/* A phone on its side: the picture takes the full height on the left, and
+   everything else stands beside it. */
 @media (orientation: landscape) and (max-height: 520px) {
-  #camera-panel:not([hidden]) { gap: .25rem; }
-  #camera-help { min-height: 1.3em; font-size: .8rem; }
-  .camera-actions .shutter, .camera-actions #clear-freeze { min-height: 44px; }
-  #camera-panel[data-view="frozen"] .camera-actions #start-camera { flex: 0 1 auto; }
+  #camera-panel:not([hidden]) { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(15rem, 38%); gap: .4rem .75rem; }
+  #camera-panel > * { grid-column: 2; }
+  #camera-panel .viewfinder { grid-area: 1 / 1 / -1 / 2; min-height: 0; }
+  .camera-heading { gap: .5rem; }
+  .camera-heading h2 { font-size: 1rem; }
+  .camera-text { gap: .4rem; }
+  #camera-help { min-height: 1.3em; font-size: .85rem; }
+  .camera-actions { gap: .4rem; }
+  .camera-actions button { min-height: 44px; padding: 8px 12px; font-size: .85rem; }
+  .camera-actions .shutter, .camera-actions #clear-freeze { min-height: 44px; min-width: 0; font-size: .95rem; }
 }
 
 /* Diagnostics stay out of the way until opened, including in the camera modal. */
@@ -830,5 +1038,4 @@ body.camera-open { overflow: hidden; }
 .scan-diagnostics pre { max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; }
 .scan-diagnostics img { width: 100%; max-height: 240px; object-fit: contain; }
 #camera-panel .scan-diagnostics { margin: 0; background: #172531; color: #fff; border-radius: .5rem; padding: .3rem .6rem; }
-#camera-panel .scan-diagnostics[open] { max-height: 45vh; overflow: auto; }
 #camera-panel .scan-diagnostics .muted, #camera-panel .scan-diagnostics .small-note { color: #cbd5e1; }

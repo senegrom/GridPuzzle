@@ -235,6 +235,84 @@ test("a Slitherlink grid of dots with clue digits is found", () => {
   const truth = [[g0, g0], [g0 + 10 * cell, g0], [g0 + 10 * cell, g0 + 10 * cell], [g0, g0 + 10 * cell]];
   assert.ok(found.corners.every((c, i) => Math.abs(c.x - truth[i][0]) <= 6 && Math.abs(c.y - truth[i][1]) <= 6), JSON.stringify(found.corners));
 });
+// White paper to draw on: `ink` fills a rectangle.
+function paper(width, height) {
+  const data = new Uint8ClampedArray(width * height * 4).fill(246);
+  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  return { width, height, data, ink(x, y, w, h = w) {
+    for (let yy = Math.max(0, y); yy < Math.min(height, y + h); yy++) for (let xx = Math.max(0, x); xx < Math.min(width, x + w); xx++) data.fill(30, 4 * (yy * width + xx), 4 * (yy * width + xx) + 3);
+  } };
+}
+// Cells of 44 px marked by dots of 5 px, the first `left` and `top` px from the
+// picture's edges and the last as far as told from the others. `dot`: how
+// large the dot at a point is, if it has one; `off`: how many px it stands
+// beside its point; `digit`: which cells hold a small digit, as large as a blob
+// may be.
+function dotted({ rows = 10, cols = 10, left = 70, top = 70, right = 70, bottom = 70, dot = () => 5, off = () => [0, 0], digit = () => false } = {}) {
+  const page = paper(left + cols * 44 + right, top + rows * 44 + bottom);
+  for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
+    const size = dot(r, c), [x, y] = off(r, c);
+    page.ink(left + c * 44 + x - (size >> 1), top + r * 44 + y - (size >> 1), size);
+  }
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (digit(r, c)) {
+    const x = left + c * 44 + 18, y = top + r * 44 + 16;
+    for (const bar of [0, 5, 9]) page.ink(x, y + bar, 8, 3);
+    page.ink(x + 5, y, 3, 12);
+  }
+  return page;
+}
+const seen = ({ rows, cols, confidence, cut, dots = false }) => (confidence < .8 ? "none" : `${rows} x ${cols}${dots ? " of dots" : ""}${cut ? ", cut" : ""}`);
+test("small digits are not taken for dots, however many cells hold one", () => {
+  for (const [share, digit] of [["all", () => true], ["three of four", (r, c) => (r * 3 + c * 5) % 4 > 0], ["half", (r, c) => (r + c) % 2 > 0], ["two of five", (r, c) => (r * 2 + c) % 5 < 2]]) {
+    const found = findGrid(dotted({ digit }));
+    assert.equal(seen(found), "10 x 10 of dots", share);
+    [[70, 70], [510, 70], [510, 510], [70, 510]].forEach(([x, y], i) => assert.ok(Math.hypot(found.corners[i].x - x, found.corners[i].y - y) <= 3, `${share}: ${JSON.stringify(found.corners)}`));
+  }
+});
+test("dots at seven of ten points are no lattice: the small digits of another puzzle line up so", () => {
+  for (const dot of [(r, c) => (r * 7 + c * 3 + r * c) % 5 < 3, (r, c) => (r * 3 + c * 7 + r * c) % 10 < 8]) assert.equal(seen(findGrid(dotted({ dot: (r, c) => (dot(r, c) ? 5 : 0) }))), "none");
+});
+test("dots a little beside their points are a lattice all the same, as on a page that is not flat", () => {
+  assert.equal(seen(findGrid(dotted({ off: (r, c) => [((r * 7 + c * 3) % 3 - 1) * 4, ((r * 5 + c * 11) % 3 - 1) * 4] }))), "10 x 10 of dots");
+});
+test("dots that came out in two sizes are one lattice all the same", () => {
+  // Here and there, or below, as on a page that lies half in the shade.
+  const mixed = (r, c) => (r * 7 + c * 3 + r * c) % 5 > 2;
+  for (const [large, small, at] of [[8, 5, mixed], [8, 5, (r) => r > 5], [8, 5, (r, c) => c < 5], [7, 4, mixed]])
+    assert.equal(seen(findGrid(dotted({ dot: (r, c) => (at(r, c) ? large : small) }))), "10 x 10 of dots");
+});
+test("a lattice of dots that goes on where no more of it can be found may be a part", () => {
+  // Four more rows, whose dots are too large to be found with the others: the ten found are not all.
+  const page = dotted({ bottom: 300 });
+  for (let r = 11; r <= 14; r++) for (let c = 0; c <= 10; c++) page.ink(70 + c * 44 - 6, 70 + r * 44 - 6, 12);
+  assert.equal(seen(findGrid(page)), "10 x 10 of dots, cut");
+  // A line of small print at the same place is none.
+  const text = dotted({ bottom: 300 });
+  for (let x = 60; x < 520; x += 12) text.ink(x, 70 + 11 * 44 - 5, 9, 10);
+  assert.equal(seen(findGrid(text)), "10 x 10 of dots");
+});
+test("a lattice of dots says that it may go on outside the picture, unless a further row had room on every side", () => {
+  assert.equal(seen(findGrid(dotted({ left: 48, top: 48, right: 48, bottom: 48 }))), "10 x 10 of dots");
+  for (const side of ["left", "top", "right", "bottom"]) assert.equal(seen(findGrid(dotted({ [side]: 40 }))), "10 x 10 of dots, cut", side);
+  // A cell of its own, on a grid that is not square too.
+  for (const [rows, cols] of [[5, 12], [12, 5]]) assert.equal(seen(findGrid(dotted({ rows, cols, left: 50, top: 50, right: 50, bottom: 50 }))), `${rows} x ${cols} of dots`);
+});
+test("a grid that runs over the picture's edge says so, quick and thorough", () => {
+  // 9 x 9 cells of 50 px, its left border at `left`; `rule`: a line from its foot down to the picture's edge.
+  const lined = (left, { cells = 9, top = 60, rule = false } = {}) => {
+    const page = paper(640, 640);
+    for (let k = 0; k <= cells; k++) { page.ink(left + k * 50, top, k % 3 ? 1 : 3, cells * 50 + 3); page.ink(left, top + k * 50, cells * 50 + 3, k % 3 ? 1 : 3); }
+    if (rule) page.ink(left + cells * 25, top + cells * 50, 2, 640);
+    return page;
+  };
+  for (const thorough of [true, false]) {
+    for (const [left, says] of [[-75, "9 x 7, cut"], [-50, "9 x 8, cut"], [-30, "9 x 8, cut"], [-4, "9 x 9, cut"], [4, "9 x 9"], [60, "9 x 9"], [140, "9 x 9"], [215, "9 x 8, cut"]])
+      assert.equal(seen(findGrid(lined(left), { thorough })), says, `from ${left}`);
+    assert.equal(seen(findGrid(lined(60, { top: -75 }), { thorough })), "7 x 9, cut"); assert.equal(seen(findGrid(lined(60, { top: 230 }), { thorough })), "8 x 9, cut");
+    // Joined to the edge by other ink, it is whole where a further line had room, and may not be where none had.
+    assert.equal(seen(findGrid(lined(140, { cells: 6, top: 240, rule: true }), { thorough })), "6 x 6"); assert.equal(seen(findGrid(lined(140, { cells: 6, top: 290, rule: true }), { thorough })), "6 x 6, cut");
+  }
+});
 function blankWarp() {
   const n = 540, data = new Uint8ClampedArray(n * n * 4).fill(250);
   for (let i = 3; i < data.length; i += 4) data[i] = 255;

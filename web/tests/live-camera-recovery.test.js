@@ -407,7 +407,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 // short, which no square family can take. That moment ends neither the read in
 // progress nor the reading, and the line asks for the whole grid.
 const UNFIT = { confidence: .99, rows: 2, cols: 1, sharpness: 200, corners: [{ x: 0, y: 0 }, { x: 540, y: 0 }, { x: 540, y: 639 }, { x: 0, y: 639 }] };
-const UNFIT_LINE = "Detected 2 × 1, which does not fit Latin square: This type needs a square grid. Keep the whole grid in view, or change the puzzle type or the grid settings.";
+const UNFIT_LINE = "Detected 2 × 1, which does not fit Latin square: it needs a square grid. Keep the whole grid in view, or change the puzzle type or the grid settings.";
 // Detections come further apart once the grid is tracked: wait for the next.
 const nextDetection = (h) => async () => { const n = h.detections.length; for (let k = 0; k < 50 && h.detections.length === n; k++) await h.advance(100); };
 test("a grid cut by the picture's edge for a moment keeps the read in progress", async t => {

@@ -52,7 +52,7 @@ const cornersAt = (x, y) => [{ x, y }, { x: x + GRID, y }, { x: x + GRID, y: y +
 // the scanner's settings (automatic solving is off).
 function simulation(t, { frame: [W, H] = [700, 700], grid = [120, 110], settings = {} } = {}) {
   let time = 0, serial = 0, frozenTime = null, failing = false, replyMs = 20, missing = false, detectFails = false;
-  let other = false, faint = false, closerMs = 50, closerFailing = false, foundSize = 4; // see faint(), closerTakes(), closerFails() and size()
+  let other = false, faint = false, closerMs = 50, closerFailing = false, foundSize = 4, extra = {}; // see faint(), closerTakes(), closerFails(), size() and as()
   const timers = new Map(), nodes = new Map(), ops = [], created = [], posts = [], detections = [], reads = [], corners = [], inFlight = new Set();
   const setTimer = (fn, ms) => { timers.set(++serial, { fn, at: time + ms }); return serial; };
   const clearTimer = (id) => { timers.delete(id); };
@@ -124,7 +124,7 @@ function simulation(t, { frame: [W, H] = [700, 700], grid = [120, 110], settings
           inFlight.delete(reject);
           if (detectFails || (close && closerFailing)) reject(Error("injected detector failure"));
           else resolve(at
-            ? { confidence: .99, rows: foundSize, cols: foundSize, sharpness: 200, corners: cornersAt(...at).map((p) => ({ x: p.x * sx, y: p.y * sy })) }
+            ? { confidence: .99, rows: foundSize, cols: foundSize, ...extra, sharpness: 200, corners: cornersAt(...at).map((p) => ({ x: p.x * sx, y: p.y * sy })) }
             : { confidence: .2, rows: 0, cols: 0, sharpness: 10, corners: null });
         }, close ? closerMs : 50);
       });
@@ -168,8 +168,8 @@ function simulation(t, { frame: [W, H] = [700, 700], grid = [120, 110], settings
     faint(value) { faint = value; }, closerTakes(ms) { closerMs = ms; }, closerFails(value) { closerFailing = value; },
     // The phone sleeps: time passes, and what was due meanwhile comes when it wakes.
     async sleep(ms) { time += ms; await advance(0); },
-    // The size of the grid that the detector finds.
-    size(value) { foundSize = value; },
+    // The size of the grid that the detector finds, and what else it says of it: `dots`, `cut` (geometry.js).
+    size(value) { foundSize = value; }, as(value) { extra = value; },
     // The detector rejects every request (a failing geometry worker).
     failDetect(value) { detectFails = value; },
     reasons: () => diagnostics.snapshot().events.map((e) => e.reason) };
@@ -265,6 +265,84 @@ test("a closer look counts for the size in the controls or 9 x 9 only", async (t
     assert.match(looks(h), counts ? /^u+C{3,}$/ : /^u+(Cu){3,}C?$/, `${size} x ${size}`);
     h.camera.stop();
   }
+});
+
+// The line for a grid that may go on outside the picture, with the way out for a whole one.
+const PART = (size, way = true) => `Only ${size} × ${size} cells are in view. Move back to show the whole grid.${way ? ` If there are no more, close the camera and set ${size} × ${size} in Grid size & settings.` : ""}`;
+
+test("a lattice of dots counts at any size for Automatic and Slitherlink, where a further row had room on every side", async (t) => {
+  // The controls hold 4 x 4 here, but in the last rows 9 x 9, where they start.
+  const nine = { rows: 9, cols: 9, boxRows: 3, boxCols: 3 };
+  for (const [settings, size, cut, line] of [
+    [{ type: "auto" }, 10, false, null], [{ type: "slitherlink" }, 10, false, null], [{ type: "sudoku" }, 10, false, GUIDANCE],
+    [{ type: "auto" }, 10, true, PART(10)], [{ type: "slitherlink" }, 7, true, PART(7)], [{ type: "auto" }, 9, true, PART(9)],
+    [{ type: "auto" }, 4, true, null], // the size that somebody set
+    [{ type: "auto", ...nine }, 9, false, null], [{ type: "auto", ...nine }, 9, true, PART(9, false)], // a 10 x 10 page with a corner out of view shows 9 x 9
+    [{ type: "sudoku", ...nine }, 9, true, null],
+  ]) {
+    const h = simulation(t, { settings }), what = `${settings.type}, controls ${settings.rows ?? 4}, ${size} x ${size}${cut ? ", cut" : ""}`;
+    h.faint(true); h.size(size); h.as({ dots: true, cut });
+    await h.advance(5000);
+    if (line) assert.deepEqual([h.help, h.reads.length, h.view.dataset.overlay], [line, 0, "none"], what);
+    else assert.ok(h.reads.length > 0, `${what}: ${h.help}`);
+    h.camera.stop();
+  }
+});
+
+test("a grid that runs over the picture's edge counts at the size in the controls and at 9 x 9 alone; else the line names the part in view", async (t) => {
+  for (const [size, cut, line] of [[4, true, null], [9, true, null], [3, false, null], [3, true, PART(3)], [8, true, PART(8)]]) {
+    const h = simulation(t, { settings: { type: "auto" } });
+    h.size(size); h.as({ cut });
+    await h.advance(3000);
+    if (line) assert.deepEqual([h.help, h.reads.length, h.view.dataset.overlay], [line, 0, "none"], `${size}, cut ${cut}`);
+    else assert.ok(h.reads.length > 0, `${size}, cut ${cut}: ${h.help}`);
+    // The usual look sees the grid well: no closer one is called for.
+    assert.match(looks(h), /^u{2,}$/);
+    if (line) { // Moved back, the line goes with the first outline, and the whole grid is read at once.
+      h.size(9); h.as({ cut: false }); assert.ok(await h.until(() => h.view.dataset.overlay === "outline", 1500)); assert.deepEqual([h.help, h.reads.length], [AIMING, 0]);
+      assert.ok(await h.until(() => h.reads.length > 0, 1500), h.help); assert.equal(h.reasons().includes("grid-cut"), true);
+    }
+    h.camera.stop();
+  }
+});
+
+test("the line for a part of a dot lattice, which only the closer looks see, stays through the usual ones between them", async (t) => {
+  const h = simulation(t, { settings: { type: "auto" } });
+  h.faint(true); h.closerTakes(600); h.size(10); h.as({ dots: true, cut: true });
+  assert.ok(await h.until(() => h.help === PART(10))); const from = h.detections.length, said = h.writes.length;
+  await h.advance(12000);
+  assert.match(looks(h, from), /^u+(Cu+){3,}C?$/); assert.deepEqual([...new Set(h.writes.slice(said))], [PART(10)], "nothing else is said meanwhile");
+  assert.ok(await h.until(() => h.camera.stats.detection === 0 && !h.detections.at(-1).close)); assert.equal(h.diagnostics.snapshot().reason, "grid-cut", "nor in the panel");
+  // Once a closer look sees no grid there, or a usual one sees another, it goes.
+  h.miss(true); assert.ok(await h.until(() => h.help === GUIDANCE, 4000)); h.miss(false);
+  // With the whole lattice in view it goes at once, though the reading starts with the next closer look.
+  assert.ok(await h.until(() => h.help === PART(10), 4000)); h.as({ dots: true, cut: false });
+  assert.ok(await h.until(() => h.view.dataset.overlay === "outline", 4000)); assert.deepEqual([h.help, h.reads.length], [AIMING, 0]);
+  h.aim([258, 110]); h.as({ dots: true, cut: true }); assert.ok(await h.until(() => h.help === PART(10), 4000)); h.faint(false); h.as({}); assert.ok(await h.until(() => h.reads.length > 0, 2000), h.help);
+  h.faint(true); h.as({ dots: true, cut: true }); h.camera.stop(); const again = h.writes.length; h.camera.start(); await h.advance(1000);
+  assert.deepEqual([...new Set(h.writes.slice(again))], [AIMING, GUIDANCE], "and a camera that starts again does not remember it");
+});
+
+test("a page read at its whole size keeps its reading while a column is out of view for a moment", async (t) => {
+  const h = simulation(t, { settings: { type: "auto" } });
+  h.size(9); assert.ok(await h.until(() => h.view.dataset.recognised === "4", 5000));
+  // Followed, it is all in view: a look that takes it for a part (a band printed beside it) changes nothing.
+  const reads = h.reads.length, said = h.writes.length, from = h.detections.length; h.size(8); h.as({ cut: true });
+  for (let i = 0; i < 80; i++) { await h.advance(50); assert.deepEqual([h.view.dataset.recognised, h.view.dataset.overlay], ["4", "outline"]); }
+  assert.ok(h.detections.length >= from + 2); assert.ok(!h.writes.slice(said).includes(PART(8)));
+  // Moved to the edge it is not.
+  h.aim([258, 110]);
+  assert.ok(await h.until(() => h.help === PART(8), 3000), h.help); assert.equal(h.view.dataset.overlay, "none"); await h.advance(1000); assert.equal(h.reasons().includes("content-changed"), false);
+  h.size(9); h.as({}); assert.ok(await h.until(() => h.view.dataset.recognised === "4" && h.help !== PART(8), 3000), h.help); assert.equal(h.reads.length, reads, "it is not read again");
+});
+
+test("a grid that is outlined is read when it is found again at its size, however near to the edge it has come", async (t) => {
+  // The phone comes a little closer after the first find, as the view asks for nothing else.
+  const h = simulation(t, { settings: { type: "auto" } });
+  h.faint(true); h.closerTakes(600); h.size(10); h.as({ dots: true, cut: false });
+  assert.ok(await h.until(() => h.view.dataset.overlay === "outline", 6000)); assert.equal(h.reads.length, 0);
+  h.as({ dots: true, cut: true }); assert.ok(await h.until(() => h.reads.length > 0, 8000), h.help);
+  assert.ok(!h.writes.includes(PART(10)));
 });
 
 test("the usual look takes a grid of any size, as before", async (t) => {
