@@ -101,9 +101,9 @@ more than 200.
 
 - Every answer equals the baseline's, and `engine/`, a solver of another kind,
   finds none, one or several solutions for the same boards.
-- The complete logs of both solvers are the same: in the app's way for 4,789 real
-  and misread boards and 2,640 random ones, and with all techniques for the same 4,789 and
-  1,200 random ones, up to 2,000 lines each or as far as Python came in 4 seconds.
+- The complete logs of both solvers are the same: in the app's way and with all
+  techniques, for 4,789 real and misread boards and 2,640 random ones each, up to
+  6,000 lines or as far as Python came in some seconds.
 - Python counts the same steps whatever the order of its sets, as the Blood
   solver, which has a fixed order.
 
