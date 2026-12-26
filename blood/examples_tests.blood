@@ -12,6 +12,8 @@ fn solve_all(folder: str, family: gridsolver.Family) needs { std.sys.Fs, std.tes
             gridsolver.Unreadable { message } => { std.r#test.fail_msg("$file: $message"); return }
         }
         assert "$file: ${p.family.name()}" == "$file: ${family.name()}"
+        // A test is not built for speed: this one would take half a minute. CI has the finished program solve it (ci.yml).
+        if p.values == 49 { continue }
         let found = gridsolver.search_tests.all(p, gridsolver.Options { most: .Some(2) })?
         assert "$file: ${found.len()} solutions" == "$file: 1 solutions"
     }
@@ -32,8 +34,8 @@ test "every folder of examples has a test here" {
     }
 }
 
-// The largest board has 49 x 49 cells and takes some 20 seconds, as tests are not built for speed.
-@timeout(secs: 300)
+// On a busy PC the folders with the most puzzles take longer than a test may otherwise.
+@timeout(secs: 120)
 test "Sudokus" { provide { std.sys.SystemFs } { solve_all("Sudoku", .Sudoku)? } }
 test "Killer Sudokus" { provide { std.sys.SystemFs } { solve_all("KillerSudoku", .KillerSudoku)? } }
 test "Futoshikis" { provide { std.sys.SystemFs } { solve_all("Futoshiki", .Futoshiki)? } }
@@ -43,4 +45,5 @@ test "pandiagonal squares" { provide { std.sys.SystemFs } { solve_all("LatinSqua
 test "Hidatos" { provide { std.sys.SystemFs } { solve_all("Hidato", .Hidato)? } }
 test "Numbrixes" { provide { std.sys.SystemFs } { solve_all("Numbrix", .Numbrix)? } }
 test "Kakuros" { provide { std.sys.SystemFs } { solve_all("Kakuro", .Kakuro)? } }
+@timeout(secs: 120)
 test "Slitherlinks" { provide { std.sys.SystemFs } { solve_all("Slitherlink", .Slitherlink)? } }

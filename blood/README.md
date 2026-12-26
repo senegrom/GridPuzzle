@@ -59,7 +59,7 @@ As a library:
 
 The tests hold whole puzzles of every family against a small solver of their own, which knows only what is printed on the board
 (`witness_tests`), and the techniques against plain definitions (`definitions_tests`, `technique_definitions_tests`), and they
-solve every file in [`Examples/`](../Examples) (`examples_tests`).
+solve every puzzle in [`Examples/`](../Examples) (`examples_tests`) but the largest one, which CI gives to the finished program.
 
 `blood check`, `blood lint` and `blood test` check everything. Blood 0.0.21 can reuse outdated code after some edits (its issue
 2519); with `BLOOD_QUERY_V2_COLD=1` it starts from scratch.

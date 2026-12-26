@@ -147,6 +147,9 @@ jobs:
           expect 0 --str "Sudoku::123434122143432."
           expect 1 --str "Sudoku::12343412214343.3"
           expect 2 --str "Sudoku::1234"
+          # The largest example would take a test half a minute (examples_tests.blood). It has one solution too.
+          board="$GITHUB_WORKSPACE/Examples/Sudoku/25x25+/Metcalf-49x49-W3.clp"
+          [ "$(./gridpuzzle.exe --file "$board" --space-separated --plain | grep -c "^Solution ")" = 1 ]
       # The command of web.blood. If the file is out of date, take the one that
       # the next step uploads.
       - name: Build the app's solver again and compare
