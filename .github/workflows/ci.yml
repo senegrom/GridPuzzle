@@ -9,6 +9,10 @@ on:
   # applies the push trigger's filter.
   pull_request:
   workflow_dispatch:
+  # Once a week as well: GitHub changes its images, and this run says so before
+  # a pull request meets it. One day the LLVM below will be gone.
+  schedule:
+    - cron: "17 3 * * 0"
 
 permissions:
   contents: read
@@ -17,18 +21,14 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  PIP_DISABLE_PIP_VERSION_CHECK: "1"
-  PYTHONHASHSEED: random
-  PYTHONUNBUFFERED: "1"
-
 jobs:
   changes:
     name: Changes that need CI
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      # Pushes were filtered by their trigger; a manual run runs everything.
+      # Pushes were filtered by their trigger; a weekly or manual run runs
+      # everything.
       relevant: ${{ github.event_name != 'pull_request' || steps.diff.outputs.relevant == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -45,68 +45,8 @@ jobs:
             !**/*.md
             !LICENSE
 
-  core:
-    name: Python 3.14 / ${{ matrix.platform }} bounded suite
-    needs: changes
-    if: needs.changes.outputs.relevant == 'true'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: Linux
-            os: ubuntu-latest
-          - platform: Windows
-            os: windows-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up Python 3.14 and install the project
-        uses: ./.github/actions/setup-project
-
-      - name: Validate the wheel outside the source checkout
-        run: |
-          python -m pip wheel --no-deps . --wheel-dir dist
-          python scripts/smoke_wheel.py --wheel-dir dist
-
-      - name: Lint with the pinned ruff rule set
-        run: python -m ruff check .
-
-      - name: Compile Python sources
-        run: python -m compileall -q gridsolver tests scripts corpus Examples run.py
-
-      - name: Discover and run every bounded test
-        run: >-
-          python -X dev -m pytest -q
-          tests
-          -m "not slow"
-          --durations=10
-
-  # pyproject.toml promises that the oldest versions it allows still work;
-  # the core job tests the pinned current ones.
-  lower-bounds:
-    name: Python 3.14 / lowest allowed dependencies
-    needs: changes
-    if: needs.changes.outputs.relevant == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Install the lowest versions the dependencies and the dev extra allow
-        uses: ./.github/actions/setup-project
-        with:
-          extras: dev
-          lower-bounds: "true"
-      - name: Lint with the oldest ruff allowed
-        run: python -m ruff check .
-      - name: Discover and run every bounded test
-        run: python -X dev -m pytest -q tests -m "not slow"
-
-  # The same solver in Blood. The scripts in blood/compare hold the two against
-  # each other, not this job.
+  # The solver: its sources, its command line, and the file that the phone app
+  # runs.
   blood:
     name: Blood / ${{ matrix.platform }}
     needs: changes
@@ -171,8 +111,8 @@ jobs:
           if-no-files-found: ignore
 
   # The tools in corpus/, which collect and draw the pictures that the scanner
-  # is measured on. They need nothing of the Python solver: the app's own files
-  # check their puzzles, in the runner's Node.
+  # is measured on. The app's own files check their puzzles, in the runner's
+  # Node.
   corpus:
     name: Corpus tools / ${{ matrix.platform }}
     needs: changes
@@ -207,7 +147,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, core, lower-bounds, blood, corpus]
+    needs: [changes, blood, corpus]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -215,7 +155,7 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           RELEVANT: ${{ needs.changes.outputs.relevant }}
-          RESULTS: ${{ needs.core.result }} ${{ needs.lower-bounds.result }} ${{ needs.blood.result }} ${{ needs.corpus.result }}
+          RESULTS: ${{ needs.blood.result }} ${{ needs.corpus.result }}
         run: |
           echo "changes: $CHANGES, relevant: $RELEVANT, jobs: $RESULTS"
           [ "$CHANGES" = success ]

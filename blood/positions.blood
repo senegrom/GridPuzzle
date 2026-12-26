@@ -1,0 +1,52 @@
+/// What a technique makes of a position in the middle of a solve. known.blood asks it.
+namespace gridsolver.positions
+
+/// A square grid in the middle of a solve. Its cells count down the columns.
+@derive(std.Json)
+struct Position {
+    name: str
+    size: u64
+    known: Vec<u64>
+    candidates: Vec<Vec<u64>>
+    rules: Vec<PositionRule>
+    guarantees: Vec<PositionGuarantee>
+}
+
+/// The first cell of an `unequal` rule differs from the others, the first one of a `less` rule is the smaller.
+@derive(std.Json)
+struct PositionRule { kind: str, cells: Vec<u64> }
+
+@derive(std.Json)
+struct PositionGuarantee { value: u64, cells: Vec<u64> }
+
+/// What the technique says at the start of a puzzle, and all candidates that it leaves.
+fn tried(p: gridsolver.Puzzle, technique: gridsolver.Technique) -> (str, str) {
+    let g = p.start.clone()
+    let run = gridsolver.Run.new(gridsolver.Report.new(1, false))
+    run.only = [technique.label()]
+    let end = try { technique.apply(p, mut g, mut gridsolver.Round.new(p, g, p.profile), mut 0, mut run)?; "" } catch { gridsolver.Contradiction { .. } => "contradiction\n" }
+    ("${run.report.take()}$end", std.text.join([gridsolver.values(options) for options in g.candidates], " "))
+}
+
+/// A square with nothing but what the position says.
+fn Position.puzzle(position: Position) -> gridsolver.Puzzle {
+    let p = gridsolver.latin_square(position.size)
+    let g = gridsolver.Grid.new(position.known.len(), position.size)
+    for c in 0..position.known.len() {
+        g.restrict(c, gridsolver.Bits.of(position.candidates[c]))
+        if position.known[c] > 0 { g.assign(c, position.known[c]) }
+    }
+    for rule in position.rules {
+        let first = rule.cells[0]
+        let kind: gridsolver.Kind = match rule.kind {
+            "at most once" => .AtMostOnce,
+            "at least once" => .AtLeastOnce,
+            "unequal" => .Unequal { origin: first },
+            _ => .Less { smaller: first, larger: rule.cells[1] },
+        }
+        g.add_rule(gridsolver.Rule { kind, cells: gridsolver.Bits.of(rule.cells) })
+    }
+    for one in position.guarantees { g.add_guarantee(gridsolver.Guarantee { value: one.value, cells: gridsolver.Bits.of(one.cells) }) }
+    p.start = move g
+    p
+}

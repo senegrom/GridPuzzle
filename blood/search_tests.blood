@@ -49,7 +49,7 @@ fn arithmetic(n: u64, size: u64) -> Vec<u64> { [(place / n % size * size + place
 
 /// Sudokus both of whose diagonals are open.
 test "large boards" {
-    for size in 4..=6u64 {
+    for size in [4u64, 5, 6, 10] {
         let n = size * size
         let whole = arithmetic(n, size)
         let p = gridsolver.sudoku(.Sudoku, size, size)
@@ -75,6 +75,8 @@ test "a thousand guesses within each other" {
     let p = gridsolver.rules_tests.open_cells(1024, 2)
     p.profile = .RulesOnly
     assert all(p, gridsolver.Options { most: .Some(2) })?.len() == 2
+    // On a board without clues a loop takes as many.
+    assert all(gridsolver.slitherlink(32, 32, Vec.filled(1024, .None)), gridsolver.Options { most: .Some(1) })?.len() == 1
 }
 
 test "a limit gives some of the solutions, always the same ones" {
@@ -274,7 +276,7 @@ test "techniques that try things out run before the first guess only" {
 }
 
 test "a trial looks for hidden tuples among the guarantees that its level has not looked at" {
-    // Four trials down two hidden pairs come up at once. The original tells the one with a new guarantee first.
+    // Four trials down two hidden pairs come up at once. The one with a new guarantee is told first.
     let p = gridsolver.latin_square(6)
     p.fill([0, 6, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 1, 0, 0, 0, 0, 0, 6, 0, 1, 0, 3, 0, 0, 0, 0, 0, 0, 0, 5, 0, 2])
     let run = gridsolver.Run.new(gridsolver.Report.new(999, false))

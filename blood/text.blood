@@ -74,7 +74,6 @@ fn side(count: u64, what: str) -> u64 fails { Unreadable } {
 
 /// The number of rows and columns of the boxes of a Sudoku with `count` cells.
 fn box_side(count: u64) -> u64 fails { Unreadable } {
-    reject_if(count == 0, "rows_in_box must be positive")?
     let n = side(count, "Sudoku side length")?
     let high = n.isqrt()
     reject_if(high * high != n, "Cannot infer equal square Sudoku boxes from grid side $n")?
@@ -123,8 +122,7 @@ fn read_signs(written: Vec<str>, by_columns: bool) -> Puzzle fails { Unreadable 
     reject_if(3 * n * n - 2 * n != count, "Cannot infer Futoshiki size from length $count; expected 3n²-2n")?
     let p = futoshiki(n)
     let signs = written.slice(n * n, count)
-    reject_if(by_columns && signs.any { sign => sign != "-" },
-        "row_wise=False is only supported for payloads without inequality symbols; transposing the inequality sections is not implemented")?
+    reject_if(by_columns && signs.any { sign => sign != "-" }, "A Futoshiki with inequality signs cannot be read column by column")?
     let pairs: Vec<(u64, u64)> = []
     for i in 0..signs.len() {
         let down = i >= n * (n - 1)

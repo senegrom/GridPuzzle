@@ -5,7 +5,7 @@ namespace gridsolver.main
 const VERSION: str = "1.0.0"
 
 @derive(cli.Command)
-@cli.Command(about: "Solves a grid puzzle", after_help: "Exit status: 0 when the puzzle has a solution, 1 when it has none, 2 when the input is wrong, 3 when the solver itself fails.")
+@cli.Command(about: "Solves a grid puzzle", after_help: "Exit status: 0 when the puzzle has a solution, 1 when it has none, 2 when the input is wrong, 3 when a solution breaks a rule or the output cannot be written, and 101 when the solver breaks off, as when the memory is full.")
 struct Arguments {
     @cli.Command(exclusive: true)
     source: Option<Source> = .None
@@ -38,7 +38,7 @@ enum Source {
     File { path: str }
     @cli.Command(flag: true, short: "e", value_name: "NAME", help: "Built-in puzzle: a, b, c, d (Killer Sudokus), f (Futoshiki), m (Miracle Sudoku), s, t (Sudokus)")
     Example { name: str }
-    @cli.Command(flag: true, value_name: "FILE", help: "Puzzle in the web app's JSON, answered in JSON; the other options do not matter")
+    @cli.Command(flag: true, value_name: "FILE", help: "Puzzle in the web app's JSON, answered in JSON with up to two solutions")
     Json { path: str }
 }
 
@@ -48,9 +48,8 @@ pub fn main() -> u8 needs { std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Stdio 
     provide { std.tasks.PoolTasks } { start(in_colour) }
 }
 
-/// Does what the command line says and returns the exit status: 0 when the puzzle has a solution, 1 when it
-/// has none, 2 when the input is wrong, and 3 when the solver itself fails. An answer in JSON is always 0,
-/// because it says itself how it went.
+/// Does what the command line says and returns the exit status, as the help tells it. An answer in JSON is always 0, because
+/// it says itself how it went.
 fn start(in_colour: bool) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } {
     cli.run_as<Arguments>("gridpuzzle", "gridpuzzle $VERSION") { args =>
         try { carry_out(args, in_colour && !args.plain)? } catch {

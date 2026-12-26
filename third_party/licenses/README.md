@@ -10,7 +10,7 @@ not, and are copied into `_site/licenses/` next to the packages' own files.
 
 | File | Covers | Taken from |
 |---|---|---|
-| `blood/LICENSE`, `blood/THIRD-PARTY-NOTICES`, `blood/UNICODE-LICENSE.txt` | The runtime and standard library of Blood, the language of the app's solver, as far as they are compiled into `blood/solver.wasm`, MIT. The notices list the works its library derives from. | `LICENSE`, `THIRD-PARTY-NOTICES.md` and `UNICODE-LICENSE.txt` at the anomalyco/blood tag `v0.0.21`, the version `blood/package.blood` names; the notices stored without the `.md` extension so that CI's documentation-only path filters do not skip a change to them |
+| `blood/LICENSE`, `blood/THIRD-PARTY-NOTICES`, `blood/UNICODE-LICENSE.txt` | The runtime and standard library of Blood, the language of the solver, as far as they are compiled into `blood/solver.wasm`, MIT. The notices list the works its library derives from. | `LICENSE`, `THIRD-PARTY-NOTICES.md` and `UNICODE-LICENSE.txt` at the anomalyco/blood tag `v0.0.21`, the version `blood/package.blood` names; the notices stored without the `.md` extension so that CI's documentation-only path filters do not skip a change to them |
 | `tesseract.js-data-eng/LICENSE` | The English `best_int` model from `@tesseract.js-data/eng`, Apache-2.0. The package ships no licence file; its metadata says MIT, but its repository, naptha/tessdata, and the tesseract-ocr/tessdata_best model it redistributes are both Apache-2.0. | `LICENSE` on the `gh-pages` branch of naptha/tessdata |
 
 ## Libraries inside the WebAssembly runtimes

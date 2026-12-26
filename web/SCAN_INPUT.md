@@ -4,7 +4,7 @@ Three parts of the path from a picture to OCR: the original-detail crop a
 still photograph gets, the clue-focused quality score the live camera picks
 frames by, and the local refinement of numeric cell boundaries after
 perspective correction. None of them involves Tesseract's configuration,
-puzzle classification or the native solver.
+puzzle classification or the solver.
 
 ## Original-detail still-photo recognition
 

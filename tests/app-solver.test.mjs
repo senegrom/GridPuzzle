@@ -1,7 +1,7 @@
 // The app's solver, blood/solver.wasm, against the answers that are written down in blood/known/puzzles.txt: to every
-// example that a phone board can hold, to random boards of every kind, and to data that is refused. The original solver in
-// Python gave the same (blood/compare/known.py). known_tests in blood/ asks these questions of the solver's sources, so what
-// fails here alone is a file that is not made from them, or a fault that only WebAssembly brings out.
+// example that a phone board can hold, to random boards of every kind, and to data that is refused. known_tests in blood/ asks
+// these questions of the solver's sources, so what fails here alone is a file that is not made from them, or a fault that only
+// WebAssembly brings out.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

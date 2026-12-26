@@ -1,0 +1,94 @@
+/// Says in a line for every puzzle of a file how the solver gets to two solutions: the name, a checksum of the log, how many
+/// lines that has, and how many solutions there are. To see on many puzzles what a change of the solver does, build this
+/// program before and after it, and compare what the two print about the same file.
+namespace gridsolver.trace
+
+@derive(cli.Command)
+@cli.Command(about: "Says in a line for every puzzle of a file how the solver gets to two solutions")
+struct Options {
+    @cli.Command(positional: true, value_name: "FILE", help: "A list of {\"name\": ..., \"payload\": ...}, each payload a puzzle in the web app's JSON")
+    file: str
+    @cli.Command(value_name: "TEXT", default: "", help: "Only puzzles whose name contains this")
+    name: str
+    @cli.Command(value_name: "LABEL,...", delimiter: ",", help: "Only the techniques with these labels. With \"none\", which no technique has, the rules work alone")
+    only: Vec<str>
+    @cli.Command(help: "Go no further than deduction leads")
+    root: bool
+    @cli.Command(help: "Print the logs themselves instead of their checksums")
+    full: bool
+    @cli.Command(help: "Log the grid after every step too, which is some fifty times as much")
+    grids: bool
+    @cli.Command(value_name: "N", default: "2000", help: "The search ends with the log, after so many lines")
+    lines: u64
+    @cli.Command(value_name: "N", default: "0", help: "Search by the rules and naked tuples alone first, for so many steps")
+    quick: u64
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    cli.run_as<Options>("trace", "") { o =>
+        try { trace(o)?; 0 } catch {
+            std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("cannot read or write $path"); 2 },
+            std.json.Bad { .. } | std.Malformed { .. } => { std.sys.Stdio.eprintln("${o.file} is not JSON"); 2 },
+        }
+    }
+}
+
+fn trace(o: Options) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.json.Bad, std.Malformed } {
+    let cases = std.json.Value.parse(std.sys.Fs.read_text(o.file)?)?
+    for i in 0..cases.len() {
+        let case = cases.at(i) ?? .Null
+        let name = (case.get("name") ?? .Null).as_str() ?? ""
+        if !name.contains(o.name) { continue }
+        let p = try { gridsolver.from_json(case.get("payload") ?? .Null)? } catch {
+            gridsolver.Invalid { message } => { std.sys.Stdio.write_out("$name\tinvalid: $message\n")?; continue },
+        }
+        let run = gridsolver.Run.new(gridsolver.Report.new(if o.grids { gridsolver.EVERYTHING } else { gridsolver.EVERYTHING - 1 }, false))
+        run.only = o.only.clone()
+        run.patience = std.u64.MAX
+        let text = ""
+        let lines: u64 = 0
+        let found = if o.root {
+            let g = p.start.clone()
+            let status = gridsolver.settle(p, mut g, [0], 0, mut run)
+            text = run.report.take()
+            lines = line_breaks(text)
+            if status == .Solved { "1" } else { "0" }
+        } else {
+            try { "${gridsolver.solve(p, gridsolver.Options { most: .Some(2), quick_steps: o.quick }, mut run) { part =>
+                text.push(part)
+                lines += line_breaks(part)
+                if lines >= o.lines { fail Enough {} }
+            }?.len()}" } catch { Enough { .. } => "more", gridsolver.Unsound { message } => "unsound: $message" }
+        }
+        if lines >= o.lines {
+            found = "more"
+            lines = o.lines
+            text = first_lines(text, o.lines)
+        }
+        if o.full {
+            std.sys.Stdio.write_out("=== $name\n$text")?
+        } else {
+            let bytes: [u8] = text
+            std.sys.Stdio.write_out("$name\t${std.text.fmt_hex_u64(std.hash.crc32(bytes).to_u64(), 8)}\t$lines\t$found\n")?
+        }
+    }
+}
+
+/// The log is as long as it may get.
+@derive(Copy)
+struct Enough {}
+
+fn line_breaks(text: [u8]) -> u64 {
+    let count: u64 = 0
+    for b in text { if b == '\n' { count += 1 } }
+    count
+}
+
+fn first_lines(text: str, count: u64) -> str {
+    let left = count
+    for i in 0..text.len() {
+        if text.byte(i) == '\n' { left -= 1 }
+        if left == 0 { return text[0..i + 1].clone() }
+    }
+    text.clone()
+}

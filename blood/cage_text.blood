@@ -3,7 +3,7 @@
 namespace gridsolver
 
 fn read_cages(family: Family, text: str, layout: Layout) -> Puzzle fails { Unreadable } {
-    let .Ok(parts) = try text.split_once(":") else { fail Unreadable { message: "Puzzle string contains no : cage dictionary separator" } }
+    let .Ok(parts) = try text.split_once(":") else { fail Unreadable { message: "Puzzle string contains no : after the cage labels" } }
     let labels = written(parts.before, layout.spaced)
     let p = if family == .KillerSudoku { let high = box_side(labels.len())?; sudoku(family, high, high) } else { kenken(side(labels.len(), "KenKen side length")?) }
     let cages: Map<str, Bits> = Map.new()
@@ -44,7 +44,7 @@ struct CageEntry { from: u64, cage: u64, kind: Kind }
 /// 12, or 21 and 2. A text that can be read in several ways is refused.
 fn read_kinds(p: Puzzle, entries: str, cages: Map<str, Bits>) -> Vec<(u64, Kind)> fails { Unreadable } {
     let name = if p.family == .KillerSudoku { "KillerSudoku" } else { "KenKen" }
-    for label in cages.keys_view() { reject_if(label.char_count() != 1, "$name compact dictionaries require single-character labels")? }
+    for label in cages.keys_view() { reject_if(label.char_count() != 1, "$name cage labels must be single characters")? }
     let written = [c for c: u32 in entries.chars()]
     let cage_at = [cages.index_of_str_opt(std.text.from_scalar(c)) for c in written]
     // For every point of the text the sets of cages that may have been read before it, each with the entry that
@@ -71,7 +71,7 @@ fn read_kinds(p: Puzzle, entries: str, cages: Map<str, Bits>) -> Vec<(u64, Kind)
     let found: Vec<(u64, Kind)> = []
     while end > 0 {
         let .Some(.Some(last)) = read[end].lookup(set) else {
-            fail Unreadable { message: "$name dictionary is ambiguous; use load_with_dic() or non-numeric cage labels" }
+            fail Unreadable { message: "$name cages can be read in several ways; use labels that are not digits" }
         }
         found.push((last.cage, last.kind.clone()))
         let _ = set.remove(last.cage)

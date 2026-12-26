@@ -1,4 +1,4 @@
-/// Every puzzle in `Examples/` is of the kind that its folder says and has one solution.
+/// Every puzzle in `Examples/` is of the kind that its folder says and has one solution. So has each one in the readme.
 namespace gridsolver.examples_tests
 
 /// Reads and solves all files in a folder and in the folders below it, but for the readme.
@@ -31,6 +31,18 @@ test "every folder of examples has a test here" {
         // The first one has pictures for the web app's scanner.
         assert folders("../Examples")? == "BrowserScanner Futoshiki Hidato Kakuro Kenken KillerSudoku LatinSquares Numbrix Slitherlink Sudoku"
         assert folders("../Examples/LatinSquares")? == "LatinSquares Pandiagonals"
+    }
+}
+
+test "the puzzles that the readme shows have one solution" {
+    provide { std.sys.SystemFs } {
+        let shown = [line.clone() for line in std.text.lines(std.sys.Fs.read_text("../README.md")?) if line.starts_with("gridpuzzle --str \"")]
+        assert !shown.is_empty()
+        for line in shown {
+            let p = gridsolver.read_puzzle(std.text.split(line, "\"")[1], gridsolver.Layout {})?
+            let found = gridsolver.search_tests.all(p, gridsolver.Options { most: .Some(2) })?
+            assert "$line: ${found.len()} solutions" == "$line: 1 solutions"
+        }
     }
 }
 
