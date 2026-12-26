@@ -1,8 +1,8 @@
 """Turn cached janko.at data blocks into puzzle payloads.
 
 The blocks are plain text with ``[problem]``, sometimes ``[areas]``, and
-``[solution]``. Each family has its own notation. Every reading is checked
-against the published solution with the native rule validator, so a misparsed
+``[solution]``. Each family has its own notation. The published solution must
+keep the rules of every puzzle read (corpus/validate_target.py), so a misparsed
 puzzle, a doubled block or an unsupported variant is dropped rather than stored
 as a wrong target.
 """
@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from corpus.config import JANKO_CACHE as JANKO_CACHE
+from corpus.validate_target import InvalidTargetError, validate_target
 
 
 def sections(text: str) -> tuple[dict, dict]:
@@ -311,8 +312,6 @@ def parse_janko(cache: Path, limit: int | None = None) -> dict:
     type the puzzle actually is: a Sumdoku page is a sum puzzle over a Latin
     square, which this app models as KenKen unless its 9x9 solution also
     satisfies boxes."""
-    from corpus.validate_target import validate_target
-
     collected: dict = {}
     for folder in sorted(p for p in cache.glob("*") if p.is_dir()):
         collection = folder.name
@@ -333,7 +332,7 @@ def parse_janko(cache: Path, limit: int | None = None) -> dict:
                 continue
             try:
                 validate_target(puzzle, solution)
-            except Exception:  # noqa: BLE001 - whatever the reason, the page is dropped
+            except InvalidTargetError:
                 continue
             key = (collection, puzzle["type"])
             if limit and len(taken.get(key, [])) >= limit:

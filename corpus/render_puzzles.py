@@ -39,6 +39,7 @@ from corpus.config import CORPUS, INDEX, JANKO_CACHE  # noqa: E402
 from corpus.fonts import font, resolve_fonts  # noqa: E402
 from corpus.generate_puzzles import FAMILIES  # noqa: E402
 from corpus.parse_janko import parse_janko  # noqa: E402
+from corpus.validate_target import InvalidTargetError, validate_target  # noqa: E402
 
 INK = (26, 26, 26)
 PAPER = (252, 251, 248)
@@ -371,8 +372,6 @@ def main() -> int:
     except (ValueError, OSError, RuntimeError) as error:
         parser.error(str(error))
 
-    from corpus.validate_target import validate_target
-
     rng = random.Random(args.seed)
     entries, described = [], {}
     for slug, family, origin, licence, url, puzzles, note, style in sources(args.per_family, rng, args.seed):
@@ -391,7 +390,7 @@ def main() -> int:
         for name, puzzle, solution in puzzles:
             try:
                 validate_target(puzzle, solution)
-            except Exception as error:  # noqa: BLE001
+            except InvalidTargetError as error:
                 print(f"  {family}/{name}: rejected by target validation: {error}")
                 continue
             image, corners = draw_puzzle(puzzle, draw_rng, faces=faces, **STYLES.get(style, {}))
