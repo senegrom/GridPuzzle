@@ -91,7 +91,7 @@ A file ending means nothing. `is_csp_rules` in `solve_form.blood` decides:
 1. Blank lines and comments (`;`, and `#` at the start of a line) do not count.
 2. If the first line that says something begins with `(solve` or `(solve-tatham`, the text is a CSP-Rules form.
 3. Otherwise it is one if there is no `::` outside comments and a form comes further on. Header lines may stand before it, such
-   as `Mellon rating = 5` in Mebane's Slitherlinks.
+   as `Mellon rating = 2` in Mebane's Slitherlinks.
 4. All else is `Class::values`.
 
 A text with a `::` is never searched for forms: files of that kind often go on to tell how they were solved, and that has
@@ -124,11 +124,12 @@ would lose deductions without a word.
 
 **A guess has few outcomes, or is one that failed before.** The search takes the cell with the fewest values or the value with
 the fewest places, and among equals the one where most guesses have failed. In paths, loops, Str8ts and Kakuro
-(`Puzzle.learns`) failures make up for options: what counts is the options divided by 16 plus the failures, so that 16 failures
-are worth half of the options. In squares that gains nothing on real boards and makes hard ones harder. The counts choose the
-order of the guesses and nothing else. They have to be the same on every run, because it depends on them which solutions a
-limited search finds. So only the rule of a Slitherlink, which is alone in its grid, says where a contradiction showed
-(`Grid.blame`): where there are several rules, it is chance which of them meets it first.
+(`Puzzle.learns`) failures make up for options: what counts is options / (16 + failures), so that 16 failures are worth half of
+the options. In squares that gains nothing on real boards and makes hard ones harder
+([record](benchmarks/failures_and_restarts_2026-12-24.md)). The counts choose the order of the guesses and nothing else, but
+which solutions a limited search finds depends on that order. The rule of a Slitherlink, which is alone in its grid, also counts
+where a contradiction showed (`Grid.blame`). Where there are several rules this spared hardly any steps, since it is only their
+order that decides which of them meets a contradiction first ([record](benchmarks/exact_rules_2026-12-24.md)).
 
 **A guess that is done is struck out.** No other solution has it. So the last value needs no trial, no solution comes up twice,
 and a value can be guessed even where two of its places could hold it. Only the first guesses of threads are alternatives side
@@ -185,10 +186,10 @@ they agree.
 ## Building and releasing
 
 **The version of Blood** stands in `blood/package.blood` and, with the checksums of its files, in
-`.github/actions/setup-blood/action.yml`; a test compares the two. Dependabot does not know it. To raise it, change both, take
-the app's file that CI then builds, and see whether the licence texts in `third_party/licenses/blood/` have changed. Blood is
-young, so read first what a release changes. 0.0.21 can reuse outdated code after an edit; `BLOOD_QUERY_V2_COLD=1` makes it start
-from scratch, and the app's file is always built that way.
+`.github/actions/setup-blood/action.yml`; a test compares the two. Dependabot does not know it. To raise it, change both and
+the documents that name it, take the app's file that CI then builds, and see whether the licence texts in
+`third_party/licenses/blood/` have changed. Blood is young, so read first what a release changes. 0.0.21 can reuse outdated code
+after an edit; `BLOOD_QUERY_V2_COLD=1` makes it start from scratch, and the app's file is always built that way.
 
 **The app's file**, `blood/solver.wasm`, is always the one that CI's job on Linux has built, because another system's LLVM makes
 a slightly different one. If a change of the solver's sources changes it, that job fails and uploads its own (`solver-Linux`),

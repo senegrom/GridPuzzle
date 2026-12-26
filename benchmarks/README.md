@@ -4,7 +4,7 @@ Each record tells what was measured, how, and what followed from it, also for id
 numbers depend on the machine; compare them within a record only.
 
 Up to 24 December 2026 they are those of the solver in Python, of which this one is a copy that takes the same steps. Its
-sources, and the scripts and older records that these name, are at the tag
+sources, and the scripts, raw numbers and older records that these name, are at the tag
 [`archive/python-solver`](https://github.com/senegrom/GridPuzzle/tree/archive/python-solver).
 
 | Record | What it says |

@@ -13,7 +13,7 @@ of time is solved in less than a second.
   for the loop. It keeps which areas lie on the same side of the loop, so clues act
   on each other through places where no line is known yet.
 - A contradiction names its cells, and the search guesses there first
-  (`DEVELOPMENT.md`, "The search guesses where contradictions came up").
+  (`DEVELOPMENT.md`, "A guess has few outcomes, or is one that failed before").
 
 ## Puzzles with one solution
 
