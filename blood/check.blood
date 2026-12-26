@@ -11,7 +11,8 @@ pub fn check(p: Puzzle, known: [u64]) fails { Unsound } {
         let given = p.start.known[c]
         if known[c] == 0 || known[c] > p.values || (given > 0 && given != known[c]) { fail Unsound { message: "cell ${p.at(c)} holds ${known[c]}" } }
     }
-    for rule in p.start.rules.items() {
+    for n in p.start.rules.numbers().each() {
+        let rule = p.start.rules.at(n)
         if !rule.holds(p, known) { fail Unsound { message: "a rule about ${p.set(rule.cells)} is broken" } }
     }
     for one in p.start.guarantees.items() {
@@ -21,18 +22,24 @@ pub fn check(p: Puzzle, known: [u64]) fails { Unsound } {
 
 /// Whether the values of a complete grid satisfy the rule.
 fn Rule.holds(r: Rule, p: Puzzle, known: [u64]) -> bool {
+    let different = Bits.new()
+    for c in r.cells.each() { different.insert(known[c]) }
+    if r.kind is .AtMostOnce { return different.len() == r.cells.len() }
+    if r.kind is .AtLeastOnce { return different.len() == p.values }
     let cells = r.cells.items()
     let held = [known[c] for c in cells]
-    let different = Bits.of(held)
     match r.kind {
-        .AtMostOnce => different.len() == held.len(),
-        .AtLeastOnce => different.len() == p.values,
+        .AtMostOnce | .AtLeastOnce => true,
         .Sum { target } => total(held) == target,
         .SumAtMostOnce { target } => different.len() == held.len() && total(held) == target,
         .Difference { target } => (held[0].to_i64() - held[1].to_i64()).abs() == target,
         .Quotient { target } => held[0].to_i64() == held[1].to_i64() * target || held[1].to_i64() == held[0].to_i64() * target,
         .Product { target } => held.fold(std.bigint.BigInt.one()) { product, v => product.mul(std.bigint.BigInt.from_u64(v)) } == target,
-        .Cage { ways } => ways.contains(held),
+        .Cage { using } => {
+            let left = using[0][held[0]].clone()
+            for i in 1..held.len() { left.intersection_with(using[i][held[i]]) }
+            !left.is_empty()
+        },
         .Less { smaller, larger } => known[smaller] < known[larger],
         .Line { signs } => different.len() == held.len() && [i for i in 1..held.len()].all { i => (held[i].to_i64() - held[i - 1].to_i64()) * signs[i - 1] >= 0 },
         .Unequal { origin } => cells.all { c => c == origin || known[c] != known[origin] },
@@ -48,7 +55,7 @@ fn Rule.holds(r: Rule, p: Puzzle, known: [u64]) -> bool {
             different.len() == held.len()
         },
         .Loop => is_one_loop(p, known),
-        .Placements { left } => [v for v in 1..=p.values].all { v => !p.fitting(left[v - 1], { c => known[c] == v }).is_empty() },
+        .Placements { left, .. } => [v for v in 1..=p.values].all { v => !p.avoiding(left[v - 1], Bits.pick(known.len) { c => known[c] != v }).is_empty() },
         .Unsatisfiable { .. } => false,
     }
 }

@@ -4,12 +4,12 @@ namespace gridsolver.stats_tests
 test "tries, hits and what they changed" {
     let before = gridsolver.Snapshot { known: 10, candidates: 40, active: 20, retired: 5 }
     let stats = gridsolver.Stats.new()
-    stats.count("fish2", before, .Some(before), 100_000_000)
-    stats.count("fish2", before, .Some(gridsolver.Snapshot { candidates: 37, ..before }), 200_000_000)
+    stats.count(.Fish { most: 2 }, before, .Some(before), 100_000_000)
+    stats.count(.Fish { most: 2 }, before, .Some(gridsolver.Snapshot { candidates: 37, ..before }), 200_000_000)
     // A rule that is replaced leaves the candidates alone, and a contradiction leaves nothing to compare.
-    stats.count("nishio", before, .Some(gridsolver.Snapshot { retired: 6, ..before }), 1_500_000_000)
+    stats.count(.Nishio, before, .Some(gridsolver.Snapshot { retired: 6, ..before }), 1_500_000_000)
     let more = gridsolver.Stats.new()
-    more.count("nishio", before, .None, 500_000_000)
+    more.count(.Nishio, before, .None, 500_000_000)
     stats.merge(more)
     assert stats.table() == """
         technique                    tries   hits    hit%   elims  rulechg   time[s]

@@ -38,7 +38,7 @@ fn try_all(file: str, labels: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fail
             let g = p.start.clone()
             let run = gridsolver.Run.new(gridsolver.Report.new(1, false))
             run.only = [technique.label()]
-            let end = try { technique.apply(p, mut g, mut gridsolver.Round.new(p, g), mut 0, mut run)?; "" } catch { gridsolver.Contradiction { .. } => "contradiction\n" }
+            let end = try { technique.apply(p, mut g, mut gridsolver.Round.new(p, g, p.profile), mut 0, mut run)?; "" } catch { gridsolver.Contradiction { .. } => "contradiction\n" }
             let left = [gridsolver.values(options) for options in g.candidates]
             std.sys.Stdio.write_out("=== ${position.name} ${technique.label()}\n${run.report.take()}$end${std.text.join(left, " ")}\n")?
         }

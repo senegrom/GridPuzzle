@@ -6,48 +6,25 @@ namespace gridsolver
 fn apply_street(cells: Bits, p: Puzzle, mut g: Grid) -> Effect fails { Contradiction } {
     let street = cells.items()
     let size = street.len()
-    let held = [g.known[c] for c in street]
-    if !held.contains(0) {
-        let run = Bits.of(held)
-        if run.len() < size || run.last() - run.first() >= size { fail Contradiction {} }
+    if cells.is_disjoint(g.open) {
+        let held = Bits.new()
+        for c in street { held.insert(g.known[c]) }
+        if held.len() < size || held.last() - held.first() >= size { fail Contradiction {} }
         return .Satisfied
     }
     let kept = Vec.filled(size, Bits.new())
-    for first in 1..=p.values - size + 1 { add_run(g, street, first, mut kept) }
+    let m = Matching.new(size, p.values + 1)
+    for first in 1..=p.values - size + 1 {
+        let run = Bits.range(first, first + size)
+        let options = [g.candidates[c].intersection(run) for c in street]
+        if !m.split(Bits.range(0, size), options) { continue }
+        let taken = Bits.new()
+        for group in m.groups {
+            for i in group.items.each() { kept[i].union_with(options[i].difference(taken)) }
+            taken.union_with(group.places)
+        }
+    }
     if kept[0].is_empty() { fail Contradiction {} }
     for i in 0..size { g.restrict(street[i], kept[i]) }
     .Keep
-}
-
-/// Adds to `kept` what each cell of the street can hold when the street holds the numbers from
-/// `first` on.
-///
-/// A set of these numbers is a binary number here. The first cells can hold exactly the numbers in
-/// `s` if `before[s]`, and the cells after them can hold exactly the others if `after[s]`. So the
-/// next cell can hold a number that is not in `s` if `before` is true without it and `after` with it.
-fn add_run(g: Grid, street: Vec<u64>, first: u64, mut kept: Vec<Bits>) {
-    let size = street.len()
-    let all = (1u64 << size) - 1
-    let before = Vec.filled(all + 1, false)
-    let after = Vec.filled(all + 1, false)
-    before[0] = true
-    after[all] = true
-    for s in 0..all {
-        if !before[s] { continue }
-        let options = g.candidates[street[s.popcount()]]
-        for k in 0..size {
-            if (s >> k) & 1 == 0 && options.contains(first + k) { before[s | 1u64 << k] = true }
-        }
-    }
-    for i in 1..=all {
-        let s = all - i
-        if !before[s] { continue }
-        let next = s.popcount()
-        for k in 0..size {
-            if (s >> k) & 1 == 0 && after[s | 1u64 << k] && g.candidates[street[next]].contains(first + k) {
-                after[s] = true
-                kept[next].insert(first + k)
-            }
-        }
-    }
 }

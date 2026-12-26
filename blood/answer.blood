@@ -2,32 +2,34 @@
 namespace gridsolver
 
 /// How far the rules and naked tuples alone may search before the other techniques start. A puzzle with a missed clue mostly
-/// has several solutions, and no technique can decide between these. Of 3,801 boards, read well or badly, the hardest took 381.
-const QUICK_STEPS: u64 = 500
+/// has several solutions, and no technique can decide between these. Of 3,801 boards, read well or badly, the hardest took 525.
+const QUICK_STEPS: u64 = 1000
+
+/// In squares of more than 16 x 16 it takes more steps, and the other techniques take far longer than a page waits.
+fn quick_steps(p: Puzzle) -> u64 { if p.values > 16 { 10 * QUICK_STEPS } else { QUICK_STEPS } }
 
 /// The answer to the puzzle in `text`: `{"status": "unique" | "multiple" | "no-solution" | "invalid" |
 /// "error", ...}` with up to two solutions, or a message.
-pub fn answer(text: str) -> str {
-    if text.char_count() > 200_000 { return refusal("invalid", "Puzzle data is too large") }
+pub fn answer(text: [u8]) -> str {
+    let characters: u64 = 0
+    for b in text { if b & 0xC0 != 0x80 { characters += 1 } }  // 10xxxxxx only goes on with a character
+    if characters > 200_000 { return refusal("invalid", "Puzzle data is too large") }
     let started = std.perf.now_ns()
-    let p = try { from_json(std.json.Value.parse(text)?)? } catch {
+    let p = try { from_json(std.json.Value.parse_bytes(text)?)? } catch {
         Invalid { message } => return refusal("invalid", message),
         std.json.Bad { .. } => return refusal("invalid", "Puzzle data is not valid JSON"),
     }
-    let options = Options { most: .Some(2), quick_steps: QUICK_STEPS }
+    let options = Options { most: .Some(2), quick_steps: quick_steps(p) }
     let run = Run.new(Report.quiet())
     let found = try { solve(p, options, mut run, { _text => () })? } catch { Unsound { message } => return refusal("error", message) }
     let status = match found.len() { 0 => "no-solution", 1 => "unique", _ => "multiple" }
     let shown = [solution_json(p, known) for known in found]
-    let seconds = (std.perf.now_ns() - started).to_f64() / 1e9
-    "{\"status\":\"$status\",\"solutions\":[${std.text.join(shown, ",")}],\"elapsed\":$seconds,\"complete\":true,\"countIsLowerBound\":${found.len() == 2}}"
+    // Printed as a whole number: fractions would take tables of 20 KB, much for a file that a web page loads.
+    let nanoseconds = std.perf.now_ns() - started
+    "{\"status\":\"$status\",\"solutions\":[${std.text.join(shown, ",")}],\"elapsed\":${nanoseconds}e-9,\"complete\":true,\"countIsLowerBound\":${found.len() == 2}}"
 }
 
-fn refusal(status: str, message: str) -> str {
-    let quoted = std.bytes.Bytes.new()
-    std.json.push_str(mut quoted, message)
-    "{\"status\":\"$status\",\"message\":${std.text.from_utf8_lossy(quoted)}}"
-}
+fn refusal(status: str, message: str) -> str { "{\"status\":\"$status\",\"message\":${std.json.encode(message)}}" }
 
 fn solution_json(p: Puzzle, known: Vec<u64>) -> str {
     let b = p.board

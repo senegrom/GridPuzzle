@@ -54,7 +54,7 @@ test "techniques about one value change nothing but fixed places" (seed: u64) {
             if !technique.sees_one_value() { continue }
             let after = g.clone()
             let run = gridsolver.Run.new(gridsolver.Report.quiet())
-            let round = gridsolver.Round.new(p, g)
+            let round = gridsolver.Round.new(p, g, p.profile)
             // Fish have to be told that every place might be lost, or they would look at the fixed ones only.
             round.fixed = g.places.clone()
             let _ = try technique.apply(p, mut after, mut round, mut 0, mut run)

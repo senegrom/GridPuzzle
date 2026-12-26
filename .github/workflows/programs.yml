@@ -67,6 +67,7 @@ jobs:
           exe=; if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
           folder=gridpuzzle-$SYSTEM
           mkdir "$folder"
+          # As fast as with --lto thin, which makes Apple's linker crash for Intel Macs.
           (cd blood && blood build gridsolver.main.main --release --lto full --target "$TARGET" -o "../$folder/gridpuzzle$exe")
           cp LICENSE "$folder/"
           for text in LICENSE THIRD-PARTY-NOTICES UNICODE-LICENSE.txt; do cp "third_party/licenses/blood/$text" "$folder/blood-$text"; done
@@ -167,5 +168,7 @@ jobs:
           tar -xzf gridpuzzle-linux-x86_64.tar.gz
           [ "$(gridpuzzle-linux-x86_64/gridpuzzle --version)" = "gridpuzzle ${GITHUB_REF_NAME#v}" ]
           sha256sum gridpuzzle-*.zip gridpuzzle-*.tar.gz > SHA256SUMS.txt
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)
+          gh api "repos/$GITHUB_REPOSITORY/git/tags/$tag" --jq .message | tail -n +3 > notes.md
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "GridPuzzle ${GITHUB_REF_NAME#v}" --notes-from-tag gridpuzzle-*.zip gridpuzzle-*.tar.gz SHA256SUMS.txt
+            --title "GridPuzzle ${GITHUB_REF_NAME#v}" --notes-file notes.md gridpuzzle-*.zip gridpuzzle-*.tar.gz SHA256SUMS.txt

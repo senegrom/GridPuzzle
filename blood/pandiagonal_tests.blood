@@ -44,7 +44,7 @@ test "a value stays where one of its placements fits" (seed: u64) {
         let fitting = [all.filter { one => one.items().all { c => options[c].contains(v) } } for v in 1..=n]
         let expected = Vec.filled(n * n, gridsolver.Bits.new())
         for v in 1..=n { for one in fitting[v - 1] { for c in one.items() { expected[c].insert(v) } } }
-        let effect = gridsolver.rules_tests.turn(rule(p), p, mut g, mut [])
+        let effect = gridsolver.rules_tests.turn(rule(p), p, mut g)
         assert (effect is .None) == (fitting.any({ some => some.is_empty() }) || expected.any({ some => some.is_empty() }))
         if effect is .None { continue }
         assert g.candidates == expected

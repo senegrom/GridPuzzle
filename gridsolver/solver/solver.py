@@ -1,4 +1,6 @@
 from collections.abc import Generator
+from dataclasses import dataclass, field
+from math import inf
 from numbers import Integral
 
 from gridsolver.abstract_grids.extension_scope import sandbox_sources
@@ -84,8 +86,8 @@ def solve(
 
     With ``0 < max_sols < |solutions|`` the returned subset is deterministic
     within each mode but mode-dependent. Sequential search keeps the first
-    solutions in branch-priority (DFS) order. Parallel search consumes
-    top-level branches in deterministic priority order, stops after the first
+    solutions it finds. Parallel search consumes top-level branches in
+    deterministic priority order, stops after the first
     consumed branch prefix reaches the cap, and uses content-key order only
     to trim that collected prefix. It does not exhaust later branches to
     compute a global content-key minimum. Repeated runs in one mode always
@@ -190,10 +192,11 @@ def _atomic_pass_or_branches(
     """Run one atomic pass; return (final_solutions, branches, from_guarantee).
 
     ``final_solutions`` is non-None when the pass settled the grid (solved or
-    invalid). Otherwise ``branches`` is the deterministic first-level
-    (cell, value) trial list — the single branch-choice heuristic that both
-    the sequential and the parallel searches must share, since capped
-    ``max_sols`` subset determinism depends on identical branch ordering.
+    invalid). Otherwise ``branches`` lists the guesses, (cell, value), one of
+    which every solution has. The sequential search takes the first of them,
+    strikes it out when it is done, and asks again; the parallel search takes
+    them all. Their order is always the same, and with it the subset of the
+    solutions that a ``max_sols`` cap leaves.
     """
     status = AtomicSolver(
         grid,
@@ -215,16 +218,16 @@ def _atomic_pass_or_branches(
 
     test_cell, possible = grid.get_smallest_candidate_set_gt1()
     guarantee = grid.get_smallest_guarantee()
-    values = sorted(possible)
 
     # At-least-once guarantee branches overlap when the value can occur in
     # several cells at once: one solution then satisfies multiple branches.
-    # A positive cap threads per-branch remainders, which duplicate solutions
-    # silently consume, so capped searches must use disjoint branches: a
-    # guarantee within a group whose cells all differ, or else one cell.
+    # Where they are searched side by side, a positive cap threads per-branch
+    # remainders, which duplicate solutions silently consume, so capped
+    # parallel searches must use disjoint branches: a guarantee within a group
+    # whose cells all differ, or else one cell.
     if (
         guarantee is not None
-        and len(guarantee.cells) < len(values)
+        and grid.rank_guarantee(guarantee) < grid.rank_cell(test_cell)
         and (
             allow_overlapping_guarantee_branches
             or any(guarantee.cells <= group for group in grid.unique_rule_cells)
@@ -233,7 +236,7 @@ def _atomic_pass_or_branches(
         return None, [
             (cell, guarantee.val) for cell in sorted(guarantee.cells)
         ], True
-    return None, [(test_cell, value) for value in values], False
+    return None, [(test_cell, value) for value in sorted(possible)], False
 
 
 def _solve_top_parallel(
@@ -270,6 +273,36 @@ def _solve_top_parallel(
     )
 
 
+# With so many failed guesses a search starts over for the first time, and each
+# time after that with twice as many.
+FAILURES = 100
+
+
+class _Stopped(Exception):
+    """The search is out of steps, or starts over."""
+
+
+@dataclass(slots=True)
+class _Progress:
+    """How far a search has come."""
+
+    max_sols: int
+    steps_left: float
+    # How many failed guesses let it start over, and how many there have been.
+    limit: float
+    failures: int = 0
+    solutions: set[ImmutableGrid] = field(default_factory=set)
+
+    @property
+    def enough(self) -> bool:
+        return 0 < self.max_sols <= len(self.solutions)
+
+    def take_step(self) -> None:
+        if not self.steps_left or self.failures >= self.limit:
+            raise _Stopped
+        self.steps_left -= 1
+
+
 def _solve_full(
     grid: Grid,
     steps: list[int],
@@ -277,105 +310,124 @@ def _solve_full(
     hidden_pair_checked_gts: set[Guarantee],
     max_steps: int | None = None,
 ) -> set[ImmutableGrid] | None:
-    """Drive suspended DFS branches without consuming Python call frames.
+    """Search ``grid``, or end unfinished with None after ``max_steps`` steps.
 
-    Each branch is one search step. A search that would need more than
-    ``max_steps`` of them ends unfinished, with None.
+    A step is one propagation pass: at the start, after a guess, and after a
+    guess was struck out.
+
+    The first guesses are made when nothing is known yet about where guesses
+    fail, and all others depend on them. So a search for a few solutions in
+    which many guesses fail starts over, each time with more patience. It does
+    not forget where guesses failed, nor what it has struck out at the start.
+    In puzzles that have techniques, squares above all, that costs more than
+    it saves.
     """
-    pending = [_solve_branch(grid, steps, max_sols, hidden_pair_checked_gts)]
-    taken = 1
-    solutions = None
+    may_start_over = max_sols > 0 and grid.technique_profile is TechniqueProfile.RULES_ONLY
+    progress = _Progress(
+        max_sols,
+        steps_left=inf if max_steps is None else max_steps,
+        limit=FAILURES if may_start_over else inf,
+    )
+    steps = [*steps, 0]
+    while not _explore(grid, steps, progress, hidden_pair_checked_gts):
+        if not progress.steps_left:
+            return None
+        _lg.logs(1, f"Starting over after {progress.limit} failures")
+        progress.failures = 0
+        progress.limit *= 2
+    return _cap_solutions(progress.solutions, max_sols)
+
+
+def _explore(
+    grid: Grid,
+    steps: list[int],
+    progress: _Progress,
+    hidden_pair_checked_gts: set[Guarantee],
+) -> bool:
+    """Drive suspended DFS levels without consuming Python call frames.
+
+    True when the search is done, False when it was stopped.
+    """
+    pending = [_search_level(grid, steps, progress, hidden_pair_checked_gts)]
     try:
-        while True:
-            try:
-                remaining, checked_guarantees = pending[-1].send(solutions)
-            except StopIteration as completed:
+        while pending:
+            checked_guarantees = next(pending[-1], None)
+            if checked_guarantees is None:
                 pending.pop()
-                if not pending:
-                    return completed.value
-                solutions = completed.value
             else:
-                if taken == max_steps:
-                    return None
-                taken += 1
-                pending.append(
-                    _solve_branch(grid, steps, remaining, checked_guarantees)
-                )
-                solutions = None
+                pending.append(_search_level(grid, steps, progress, checked_guarantees))
+        return True
+    except _Stopped:
+        return False
     finally:
-        # Closing from the deepest branch out runs the same trail/step finally
+        # Closing from the deepest level out runs the same trail/step finally
         # blocks as normal completion, including on cancellation or hook errors.
         while pending:
             pending.pop().close()
 
 
-def _solve_branch(
+def _search_level(
     grid: Grid,
     steps: list[int],
-    max_sols: int,
+    progress: _Progress,
     hidden_pair_checked_gts: set[Guarantee],
-) -> Generator[
-    tuple[int, set[Guarantee]],
-    set[ImmutableGrid],
-    set[ImmutableGrid],
-]:
-    """Run one DFS frame, yielding its child search request to the driver."""
-    steps.append(0)
-    try:
+) -> Generator[set[Guarantee]]:
+    """Deduce, guess, and when that is done strike the guess out and go on.
+
+    ``steps`` tells how many guesses were made before at each depth down to
+    this one. The level suspends itself with each guess in place, for the next
+    level to search from there, and yields what that needs.
+    """
+    depth = len(steps)
+    while True:
+        progress.take_step()
         settled, branches, from_guarantee = _atomic_pass_or_branches(
             grid,
             steps,
             hidden_pair_checked_gts,
-            allow_overlapping_guarantee_branches=max_sols == -1,
         )
         if settled is not None:
-            return settled
+            progress.solutions |= settled
+            return
 
-        solutions: set[ImmutableGrid] = set()
         # AtomicSolver only reads the incoming snapshot and replaces its
-        # own reference after a full hidden-tuple pass. All sibling branches
-        # therefore share this one immutable-by-convention parent snapshot.
-        checked_guarantees = set(grid.guarantees)
+        # own reference after a full hidden-tuple pass. So the next level
+        # shares this one immutable-by-convention snapshot.
+        hidden_pair_checked_gts = set(grid.guarantees)
+        cell, value = branches[0]
+        guess = f"[{cell % grid.rows},{cell // grid.rows}] == {value}"
+        before = len(progress.solutions)
+        if _lg.is_enabled(depth):
+            _lg.logstep(
+                depth,
+                steps,
+                f"Trial{' (guarantee)' if from_guarantee else ''} {guess} with {before} previous solutions",
+            )
 
-        for cell, value in branches:
-            depth = len(steps)
-            if _lg.is_enabled(depth):
-                _lg.logstep(
-                    depth,
-                    steps,
-                    f"Trial{' (guarantee)' if from_guarantee else ''} "
-                    f"[{cell % grid.rows},{cell // grid.rows}] "
-                    f"== {value} with "
-                    f"{len(solutions)} previous solutions",
-                )
+        # Reuse the current grid for every guess. The journal restores
+        # candidates, known values, rules, guarantees and branch-local memos.
+        mark = grid.trail_mark()
+        steps.append(0)
+        try:
+            grid[cell] = value
+            yield hidden_pair_checked_gts
+        finally:
+            grid.trail_undo(mark)
+            steps.pop()
+            steps[-1] += 1
 
-            # Reuse the current grid for every branch. The journal restores
-            # candidates, known values, rules, guarantees and branch-local memos.
-            mark = grid.trail_mark()
-            try:
-                grid[cell] = value
-
-                remaining = (
-                    -1
-                    if max_sols == -1
-                    else max_sols - len(solutions)
-                )
-                branch_solutions = yield remaining, checked_guarantees
-            finally:
-                grid.trail_undo(mark)
-
-            steps[depth - 1] += 1
-            solutions.update(branch_solutions)
-            if not branch_solutions:
-                grid.trouble[cell] += 1
-
-            if 0 < max_sols <= len(solutions):
-                _lg.logs(
-                    0,
-                    f"Step {steps} - Reached max_sols == {max_sols}",
-                )
-                return _cap_solutions(solutions, max_sols)
-
-        return solutions
-    finally:
-        steps.pop()
+        if len(progress.solutions) == before:
+            grid.note_failure(cell, value)
+            progress.failures += 1
+        if progress.enough:
+            _lg.logs(
+                0,
+                f"Step {steps} - Reached max_sols == {progress.max_sols}",
+            )
+            return
+        if _lg.is_enabled(depth):
+            _lg.logstep(depth, steps, f"Struck out {guess}")
+        possible = grid._candidates[cell]
+        possible.discard(value)
+        if not possible:
+            return

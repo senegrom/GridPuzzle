@@ -6,21 +6,25 @@ pub struct Grid {
     pub known: Vec<u64>
     /// What each cell may still hold.
     pub candidates: Vec<Bits>
-    /// The cells that are open, and for every value those of them that may hold it.
+    /// The cells that are open, and for every value those of them that may hold it, and the other cells that do hold it.
     pub open: Bits
     pub places: Vec<Bits>
+    holders: Vec<Bits>
+    /// Cells with one candidate left that wait for their value, and whether some cell has none left at all.
+    singles: Bits
+    hopeless: bool
     pub rules: Ledger<Rule>
     pub guarantees: Ledger<Guarantee>
-    /// Cells that changed since the rules, and the guarantees, last had their turn.
-    changed_for_rules: Bits
-    changed_for_guarantees: Bits
-    /// How many rules there had been when the rules last had their turn, and how many guarantees when these had theirs.
-    /// Those that came later wait for their first turn.
-    applied: u64
-    followed: u64
-    /// How many guarantees there had been when the rules last had their turn, and the first cells of all that
-    /// came since. Those that are gone again count too: something more exact took their place.
-    heard: u64
+    /// For every cell the rules about it that say its value differs from others: the numbers of the [[Kind.AtMostOnce]] ones,
+    /// which are all there from the start.
+    groups_with: Vec<Bits>
+    /// The last turn of the rules, that of the guarantees, and the last time that naked tuples were looked for.
+    rules_turn: Turn
+    guarantees_turn: Turn
+    tuples_turn: Turn
+    /// Cells that got their value since the last turn of the rules, and the first cells of all guarantees that came since. Those
+    /// that are gone again count too: something more exact took their place.
+    settled: Bits
     promised: Bits
     /// The guarantees from this number on are news to the rule at work.
     news_from: u64
@@ -31,9 +35,20 @@ pub struct Grid {
     /// For every cell how often a contradiction showed there or a guess failed. The search guesses first where it is most
     /// likely to fail. What a trial has counted remains.
     pub trouble: Vec<u64>
+    /// For every cell and value how often this guess failed, at `cell * places.len() + value`. Empty before the first failure.
+    /// What a trial has counted remains.
+    failed: Vec<u64>
+    /// What is known about the loop of a Slitherlink.
+    pub sides: Sides
+    /// Where the numbers of a path can be.
+    pub spots: Spots
     /// How often anything has changed.
     pub changes: u64
 }
+
+/// How many rules and guarantees there had been at some time, and the cells that have changed since. Rules and guarantees
+/// that came later are new.
+struct Turn { rules: u64, guarantees: u64, changed: Bits }
 
 /// Counts that change whenever the state does.
 @derive(Copy, Eq)
@@ -46,58 +61,86 @@ pub fn Grid.new(cells: u64, values: u64) -> Grid {
     let all = Bits.range(0, cells)
     Grid {
         known: Vec.filled(cells, 0), candidates: Vec.filled(cells, Bits.range(1, values + 1)),
-        open: all.clone(), places: [if v == 0 { Bits.new() } else { all.clone() } for v in 0..=values],
-        rules: Ledger.new(), guarantees: Ledger.new(), changed_for_rules: Bits.new(), changed_for_guarantees: Bits.new(),
-        applied: 0, followed: 0, heard: 0, promised: Bits.new(), news_from: 0, sought: Vec.filled(8, 0), cages_seen: Set.new(),
-        trouble: Vec.filled(cells, 0), changes: 0,
+        open: all.clone(), places: [if v == 0 { Bits.new() } else { all.clone() } for v in 0..=values], holders: Vec.filled(values + 1, Bits.new()),
+        singles: if values == 1 { all.clone() } else { Bits.new() }, hopeless: false,
+        rules: Ledger.new(), guarantees: Ledger.new(), groups_with: Vec.filled(cells, Bits.new()),
+        rules_turn: Turn.first(), guarantees_turn: Turn.first(), tuples_turn: Turn.first(), settled: Bits.new(), promised: Bits.new(),
+        news_from: 0, sought: Vec.filled(8, 0), cages_seen: Set.new(), trouble: Vec.filled(cells, 0), failed: [],
+        sides: Sides.none(), spots: Spots.none(), changes: 0,
     }
 }
 
-/// A copy to try something out on. It borrows the rules and guarantees there have been, so the grid rests until
-/// [[Grid.resume]] gets them back.
+fn Turn.first() -> Turn { Turn { rules: 0, guarantees: 0, changed: Bits.new() } }
+
+/// What a turn that begins now is remembered by.
+fn Grid.now(g: Grid) -> Turn { Turn { rules: g.rules.known(), guarantees: g.guarantees.known(), changed: Bits.new() } }
+
+/// A copy to try something out on. It borrows what is long: the rules and guarantees there have been, `groups_with` and the
+/// holders. So the grid rests until [[Grid.resume]] gets them back.
 pub fn Grid.trial(mut g: Grid) -> Grid {
     let (rules, guarantees) = (g.rules.lend(), g.guarantees.lend())
+    let failed = std.mem.take(mut g.failed)
+    let (groups_with, holders) = (std.mem.take(mut g.groups_with), std.mem.take(mut g.holders))
     let copy = g.clone()
+    copy.failed = move failed
     copy.rules = move rules
     copy.guarantees = move guarantees
+    copy.groups_with = move groups_with
+    copy.holders = move holders
     copy
 }
 
 /// Ends a trial: the grid gets back what it lent, without what the trial has added, and knows where it met contradictions.
 pub fn Grid.resume(mut g: Grid, move trial: Grid) {
-    let Grid { rules, guarantees, trouble, .. } = move trial
+    let Grid { rules, guarantees, groups_with, holders, trouble, failed, .. } = move trial
     g.trouble = move trouble
+    g.failed = move failed
+    g.groups_with = move groups_with
+    // The cells that the trial has filled are open here.
+    g.holders = move holders
+    for cells in mut g.holders { cells.difference_with(g.open) }
     g.rules.take_back(move rules)
     g.guarantees.take_back(move guarantees)
     while g.rules.has_additions() { let last = g.rules.at(g.rules.known() - 1).to_owned(); g.rules.forget(last) }
     while g.guarantees.has_additions() { let last = g.guarantees.at(g.guarantees.known() - 1).to_owned(); g.guarantees.forget(last) }
 }
 
-/// `cell` loses the candidates in `lost`, or if there are none, it gets its value.
+/// `cell` loses the candidates in `lost`.
 fn Grid.change(mut g: Grid, cell: u64, lost: Bits) {
     g.candidates[cell].difference_with(lost)
     for v in lost.each() { let _ = g.places[v].remove(cell) }
-    g.changed_for_rules.insert(cell)
-    g.changed_for_guarantees.insert(cell)
+    g.note_change(cell)
+}
+
+/// `cell` has other candidates now than before.
+@inline(always)
+fn Grid.note_change(mut g: Grid, cell: u64) {
+    if g.candidates[cell].is_empty() { g.hopeless = true } else if g.known[cell] == 0 && g.candidates[cell].len() == 1 { g.singles.insert(cell) }
+    g.rules_turn.changed.insert(cell)
+    g.guarantees_turn.changed.insert(cell)
+    g.tuples_turn.changed.insert(cell)
     g.changes += 1
 }
 
 /// `cell` holds `value`. If that was no longer a candidate, the cell is left without any.
 pub fn Grid.assign(mut g: Grid, cell: u64, value: u64) {
-    if g.known[cell] != value {
-        g.known[cell] = value
-        let _ = g.open.remove(cell)
-        for v in g.candidates[cell].each() { let _ = g.places[v].remove(cell) }
-        g.change(cell, Bits.new())
-    }
-    g.restrict(cell, Bits.of([value]))
+    if g.known[cell] == value { return }
+    g.known[cell] = value
+    let _ = g.open.remove(cell)
+    g.settled.insert(cell)
+    g.holders[value].insert(cell)
+    let _ = g.places[value].remove(cell)
+    g.change(cell, g.candidates[cell].difference(Bits.of([value])))
 }
 
 /// Takes `value` from the candidates of `cell` and says whether it was one.
 @inline
 pub fn Grid.remove(mut g: Grid, cell: u64, value: u64) -> bool fails { Contradiction } {
-    let was = g.candidates[cell].contains(value)
-    if was { g.change(cell, Bits.of([value])) }
+    let was = g.candidates[cell].remove(value)
+    if was {
+        let _ = g.places[value].remove(cell)
+        g.note_change(cell)
+    }
     if g.candidates[cell].is_empty() { fail Contradiction {} }
     was
 }
@@ -131,10 +174,23 @@ fn Grid.blame(mut g: Grid, cells: [u64]) fails { Contradiction } {
     fail Contradiction {}
 }
 
+/// Counts a guess that led to no solution.
+fn Grid.note_failure(mut g: Grid, cell: u64, value: u64) {
+    if g.failed.is_empty() { g.failed = Vec.filled(g.known.len() * g.places.len(), 0) }
+    g.trouble[cell] += 1
+    g.failed[cell * g.places.len() + value] += 1
+}
+
 /// Those of `cells` that are open.
 fn Grid.open_in(g: Grid, cells: Bits) -> Bits { cells.intersection(g.open) }
 
-pub fn Grid.add_rule(mut g: Grid, move rule: Rule) { if g.rules.add(move rule) { g.changes += 1 } }
+pub fn Grid.add_rule(mut g: Grid, move rule: Rule) {
+    let group = if rule.kind is .AtMostOnce { rule.cells.clone() } else { Bits.new() }
+    if g.rules.add(move rule) {
+        for c in group.each() { g.groups_with[c].insert(g.rules.known() - 1) }
+        g.changes += 1
+    }
+}
 
 pub fn Grid.add_guarantee(mut g: Grid, move one: Guarantee) {
     let first = one.cells.first()
@@ -153,30 +209,15 @@ fn Grid.retire_guarantee(mut g: Grid, number: u64) { if g.guarantees.retire(numb
 pub fn Grid.checked(g: Grid) -> u64 { if g.guarantees.is_empty() { 0 } else { g.guarantees.known() } }
 
 pub fn Grid.snapshot(g: Grid) -> Snapshot {
-    let known: u64 = 0
-    let candidates: u64 = 0
-    for v in g.known { if v > 0 { known += 1 } }
-    for c in g.candidates { candidates += c.len() }
+    // A cell that holds a value has this one candidate, unless there is a contradiction.
+    let known = g.known.len() - g.open.len()
+    let candidates = g.places.fold(known) { sum, cells => sum + cells.len() }
     Snapshot {
         known, candidates, active: g.rules.len() + g.guarantees.len(), retired: g.rules.retired() + g.guarantees.retired(),
     }
 }
 
-pub fn Grid.is_solved(g: Grid) -> bool {
-    for c in 0..g.known.len() { if g.known[c] == 0 || !g.candidates[c].contains(g.known[c]) { return false } }
-    true
-}
-
-pub fn Grid.is_valid(g: Grid) -> bool {
-    for c in 0..g.known.len() {
-        if g.candidates[c].is_empty() || (g.known[c] > 0 && !g.candidates[c].contains(g.known[c])) { return false }
-    }
-    true
-}
-
-pub fn Grid.status(g: Grid) -> Status {
-    if !g.is_valid() { .Invalid } else if g.is_solved() { .Solved } else { .Open }
-}
+pub fn Grid.status(g: Grid) -> Status { if g.hopeless { .Invalid } else if g.open.is_empty() { .Solved } else { .Open } }
 
 /// The cells of every rule that makes its cells differ.
 pub fn Grid.groups(g: Grid) -> Vec<Bits> { [r.cells.clone() for r in g.rules.items() if r.is_group()] }
@@ -206,14 +247,12 @@ pub fn Grid.guaranteed(g: Grid, p: Puzzle) -> Vec<Vec<Bits>> {
     places
 }
 
-/// The guarantees within `cells` that are news to the rule at work, those that start in earlier cells first.
-/// The others were there when it had its last turn, and have had their effect.
-fn Grid.news_within(g: Grid, cells: Bits) -> Vec<Guarantee> {
+/// The guarantees in force from number `from` on that `matter`, those that start in earlier cells first.
+@inline(always)
+fn Grid.guarantees_since(g: Grid, from: u64, matter: |Guarantee| -> bool) -> Vec<Guarantee> {
+    let all = g.guarantees.entries()
     let found: Vec<Guarantee> = []
-    for n in g.guarantees.since(g.news_from) {
-        let one = g.guarantees.at(n)
-        if one.cells.is_subset(cells) { found.push(one.to_owned()) }
-    }
-    found.sort_by_key { one => one.cells.first() }
+    for n in g.guarantees.since(from) { if matter(all[n]) { found.push(all[n].clone()) } }
+    if found.len() > 1 { found.sort_by_key { one => one.cells.first() } }
     found
 }

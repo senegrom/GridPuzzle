@@ -17,7 +17,7 @@ fn unequal_pairs(mut g: Grid) {
     let apart = Vec.filled(g.known.len(), Bits.new())
     for group in g.groups() { if group.len() > 1 { for c in group.items() { apart[c].union_with(group) } } }
     for r in g.rules.items() { if r.kind is .Unequal { origin } { apart[origin].union_with(r.cells) } }
-    let narrower = [n for n in g.rules.numbers() if g.rules.at(n).kind is .Unequal { origin } && g.rules.at(n).cells != apart[origin]]
+    let narrower = [n for n in g.rules.numbers().each() if g.rules.at(n).kind is .Unequal { origin } && g.rules.at(n).cells != apart[origin]]
     for n in narrower { g.retire_rule(n) }
     for origin in 0..apart.len() {
         if !apart[origin].is_empty() { g.add_rule(Rule { kind: .Unequal { origin }, cells: apart[origin].clone() }) }

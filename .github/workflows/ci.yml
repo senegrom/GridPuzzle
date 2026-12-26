@@ -142,7 +142,7 @@ jobs:
       - run: blood test
       - name: Build the command line and use it outside the checkout
         run: |
-          blood build gridsolver.main.main --release -o "$RUNNER_TEMP/gridpuzzle.exe"
+          blood build gridsolver.main.main --release --lto thin -o "$RUNNER_TEMP/gridpuzzle.exe"
           cd "$RUNNER_TEMP"
           expect() { local status=0; ./gridpuzzle.exe "${@:2}" || status=$?; [ "$status" = "$1" ]; }
           expect 0 --example t --detail 1

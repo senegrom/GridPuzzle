@@ -112,7 +112,7 @@ The measured defaults are FULL for the original dense-grid families, GENERIC for
 - **Inside and outside of a loop** — Slitherlink tracks which cells must lie on the same side of the loop or on different ones, combines what clues and crossings say about them, and keeps the loop from closing too early or falling into two
 
 #### Last resort
-- **Backtracking** over the values of the cell with the fewest candidates, or over the places of a value if there are fewer, first where earlier guesses have failed
+- **Backtracking** over the values of a cell with few candidates, or over the places of a value with few places, first where earlier guesses have failed; in paths and loops a search in which many guesses fail starts over with what it has learned
 
 ### Technique effectiveness
 

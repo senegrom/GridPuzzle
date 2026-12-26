@@ -67,8 +67,8 @@ finish within 300 s CPU. Since the byte-bounded partition cache it peaks at
   enumeration (`benchmarks/trail_baseline_2026-08-08.md`).
 - Parallel search (`solve(grid, processes=N)`) returns, for a positive
   `max_sols`, a deterministic subset per mode: sequential search keeps the
-  first solutions in branch-priority order, while the pool consumes top-level
-  branches in that order, stops after the first consumed branch prefix reaches
+  first solutions it finds, while the pool consumes top-level branches in
+  branch-priority order, stops after the first consumed branch prefix reaches
   the cap and trims the prefix by content key. It does not exhaust later
   branches for a global minimum, so different `processes` settings may return
   different subsets of the same solution space. Capped solves cancel pending

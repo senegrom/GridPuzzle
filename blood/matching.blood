@@ -4,107 +4,130 @@ namespace gridsolver
 /// Some of the items, and the places that they fill between them.
 struct TightGroup { items: Bits, places: Bits }
 
-/// Splits the items, of which each can have some of the `places`, into groups that fill their places between them. Nothing
-/// if there is no way to give every item its own.
-///
-/// No item of a later group can have a place of an earlier one, because that group needs them all. Every other place that an
-/// item can have is part of some way to give all their own (Régin). Only the last group may have places to spare.
-fn tight_groups(places: Vec<Bits>) -> Option<Vec<TightGroup>> {
-    let .Some((place_of, holder)) = seat(places) else { return .None }
-    let s = Rings { place_of, holder, came: Vec.filled(places.len() + 1, 0), steps: 0, open: [], groups: [] }
-    for item in 0..=places.len() { let _ = s.visit(item, places) }
-    .Some(move s.groups)
-}
-
-/// Gives every item a place of its own. Returns the place of every item and the item at every place, which at a free place is
-/// the number of items.
-fn seat(places: Vec<Bits>) -> Option<(Vec<u64>, Vec<u64>)> {
-    let free = union_of(places)
-    let holder = Vec.filled(free.last() + 1, places.len())
-    let place_of: Vec<u64> = Vec.filled(places.len(), 0)
-    let wanted_by = holder.clone()
-    let asked: Vec<u64> = []
-    for item in 0..places.len() {
-        // If none of its places is free, ask the items there to move, then those at their places, and so on.
-        asked.clear()
-        asked.push(item)
-        let seen = Bits.new()
-        let next: u64 = 0
-        loop {
-            if next == asked.len() { return .None }
-            let who = asked[next]
-            next += 1
-            if places[who].first_common(free) is .Some(place) {
-                let _ = free.remove(place)
-                move_up(item, who, place, wanted_by, mut place_of, mut holder)
-                break
-            }
-            for place in places[who].difference(seen).each() {
-                wanted_by[place] = who
-                asked.push(holder[place])
-            }
-            seen.union_with(places[who])
-        }
-    }
-    .Some((place_of, holder))
-}
-
-/// `who` moves to the free `place`, the one who wanted its old place moves there, and so on up to `first`.
-fn move_up(first: u64, who: u64, place: u64, wanted_by: Vec<u64>, mut place_of: Vec<u64>, mut holder: Vec<u64>) {
-    let mover = who
-    let to = place
-    loop {
-        let old = place_of[mover]
-        place_of[mover] = to
-        holder[to] = mover
-        if mover == first { break }
-        to = old
-        mover = wanted_by[old]
-    }
-}
-
-/// The search for the groups, given one way to seat the items.
-///
-/// Every other way comes from this one when items move in rings: one takes the place of a second, which takes that of a
-/// third, and so on, until one takes the place of the first. Or the last one takes a free place. The free places count as
-/// the place of one more item, which could go anywhere, and that is a ring too. So a group is made up of items that lead to
-/// each other from place to place. A walk that notes when it came to each item finds them (Tarjan).
-struct Rings {
+/// The search for tight groups. It keeps its lists from one search to the next, so that they take no new memory.
+struct Matching {
+    /// What the last search has found.
+    groups: Vec<TightGroup>
+    /// The place of every item, and the item at every place, or `nobody`.
     place_of: Vec<u64>
     holder: Vec<u64>
+    nobody: u64
+    /// The items that have been asked to move for another one, and for every place the one that wants it.
+    asked: Vec<u64>
+    wanted_by: Vec<u64>
     /// The step at which the walk came to each item, 0 if it has not yet, and `DONE` if the item's group is complete.
     came: Vec<u64>
     steps: u64
     /// The items whose groups are not complete.
     open: Vec<u64>
-    groups: Vec<TightGroup>
 }
 
 const DONE: u64 = std.u64.MAX
 
-/// Walks on from `item`, unless it has been there, and returns the earliest step of an open item to which that leads.
-fn Rings.visit(mut s: Rings, item: u64, places: Vec<Bits>) -> u64 {
-    if s.came[item] > 0 { return s.came[item] }
-    s.steps += 1
-    let own = s.steps
-    s.came[item] = own
-    s.open.push(item)
-    let earliest = own
-    if item < places.len() {
-        for place in places[item].each() {
-            let other = s.holder[place]
-            earliest = std.num.min(earliest, s.visit(other, places))
+/// For items and places with numbers below these.
+fn Matching.new(items: u64, places: u64) -> Matching {
+    Matching {
+        groups: [], place_of: Vec.filled(items, 0), holder: Vec.filled(places, 0), nobody: items,
+        asked: [], wanted_by: Vec.filled(places, 0), came: Vec.filled(items + 1, 0), steps: 0, open: [],
+    }
+}
+
+/// Splits the `items`, of which each can have one of its `options`, into groups that fill their places between them. False
+/// if there is no way to give every item its own.
+///
+/// No item of a later group can have a place of an earlier one, because that group needs them all. Every other place that an
+/// item can have is part of some way to give all their own (Régin). Only the last group may have places to spare.
+fn Matching.split(mut m: Matching, items: Bits, options: Vec<Bits>) -> bool {
+    m.groups.clear()
+    m.steps = 0
+    m.came[m.nobody] = 0
+    let free = Bits.new()
+    for item in items.each() {
+        m.came[item] = 0
+        free.union_with(options[item])
+    }
+    for place in free.each() { m.holder[place] = m.nobody }
+    for item in items.each() { if !m.seat(item, options, mut free) { return false } }
+    for item in items.each() { let _ = m.go(item, items, options) }
+    let _ = m.go(m.nobody, items, options)
+    true
+}
+
+/// The tight groups of items that are numbered from 0, for whoever looks only once. Nothing if they cannot all have a place.
+fn tight_groups(options: Vec<Bits>) -> Option<Vec<TightGroup>> {
+    let m = Matching.new(options.len(), union_of(options).last() + 1)
+    if m.split(Bits.range(0, options.len()), options) { .Some(move m.groups) } else { .None }
+}
+
+/// Gives `item` a place of its own. If none of its options is free, it asks the items there to move, then those at their
+/// options, and so on. Says whether that led to a free place.
+fn Matching.seat(mut m: Matching, item: u64, options: Vec<Bits>, mut free: Bits) -> bool {
+    m.asked.clear()
+    m.asked.push(item)
+    let seen = Bits.new()
+    let next: u64 = 0
+    while next < m.asked.len() {
+        let who = m.asked[next]
+        next += 1
+        if options[who].first_common(free) is .Some(place) {
+            let _ = free.remove(place)
+            m.move_up(item, who, place)
+            return true
         }
+        for place in options[who].difference(seen).each() {
+            m.wanted_by[place] = who
+            m.asked.push(m.holder[place])
+        }
+        seen.union_with(options[who])
+    }
+    false
+}
+
+/// `who` moves to the free `place`, the one who wanted its old place moves there, and so on up to `first`.
+fn Matching.move_up(mut m: Matching, first: u64, who: u64, place: u64) {
+    let mover = who
+    let to = place
+    loop {
+        let old = m.place_of[mover]
+        m.place_of[mover] = to
+        m.holder[to] = mover
+        if mover == first { break }
+        to = old
+        mover = m.wanted_by[old]
+    }
+}
+
+// Now that all items have a place, every other way to seat them comes from this one when items move in rings: one takes the
+// place of a second, which takes that of a third, and so on, until one takes the place of the first. Or the last one takes a
+// free place. The free places count as the place of one more item, `nobody`, which could go anywhere, and that is a ring too.
+// So a group is made up of items that lead to each other from place to place. A walk that notes when it came to each item
+// finds them (Tarjan).
+
+/// Walks to `item`, and on from there if that is new. Returns the earliest step of an open item to which that leads.
+@inline
+fn Matching.go(mut m: Matching, item: u64, items: Bits, options: Vec<Bits>) -> u64 {
+    let came = m.came[item]
+    if came > 0 { came } else { m.walk_on(item, items, options) }
+}
+
+fn Matching.walk_on(mut m: Matching, item: u64, items: Bits, options: Vec<Bits>) -> u64 {
+    m.steps += 1
+    let own = m.steps
+    m.came[item] = own
+    m.open.push(item)
+    let earliest = own
+    if item == m.nobody {
+        for other in items.each() { earliest = std.num.min(earliest, m.go(other, items, options)) }
     } else {
-        for other in 0..item { earliest = std.num.min(earliest, s.visit(other, places)) }
+        for place in options[item].each() { earliest = std.num.min(earliest, m.go(m.holder[place], items, options)) }
     }
     if earliest < own { return earliest }
     let group = TightGroup { items: Bits.new(), places: Bits.new() }
-    while s.open.try_pop() is .Some(other) {
-        s.came[other] = DONE
-        if other < places.len() { group.items.insert(other); group.places.insert(s.place_of[other]) }
+    while m.open.try_pop() is .Some(other) {
+        m.came[other] = DONE
+        if other != m.nobody { group.items.insert(other); group.places.insert(m.place_of[other]) }
         if other == item { break }
     }
-    if !group.items.is_empty() { s.groups.push(move group) }
+    if !group.items.is_empty() { m.groups.push(move group) }
     own
 }

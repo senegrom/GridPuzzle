@@ -472,7 +472,7 @@ _GOLDEN_OUTPUT = {
     ),
     ("--str", ".........", "--class", "latinsquare", "--max-solutions", "2",
      "--colour", "No"): (
-        'Step [0, 0, 2] - Reached max_sols == 2\n'
+        # These steps are of the search since it strikes out what it is done with.
         'Step [0, 1] - Reached max_sols == 2\n'
         'Step [1] - Reached max_sols == 2\n'
         'Solution 0\n'

@@ -18,6 +18,13 @@ pub fn Bits.of(items: [u64]) -> Bits {
     s
 }
 
+/// The set whose bits are in `words`.
+fn Bits.of_words(words: [u64]) -> Bits {
+    let s = Bits { low: word_at(words, 0), high: word_at(words, 1), more: if words.len > 2 { words[2..words.len].to_vec() } else { [] } }
+    trim(mut s.more)
+    s
+}
+
 /// The numbers below `limit` that `choose` takes.
 pub fn Bits.pick(limit: u64, choose: |u64| -> bool) -> Bits {
     let s = Bits.new()
@@ -35,24 +42,17 @@ pub fn Bits.range(from: u64, to: u64) -> Bits {
 @inline(always)
 pub fn Bits.contains(s: Bits, i: u64) -> bool { (s.word(i / 64) >> (i % 64)) & 1 == 1 }
 
-@inline
+@inline(always)
 pub fn Bits.insert(mut s: Bits, i: u64) {
-    if i < 64 { s.low |= 1u64 << i; return }
-    if i < 128 { s.high |= 1u64 << (i - 64); return }
-    let w = i / 64 - 2
-    if s.more.len() <= w { s.more.append_move(Vec.filled(w + 1 - s.more.len(), 0)) }
-    s.more[w] |= 1u64 << (i % 64)
+    if i < 64 { s.low |= 1u64 << i } else if i < 128 { s.high |= 1u64 << (i % 64) } else { set_bit(mut s.more, i - 128) }
 }
 
 /// Takes `i` out and says whether it was in.
-@inline
+@inline(always)
 pub fn Bits.remove(mut s: Bits, i: u64) -> bool {
-    if !s.contains(i) { return false }
-    if i < 64 { s.low ^= 1u64 << i; return true }
-    if i < 128 { s.high ^= 1u64 << (i - 64); return true }
-    s.more[i / 64 - 2] ^= 1u64 << (i % 64)
-    trim(mut s.more)
-    true
+    let was = s.contains(i)
+    if i < 64 { s.low &= ~(1u64 << i) } else if i < 128 { s.high &= ~(1u64 << (i % 64)) } else if was { clear_bit(mut s.more, i - 128) }
+    was
 }
 
 @inline(always)
@@ -113,12 +113,16 @@ fn push_word(mut found: Vec<u64>, word: u64, from: u64) {
 @inline
 pub fn Bits.each(s: Bits) -> Walk { Walk { set: s, at: 0, left: s.low } }
 
+/// The same for the numbers from `from` on.
+@inline
+pub fn Bits.each_from(s: Bits, from: u64) -> Walk { Walk { set: s, at: from / 64, left: s.word(from / 64) >> (from % 64) << (from % 64) } }
+
 /// A walk over the numbers of a set: the word it is at, and what is left of that.
 @derive(Copy)
 pub struct Walk { set: view Bits, at: u64, left: u64 }
 
 impl std.Iter<u64> for Walk {
-    @inline
+    @inline(always)
     fn next(mut s: Self) -> Option<u64> {
         while s.left == 0 {
             s.at += 1
@@ -206,6 +210,16 @@ pub fn Bits.is_disjoint(s: Bits, other: Bits) -> bool {
 
 // The same for the words beyond.
 
+fn set_bit(mut words: Vec<u64>, i: u64) {
+    for _ in words.len()..=i / 64 { words.push(0) }
+    words[i / 64] |= 1u64 << (i % 64)
+}
+
+fn clear_bit(mut words: Vec<u64>, i: u64) {
+    words[i / 64] &= ~(1u64 << (i % 64))
+    trim(mut words)
+}
+
 fn add_words(mut a: Vec<u64>, b: Vec<u64>) {
     for w in 0..b.len() { if w < a.len() { a[w] |= b[w] } else { a.push(b[w]) } }
 }
@@ -232,7 +246,7 @@ fn words_apart(a: Vec<u64>, b: Vec<u64>) -> bool {
 }
 
 @inline
-fn word_at(words: Vec<u64>, w: u64) -> u64 { if w < words.len() { words[w] } else { 0 } }
+fn word_at(words: [u64], w: u64) -> u64 { if w < words.len { words[w] } else { 0 } }
 
 /// Takes the empty words off the end.
 fn trim(mut words: Vec<u64>) {
