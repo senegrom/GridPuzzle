@@ -4,6 +4,7 @@ import { cagePartition, CAGE_CLUE_FLOOR, CAGE_LABEL_BOX, prepareScan } from "../
 import { cageLabelCrop, puzzleFromReadings } from "../scanner.js";
 import { readOperator } from "../cage-operator.js";
 import { thresholdGray } from "../geometry.js";
+import { sumsToMend } from "../model.js";
 
 // A 4 x 4 board of 100 px cells: thin grid lines, then cage borders in the chosen style.
 function board({ style = "inset", thickBoxes = false, borders = [["h", 1]], stray = false } = {}) {
@@ -153,7 +154,7 @@ test("cages come from the partition; each takes its head's clue and stays under 
     mask: new Uint8Array(400 * 400), width: 400, height: 400, cageAreas: halves }, "kenken", 4, 4);
   assert.deepEqual(found.puzzle.cages, [{ cells: halves[0], target: 12, op: "+" }, { cells: halves[1], target: null, op: "+" }]);
   assert.deepEqual([...found.cageUncertain].sort((a, b) => a - b), [...Array(16).keys()]);
-  assert.ok(found.notes.some((note) => /needs its boundary\/target checked/.test(note)));
+  assert.equal(sumsToMend(found.puzzle), "1 cage number is missing: enter it with Cages under Editing.");
 });
 
 // Just enough 2D canvas for cageLabelCrop: white fills, nearest-neighbour

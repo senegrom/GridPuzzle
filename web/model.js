@@ -33,6 +33,9 @@ function dimension(n) {
     throw Error("Board dimensions must be whole numbers from 1 to 25.");
   return n;
 }
+// "1 cell", "2 cells"; and where a cell stands, in words.
+export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const place = (p, i, row = "row") => `${row} ${Math.floor(i / p.cols) + 1}, column ${i % p.cols + 1}`;
 // A board's black cells, in order.
 export const blackCells = (p) => p.type === "str8ts" ? [...(p.black ?? [])].sort((a, b) => a - b) : p.cells.flatMap((value, i) => (value === "#" ? [i] : []));
 export function boxShape(n) {
@@ -346,6 +349,22 @@ export function nextHint(p, play, solution) {
       return { cell: i, value: solution[i] };
   return null;
 }
+const DIRECTIONS = ["across", "down"];
+// The white cells that a sum in the black Kakuro cell `i` adds up, as far as
+// the next black cell or the edge of the board.
+function kakuroRun(p, i, direction) {
+  const step = direction === "across" ? 1 : p.cols, run = [];
+  for (let at = i + step; at < p.cells.length && p.cells[at] !== "#" && (direction === "down" || at % p.cols); at += step)
+    run.push(at);
+  return run;
+}
+// A black cell that starts a run but has no sum for it. A single white cell
+// has none.
+export const lacksSum = (p, i, direction) =>
+  kakuroRun(p, i, direction).length > 1 && p.clues?.find((clue) => clue.cell === i)?.[direction] == null;
+const missingSums = (p) => blackCells(p).flatMap((i) => DIRECTIONS.filter((direction) => lacksSum(p, i, direction)).map((direction) => ({ i, direction })));
+const missingTargets = (p) => (p.cages || []).filter((cage) => cage.target == null).map((cage) => Math.min(...cage.cells)).sort((a, b) => a - b);
+const moreMissing = (n) => (n ? `; ${n} more ${n === 1 ? "is" : "are"} missing` : "");
 // The editor allows useful incomplete states; Solve needs the structure the
 // Python adapter will demand, reported here with a local message before the
 // interpreter loads.
@@ -363,64 +382,50 @@ export function checkSolveReady(p) {
       throw Error(`${TYPES[p.type]} clues must not repeat a number before solving.`);
   }
   if (isCage(p.type)) {
-    const covered = new Set();
-    for (const cage of p.cages || []) {
-      if (cage.target == null)
-        throw Error("Every cage needs a target before solving.");
-      for (const i of cage.cells) covered.add(i);
-    }
+    const missing = missingTargets(p), covered = new Set((p.cages || []).flatMap((cage) => cage.cells));
+    if (missing.length)
+      throw Error(`${place(p, missing[0], "Row")}: this cage has no number${moreMissing(missing.length - 1)}.`);
     if (covered.size !== p.cells.length)
       throw Error(
-        `Cages must cover every cell before solving; ${p.cells.length - covered.size} cells still need a cage.`,
+        `Cages must cover every cell before solving; ${plural(p.cells.length - covered.size, "cell")} still ${p.cells.length - covered.size === 1 ? "needs" : "need"} a cage.`,
       );
   }
   if (p.type === "kakuro") {
-    const white = new Set(
-      p.cells.flatMap((value, i) => (value === "#" ? [] : [i])),
-    );
-    if (!white.size) throw Error("Kakuro needs at least one white cell.");
-    const coverage = new Map(
-      [...white].map((i) => [i, { across: 0, down: 0 }]),
-    );
-    for (const clue of p.clues || []) {
-      const r = Math.floor(clue.cell / p.cols),
-        c = clue.cell % p.cols;
-      for (const [direction, dr, dc] of [
-        ["across", 0, 1],
-        ["down", 1, 0],
-      ]) {
+    if (p.cells.every((value) => value === "#")) throw Error("Kakuro needs at least one white cell.");
+    const held = { across: new Set(), down: new Set() };
+    for (const clue of p.clues || [])
+      for (const direction of DIRECTIONS) {
         if (clue[direction] == null) continue;
-        const run = [];
-        for (
-          let rr = r + dr, cc = c + dc;
-          rr >= 0 &&
-          rr < p.rows &&
-          cc >= 0 &&
-          cc < p.cols &&
-          white.has(rr * p.cols + cc);
-          rr += dr, cc += dc
-        )
-          run.push(rr * p.cols + cc);
+        const run = kakuroRun(p, clue.cell, direction);
         if (run.length < 2 || run.length > 9)
-          throw Error(
-            `Each Kakuro ${direction} clue must start a run of 2 to 9 white cells.`,
-          );
-        for (const i of run) coverage.get(i)[direction]++;
+          throw Error(`${place(p, clue.cell, "Row")}: its ${direction} sum needs a run of 2 to 9 white cells.`);
+        run.forEach((i) => held[direction].add(i));
       }
-    }
-    const incomplete = [...coverage.values()].filter(
-      (count) => count.across !== 1 || count.down !== 1,
-    ).length;
-    if (incomplete)
-      throw Error(
-        `Every Kakuro white cell needs exactly one across and one down run; ${incomplete} cells are incomplete.`,
-      );
+    // Short enough for the live camera's help line, which shows it too.
+    const missing = missingSums(p);
+    if (missing.length)
+      throw Error(`${place(p, missing[0].i, "Row")} has no ${missing[0].direction} sum${moreMissing(missing.length - 1)}.`);
+    // White cells left over: at the edge of the board, or one alone.
+    p.cells.forEach((value, i) => {
+      for (const direction of DIRECTIONS)
+        if (value !== "#" && !held[direction].has(i)) throw Error(`${place(p, i, "Row")} is in no ${direction} run. Check which cells are black.`);
+    });
   }
   return p;
 }
-export function conflicts(p) {
+// Whether Solve has all it needs.
+export function solveReady(p) {
+  try {
+    return Boolean(checkSolveReady(p));
+  } catch {
+    return false;
+  }
+}
+// The cells that break a rule, and the sums and cage numbers that do not fit
+// their cells, each by the cell that prints it.
+function clashes(p) {
   checkShape(p);
-  const bad = new Set();
+  const bad = new Set(), sums = [];
   const unique = (indices) => {
     const seen = new Map();
     for (const i of indices) {
@@ -460,18 +465,16 @@ export function conflicts(p) {
     const max = distinct ? (remaining ? available.slice(-remaining).reduce((a, b) => a + b, 0) : 0) : remaining * limit;
     return total + min > target || total + max < target;
   };
-  if (p.type === "kakuro") for (const clue of p.clues || []) {
-    const row = Math.floor(clue.cell / p.cols), col = clue.cell % p.cols;
-    for (const [direction, dr, dc] of [["across", 0, 1], ["down", 1, 0]]) {
+  if (p.type === "kakuro") for (const clue of p.clues || [])
+    for (const direction of DIRECTIONS) {
       if (clue[direction] == null) continue;
-      const cells = [];
-      for (let r = row + dr, c = col + dc; r < p.rows && c < p.cols && p.cells[r * p.cols + c] !== "#"; r += dr, c += dc)
-        cells.push(r * p.cols + c);
+      const cells = kakuroRun(p, clue.cell, direction);
       if (!cells.length) continue; // Incomplete structures remain editable.
       unique(cells);
-      if (sumImpossible(cells, clue[direction], true, 9)) cells.forEach(i => bad.add(i));
+      if (!sumImpossible(cells, clue[direction], true, 9)) continue;
+      [clue.cell, ...cells].forEach(i => bad.add(i));
+      sums.push({ cell: clue.cell, text: `${clue[direction]} ${direction}` });
     }
-  }
   if (isCage(p.type)) for (const cage of p.cages || []) {
     const cells = cage.cells, values = cells.map(i => p.cells[i]).filter(Number.isInteger);
     const distinct = p.type === "killersudoku", op = distinct ? "+" : cage.op || "+";
@@ -484,17 +487,44 @@ export function conflicts(p) {
       impossible = product > target || target % product !== 0n ||
         product * BigInt(p.rows) ** BigInt(cells.length - values.length) < target;
       if (values.length === cells.length) impossible ||= product !== target;
-    } else if (["-", "/"].includes(op) && values.length) {
-      const compatible = (a, b) => op === "-" ? Math.abs(a - b) === cage.target :
-        Math.max(a, b) === cage.target * Math.min(a, b);
-      impossible = values.length === 2 ? !compatible(values[0], values[1]) :
-        !Array.from({ length: p.rows }, (_, i) => i + 1).some(v => compatible(v, values[0]));
-    } else if (op === "=" && values.length) impossible = values[0] !== cage.target;
-    if (impossible) cells.forEach(i => bad.add(i));
+    } else if (["-", "/"].includes(op)) {
+      // Two different digits of the board, as far as they are not given.
+      const digits = Array.from({ length: p.rows }, (_, i) => i + 1), [first, second] = [0, 1].map((k) => k < values.length ? [values[k]] : digits),
+        compatible = (a, b) => a !== b && (op === "-" ? Math.abs(a - b) === cage.target :
+          Math.max(a, b) === cage.target * Math.min(a, b));
+      impossible = !first.some((a) => second.some((b) => compatible(a, b)));
+    } else if (op === "=") impossible = values.length ? values[0] !== cage.target : cage.target > p.rows;
+    if (!impossible) continue;
+    cells.forEach(i => bad.add(i));
+    sums.push({ cell: Math.min(...cells), text: cageLabel(p, cage), given: values.length > 0 });
   }
   for (const q of p.inequalities || [])
     if (Number.isInteger(p.cells[q.less]) && Number.isInteger(p.cells[q.greater]) && p.cells[q.less] >= p.cells[q.greater]) { bad.add(q.less); bad.add(q.greater); }
-  return bad;
+  return { bad, sums };
+}
+export const conflicts = (p) => clashes(p).bad;
+// The digits in a clash: one of them may be misread. An empty cell beside a sum
+// that does not fit has nothing to compare with the paper, so the board shows
+// its clash but the review does not visit it.
+export const clashingDigits = (p) => [...conflicts(p)].filter((i) => Number.isInteger(p.cells[i]));
+// What a cage prints in its first cell.
+export const cageLabel = (p, cage) =>
+  `${cage.target ?? "?"}${p.type === "kenken" ? { "*": "×", "/": "÷" }[cage.op] || cage.op || "+" : ""}`;
+// The sums and cage numbers that are missing or do not fit, in words, and what
+// to do; "" where all is well. One that does not fit may be right all the same,
+// where a black cell, the size or a digit in the cage was misread.
+export function sumsToMend(p) {
+  const cage = isCage(p.type), missing = p.type === "kakuro" ? missingSums(p).length : cage ? missingTargets(p).length : 0, { sums } = clashes(p), n = sums.length,
+    what = cage ? "cage number" : "sum", them = (count) => (count === 1 ? "it" : "them"), says = [];
+  if (missing) says.push(`${plural(missing, what)} ${missing === 1 ? "is" : "are"} missing: enter ${them(missing)} ${cage ? "with Cages under Editing" : "where a black cell shows “?”"}.`);
+  if (n) says.push(
+    `${n === 1 ? `This ${what} does not fit its` : `These ${what}s do not fit their`} cells: ` +
+      `${sums.slice(0, 3).map(({ cell, text }) => `${text} in ${place(p, cell)}`).join("; ")}${n > 3 ? ` and ${n - 3} more` : ""}. ` +
+      (cage
+        ? `${sums.some(({ given }) => given) ? `Check the digits in ${n === 1 ? "its" : "their"} cells, or correct` : "Correct"} ${them(n)} with Cages under Editing.`
+        : `Check ${them(n)}, and that the puzzle has ${plural(p.rows, "row")} and ${plural(p.cols, "column")}.`),
+  );
+  return says.join("\n");
 }
 export function demo(type = "sudoku") {
   if (type === "sudoku") {
@@ -593,12 +623,32 @@ export const clueless = (p) => !p.cells.some(Number.isInteger) && !p.clues?.leng
   !p.cages?.some((cage) => cage.target != null);
 export const CLUELESS = "The grid was found, but no clue could be read.";
 // What the structural review channel (cageUncertain) asks of the user: cage
-// checks in the cage families, inequality signs to confirm or add in Futoshiki.
+// checks in the cage families, inequality signs to compare or add in Futoshiki
+// (no single sign is confirmed: a cell can border another that was not read).
 export function structuralReview(type, count) {
+  const cells = plural(count, "cell"), one = count === 1;
   return type === "futoshiki"
-    ? { label: "check sign", message: `${count} cells border an inequality sign to check. Confirm each sign that was read, and add any missing one with Inequality under Editing.` }
-    : { label: "check cage", message: `${count} cells need cage review. Choose Cages under Editing to check their boundaries, targets and operators.` };
+    ? { label: "check sign", message: `${cells} ${one ? "borders" : "border"} an inequality sign to check. Compare each sign with the printed puzzle; solving confirms them all. Add or turn one with Inequalities under Editing.` }
+    : { label: "check cage", message: `${cells} ${one ? "needs" : "need"} cage review. Choose Cages under Editing to check ${type === "killersudoku" ? "boundaries and sums" : "boundaries, targets and operators"}.` };
 }
+// The button below the board that goes through the cells in doubt one by one.
+export const reviewLabel = (n) => `Review ${plural(n, "highlighted clue")}`;
+// What a reading leaves to check, for the line above the board. `taps`: Editing
+// is set to Clues or Play, where a tap opens a cell in doubt. Where cages or signs
+// are to be checked too, their cells are highlighted alike, and the button is the
+// way. (Not "a yellow one": two digits that clash are pink.) `warned`: a note
+// speaks of the reading as a whole, as of a faint page.
+export function toCheck({ puzzle, uncertain, cageUncertain }, taps, warned = false) {
+  const n = uncertain.size, one = n === 1;
+  if (!n) return cageUncertain.size ? structuralReview(puzzle.type, cageUncertain.size).message
+    : warned ? "No single cell stands out: read the note below the board." : "No cell is in doubt. Check the puzzle type and rules.";
+  return `${plural(n, "cell")} to check: ` + (taps && !cageUncertain.size
+    ? one ? "tap the highlighted one." : "tap a highlighted one, Save & next leads through them."
+    : `“${reviewLabel(n)}” below the board ${one ? "opens it" : "leads through them"}.`);
+}
+// A photograph of a puzzle already begun: the app cannot tell what was filled
+// in from what was printed. (Not of the answers entered here in Play.)
+export const FILLED_IN = "Digits written on the paper count as printed clues: clear them, or photograph an empty copy.";
 export function nextReviewCell(indices, after = -1) {
   const ordered = [...indices].sort((a, b) => a - b);
   return ordered.find((i) => i > after) ?? ordered[0] ?? null;

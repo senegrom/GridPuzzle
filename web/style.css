@@ -6,6 +6,7 @@
   --paper: #f5f5ee;
   --line: #dce4de;
   --gold: #d9a441;
+  --clash: #c8452b;
   --soft: #eaf4ec;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 16px;
@@ -438,6 +439,27 @@ progress {
   font-size: 19px;
   fill: white;
 }
+/* A black cell in doubt takes the gold of the legend, one in a clash a red
+   ground: the black above would hide the yellow and the pink. The focus mark's
+   teal hardly shows on either. */
+.board-cell.blocked.uncertain .cell-hit {
+  fill: var(--gold);
+}
+.board-cell.blocked.uncertain > text {
+  fill: var(--ink);
+}
+.board-cell.blocked.uncertain:focus .cell-hit {
+  stroke: var(--ink);
+}
+.board-cell.blocked.conflict .cell-hit {
+  fill: var(--clash);
+}
+.board-cell.blocked.conflict > text {
+  fill: #fff;
+}
+.board-cell.blocked.conflict:focus .cell-hit {
+  stroke: #fff;
+}
 .board-cell .cage-label {
   font-size: 14px;
   fill: #687b73;
@@ -512,6 +534,9 @@ progress {
 }
 .review-dot {
   background: var(--gold);
+}
+.clash-dot {
+  background: var(--clash);
 }
 .solve-actions {
   display: flex;

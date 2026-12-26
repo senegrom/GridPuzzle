@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import {
   makePuzzle,
   checkShape,
+  clashingDigits,
   conflicts,
+  lacksSum,
+  sumsToMend,
+  toCheck,
   demo,
   fitPlay,
   playConflicts,
@@ -184,7 +188,9 @@ test("removal guards depend on puzzle state, not on editor text", () => {
 test("solve-ready cages require targets and complete coverage", () => {
   const p = makePuzzle("kenken", 4);
   p.cages = [{ cells: [0], target: 1, op: "=" }];
-  assert.throws(() => checkSolveReady(p), /cover every cell/);
+  assert.throws(() => checkSolveReady(p), { message: "Cages must cover every cell before solving; 15 cells still need a cage." });
+  p.cages = [{ cells: Array.from({ length: 15 }, (_, i) => i), target: 40, op: "+" }];
+  assert.throws(() => checkSolveReady(p), { message: "Cages must cover every cell before solving; 1 cell still needs a cage." });
   p.cages = Array.from({ length: 16 }, (_, i) => ({
     cells: [i],
     target: (i % 4) + 1,
@@ -192,7 +198,7 @@ test("solve-ready cages require targets and complete coverage", () => {
   }));
   assert.doesNotThrow(() => checkSolveReady(p));
   p.cages[0].target = null;
-  assert.throws(() => checkSolveReady(p), /target/);
+  assert.throws(() => checkSolveReady(p), { message: "Row 1, column 1: this cage has no number." });
   assert.doesNotThrow(() => checkSolveReady(makePuzzle("sudoku", 4)));
 });
 
@@ -206,12 +212,31 @@ test("solve-ready Kakuro localizes missing and too-short runs before Python load
     { cell: 6, across: 7 },
   ];
   assert.doesNotThrow(() => checkSolveReady(p));
+  // The black cell whose corner is empty is named, and the board shows "?" there.
   p.clues = p.clues.filter((q) => q.cell !== 6);
-  assert.throws(() => checkSolveReady(p), /exactly one across and one down run/);
+  assert.throws(() => checkSolveReady(p), { message: "Row 3, column 1 has no across sum." });
+  assert.deepEqual([lacksSum(p, 6, "across"), lacksSum(p, 6, "down"), lacksSum(p, 3, "across"), lacksSum(p, 0, "down")], [true, false, false, false]);
+  p.clues = [];
+  assert.throws(() => checkSolveReady(p), { message: "Row 1, column 2 has no down sum; 3 more are missing." });
+  p.clues = [{ cell: 1, down: 4 }, { cell: 2, down: 6 }];
+  assert.throws(() => checkSolveReady(p), { message: "Row 2, column 1 has no across sum; 1 more is missing." });
   const q = makePuzzle("kakuro", 2);
   q.cells = ["#", null, "#", "#"];
   q.clues = [{ cell: 0, across: 1 }];
   assert.throws(() => checkSolveReady(q), /2 to 9/);
+});
+// No sum can be missing where no black cell starts a run of two or more: a
+// white cell at the edge of the board, or alone between black cells.
+test("a Kakuro white cell that no run holds is named, and no corner lacks a sum for it", () => {
+  const p = demo("kakuro"), lacking = () => p.cells.flatMap((v, i) => v === "#" ? ["across", "down"].filter((direction) => lacksSum(p, i, direction)) : []);
+  p.cells[0] = null; assert.deepEqual(lacking(), []);
+  assert.throws(() => checkSolveReady(p), { message: "Row 1, column 1 is in no across run. Check which cells are black." });
+  p.cells = ["#", "#", "#", "#", null, "#", "#", null, "#"]; p.clues = [{ cell: 1, down: 3 }];
+  assert.deepEqual(lacking(), [], "one white cell has no sum");
+  // A run ends at the edge of the board: the next row is not part of it.
+  const q = makePuzzle("kakuro", 2, 3); q.cells = [null, null, "#", null, null, null]; q.clues = [{ cell: 2, across: 1 }];
+  assert.ok(!lacksSum(q, 2, "across")); assert.equal(conflicts(q).size, 0);
+  assert.throws(() => checkSolveReady(p), { message: "Row 2, column 2 is in no across run. Check which cells are black." });
 });
 
 // --- model / persistence guards --------------------------------------------
@@ -241,6 +266,61 @@ test('Kakuro duplicate and impossible partial sums have immediate feedback while
  assert.ok(playConflicts(p,play).has(5));play[5]=2;assert.equal(playConflicts(p,play).size,0);
  const q=makePuzzle('kakuro',3,3);q.cells=['#','#','#','#',null,null,'#',null,null];q.clues=[{cell:3,across:17}];
  q.cells[4]=1;assert.ok(conflicts(q).has(4));q.cells[4]=8;assert.equal(conflicts(q).size,0);
+});
+// The one line in sight after a reading: how many cells to check, and a way to
+// them that works there. Where nothing is in doubt it speaks of no cell.
+test("the line after a reading says how many cells to check and the way", () => {
+  const line = (type, cells, cages = [], taps = true) => toCheck({ puzzle: makePuzzle(type, 4), uncertain: new Set(cells), cageUncertain: new Set(cages) }, taps);
+  assert.equal(line("sudoku", [1, 2, 3]), "3 cells to check: tap a highlighted one, Save & next leads through them.");
+  assert.equal(line("sudoku", [1]), "1 cell to check: tap the highlighted one.");
+  assert.equal(line("sudoku", []), "No cell is in doubt. Check the puzzle type and rules.");
+  // A faint page, or one the app turned half a turn: nothing stands out, but the note doubts all of it.
+  assert.equal(toCheck({ puzzle: makePuzzle("sudoku", 4), uncertain: new Set(), cageUncertain: new Set() }, true, true), "No single cell stands out: read the note below the board.");
+  // In Play a tap answers instead, and in a cage puzzle every cell is highlighted.
+  assert.equal(line("sudoku", [1, 2], [], false), "2 cells to check: “Review 2 highlighted clues” below the board leads through them.");
+  assert.equal(line("kenken", [1], [0, 1]), "1 cell to check: “Review 1 highlighted clue” below the board opens it.");
+  assert.match(line("kenken", [], [0, 1]), /^2 cells need cage review\. Choose Cages/);
+  assert.match(line("futoshiki", [], [0, 1, 4]), /^3 cells border an inequality sign to check\./);
+});
+// The cells beside a sum that does not fit are empty: nothing is printed in them
+// that a person could check. The sum is what to look at, so its own black cell
+// shows the clash too, and words name it.
+test("a Kakuro sum that does not fit its cells clashes with them, lists no empty cell to check, and is named", () => {
+  const p = demo("kakuro"); p.cells[4] = null; p.clues.find((q) => q.cell === 6).across = 20;
+  assert.deepEqual([...conflicts(p)].sort(), [6, 7, 8]); assert.deepEqual(clashingDigits(p), []);
+  assert.equal(sumsToMend(p), "This sum does not fit its cells: 20 across in row 3, column 1. Check it, and that the puzzle has 3 rows and 3 columns.");
+  for (const clue of p.clues) for (const direction of ["across", "down"]) if (clue[direction]) clue[direction] = 1;
+  assert.equal(sumsToMend(p), "These sums do not fit their cells: 1 down in row 1, column 2; 1 down in row 1, column 3; 1 across in row 2, column 1 and 1 more. Check them, and that the puzzle has 3 rows and 3 columns.");
+  // Every black cell of a scanned Kakuro is highlighted: that some sums are missing, and where, is said and shown apart.
+  p.clues = p.clues.filter((clue) => clue.cell !== 3); p.clues.find((clue) => clue.cell === 6).across = 7; p.clues.find((clue) => clue.cell === 1).down = 4; p.clues.find((clue) => clue.cell === 2).down = 6;
+  assert.equal(sumsToMend(p), "1 sum is missing: enter it where a black cell shows “?”.");
+  p.clues = p.clues.slice(1); p.clues.find((clue) => clue.cell === 6).across = 20;
+  assert.match(sumsToMend(p), /^2 sums are missing: enter them where a black cell shows “\?”\.\nThis sum does not fit its cells: 20 across/);
+  // A digit twice in a run whose sum could be right: the digits are in doubt, not the sum.
+  const twice = makePuzzle("kakuro", 1, 4); twice.cells = ["#", 3, 3, null]; twice.clues = [{ cell: 0, across: 12 }];
+  assert.deepEqual([...conflicts(twice)].sort(), [1, 2]); assert.deepEqual(clashingDigits(twice).sort(), [1, 2]); assert.equal(sumsToMend(twice), "");
+  assert.equal(sumsToMend(demo("kakuro")), ""); assert.equal(sumsToMend(demo("sudoku")), "");
+});
+test("cage numbers that do not fit are named by the cell that prints them, with the way to correct them", () => {
+  const p = makePuzzle("killersudoku", 4); p.cages = [{ cells: [1, 5], target: 1, op: "+" }, { cells: [2, 3], target: 5, op: "+" }];
+  assert.deepEqual([...conflicts(p)].sort(), [1, 5]); assert.deepEqual(clashingDigits(p), []);
+  assert.equal(sumsToMend(p), "This cage number does not fit its cells: 1 in row 1, column 2. Correct it with Cages under Editing.");
+  p.cells[1] = 3; assert.deepEqual(clashingDigits(p), [1], "a digit in such a cage may be the misread one");
+  assert.equal(sumsToMend(p), "This cage number does not fit its cells: 1 in row 1, column 2. Check the digits in its cells, or correct it with Cages under Editing.");
+  const k = makePuzzle("kenken", 4); k.cages = [{ cells: [6, 7], target: 100, op: "*" }, { cells: [8, 9], target: 1, op: "+" }];
+  assert.equal(sumsToMend(k), "These cage numbers do not fit their cells: 100× in row 2, column 3; 1+ in row 3, column 1. Correct them with Cages under Editing.");
+  k.cages = [{ cells: [6, 7], target: null, op: "*" }, { cells: [8, 9], target: 3, op: "+" }, { cells: [0, 1], target: null, op: "+" }];
+  assert.equal(sumsToMend(k), "2 cage numbers are missing: enter them with Cages under Editing.");
+  assert.throws(() => checkSolveReady(k), { message: "Row 1, column 1: this cage has no number; 1 more is missing." });
+});
+test("a KenKen difference, ratio or single number that no digits of the board make is named, also over empty cells", () => {
+  const fits = (op, target, cells = []) => { const p = makePuzzle("kenken", 4); p.cells.splice(0, cells.length, ...cells); p.cages = [{ cells: op === "=" ? [0] : [0, 1], target, op }]; return !conflicts(p).size && !sumsToMend(p); };
+  for (const [op, right, wrong] of [["-", [1, 2, 3], [4, 13]], ["/", [2, 3, 4], [1, 5, 22]], ["=", [1, 4], [5, 15]]]) {
+    for (const target of right) assert.equal(fits(op, target), true, `${target}${op}`);
+    for (const target of wrong) assert.equal(fits(op, target), false, `${target}${op}`);
+  }
+  for (const [op, target, cells, ok] of [["-", 3, [2], false], ["-", 2, [2], true], ["/", 4, [3], false], ["/", 3, [3], true], ["-", 1, [2, 4], false], ["/", 2, [2, 4], true], ["=", 3, [2], false], ["=", 2, [2], true]])
+    assert.equal(fits(op, target, cells), ok, `${target}${op} with ${cells}`);
 });
 test('Killer cages enforce distinct digits across different rows and boxes',()=>{
  const p=makePuzzle('killersudoku',4);p.cages=[{cells:[1,2,6],target:6,op:'+'}];p.cells[1]=1;p.cells[2]=4;p.cells[6]=1;

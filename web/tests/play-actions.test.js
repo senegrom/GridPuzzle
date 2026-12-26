@@ -145,8 +145,9 @@ const DOUBTS = { uncertain: [0], black: [{ cell: 0, value: 2 }], cages: [3], rev
   NONE = { uncertain: [], black: [], cages: [], review: false, notes: [] };
 const answer = (status, count = 0) => ({ status, complete: true, elapsed: 0.1, solutions: Array.from({ length: count }, (_, i) => ({ cells: i ? [1, 2, 2, 1] : [1, 1, 2, 2], edges: [] })) });
 for (const [name, press] of [["Solve", "solve"], ["Check", "check-play"], ["Hint", "hint-play"]])
-  test(`${name} highlights the doubtful clues again where the board has no solution, and only there`, async (t) => {
-    for (const [result, after] of [[answer("no-solution"), DOUBTS], [answer("multiple", 2), NONE], [answer("unique", 1), NONE],
+  test(`${name} highlights the doubtful clues again where the board has no solution or several, and only there`, async (t) => {
+    for (const [result, after, line] of [[answer("no-solution"), DOUBTS, /^The highlighted clues were read with doubt: check those first/],
+      [answer("multiple", 2), DOUBTS, /A clue may be missing: check the highlighted cells first, then the puzzle type\.$/], [answer("unique", 1), NONE],
       [{ status: "error", message: "It stopped." }, NONE], [{ status: "invalid", message: "Bad data." }, NONE]]) {
       const h = harness(t), review = doubtful(h);
       h.$(press).onclick(); h.$("confirm-solve").onclick();
@@ -155,7 +156,8 @@ for (const [name, press] of [["Solve", "solve"], ["Check", "check-play"], ["Hint
       assert.deepEqual(review(), after, result.status);
       if (after === NONE) continue;
       assert.deepEqual(h.events, ["persist", "render"], "kept over a reload, and shown");
-      assert.match(h.$("status-detail").textContent, /^The highlighted clues were read with doubt: check those first/);
+      assert.match(h.$("status-detail").textContent, line);
+      if (press === "solve" && result.status === "multiple") assert.deepEqual([...h.state.result.solutions[0].cells], [1, 1, 2, 2], "both solutions stay to be seen");
       // As after the reading: the next Solve asks about them again.
       h.$(press).onclick(); assert.equal(h.$("confirm-dialog").open, true);
       assert.match(h.$("confirm-text").textContent, /2 cells were highlighted/);
@@ -169,6 +171,38 @@ test("a board without a solution whose clues were not in doubt is told so in the
   h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.worker().result(answer("no-solution"));
   assert.deepEqual(plain([h.state.needsReview, h.state.notes]), [true, ["Boxes suggested."]]);
   assert.match(h.$("status-detail").textContent, /^Check the transcription/);
+});
+test("a board with several solutions whose clues were not in doubt points to a missed clue and the type, and to no highlight", async (t) => {
+  const h = harness(t); h.$("solve").onclick(); h.worker().result(answer("multiple", 2));
+  assert.deepEqual([h.text(), h.$("status-detail").textContent], ["More than one solution", "Check for a missed clue or an incorrect puzzle type."]);
+  h.$("edit-tool").value = "play"; h.$("check-play").onclick(); h.worker().result(answer("multiple", 2)); await flush();
+  assert.match(h.$("status-detail").textContent, /^Your answers are unchanged\. Check for missing printed clues/);
+});
+// The question before solving counts the cells still marked, and says nothing
+// of marks where there are none: after a review, or after a clean reading.
+test("the question before solving names marked cells only where there are any", (t) => {
+  const h = harness(t), asked = () => { h.$("solve").onclick(); assert.equal(h.$("confirm-dialog").open, true); h.$("confirm-back").onclick(); return h.$("confirm-text").textContent.trim(); };
+  h.state.needsReview = true; assert.equal(asked(), "Latin square · 2 × 2.");
+  h.state.uncertain.add(0); assert.equal(asked(), "Latin square · 2 × 2. 1 cell was highlighted for review: check it first.");
+  h.state.cageUncertain.add(3); assert.equal(asked(), "Latin square · 2 × 2. 2 cells were highlighted for review: check them first.");
+  // The dialog's own words, below, speak of the photograph and the rules alone.
+  const dialog = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8").match(/<dialog id="confirm-dialog"[\s\S]*?<\/dialog>/)[0];
+  assert.doesNotMatch(dialog, /highlight/);
+});
+// The app cannot tell a digit written into the puzzle from print. It says so
+// where that may be why nothing fits: a photograph was read, and it holds digits.
+test("no solution to a photograph's digits ends with the word about digits filled in by hand", async (t) => {
+  const last = / Digits written on the paper count as printed clues: clear them, or photograph an empty copy\.$/;
+  for (const press of ["solve", "check-play"]) for (const review of [false, true]) {
+    const h = harness(t), said = async (source) => {
+      h.state.puzzleSource = source; h.$("edit-tool").value = "play"; if (review) doubtful(h);
+      h.$(press).onclick(); if (review) h.$("confirm-solve").onclick(); h.worker().result(answer("no-solution")); await flush();
+      return h.$("status-detail").textContent;
+    };
+    assert.match(await said(7), last, press); assert.match(await said(7), review ? /^The highlighted clues were read with doubt/ : /^Check the /);
+    assert.doesNotMatch(await said(null), last, "a typed or imported puzzle");
+    h.state.puzzle.cells[0] = null; assert.doesNotMatch(await said(7), last, "no digit was read");
+  }
 });
 test("the doubts outlast a solve that was stopped, and belong to that board alone", (t) => {
   const h = harness(t), review = doubtful(h);
@@ -224,6 +258,21 @@ test("a doubtful clue without the review flag comes back too", (t) => {
   const h = harness(t); h.state.uncertain.add(0);
   h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.worker().result(answer("no-solution"));
   assert.deepEqual([...h.state.uncertain], [0]);
+});
+
+test("clashing answers are counted in words that are true of every family", async (t) => {
+  const h = harness(t); h.state.puzzle = model.makePuzzle("hidato", 2); h.state.puzzle.cells[0] = 1; h.state.play = [null, 1, null, null];
+  const said = async () => { await h.reportPlayProgress(); return [h.text(), h.$("status-detail").textContent]; };
+  assert.deepEqual(await said(), ["1 of 3 cells filled.", "1 answer clashes with another answer or a printed clue."]);
+  h.state.play = [null, 1, 1, null];
+  assert.deepEqual(await said(), ["2 of 3 cells filled.", "2 answers clash with another answer or a printed clue."]);
+});
+test("a board loaded in Play is answered in the words of Play", (t) => {
+  const h = harness(t), said = (type) => { h.loadPuzzle(model.demo(type)); return [h.text(), h.$("status-detail").textContent]; };
+  assert.deepEqual(said("sudoku"), ["Puzzle loaded.", "Sudoku · Tap a blank cell to enter your answer."]);
+  h.$("edit-tool").value = "value";
+  assert.deepEqual(said("sudoku"), ["Puzzle loaded.", "Sudoku · Tap a cell to edit its printed clue, or choose Play under Editing to solve it yourself."]);
+  assert.deepEqual(said("slitherlink"), ["Puzzle loaded.", "Slitherlink · Tap any cell to edit its printed clue."]);
 });
 
 for (const action of ["check", "hint"]) {
@@ -491,6 +540,21 @@ test("saved signs leave sign review in place, so a chain's unread middle stays h
   assert.ok(h.state.cageUncertain.has(1) && h.state.cageUncertain.has(2), "B-C still has no sign and must stay visible");
   assert.deepEqual([...h.state.cageUncertain].sort(), [0, 1, 2, 3]);
   assert.deepEqual([...h.state.uncertain], [1], "a doubtful digit stays doubtful");
+});
+
+// Going through the signs one by one, a person enters a right one again, or taps
+// its cells the other way round: both said only "Puzzle changed."
+test("a sign entered again is said to be there already, and one entered the other way to be turned round", (t) => {
+  const h = harness(t); h.state.puzzle = model.makePuzzle("futoshiki", 4); h.state.puzzle.inequalities = [{ less: 0, greater: 1 }];
+  const enter = (...cells) => { h.state.selected = cells; h.$("save-inequality").onclick(); return [h.text(), h.$("status-detail").textContent]; };
+  const before = h.state.puzzle;
+  assert.deepEqual(enter(0, 1), ["That sign is there already.", "Nothing was changed."]);
+  assert.equal(h.state.puzzle, before); assert.equal(h.state.history.length, 0, "no step for Undo");
+  assert.deepEqual([...h.state.selected], [], "the next two taps select again, as after a sign that was added");
+  assert.deepEqual(enter(1, 0), ["Sign turned round.", "The cell tapped first is now the smaller one. Undo turns the sign back."]);
+  assert.deepEqual(plain(h.state.puzzle.inequalities), [{ less: 1, greater: 0 }]);
+  h.$("undo").onclick(); assert.deepEqual(plain(h.state.puzzle.inequalities), [{ less: 0, greater: 1 }]);
+  assert.equal(enter(4, 5)[0], "Puzzle changed."); assert.equal(h.state.puzzle.inequalities.length, 2);
 });
 
 test("re-applying Futoshiki keeps its sign review and notes; another family clears it", (t) => {

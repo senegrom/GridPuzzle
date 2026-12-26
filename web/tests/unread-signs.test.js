@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { puzzleFromReadings } from "../scanner.js";
 import { prepareScan, readChevron } from "../scan-analysis.js";
 import { structuralReview } from "../model.js";
@@ -40,11 +41,19 @@ test("no sign region: no structural review and no note; other families are left 
 });
 test("the structural channel speaks of signs in Futoshiki and of cages elsewhere", () => {
   assert.equal(structuralReview("futoshiki", 4).label, "check sign");
-  assert.match(structuralReview("futoshiki", 4).message, /^4 cells border an inequality sign to check\. .*Inequality under Editing/);
+  // What a person can do: compare, add or turn a sign, and solve. No button confirms one sign.
+  assert.equal(structuralReview("futoshiki", 4).message,
+    "4 cells border an inequality sign to check. Compare each sign with the printed puzzle; solving confirms them all. Add or turn one with Inequalities under Editing.");
   for (const type of ["kenken", "killersudoku"]) {
     assert.equal(structuralReview(type, 2).label, "check cage");
     assert.match(structuralReview(type, 2).message, /^2 cells need cage review\. Choose Cages/);
+    assert.match(structuralReview(type, 1).message, /^1 cell needs cage review\. Choose Cages/);
   }
+  assert.doesNotMatch(structuralReview("killersudoku", 2).message, /operator/, "a Killer prints sums alone");
+  // The tools are named as the page names them, and a reading's own note counts the signs only.
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  for (const tool of ["Inequalities", "Cages"]) assert.match(page, new RegExp(`<option value="[a-z]+">${tool}</option>`));
+  assert.ok(read([clue, sign("hsign", 1, 2, "", "<"), sign("vsign", 3, 6, "")]).notes.includes("1 inequality sign read for checking, 1 more could not be read."));
 });
 
 // Chevron shapes drawn into a gray image: two 3 px strokes meeting at the apex.

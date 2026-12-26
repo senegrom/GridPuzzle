@@ -17,6 +17,13 @@ import {
   changePuzzleType,
   fitBlackReadings,
   conflicts,
+  sumsToMend,
+  lacksSum,
+  solveReady,
+  cageLabel,
+  plural,
+  reviewLabel,
+  FILLED_IN,
   isCage,
   sameMarks,
   clueless,
@@ -281,9 +288,12 @@ export function loadPuzzle(payload, session = null) {
   boardLoaded();
   status(
     session ? "Backup or puzzle imported." : "Puzzle loaded.",
-    playable(p)
-      ? `${TYPES[p.type]} · Tap a cell to edit its printed clue, or choose Play under Editing to solve it yourself.`
-      : `${TYPES[p.type]} · Tap any cell to edit its printed clue.`,
+    `${TYPES[p.type]} · ${
+      playMode()
+        ? "Tap a blank cell to enter your answer."
+        : playable(p)
+          ? "Tap a cell to edit its printed clue, or choose Play under Editing to solve it yourself."
+          : "Tap any cell to edit its printed clue."}`,
   );
   intoView($("board-title"));
   warmSolver();
@@ -332,10 +342,14 @@ function drawBoard() {
     // In play mode the board shows the user's answers, never the solution.
     sol = playing ? null : state.result?.solutions?.[state.solution],
     entries = state.play,
-    bad = new Set([...conflicts(p), ...(sol ? [] : playConflicts(p, entries))]),
-    wrong = state.playFeedback?.wrong ?? new Set(),
-    flagged = reviewCells();
+    flagged = reviewCells(),
+    // A Kakuro that is still being typed has no clash yet: the run that looks
+    // too long for its sum may be cut by a black cell to come.
+    typing = p.type === "kakuro" && !flagged.size && !state.needsReview && !solveReady(p),
+    bad = new Set(typing ? [] : [...conflicts(p), ...(sol ? [] : playConflicts(p, entries))]),
+    wrong = state.playFeedback?.wrong ?? new Set();
   focused = Math.min(focused, p.cells.length - 1);
+  $("legend-clash").hidden = !bad.size;
   board.style.minWidth = `${Math.max(240, p.cols * 34)}px`;
   board.replaceChildren();
   board.setAttribute(
@@ -363,17 +377,18 @@ function drawBoard() {
     if (flagged.has(i)) classes.push("uncertain");
     if (bad.has(i)) classes.push("conflict");
     if (state.selected.includes(i)) classes.push("selected");
-    const clue =
-      p.type === "kakuro" && given === "#"
-        ? p.clues.find((q) => q.cell === i)
-        : null;
+    // A Kakuro's sums, each in its corner; "?" where a run has none, as a cage
+    // without a number shows.
+    const clue = p.clues.find((q) => q.cell === i),
+      sums = p.type !== "kakuro" || given !== "#"
+        ? []
+        : [["across", 51, 24], ["down", 21, 59]].flatMap(([direction, dx, dy]) => {
+            const sum = clue?.[direction] ?? (lacksSum(p, i, direction) ? "?" : null);
+            return sum === null ? [] : [{ direction, dx, dy, sum }];
+          });
     const description =
       given === "#"
-        ? [
-            "blocked",
-            clue?.across != null ? `across ${clue.across}` : "",
-            clue?.down != null ? `down ${clue.down}` : "",
-          ].filter(Boolean).join(", ")
+        ? ["blocked", ...sums.map(({ direction, sum }) => (sum === "?" ? `no ${direction} sum` : `${direction} ${sum}`))].join(", ")
         : value === null
           ? "blank"
           : `${isBlack ? "black clue " : given !== null ? "" : sol ? "solution " : state.hints.has(i) ? "hint " : "your answer "}${value}`;
@@ -381,6 +396,7 @@ function drawBoard() {
       state.uncertain.has(i) ? "check reading" : "",
       state.cageUncertain.has(i) ? structuralReview(p.type, 0).label : "",
       entry !== null && !sol && wrong.has(i) ? "wrong" : "",
+      bad.has(i) ? "clash" : "",
     ].filter(Boolean);
     const g = svg("g", {
       class: classes.join(" "),
@@ -392,33 +408,17 @@ function drawBoard() {
     g.append(
       svg("rect", { x, y, width: size, height: size, class: "cell-hit" }),
     );
-    if (given === "#" && p.type === "kakuro") {
-      if (clue) {
-        g.append(svg("path", { d: `M${x},${y}l72,72`, stroke: "#829b91" }));
-        if (clue.across != null)
-          g.append(
-            svg(
-              "text",
-              { x: x + 51, y: y + 24, class: "kakuro-clue" },
-              clue.across,
-            ),
-          );
-        if (clue.down != null)
-          g.append(
-            svg(
-              "text",
-              { x: x + 21, y: y + 59, class: "kakuro-clue" },
-              clue.down,
-            ),
-          );
-      }
+    if (sums.length) {
+      g.append(svg("path", { d: `M${x},${y}l72,72`, stroke: "#829b91" }));
+      for (const { dx, dy, sum } of sums)
+        g.append(svg("text", { x: x + dx, y: y + dy, class: "kakuro-clue" }, sum));
     } else if (Number.isInteger(value))
       g.append(
         svg(
           "text",
           {
             x: x + 36,
-            y: y + 47,
+            y: y + (isCage(p.type) ? 52 : 47), // below the cage's number
             style: `font-size:${value >= 100 ? 22 : 30}px`,
           },
           value,
@@ -471,15 +471,18 @@ function drawBoard() {
           }),
         );
       }
+      // Readable on a phone, where many columns leave small cells; a long
+      // product still fits its own.
       const i = Math.min(...cage.cells),
-        text = `${cage.target ?? "?"}${p.type === "kenken" ? { "*": "×", "/": "÷" }[cage.op] || cage.op || "+" : ""}`;
+        text = cageLabel(p, cage),
+        font = Math.min(22, Math.max(13, 2.4 * p.cols), 95 / text.length);
       board.append(
         svg(
           "text",
           {
             x: (i % p.cols) * size + 8,
-            y: Math.floor(i / p.cols) * size + 17,
-            "font-size": 13,
+            y: Math.floor(i / p.cols) * size + 7 + 0.72 * font,
+            "font-size": font,
             fill: "#45665e",
             "pointer-events": "none",
           },
@@ -611,7 +614,7 @@ function drawOverlay() {
 function render({ replaceDraft = false } = {}) {
   const p = state.puzzle;
   $("board-meta").textContent =
-    `${TYPES[p.type]} · ${p.rows} × ${p.cols} · ${p.cells.filter(Number.isInteger).length} printed clues`;
+    `${TYPES[p.type]} · ${p.rows} × ${p.cols} · ${plural(p.cells.filter(Number.isInteger).length, "printed clue")}`;
   // The pending photo/layout can differ from the board currently displayed.
   setLayout(state.layout || p);
   $("undo").disabled = !state.history.length;
@@ -651,18 +654,27 @@ function render({ replaceDraft = false } = {}) {
   $("next-solution").hidden = playing || (state.result?.solutions?.length || 0) < 2;
   const review = reviewCells().size || state.needsReview;
   $("review-note").hidden = !review;
-  $("review-clues").hidden = !state.uncertain.size;
-  $("review-clues").textContent =
-    `Review ${state.uncertain.size} highlighted clues`;
+  const doubts = state.uncertain.size, one = doubts === 1;
+  $("review-clues").hidden = !doubts;
+  $("review-clues").textContent = reviewLabel(doubts);
   const sourceAvailable =
     state.rectified && state.puzzleSource === state.photoSource;
-  const checkMessage = state.uncertain.size
-    ? `${state.uncertain.size} cells need checking. ${sourceAvailable ? "Tap a highlighted cell to compare it with the photograph." : "Check the highlighted clues against the original puzzle. Photos are not retained after closing the app."}`
+  // A tap opens a clue in doubt under Clues and in Play, but among highlighted
+  // cages or signs it cannot be told: there the button is the way.
+  const checkMessage = doubts
+    ? `${plural(doubts, "cell")} ${one ? "needs" : "need"} checking. ${
+        !["value", "play"].includes($("edit-tool").value) || state.cageUncertain.size
+          ? `The button below opens ${one ? "it" : "them one by one"}.`
+          : sourceAvailable
+            ? "Tap a highlighted cell to compare it with the photograph."
+            : "Check the highlighted clues against the original puzzle."}`
     : "Confirm the puzzle type and structural clues.";
   const cageMessage = state.cageUncertain.size
     ? structuralReview(state.puzzle.type, state.cageUncertain.size).message
     : "";
-  $("review-note").textContent = [checkMessage, cageMessage, ...state.notes].filter(Boolean).join("\n");
+  // What a note says of highlighted cells ends with the last of them.
+  const notes = state.notes.filter((note) => doubts || !/highlighted/.test(note));
+  $("review-note").textContent = [checkMessage, cageMessage, sumsToMend(p), ...notes].filter(Boolean).join("\n");
   // Only the label changes; the decorative arrow stays hidden from readers.
   $("solve-label").textContent = playing
     ? "Reveal solution"
@@ -846,7 +858,7 @@ function saveCell(advance = false) {
       else
         status(
           "Highlighted readings checked.",
-          "Confirm the puzzle type and any structural clues, then solve.",
+          sumsToMend(state.puzzle) || "Confirm the puzzle type and any structural clues, then solve.",
         );
     }
   } catch (e) {
@@ -882,6 +894,8 @@ function playMode() {
 }
 function openPlayCell(i) {
   const p = state.puzzle;
+  // A clue in doubt is checked here too, as the line above the board says.
+  if (state.uncertain.has(i)) return openCell(i);
   if (!isPlayableCell(p, i)) {
     status(
       "That cell holds a printed clue.",
@@ -955,7 +969,7 @@ async function reportPlayProgress() {
   status(
     `${filled} of ${total} cells filled.`,
     clashing
-      ? `${clashing === 1 ? "1 answer clashes" : `${clashing} answers clash`} with a row, column, box or printed clue.`
+      ? `${plural(clashing, "answer")} ${clashing === 1 ? "clashes" : "clash"} with another answer or a printed clue.`
       : "Check answers compares them with the solution; Hint fills one cell.",
   );
 }
@@ -981,19 +995,19 @@ function playSolution() {
           resolve(state.playSolution);
           return;
         }
+        const doubts = highlightDoubts(r.status);
         intoView($("status"), "nearest");
         if (r.status === "multiple") {
           state.playFeedback = null;
           render();
           status(
             "Multiple solutions: Check and Hint need a unique puzzle.",
-            "Your answers are unchanged. Check for missing printed clues or rules; an arbitrary solution cannot label an alternative answer wrong or supply a forced hint.",
+            `Your answers are unchanged. ${doubts ? CHECK_MISSED : "Check for missing printed clues or rules; an arbitrary solution cannot label an alternative answer wrong or supply a forced hint."}`,
             "warning",
           );
           resolve(null);
           return;
         }
-        const doubts = r.status === "no-solution" && highlightDoubts();
         if (r.status === "no-solution") render();
         status(
           r.status === "no-solution"
@@ -1001,7 +1015,7 @@ function playSolution() {
             : r.status === "invalid"
               ? "Check the puzzle data."
               : "The solver could not finish.",
-          r.message || (doubts ? CHECK_DOUBTS : "Check the printed clues and the puzzle type."),
+          r.message || (doubts ? CHECK_DOUBTS : "Check the printed clues and the puzzle type.") + (r.status === "no-solution" ? filledIn() : ""),
           "warning",
         );
         resolve(null);
@@ -1058,6 +1072,15 @@ async function hintPlay() {
 }
 $("check-play").onclick = () => void requestSolve("check");
 $("hint-play").onclick = () => void requestSolve("hint");
+// The board for which a cage's target was typed, and for which its operator was
+// chosen: each field keeps what was put into it until the board changes, the
+// selection is cleared or another tool is chosen, and shows the cage's own
+// otherwise.
+let cageTyped = {};
+$("cage-target").oninput = () => { cageTyped.target = state.puzzle; };
+$("cage-op").onchange = () => { cageTyped.op = state.puzzle; };
+// The cage's own number stands in the field: what is typed takes its place.
+$("cage-target").onclick = () => $("cage-target").select();
 function cellAction(i) {
   const tool = $("edit-tool").value;
   if (tool === "play") return openPlayCell(i);
@@ -1071,15 +1094,29 @@ function cellAction(i) {
       state.selected = [];
     state.selected.push(i);
   }
+  // The cages that the selection meets, and how many of their cells it leaves
+  // out: these lose their cage when it is saved.
+  const cages = state.puzzle.cages.filter((cage) => cage.cells.some((c) => state.selected.includes(c))),
+    out = cages.flatMap((cage) => cage.cells).filter((c) => !state.selected.includes(c)).length;
+  if (tool === "cage" && state.selected.length === 1) {
+    if (cageTyped.target !== state.puzzle) $("cage-target").value = cages[0]?.target ?? "";
+    if (cages.length && cageTyped.op !== state.puzzle) $("cage-op").value = cages[0].op ?? "+";
+  }
   drawBoard();
   // Redrawing replaces the selected SVG node. Keep keyboard navigation on
   // that cell so arrows and Enter/Space can extend or change the selection.
   $("board").querySelector(`[data-cell="${focused}"]`)?.focus();
   status(
-    `${state.selected.length} cells selected.`,
-    tool === "cage"
-      ? "Enter the target and save the cage."
-      : "Select the smaller cell first, then the larger adjacent cell.",
+    `${plural(state.selected.length, "cell")} selected.`,
+    tool !== "cage"
+      ? "Select the smaller cell first, then the larger adjacent cell."
+      : out
+        ? `Saving now leaves ${plural(out, "cell")} without a cage: select ${out === 1 ? "it too if it belongs" : "them too if they belong"} here.`
+        : cages.length > 1
+          ? `Saving now makes one cage of these ${cages.length}.`
+        : cages.length
+          ? "Check the target and operator, then save the cage."
+          : "Enter the target and save the cage.",
   );
 }
 $("board").onclick = (e) => {
@@ -1107,10 +1144,12 @@ $("board").onkeydown = (e) => {
 $("edit-tool").onchange = () => {
   stopTask();
   state.selected = [];
+  cageTyped = {};
   render();
 };
 $("clear-selection").onclick = () => {
   state.selected = [];
+  cageTyped = {};
   drawBoard();
 };
 $("save-cage").onclick = () => {
@@ -1161,6 +1200,13 @@ $("save-inequality").onclick = () => {
       1
     )
       throw Error("Inequality cells must share a side.");
+    const sign = p.inequalities.find((q) => [less, greater].includes(q.less) && [less, greater].includes(q.greater));
+    if (sign?.less === less) {
+      state.selected = [];
+      drawBoard();
+      status("That sign is there already.", "Nothing was changed.");
+      return;
+    }
     mutate((draft) => {
       draft.puzzle.inequalities = draft.puzzle.inequalities.filter(
         (q) =>
@@ -1172,6 +1218,7 @@ $("save-inequality").onclick = () => {
       // border another unread sign, and clearing it would hide that one.
       draft.selected = [];
     });
+    if (sign) status("Sign turned round.", "The cell tapped first is now the smaller one. Undo turns the sign back.");
   } catch (e) {
     fail(e);
   }
@@ -1331,12 +1378,15 @@ function requestSolve(action = "solve") {
         check: "Use these clues & check answers",
         hint: "Use these clues & give one hint",
       }[action];
+      const marked = reviewCells().size;
       $("confirm-text").textContent =
         `${TYPES[state.puzzle.type]} · ${state.puzzle.rows} × ${state.puzzle.cols}. ` +
         (["sudoku", "killersudoku"].includes(state.puzzle.type) && state.puzzle.boxRows > 1
           ? `Boxes: ${state.puzzle.boxRows} rows × ${state.puzzle.boxCols} columns. `
           : "") +
-        `${reviewCells().size} cells were highlighted for review.`;
+        (marked
+          ? `${plural(marked, "cell")} ${marked === 1 ? "was" : "were"} highlighted for review: check ${marked === 1 ? "it" : "them"} first.`
+          : "");
       $("confirm-dialog").showModal();
     } else return executeSolverAction(action);
   } catch (e) {
@@ -1351,20 +1401,25 @@ function confirmTranscription() {
   persist();
   render();
 }
-// A board without a solution has a wrong clue somewhere, or a wrong type or
-// boxes, and the clues that were confirmed in doubt are the first to look at
-// (the owner's choice, December 2026): their highlights and notes come back,
-// for that board only. Also after a solve in between that was stopped or ran
-// out of time. Whatever changes the clues drops them (an edit, a saved clue,
-// another board, a Read, a capture), and Undo brings them back with the board
-// (edit-history.js). Says whether any clue is highlighted again.
-function highlightDoubts() {
-  if (!state.confirmed) return false;
+// A board without a solution has a wrong clue somewhere, one with several may
+// lack one, or the type or boxes are wrong, and the clues that were confirmed
+// in doubt are the first to look at (the owner's choice, December 2026): their
+// highlights and notes come back, for that board only. Also after a solve in
+// between that was stopped or ran out of time. Whatever changes the clues drops
+// them (an edit, a saved clue, another board, a Read, a capture), and Undo
+// brings them back with the board (edit-history.js). Says whether any clue is
+// highlighted again.
+function highlightDoubts(status) {
+  if (!state.confirmed || !["no-solution", "multiple"].includes(status)) return false;
   Object.assign(state, state.confirmed);
   persist();
   return reviewCells().size > 0;
 }
-const CHECK_DOUBTS = "The highlighted clues were read with doubt: check those first, then the puzzle type and the other clues.";
+const CHECK_DOUBTS = "The highlighted clues were read with doubt: check those first, then the puzzle type and the other clues.",
+  CHECK_MISSED = "A clue may be missing: check the highlighted cells first, then the puzzle type.";
+// What was filled in by hand may be why a photograph's digits have no solution.
+const filledIn = () =>
+  state.puzzleSource !== null && playable(state.puzzle) && state.puzzle.cells.some(Number.isInteger) ? ` ${FILLED_IN}` : "";
 function executeSolverAction(action) {
   if (action === "solve") return solveNow();
   if (!playMode()) return;
@@ -1394,7 +1449,7 @@ function solveNow() {
   render();
   runSolver((r) => {
     state.result = r;
-    const doubts = r.status === "no-solution" && highlightDoubts();
+    const doubts = highlightDoubts(r.status);
     render();
     if (r.status === "unique")
       status(
@@ -1404,14 +1459,14 @@ function solveNow() {
     else if (r.status === "multiple")
       status(
         "More than one solution",
-        `At least two valid solutions exist. Check for a missed clue or an incorrect puzzle type. Use “Other solution” to compare.`,
+        doubts ? CHECK_MISSED : "Check for a missed clue or an incorrect puzzle type.",
         "warning",
       );
     else if (r.status === "no-solution")
       status(
         "No solution to these clues.",
-        doubts ? CHECK_DOUBTS
-          : "Check the transcription, puzzle type and structural clues. This does not prove the photograph is wrong.",
+        (doubts ? CHECK_DOUBTS
+          : "Check the transcription, puzzle type and structural clues.") + filledIn(),
         "warning",
       );
     else

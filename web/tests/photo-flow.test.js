@@ -1664,9 +1664,10 @@ function cageWarnings(n = 9) {
     if (r < n - 1 && groups[r * n + c] !== groups[(r + 1) * n + c])
       for (const offset of [-3, 3]) paint(c * cw, (r + 1) * cw + offset - 1, cw, 2);
   }
+  // As many notes as a reading can have (a photograph adds its own: fitReviewNotes).
   return { ...puzzleFromReadings({ entries: [], black: Array(n * n).fill(false),
     meta: { boxes: true, rows: n, cols: n }, mask, width, height: width }, 'killersudoku', n, n),
-  rectified: canvas(900, 900) };
+  notes: Array.from({ length: 8 }, (_, i) => `Cage note ${i + 1}.`), rectified: canvas(900, 900) };
 }
 
 // With suggested boxes the board is 12 × 12: a 9 × 9 board's 3 × 3 boxes are
@@ -1689,6 +1690,30 @@ for (const proposed of [false, true]) test(`maximum cage warnings plus photo con
     assert.deepEqual(value.cageUncertain, [...h.state.cageUncertain]);
   }
   assert.throws(() => puzzleDefinition(h.state), /review/i);
+});
+
+test('a Read, and a capture brought to the board, say how many cells to check and the way to them', async t => {
+  const h = photoHarness(t), found = () => ({ ...cleanReading(), cellUncertain: [0, 1] }), way = '2 cells to check: tap a highlighted one, Save & next leads through them.';
+  h.$('edit-tool').value = 'value'; h.setFound(found());
+  h.$('read-photo').onclick(); await tick(); assert.deepEqual(h.errors, []);
+  assert.deepEqual(h.statuses.at(-1), ['Puzzle read.', `Latin square. ${way}`]);
+  h.setCapture({ photo: canvas(), annotated: canvas(), corners: h.state.corners, createdAt: 1, found: { ...found(), needsReview: true } });
+  await h.$('camera').onclick(); h.$('take-photo').onclick(); await tick(); h.$('use-live-capture').onclick(); await tick();
+  assert.deepEqual(h.errors, []); assert.deepEqual(h.statuses.at(-1), ['Captured clues ready for review.', way]);
+});
+// The board's own rules flag a digit that clashes, never an empty cell beside a
+// sum that does not fit: for a photograph and for a capture alike.
+for (const way of ['Read puzzle', 'Review captured clues']) test(`${way} lists a clashing digit, and no empty cell beside a sum that does not fit`, async t => {
+  const h = photoHarness(t), puzzle = makePuzzle('killersudoku', 4);
+  puzzle.cages = [{ cells: [0, 1], target: 1, op: '+' }, { cells: [2, 3], target: 5, op: '+' }]; puzzle.cells[8] = puzzle.cells[9] = 2;
+  const found = { puzzle, cellUncertain: [], cageUncertain: [], blackReadings: [], needsReview: true, notes: [], rectified: canvas(200, 200) };
+  if (way === 'Read puzzle') { h.setFound(found); h.setLayout(puzzle); h.$('puzzle-type').value = 'killersudoku'; h.$('read-photo').onclick(); }
+  else {
+    h.setCapture({ photo: canvas(), annotated: canvas(), corners: h.state.corners, createdAt: 1, found });
+    await h.$('camera').onclick(); h.$('take-photo').onclick(); await tick(); h.$('use-live-capture').onclick();
+  }
+  await tick(); assert.deepEqual(h.errors, []); assert.deepEqual(h.state.puzzle.cages, puzzle.cages);
+  assert.deepEqual([...h.state.uncertain].sort(), [8, 9]);
 });
 
 for (const turns of [0, 1, 2, 3]) test(`a reading taken ${turns} quarter turns off turns the crop corners with it`, async t => {
@@ -1749,7 +1774,7 @@ test('a clean Read is solved automatically only with automatic solving ticked', 
 // was solved and names the button that shows the solution. Under every other
 // editing tool the automatic solve is as it was. (That Play stays on, in the
 // saved preference too, is for the real page to show: scanner_settings.)
-const READ = 'Latin square. Check highlighted cells and the puzzle rules.',
+const READ = 'Latin square. No cell is in doubt. Check the puzzle type and rules.',
   READ_IN_PLAY = 'Latin square. Not solved automatically while Editing is set to Play: enter your answers, or tap Reveal solution.';
 test('a clean Read is not solved automatically while Editing is set to Play, and the status says so', async t => {
   const h = photoHarness(t);
@@ -1767,20 +1792,22 @@ test('a clean Read is not solved automatically while Editing is set to Play, and
     assert.deepEqual(h.statuses.at(-1), ['Puzzle read.', READ]);
   }
 });
-// A reading that would wait anyway keeps the status it has under any tool:
+// A reading that would wait anyway says what is left to check, under any tool:
 // the line about Play explains only a solve that Play held back. (A reading
 // that needs review, as a half-turned one or one with suggested boxes does,
 // is not among `gated`, whose test expects needsReview to stay false.)
 const waiting = { 'automatic solving unticked': () => cleanReading(), ...gated,
   'nothing flagged but its review to confirm': () => ({ ...cleanReading(), needsReview: true }) };
-for (const [what, reading] of Object.entries(waiting)) test(`in Play a Read with ${what} keeps the usual status`, async t => {
+for (const [what, reading] of Object.entries(waiting)) test(`in Play a Read with ${what} says what is left to check, by a way that works in Play`, async t => {
   const h = photoHarness(t);
   h.$('auto-solve').checked = what !== 'automatic solving unticked'; h.$('edit-tool').value = 'play';
   h.setFound(reading());
   h.$('read-photo').onclick(); await tick(); assert.deepEqual(h.errors, []);
   assert.equal(h.solves(), 0);
   // A board without one clue was not read.
-  assert.deepEqual(h.statuses.at(-1), what === 'no given at all' ? ['No clue could be read.', EMPTY.set, 'warning'] : ['Puzzle read.', READ]);
+  assert.deepEqual(h.statuses.at(-1), what === 'no given at all' ? ['No clue could be read.', EMPTY.set, 'warning']
+      : ['Puzzle read.', what === 'a flagged clue' ? 'Latin square. 1 cell to check: tap the highlighted one.'
+        : what === 'a flagged structural clue' ? 'Latin square. 1 cell needs cage review. Choose Cages under Editing to check boundaries, targets and operators.' : READ]);
 });
 
 // What a reading says that is no use as it is, and the way out beside it: a
@@ -1817,7 +1844,7 @@ for (const [what, confidence, rows] of [['a crop nobody confirmed', 0, 2], ['ano
     const h = photoHarness(t); h.$('puzzle-type').value = 'latinsquare'; h.setDetection(detected(confidence)); await h.$('detect-photo').onclick();
     h.$('rows').value = h.$('cols').value = String(rows); h.$('read-automatic').hidden = true;
     h.setFound({ ...cleanReading(), misfit: true }); h.$('read-photo').onclick(); await tick();
-    assert.deepEqual(h.statuses.at(-1), ['Puzzle read.', READ]); assert.equal(h.$('read-automatic').hidden, true); assert.equal(h.state.needsReview, true);
+    assert.deepEqual(h.statuses.at(-1), ['Puzzle read.', 'Latin square. 4 cells to check: “Review 4 highlighted clues” below the board leads through them.']); assert.equal(h.$('read-automatic').hidden, true); assert.equal(h.state.needsReview, true);
     h.setFound(blank()); h.$('read-photo').onclick(); await tick();
     assert.deepEqual(h.statuses.at(-1), ['No clue could be read.', 'Adjust scan: set the corners on the grid, then read the puzzle again.', 'warning']);
     assert.equal(h.$('read-automatic').hidden, true);
@@ -1832,7 +1859,7 @@ test('a board without one clue is not called read', async t => {
   assert.deepEqual(await readFound(h, { ...blank('sudoku'), cageLike: true }, { type: 'auto' }), { offered: false,
     status: [FOUND_EMPTY, 'This looks like a cage puzzle. Set KenKen or Killer Sudoku as the puzzle type, then read the photo again.', 'warning'] });
   // One clue is a reading.
-  assert.deepEqual((await readFound(h, cleanReading(), { type: 'auto' })).status, ['Puzzle read.', 'Latin square suggested. Check highlighted cells and the puzzle rules.']);
+  assert.deepEqual((await readFound(h, cleanReading(), { type: 'auto' })).status, ['Puzzle read.', 'Latin square suggested. No cell is in doubt. Check the puzzle type and rules.']);
 });
 test('no clue at all under a type set by hand names it, beside the way out', async t => {
   const h = photoHarness(t), none = message => ({ then: (_, no) => no(Error(message)) }), NONE = 'No printed clues found. Adjust the crop, dimensions or lighting.';

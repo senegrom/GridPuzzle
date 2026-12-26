@@ -3,7 +3,7 @@ import { fitReviewNotes } from "./session.js";
 import { createScanDiagnostics } from "./scan-diagnostics.js";
 import { setupDiagnosticsUI } from "./diagnostics-ui.js";
 import { rotatePhotoSource, photoDetail, hasPhotoSource } from './photo-detail.js';
-import { TYPES, MISFIT, CAGE_LIKE, CLUELESS, clueless, isCage, sizeNeeded, checkShape, conflicts, fitPlay, fitBlackReadings, makePuzzle } from "./model.js";
+import { TYPES, MISFIT, CAGE_LIKE, CLUELESS, clueless, isCage, sizeNeeded, checkShape, clashingDigits, fitPlay, fitBlackReadings, makePuzzle, toCheck } from "./model.js";
 import { fallbackCorners, turnCorners, validQuad } from "./geometry.js";
 import { importPhoto } from "./photo-import.js";
 import { turnCue } from "./turn-cues.js";
@@ -678,6 +678,8 @@ export function setupPhotoFlow({
     // small print of a KenKen or a Killer, which it hardly ever names.
     offerAutomatic(!unsure && type !== "auto" && (found.misfit || !isCage(type)));
   }
+  const leftToCheck = (warned) => toCheck(state, ["value", "play"].includes($("edit-tool").value), warned),
+    captureReady = () => [CAPTURE_READY[0], state.uncertain.size ? leftToCheck() : CAPTURE_READY[1]];
   // A turn in words, as Scanner.orient's cue names it (turnCue: "half" or
   // "quarter") or the live help line does (live-session.js turnedPage:
   // "upside-down" or "sideways").
@@ -790,7 +792,7 @@ export function setupPhotoFlow({
         // under the boxes it was read with, which the captured picture shows
         // yellow and a photograph's Read flags too.
         review = {
-          uncertain: new Set([...(found.cellUncertain ?? found.uncertain ?? []), ...conflicts(found.puzzle)]),
+          uncertain: new Set([...(found.cellUncertain ?? found.uncertain ?? []), ...clashingDigits(found.puzzle)]),
           notes: fitReviewNotes([...new Set([...found.notes, ...(suggested ? [boxNote(found.puzzle)] : [])])]),
         };
       const next = {
@@ -835,7 +837,7 @@ export function setupPhotoFlow({
         found: { ...found, needsReview: true } });
       persist(); render({ replaceDraft: true });
       warmSolver?.();
-      status(...(check ? CAPTURE_CHECK : CAPTURE_READY));
+      status(...(check ? CAPTURE_CHECK : captureReady()));
       if (!check) sayUseless(found, found.asked);
       intoView($("status-place"));
       // Read the way it lies, the capture gets its own review back, after a
@@ -1486,7 +1488,7 @@ export function setupPhotoFlow({
         state.notes = [...capture.notes];
         persist();
         render();
-        status(...CAPTURE_READY);
+        status(...captureReady());
         sayUseless(capture.found, capture.found.asked);
         return;
       }
@@ -1534,7 +1536,7 @@ export function setupPhotoFlow({
           // The reader flags duplicates under the size's default boxes, but
           // the board is solved under the boxes just set: a digit repeated in
           // one of those is flagged too, so it never solves automatically.
-          ...conflicts(found.puzzle),
+          ...clashingDigits(found.puzzle),
           ...blackReadings.map((entry) => entry.cell),
           ...(reviewAllCells ? found.puzzle.cells.keys() : []),
         ]),
@@ -1598,7 +1600,8 @@ export function setupPhotoFlow({
       );
       else status(
         "Puzzle read.",
-        `${type === "auto" ? `${TYPES[state.puzzle.type]} suggested` : TYPES[state.puzzle.type]}. Check highlighted cells and the puzzle rules.`,
+        // Automatic's first note says why it took the page for that type.
+        `${type === "auto" ? `${TYPES[state.puzzle.type]} suggested` : TYPES[state.puzzle.type]}. ${leftToCheck(state.notes.length > (type === "auto" ? 1 : 0))}`,
       );
       sayUseless(found, type, reviewAllCells);
       intoView($("status-place"));

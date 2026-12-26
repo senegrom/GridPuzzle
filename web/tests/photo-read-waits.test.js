@@ -4,7 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { setupPhotoFlow } from "../photo-flow.js";
 import { restoreSession, saveSession } from "../session.js";
-import { TYPES, boxShape, fitPlay, isPlayableCell, makePuzzle, maxValue, normalizePuzzle, playable } from "../model.js";
+import { TYPES, boxShape, fitPlay, isPlayableCell, makePuzzle, maxValue, plural, normalizePuzzle, playable } from "../model.js";
 import { prepareEdit, rememberEdit, restoreEdit } from "../edit-history.js";
 import { TASK_STOPPED, createTaskController } from "../task-controller.js";
 
@@ -847,7 +847,7 @@ function appHandlers(h) {
   Object.assign(h.$("board"), { querySelector: () => null });
   Object.assign(h.$("cell-dialog"), { showModal() { this.open = true; } });
   Object.assign(h.$("cell-value"), { select: noop });
-  const context = vm.createContext({ $: h.$, state: h.state, status: h.say, tasks: h.tasks, TASK_STOPPED, isPlayableCell, maxValue,
+  const context = vm.createContext({ $: h.$, state: h.state, status: h.say, tasks: h.tasks, TASK_STOPPED, isPlayableCell, maxValue, plural,
     TYPES, fitPlay, normalizePuzzle, playable, prepareEdit, restoreEdit,
     stopTask: (message) => h.tasks.stop(message), drawBoard: noop, render: noop,
     remember: () => rememberEdit(h.state), persist: noop, savePrefs: noop, setLayout: h.setLayout, warmSolver: noop,
@@ -857,7 +857,7 @@ function appHandlers(h) {
     section("export function loadPuzzle(", "export function getState()"),
     section("function openCell(", "function numberInput("),
     section("function playMode()", "function savePlayCell()"),
-    section("function cellAction(", '$("board").onclick ='),
+    section("let cageTyped =", '$("board").onclick ='),
     section('$("edit-tool").onchange =', '$("clear-selection").onclick ='),
     section('$("undo").onclick =', '$("stop").onclick ='),
     "globalThis.app = { cellAction, openCell, mutate, loadPuzzle };"].join("\n"), context);
@@ -932,9 +932,9 @@ const ownLines = {
   Rotate: [(h) => h.$("rotate-photo").onclick(), FINDING],
   "the camera": [(h) => h.$("camera").onclick(), ["Camera ready.", "Hold a clear grid steady; the shutter saves the view."]],
   "a cell selected with the Cages tool": [(h) => { tapCell(h, "cage", 5); h.ended(); },
-    ["1 cells selected.", "Enter the target and save the cage."]],
+    ["1 cell selected.", "Enter the target and save the cage."]],
   "a cell selected with the Inequalities tool": [(h) => { tapCell(h, "inequality", 5); h.ended(); },
-    ["1 cells selected.", "Select the smaller cell first, then the larger adjacent cell."]],
+    ["1 cell selected.", "Select the smaller cell first, then the larger adjacent cell."]],
 };
 for (const late of [false, true])
   for (const [what, [stop, line]] of Object.entries(ownLines))
@@ -1320,9 +1320,9 @@ const openingStops = {
     ["Stopped for editing.", NOT_OPENED]],
   "an edit": [(h) => appHandlers(h).mutate(EDIT), ["Puzzle changed.", `Solve again to check the updated clues and rules. ${NOT_OPENED}`]],
   Undo: [(h) => h.$("undo").onclick(), ["Last edit undone.", NOT_OPENED], (h) => appHandlers(h).mutate(EDIT)],
-  "a cell selected with the Cages tool": [(h) => tapCell(h, "cage", 5), ["1 cells selected.", `Enter the target and save the cage. ${NOT_OPENED}`]],
+  "a cell selected with the Cages tool": [(h) => tapCell(h, "cage", 5), ["1 cell selected.", `Enter the target and save the cage. ${NOT_OPENED}`]],
   "a cell selected with the Inequalities tool": [(h) => tapCell(h, "inequality", 5),
-    ["1 cells selected.", `Select the smaller cell first, then the larger adjacent cell. ${NOT_OPENED}`]],
+    ["1 cell selected.", `Select the smaller cell first, then the larger adjacent cell. ${NOT_OPENED}`]],
   "a Play cell opened": [(h) => { tapCell(h, "play", 5); assert.equal(h.$("cell-dialog").open, true); }, OPEN_DROPPED],
   "a change of editing tool": [(h) => { appHandlers(h); h.$("edit-tool").value = "play"; h.$("edit-tool").onchange(); }, OPEN_DROPPED],
   "a task stop without a message": [(h) => h.tasks.stop(), OPEN_DROPPED],

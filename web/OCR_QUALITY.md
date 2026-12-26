@@ -518,8 +518,14 @@ The photo variant is simulated (`corpus/SOURCES.md`): no public photographs of
 Kakuros were found, so how well a real one reads is not known. On it 196 clues
 are misread and 154 missed, on clean drawings 60 are left, 53 of them on two
 pages whose grid is found at another size: 0506 (5 x 11 for 12 x 12) and 0152
-(a column short). No page reads fewer clues than before. As before, every black
-cell stays highlighted for review, so nothing wrong is unflagged.
+(a column short). No page reads fewer clues than before. Every black cell with a
+sum, with a mark that was not read or with a sum missing is highlighted for
+review, so nothing wrong is unflagged. A plain one is not (since 2026-12-26): of
+the 506 on the 33 photo pages found at their size none prints a sum, and of the
+604 black cells read as empty on the 40 photo pages of Str8ts three print a
+digit, all three with a mark that puts them on the list. No white cell was taken
+for a black one on these pages, or the other way round. The note below the board
+asks to compare the pattern.
 
 The two single readings cost time: 114 OCR calls in place of one on a page with
 the median of 56 sums, 293 on the largest. Read in turn on four pages, master
@@ -541,7 +547,7 @@ drawn like digit review, blocks Solve behind the same confirmation, and is
 kept by sessions and backups, but it does not call the digits doubtful: the
 guided digit review skips it and the cell reads "check sign". The highlights
 stay until the transcription is confirmed, even after a sign is saved with
-Inequality under Editing (a cell can border another unread sign), and they
+Inequalities under Editing (a cell can border another unread sign), and they
 survive re-applying Futoshiki; changing to another family clears them.
 
 Measured with `scoreVersion: 3` on all 121 images (Chromium, 2026-09-28):
