@@ -22,6 +22,8 @@ keep their own terms.
   `Sudoku/Misc/xy-wing.pzl`, have no recorded source; treat them the same way.
 - **Scanner photographs in `BrowserScanner/Newspaper/`.** See the rights
   section of that directory's README.
+- **Copies in `blood/known/`.** The puzzles there that are named after a file
+  here, and the logs and answers made of them, keep the terms of that file.
 - **Corners and digits of external pictures in `BrowserScanner/External/`.**
   From the dataset Lexski/sudoku-image-recognition, which is CC0 1.0. The
   pictures themselves are not here; that directory's README says more.

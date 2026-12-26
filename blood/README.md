@@ -54,6 +54,8 @@ As a library:
   techniques. `check` holds every solution against the rules before it is told.
 - `text`, `solve_form`, `cage_text`, `words` and `payload` read puzzles. `report`, `draw`, `solution` and `stats` tell about them.
   `main` is the command line, `answer` the JSON interface, `examples` has the built-in puzzles.
+- `known` writes down what all this comes to, in [known/](known/README.md): answers, complete logs, what the techniques find, texts
+  and command lines. `known_tests` holds the solver against these files. After a change that is meant, write them anew.
 
 `blood check`, `blood lint` and `blood test` check everything. Blood 0.0.21 can reuse outdated code after some edits (its issue
 2519); with `BLOOD_QUERY_V2_COLD=1` it starts from scratch.

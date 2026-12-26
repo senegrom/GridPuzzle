@@ -1,0 +1,78 @@
+/// The solver against what is written down in known/. A test that fails here says that the solver does something else than
+/// before, not that it is wrong. If that is meant, known.blood says how to write it down.
+namespace gridsolver.known_tests
+
+/// Says where the file `name` first differs from what the solver makes of its questions `now`.
+fn hold(name: str, now: str) needs { std.sys.Fs, std.test.Asserts } fails { std.sys.IoError, std.Malformed } {
+    let (before, after) = (gridsolver.known.recorded(name)?, std.text.lines(now))
+    for i in 0..std.num.max(before.len(), after.len()) {
+        let (one, other) = (before.get(i) ?? "(nothing)", after.get(i) ?? "(nothing)")
+        if one != other {
+            std.r#test.fail_msg("known/$name, line ${i + 1}, says\n  $one\nand the solver\n  $other\nIf that is meant: blood run --release gridsolver.known.main")
+            return
+        }
+    }
+}
+
+fn hold_logs(folder: str) needs { std.sys.Fs, std.test.Asserts } fails { std.sys.IoError, std.Malformed, gridsolver.Unreadable, gridsolver.Unsound } {
+    hold("logs/$folder.txt", gridsolver.known.logs(gridsolver.known.examples(folder)?)?)?
+}
+
+@timeout(secs: 300)
+test "the logs of the Sudokus" { provide { std.sys.SystemFs } { hold_logs("Sudoku")? } }
+
+@timeout(secs: 300)
+test "the logs of the Slitherlinks" { provide { std.sys.SystemFs } { hold_logs("Slitherlink")? } }
+
+@timeout(secs: 300)
+test "the logs of all other examples" {
+    provide { std.sys.SystemFs } { for folder in ["Futoshiki", "Hidato", "Kakuro", "Kenken", "KillerSudoku", "LatinSquares", "Numbrix"] { hold_logs(folder)? } }
+}
+
+@timeout(secs: 300)
+test "the logs of other boards" { provide { std.sys.SystemFs } { hold("logs/boards.txt", gridsolver.known.logs(gridsolver.known.boards()?)?)? } }
+
+@timeout(secs: 300)
+test "the answers to puzzles" { provide { std.sys.SystemFs } { hold("puzzles.txt", gridsolver.known.puzzles()?)? } }
+
+@timeout(secs: 300)
+test "what the techniques find" { provide { std.sys.SystemFs } { hold("techniques.txt", gridsolver.known.techniques()?)? } }
+
+test "what is read from texts" { provide { std.sys.SystemFs } { hold("texts.txt", gridsolver.known.texts()?)? } }
+
+@timeout(secs: 300)
+test "what the command line prints" {
+    provide { std.sys.Env.Test, std.sys.Stdio.Capture, std.sys.SystemFs, std.tasks.PoolTasks } { hold("commands.txt", gridsolver.known.commands()?)? }
+}
+
+/// A file that has lost its questions would agree with the solver all the same.
+test "no question has got lost" {
+    provide { std.sys.SystemFs } {
+        for (name, start, least) in [("puzzles.txt", "", 1750u64), ("puzzles.txt", "board ", 28u64), ("techniques.txt", "{", 40u64), ("texts.txt", "{", 1500u64), ("commands.txt", "=== ", 120u64)] {
+            assert gridsolver.known.recorded(name)?.count({ line => line.starts_with(start) }) >= least
+        }
+    }
+}
+
+/// Everything about a puzzle, with its rules in alphabetical order: the clues of a Kakuro may come in any.
+fn described(p: gridsolver.Puzzle) -> str {
+    let parts = std.text.split(gridsolver.readings.describe(p), " | ")
+    for part in mut parts {
+        if !part.starts_with("rules: ") { continue }
+        let rules = std.text.split(part.replace("rules: ", ""), "; ")
+        rules.sort()
+        part = std.text.join(rules, "; ")
+    }
+    std.text.join(parts, " | ")
+}
+
+test "an example is the same puzzle in JSON as in its file" {
+    provide { std.sys.SystemFs } {
+        for folder in gridsolver.known.FOLDERS {
+            for (name, p) in gridsolver.known.examples(folder)? {
+                let again = gridsolver.from_json(std.json.Value.parse(gridsolver.known.json(p))?)?
+                assert "$name ${described(again)}" == "$name ${described(p)}"
+            }
+        }
+    }
+}

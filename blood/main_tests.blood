@@ -3,12 +3,7 @@ namespace gridsolver.main_tests
 
 /// Runs the program with these arguments. Returns the exit status, then what it wrote as output and as errors.
 fn run(args: Vec<str>) -> (u8, str, str) needs { std.sys.Env, std.sys.Env.TestControl, std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl, std.tasks.Tasks } {
-    std.sys.Env.Test.clear_args()
-    for arg in args { std.sys.Env.Test.push_arg(arg) }
-    let (out, errors) = (std.sys.Stdio.Capture.stdout_text() ?? "", std.sys.Stdio.Capture.stderr_text() ?? "")
-    let status = gridsolver.main.start(true)
-    let (out_after, errors_after) = (std.sys.Stdio.Capture.stdout_text() ?? "", std.sys.Stdio.Capture.stderr_text() ?? "")
-    (status, out_after[out.len()..].clone(), errors_after[errors.len()..].clone())
+    gridsolver.known.command(args)
 }
 
 test "the exit status says how it went" {

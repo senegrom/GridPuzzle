@@ -1,0 +1,1862 @@
+=== ["--help"]
+Solves a grid puzzle
+
+Usage: gridpuzzle [OPTIONS]
+
+Options:
+  -s, --str <TEXT>               Puzzle text: Class::values, a CSP-Rules form, or bare values with
+                                 --class
+  -f, --file <FILE>              Puzzle file
+  -e, --example <NAME>           Built-in puzzle: a, b, c, d (Killer Sudokus), f (Futoshiki), m
+                                 (Miracle Sudoku), s, t (Sudokus)
+      --json <FILE>              Puzzle in the web app's JSON, answered in JSON; the other options
+                                 do not matter
+  -c, --class, --class_ <CLASS>  What bare values are: sudoku, killersudoku, futoshiki, kenken,
+                                 latinsquare, diagonallatinsquare or pandiagonallatinsquare
+      --space-separated          White space separates the values
+      --column-wise              The values go down the columns
+      --max-solutions <N>        Stop after so many solutions, -1 for never [default: -1]
+  -p, --processes <N>            Try so many branches at once (0 or 1: one after the other)
+                                 [default: 0]
+  -d, --detail <N>               How much to tell: 0 solutions, 1 deductions, more for trials that
+                                 deep, -1 everything [default: 0]
+  -v, --verbose                  Tell every step with its grid
+      --plain                    Without colours
+      --statistics               Show what each technique achieved
+  -h, --help                     Print help
+  -V, --version                  Print version
+
+Exit status: 0 when the puzzle has a solution, 1 when it has none, 2 when the input is wrong, 3 when the solver itself fails.
+exit status 0
+=== ["-h"]
+Solves a grid puzzle
+
+Usage: gridpuzzle [OPTIONS]
+
+Options:
+  -s, --str <TEXT>               Puzzle text: Class::values, a CSP-Rules form, or bare values with
+                                 --class
+  -f, --file <FILE>              Puzzle file
+  -e, --example <NAME>           Built-in puzzle: a, b, c, d (Killer Sudokus), f (Futoshiki), m
+                                 (Miracle Sudoku), s, t (Sudokus)
+      --json <FILE>              Puzzle in the web app's JSON, answered in JSON; the other options
+                                 do not matter
+  -c, --class, --class_ <CLASS>  What bare values are: sudoku, killersudoku, futoshiki, kenken,
+                                 latinsquare, diagonallatinsquare or pandiagonallatinsquare
+      --space-separated          White space separates the values
+      --column-wise              The values go down the columns
+      --max-solutions <N>        Stop after so many solutions, -1 for never [default: -1]
+  -p, --processes <N>            Try so many branches at once (0 or 1: one after the other)
+                                 [default: 0]
+  -d, --detail <N>               How much to tell: 0 solutions, 1 deductions, more for trials that
+                                 deep, -1 everything [default: 0]
+  -v, --verbose                  Tell every step with its grid
+      --plain                    Without colours
+      --statistics               Show what each technique achieved
+  -h, --help                     Print help
+  -V, --version                  Print version
+
+Exit status: 0 when the puzzle has a solution, 1 when it has none, 2 when the input is wrong, 3 when the solver itself fails.
+exit status 0
+=== []
+2> gridpuzzle: error: give one puzzle: --str, --file, --example or --json
+exit status 2
+=== ["--nothing"]
+2> error: unexpected argument '--nothing' found
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["LatinSquare::1..."]
+2> error: unexpected argument 'LatinSquare::1...' found
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--str", "LatinSquare::123......", "more"]
+2> error: unexpected argument 'more' found
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--str"]
+2> error: a value is required for '--str <TEXT>' but none was supplied
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--str", "LatinSquare::123......", "--plain", "--detail", "0"]
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "--detail", "1"]
+Step [0] - Trial [1,0] == 2 with 0 previous solutions
+Step [1] - Struck out [1,0] == 2
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "--detail", "2"]
+Step [0] - Trial [1,0] == 2 with 0 previous solutions
+Step [1] - Struck out [1,0] == 2
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "--detail", "10"]
+Step [0] - Trial [1,0] == 2 with 0 previous solutions
+Step [1] - Struck out [1,0] == 2
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "--detail", "999"]
+Step [0] - Trial [1,0] == 2 with 0 previous solutions
+Step [1] - Struck out [1,0] == 2
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "--detail", "-2"]
+Step [0] - Trial [1,0] == 2 with 0 previous solutions
+Step [1] - Struck out [1,0] == 2
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "--detail", "-1000"]
+Step [0] - Trial [1,0] == 2 with 0 previous solutions
+Step [1] - Struck out [1,0] == 2
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "--detail", "-1001"]
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "--detail", "-1002"]
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "--detail", "+1"]
+Step [0] - Trial [1,0] == 2 with 0 previous solutions
+Step [1] - Struck out [1,0] == 2
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::1...", "--plain", "--detail", "1000"]
+Solving rule-based
+LatinSquare(2,2) - [8 rls, 0 ria, 0 gts, 0 gia]
+┏━━┯━━┓
+┃1 │12┃
+┠──┼──┨
+┃12│12┃
+┗━━┷━━┛
+
+Step [0] - 0 (basic)
+LatinSquare(2,2) - [4 rls, 4 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Step [0] - 1 (basic)
+LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Done after 2 steps: 	SolveStatus.SOLVED
+LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Solution 0
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::1...", "--plain", "--detail", "-1"]
+Solving rule-based
+LatinSquare(2,2) - [8 rls, 0 ria, 0 gts, 0 gia]
+┏━━┯━━┓
+┃1 │12┃
+┠──┼──┨
+┃12│12┃
+┗━━┷━━┛
+
+Step [0] - 0 (basic)
+LatinSquare(2,2) - [4 rls, 4 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Step [0] - 1 (basic)
+LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Done after 2 steps: 	SolveStatus.SOLVED
+LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Solution 0
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::1...", "--plain", "--detail", "2000"]
+Solving rule-based
+LatinSquare(2,2) - [8 rls, 0 ria, 0 gts, 0 gia]
+┏━━┯━━┓
+┃1 │12┃
+┠──┼──┨
+┃12│12┃
+┗━━┷━━┛
+
+Step [0] - 0 (basic)
+LatinSquare(2,2) - [4 rls, 4 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Step [0] - 1 (basic)
+LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Done after 2 steps: 	SolveStatus.SOLVED
+LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Solution 0
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......"]
+␛[34mSolution 0␛[0m
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+␛[34mSolution 1␛[0m
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃␛[94m3␛[0m␛[94m1␛[0m␛[94m2␛[0m┃
+┃␛[94m2␛[0m␛[94m3␛[0m␛[94m1␛[0m┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--detail", "1"]
+␛[34mStep [0] - Trial [1,0] == 2 with 0 previous solutions␛[0m
+␛[34mStep [1] - Struck out [1,0] == 2␛[0m
+␛[34mSolution 0␛[0m
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+␛[34mSolution 1␛[0m
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃␛[94m3␛[0m␛[94m1␛[0m␛[94m2␛[0m┃
+┃␛[94m2␛[0m␛[94m3␛[0m␛[94m1␛[0m┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::1...", "--verbose"]
+Solving rule-based
+LatinSquare(2,2) - [8 rls, 0 ria, 0 gts, 0 gia]
+┏━━┯━━┓
+┃1 │12┃
+┠──┼──┨
+┃12│12┃
+┗━━┷━━┛
+
+␛[34mStep [0] - 0 (basic)␛[0m
+LatinSquare(2,2) - [4 rls, 4 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │␛[91m1␛[0m2┃
+┠──┼──┨
+┃␛[91m1␛[0m2│1␛[91m2␛[0m┃
+┗━━┷━━┛
+
+␛[34mStep [0] - 1 (basic)␛[0m
+LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Done after 2 steps: 	SolveStatus.SOLVED
+LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+␛[34mSolution 0␛[0m
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::1...", "-d", "2", "-v", "-d", "0"]
+Solving rule-based
+LatinSquare(2,2) - [8 rls, 0 ria, 0 gts, 0 gia]
+┏━━┯━━┓
+┃1 │12┃
+┠──┼──┨
+┃12│12┃
+┗━━┷━━┛
+
+␛[34mStep [0] - 0 (basic)␛[0m
+LatinSquare(2,2) - [4 rls, 4 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │␛[91m1␛[0m2┃
+┠──┼──┨
+┃␛[91m1␛[0m2│1␛[91m2␛[0m┃
+┗━━┷━━┛
+
+␛[34mStep [0] - 1 (basic)␛[0m
+LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Done after 2 steps: 	SolveStatus.SOLVED
+LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+␛[34mSolution 0␛[0m
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["-sLatinSquare::1...", "-vd1", "--plain"]
+Solving rule-based
+LatinSquare(2,2) - [8 rls, 0 ria, 0 gts, 0 gia]
+┏━━┯━━┓
+┃1 │12┃
+┠──┼──┨
+┃12│12┃
+┗━━┷━━┛
+
+Step [0] - 0 (basic)
+LatinSquare(2,2) - [4 rls, 4 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Step [0] - 1 (basic)
+LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Done after 2 steps: 	SolveStatus.SOLVED
+LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
+┏━━┯━━┓
+┃1 │ 2┃
+┠──┼──┨
+┃ 2│1 ┃
+┗━━┷━━┛
+
+Solution 0
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str=LatinSquare::1...", "-d1"]
+␛[34mSolution 0␛[0m
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "-d", "x"]
+2> error: invalid value 'x' for '--detail <N>': expected a whole number
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--str", "LatinSquare::123......", "-d", " 1 "]
+2> error: invalid value ' 1 ' for '--detail <N>': expected a whole number
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--str", "LatinSquare::123......", "-d", "1_0"]
+2> error: invalid value '1_0' for '--detail <N>': expected a whole number
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--str", "LatinSquare::123......", "-d", "1.0"]
+2> error: invalid value '1.0' for '--detail <N>': expected a whole number
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--str", "LatinSquare::123......", "-d", "99999999999999999999"]
+2> error: invalid value '99999999999999999999' for '--detail <N>': expected a number from -9223372036854775808 to 9223372036854775807
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--str", "LatinSquare::.........", "--plain", "--max-solutions", "0"]
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::.........", "--plain", "--max-solutions", "1"]
+Step [0, 0, 1] - Reached max_sols == 1
+Step [0, 1] - Reached max_sols == 1
+Step [1] - Reached max_sols == 1
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::.........", "--plain", "--max-solutions", "2"]
+Step [0, 1] - Reached max_sols == 2
+Step [1] - Reached max_sols == 2
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃132┃
+┃213┃
+┃321┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::.........", "--plain", "--max-solutions", "13"]
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃132┃
+┃213┃
+┃321┃
+┗━━━┛
+
+Solution 2
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Solution 3
+LatinSquare(3,3)
+┏━━━┓
+┃132┃
+┃321┃
+┃213┃
+┗━━━┛
+
+Solution 4
+LatinSquare(3,3)
+┏━━━┓
+┃213┃
+┃132┃
+┃321┃
+┗━━━┛
+
+Solution 5
+LatinSquare(3,3)
+┏━━━┓
+┃231┃
+┃123┃
+┃312┃
+┗━━━┛
+
+Solution 6
+LatinSquare(3,3)
+┏━━━┓
+┃213┃
+┃321┃
+┃132┃
+┗━━━┛
+
+Solution 7
+LatinSquare(3,3)
+┏━━━┓
+┃231┃
+┃312┃
+┃123┃
+┗━━━┛
+
+Solution 8
+LatinSquare(3,3)
+┏━━━┓
+┃312┃
+┃123┃
+┃231┃
+┗━━━┛
+
+Solution 9
+LatinSquare(3,3)
+┏━━━┓
+┃321┃
+┃132┃
+┃213┃
+┗━━━┛
+
+Solution 10
+LatinSquare(3,3)
+┏━━━┓
+┃312┃
+┃231┃
+┃123┃
+┗━━━┛
+
+Solution 11
+LatinSquare(3,3)
+┏━━━┓
+┃321┃
+┃213┃
+┃132┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::.........", "--plain", "--max-solutions", "-1"]
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃132┃
+┃213┃
+┃321┃
+┗━━━┛
+
+Solution 2
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Solution 3
+LatinSquare(3,3)
+┏━━━┓
+┃132┃
+┃321┃
+┃213┃
+┗━━━┛
+
+Solution 4
+LatinSquare(3,3)
+┏━━━┓
+┃213┃
+┃132┃
+┃321┃
+┗━━━┛
+
+Solution 5
+LatinSquare(3,3)
+┏━━━┓
+┃231┃
+┃123┃
+┃312┃
+┗━━━┛
+
+Solution 6
+LatinSquare(3,3)
+┏━━━┓
+┃213┃
+┃321┃
+┃132┃
+┗━━━┛
+
+Solution 7
+LatinSquare(3,3)
+┏━━━┓
+┃231┃
+┃312┃
+┃123┃
+┗━━━┛
+
+Solution 8
+LatinSquare(3,3)
+┏━━━┓
+┃312┃
+┃123┃
+┃231┃
+┗━━━┛
+
+Solution 9
+LatinSquare(3,3)
+┏━━━┓
+┃321┃
+┃132┃
+┃213┃
+┗━━━┛
+
+Solution 10
+LatinSquare(3,3)
+┏━━━┓
+┃312┃
+┃231┃
+┃123┃
+┗━━━┛
+
+Solution 11
+LatinSquare(3,3)
+┏━━━┓
+┃321┃
+┃213┃
+┃132┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", ".........", "--class", "latinsquare", "--max-solutions", "2"]
+Step [0, 1] - Reached max_sols == 2
+Step [1] - Reached max_sols == 2
+␛[34mSolution 0␛[0m
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+␛[34mSolution 1␛[0m
+LatinSquare(3,3)
+┏━━━┓
+┃1␛[94m3␛[0m␛[94m2␛[0m┃
+┃2␛[94m1␛[0m␛[94m3␛[0m┃
+┃3␛[94m2␛[0m␛[94m1␛[0m┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::11..", "--max-solutions", "0"]
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::11..", "--max-solutions", "0", "--max-solutions", "1"]
+␛[34mNo solution found.␛[0m
+Took a while.
+exit status 1
+=== ["--str", "LatinSquare::11.."]
+␛[34mNo solution found.␛[0m
+Took a while.
+exit status 1
+=== ["--str", "LatinSquare::11..", "--detail", "1", "--plain"]
+No solution found.
+Took a while.
+exit status 1
+=== ["--str", "LatinSquare::123......", "--max-solutions", "-2"]
+2> gridpuzzle: error: --max-solutions must be -1 or more
+exit status 2
+=== ["--str", "LatinSquare::123......", "--max-solutions=-1", "--plain"]
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--max", "1"]
+2> error: unexpected argument '--max' found
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--str", "LatinSquare::....", "--max-solutions", "1", "--detail", "3", "--plain"]
+Step [0] - Trial [0,0] == 1 with 0 previous solutions
+Step [1] - Reached max_sols == 1
+Solution 0
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "-p", "0"]
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "-p", "1"]
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "-p", "2"]
+Parallel: 2 top-level branches on 2 processes
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "-p", "3"]
+Parallel: 2 top-level branches on 2 processes
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::123......", "--plain", "-p", "500"]
+Parallel: 2 top-level branches on 2 processes
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃312┃
+┃231┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::.........", "--plain", "-p2", "--max-solutions", "2", "-d", "1"]
+Parallel: 3 top-level branches on 2 processes
+Solution 0
+LatinSquare(3,3)
+┏━━━┓
+┃123┃
+┃231┃
+┃312┃
+┗━━━┛
+
+Solution 1
+LatinSquare(3,3)
+┏━━━┓
+┃132┃
+┃213┃
+┃321┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::1...", "--processes", "4"]
+␛[34mSolution 0␛[0m
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::11..", "--processes", "2", "--verbose", "--plain"]
+Solving rule-based
+LatinSquare(2,2) - [8 rls, 0 ria, 0 gts, 0 gia]
+┏━━┯━━┓
+┃1 │1 ┃
+┠──┼──┨
+┃12│12┃
+┗━━┷━━┛
+
+Done after 0 steps: 	SolveStatus.INVALID
+LatinSquare(2,2) - [8 rls, 0 ria, 0 gts, 0 gia]
+┏━━┯━━┓
+┃1 │╳╳┃
+┠──┼──┨
+┃12│12┃
+┗━━┷━━┛
+
+No solution found.
+Took a while.
+exit status 1
+=== ["--str", "LatinSquare::123......", "-p", "-1"]
+2> error: invalid value '-1' for '--processes <N>': expected a number
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--str", "LatinSquare::123......", "-p", "-0"]
+2> error: invalid value '-0' for '--processes <N>': expected a number
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--example", "a"]
+␛[34mSolution 0␛[0m
+KillerSudoku(9,9)
+┏━━━┯━━━┯━━━┓
+┃893│654│721┃
+┃751│892│436┃
+┃624│173│895┃
+┠───┼───┼───┨
+┃239│481│567┃
+┃485│367│219┃
+┃167│925│384┃
+┠───┼───┼───┨
+┃376│249│158┃
+┃942│518│673┃
+┃518│736│942┃
+┗━━━┷━━━┷━━━┛
+
+Took a while.
+exit status 0
+=== ["--example", "b"]
+␛[34mSolution 0␛[0m
+KillerSudoku(9,9)
+┏━━━┯━━━┯━━━┓
+┃948│153│627┃
+┃172│698│453┃
+┃653│472│981┃
+┠───┼───┼───┨
+┃387│916│245┃
+┃416│825│739┃
+┃295│734│816┃
+┠───┼───┼───┨
+┃729│581│364┃
+┃861│347│592┃
+┃534│269│178┃
+┗━━━┷━━━┷━━━┛
+
+Took a while.
+exit status 0
+=== ["--example", "c"]
+␛[34mSolution 0␛[0m
+KillerSudoku(9,9)
+┏━━━┯━━━┯━━━┓
+┃312│987│654┃
+┃498│651│273┃
+┃756│324│891┃
+┠───┼───┼───┨
+┃184│576│932┃
+┃925│843│716┃
+┃673│219│485┃
+┠───┼───┼───┨
+┃869│435│127┃
+┃237│168│549┃
+┃541│792│368┃
+┗━━━┷━━━┷━━━┛
+
+Took a while.
+exit status 0
+=== ["--example", "d"]
+␛[34mSolution 0␛[0m
+KillerSudoku(9,9)
+┏━━━┯━━━┯━━━┓
+┃863│975│214┃
+┃127│346│958┃
+┃459│182│367┃
+┠───┼───┼───┨
+┃385│261│749┃
+┃746│859│123┃
+┃912│734│685┃
+┠───┼───┼───┨
+┃294│513│876┃
+┃571│698│432┃
+┃638│427│591┃
+┗━━━┷━━━┷━━━┛
+
+Took a while.
+exit status 0
+=== ["--example", "f"]
+␛[34mSolution 0␛[0m
+Futoshiki(5,5)
+┏━━━━━━━━━┓
+┃1 2 3 4 5┃
+┃         ┃
+┃3<5 1 2 4┃
+┃         ┃
+┃5 4 2 3 1┃
+┃    ^ ^  ┃
+┃2 1 4 5>3┃
+┃        v┃
+┃4 3 5 1<2┃
+┗━━━━━━━━━┛
+
+Took a while.
+exit status 0
+=== ["--example", "m"]
+␛[34mSolution 0␛[0m
+Sudoku(9,9)
+┏━━━┯━━━┯━━━┓
+┃483│726│159┃
+┃726│159│483┃
+┃159│483│726┃
+┠───┼───┼───┨
+┃837│261│594┃
+┃261│594│837┃
+┃594│837│261┃
+┠───┼───┼───┨
+┃372│615│948┃
+┃615│948│372┃
+┃948│372│615┃
+┗━━━┷━━━┷━━━┛
+
+Took a while.
+exit status 0
+=== ["--example", "s"]
+␛[34mSolution 0␛[0m
+Sudoku(9,9)
+┏━━━┯━━━┯━━━┓
+┃832│946│157┃
+┃745│128│396┃
+┃196│573│284┃
+┠───┼───┼───┨
+┃984│351│672┃
+┃257│469│831┃
+┃613│287│549┃
+┠───┼───┼───┨
+┃378│692│415┃
+┃429│815│763┃
+┃561│734│928┃
+┗━━━┷━━━┷━━━┛
+
+Took a while.
+exit status 0
+=== ["--example", "t"]
+␛[34mSolution 0␛[0m
+Sudoku(9,9)
+┏━━━┯━━━┯━━━┓
+┃812│753│649┃
+┃943│682│175┃
+┃675│491│283┃
+┠───┼───┼───┨
+┃154│237│896┃
+┃369│845│721┃
+┃287│169│534┃
+┠───┼───┼───┨
+┃521│974│368┃
+┃438│526│917┃
+┃796│318│452┃
+┗━━━┷━━━┷━━━┛
+
+Took a while.
+exit status 0
+=== ["-e", "f", "-d", "1", "--plain"]
+Solution 0
+Futoshiki(5,5)
+┏━━━━━━━━━┓
+┃1 2 3 4 5┃
+┃         ┃
+┃3<5 1 2 4┃
+┃         ┃
+┃5 4 2 3 1┃
+┃    ^ ^  ┃
+┃2 1 4 5>3┃
+┃        v┃
+┃4 3 5 1<2┃
+┗━━━━━━━━━┛
+
+Took a while.
+exit status 0
+=== ["--example", "S"]
+2> gridpuzzle: error: there is no example S
+exit status 2
+=== ["--example", ""]
+2> gridpuzzle: error: there is no example 
+exit status 2
+=== ["--example", "z"]
+2> gridpuzzle: error: there is no example z
+exit status 2
+=== ["-e", "s", "-e", "t"]
+2> error: the argument '--example <NAME>' cannot be used multiple times
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--str", "Sudoku::1..4 .... .... .32."]
+␛[34mSolution 0␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│34┃
+┃34│12┃
+┠──┼──┨
+┃21│43┃
+┃43│21┃
+┗━━┷━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "KillerSudoku::aab1 cab1 ccdd eedd: a7 b5 16 c8 d10 e4"]
+␛[34mNo solution found.␛[0m
+Took a while.
+exit status 1
+=== ["--str", "Kenken::aab cab ccd: d+3 c+6 b-1 a*6"]
+␛[34mSolution 0␛[0m
+Kenken(3,3)
+┏━━━┓
+┃132┃
+┃321┃
+┃213┃
+┗━━━┛
+
+␛[34mSolution 1␛[0m
+Kenken(3,3)
+┏━━━┓
+┃␛[94m2␛[0m3␛[94m1␛[0m┃
+┃3␛[94m1␛[0m␛[94m2␛[0m┃
+┃␛[94m1␛[0m␛[94m2␛[0m3┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "Futoshiki::1........ <- -- -> >- <- --"]
+␛[34mNo solution found.␛[0m
+Took a while.
+exit status 1
+=== ["--str", "DiagonalLatinSquare::12......4......."]
+␛[34mSolution 0␛[0m
+DiagonalLatinSquare(4,4)
+┏━━━━┓
+┃1234┃
+┃3412┃
+┃4321┃
+┃2143┃
+┗━━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "PandiagonalLatinSquare::123453..................."]
+␛[34mSolution 0␛[0m
+PandiagonalLatinSquare(5,5)
+┏━━━━━┓
+┃12345┃
+┃34512┃
+┃51234┃
+┃23451┃
+┃45123┃
+┗━━━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "(solve Hidato topological 3 8 1 . . . B . . . 8)"]
+␛[34mNo solution found.␛[0m
+Took a while.
+exit status 1
+=== ["--str", "(solve Numbrix topological 3 9 1 2 . . . . . . 9)"]
+␛[34mSolution 0␛[0m
+1 2 3
+6 5 4
+7 8 9
+Took a while.
+exit status 0
+=== ["--str", "(solve 3 5 . . / 4 . . // 3 . . / 6 . . //)"]
+␛[34mNo solution found.␛[0m
+Took a while.
+exit status 1
+=== ["--str", "(solve 2 2 3 3 1 1)"]
+␛[34mSolution 0␛[0m
++---+---+
+| 3   3 |
++---+---+
+  1   1  
++   +   +
+Took a while.
+exit status 0
+=== ["--str", "(solve-tatham 2 2 \"3311\")"]
+␛[34mSolution 0␛[0m
++---+---+
+| 3   3 |
++---+---+
+  1   1  
++   +   +
+Took a while.
+exit status 0
+=== ["--str", "(solve 1 1 0)"]
+␛[34mNo solution found.␛[0m
+Took a while.
+exit status 1
+=== ["--str", "1...", "--class", "latinsquare"]
+␛[34mSolution 0␛[0m
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "1...", "-c", "LatinSquare"]
+␛[34mSolution 0␛[0m
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "1...", "--class_=LATINSQUARE"]
+␛[34mSolution 0␛[0m
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "1...", "-c", "sudoku", "-c", "latinsquare"]
+␛[34mSolution 0␛[0m
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "1...", "-c", "hidato"]
+2> gridpuzzle: error: Puzzle class 'hidato' is not supported; choose one of diagonallatinsquare, futoshiki, kenken, killersudoku, latinsquare, pandiagonallatinsquare, sudoku
+exit status 2
+=== ["--str", "1...", "-c", ""]
+2> gridpuzzle: error: Puzzle class '' is not supported; choose one of diagonallatinsquare, futoshiki, kenken, killersudoku, latinsquare, pandiagonallatinsquare, sudoku
+exit status 2
+=== ["--str", "LatinSquare::1 2\n. ."]
+␛[34mSolution 0␛[0m
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "LatinSquare::1 . . .", "--space-separated"]
+␛[34mSolution 0␛[0m
+LatinSquare(2,2)
+┏━━┓
+┃12┃
+┃21┃
+┗━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "Sudoku::12..34..........", "--column-wise"]
+␛[34mSolution 0␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃13│24┃
+┃24│13┃
+┠──┼──┨
+┃31│42┃
+┃42│31┃
+┗━━┷━━┛
+
+␛[34mSolution 1␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃13│24┃
+┃24│␛[94m3␛[0m␛[94m1␛[0m┃
+┠──┼──┨
+┃31│42┃
+┃42│␛[94m1␛[0m␛[94m3␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 2␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃13│␛[94m4␛[0m␛[94m2␛[0m┃
+┃24│␛[94m1␛[0m␛[94m3␛[0m┃
+┠──┼──┨
+┃31│␛[94m2␛[0m␛[94m4␛[0m┃
+┃42│␛[94m3␛[0m␛[94m1␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 3␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃13│42┃
+┃24│␛[94m3␛[0m␛[94m1␛[0m┃
+┠──┼──┨
+┃31│24┃
+┃42│␛[94m1␛[0m␛[94m3␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 4␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃13│␛[94m2␛[0m␛[94m4␛[0m┃
+┃24│␛[94m1␛[0m␛[94m3␛[0m┃
+┠──┼──┨
+┃3␛[94m2␛[0m│␛[94m4␛[0m␛[94m1␛[0m┃
+┃4␛[94m1␛[0m│␛[94m3␛[0m␛[94m2␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 5␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃13│␛[94m4␛[0m␛[94m2␛[0m┃
+┃24│␛[94m3␛[0m␛[94m1␛[0m┃
+┠──┼──┨
+┃32│␛[94m1␛[0m␛[94m4␛[0m┃
+┃41│␛[94m2␛[0m␛[94m3␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 6␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃13│␛[94m2␛[0m␛[94m4␛[0m┃
+┃24│␛[94m1␛[0m␛[94m3␛[0m┃
+┠──┼──┨
+┃␛[94m4␛[0m␛[94m1␛[0m│␛[94m3␛[0m␛[94m2␛[0m┃
+┃␛[94m3␛[0m␛[94m2␛[0m│␛[94m4␛[0m␛[94m1␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 7␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃13│␛[94m4␛[0m␛[94m2␛[0m┃
+┃24│␛[94m3␛[0m␛[94m1␛[0m┃
+┠──┼──┨
+┃41│␛[94m2␛[0m␛[94m3␛[0m┃
+┃32│␛[94m1␛[0m␛[94m4␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 8␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃13│␛[94m2␛[0m␛[94m4␛[0m┃
+┃24│␛[94m1␛[0m␛[94m3␛[0m┃
+┠──┼──┨
+┃4␛[94m2␛[0m│␛[94m3␛[0m␛[94m1␛[0m┃
+┃3␛[94m1␛[0m│␛[94m4␛[0m␛[94m2␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 9␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃13│24┃
+┃24│␛[94m3␛[0m␛[94m1␛[0m┃
+┠──┼──┨
+┃42│␛[94m1␛[0m␛[94m3␛[0m┃
+┃31│42┃
+┗━━┷━━┛
+
+␛[34mSolution 10␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃13│␛[94m4␛[0m␛[94m2␛[0m┃
+┃24│␛[94m1␛[0m␛[94m3␛[0m┃
+┠──┼──┨
+┃42│␛[94m3␛[0m␛[94m1␛[0m┃
+┃31│␛[94m2␛[0m␛[94m4␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 11␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃13│42┃
+┃24│␛[94m3␛[0m␛[94m1␛[0m┃
+┠──┼──┨
+┃42│␛[94m1␛[0m␛[94m3␛[0m┃
+┃31│24┃
+┗━━┷━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "Sudoku::12..34.........."]
+␛[34mSolution 0␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│34┃
+┃34│12┃
+┠──┼──┨
+┃21│43┃
+┃43│21┃
+┗━━┷━━┛
+
+␛[34mSolution 1␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│34┃
+┃34│␛[94m2␛[0m␛[94m1␛[0m┃
+┠──┼──┨
+┃21│43┃
+┃43│␛[94m1␛[0m␛[94m2␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 2␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│␛[94m4␛[0m␛[94m3␛[0m┃
+┃34│␛[94m1␛[0m␛[94m2␛[0m┃
+┠──┼──┨
+┃21│␛[94m3␛[0m␛[94m4␛[0m┃
+┃43│␛[94m2␛[0m␛[94m1␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 3␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│43┃
+┃34│␛[94m2␛[0m␛[94m1␛[0m┃
+┠──┼──┨
+┃21│34┃
+┃43│␛[94m1␛[0m␛[94m2␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 4␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│␛[94m3␛[0m␛[94m4␛[0m┃
+┃34│␛[94m1␛[0m␛[94m2␛[0m┃
+┠──┼──┨
+┃2␛[94m3␛[0m│␛[94m4␛[0m␛[94m1␛[0m┃
+┃4␛[94m1␛[0m│␛[94m2␛[0m␛[94m3␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 5␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│␛[94m4␛[0m␛[94m3␛[0m┃
+┃34│␛[94m2␛[0m␛[94m1␛[0m┃
+┠──┼──┨
+┃23│␛[94m1␛[0m␛[94m4␛[0m┃
+┃41│␛[94m3␛[0m␛[94m2␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 6␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│␛[94m3␛[0m␛[94m4␛[0m┃
+┃34│␛[94m1␛[0m␛[94m2␛[0m┃
+┠──┼──┨
+┃␛[94m4␛[0m␛[94m1␛[0m│␛[94m2␛[0m␛[94m3␛[0m┃
+┃␛[94m2␛[0m␛[94m3␛[0m│␛[94m4␛[0m␛[94m1␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 7␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│␛[94m4␛[0m␛[94m3␛[0m┃
+┃34│␛[94m2␛[0m␛[94m1␛[0m┃
+┠──┼──┨
+┃41│␛[94m3␛[0m␛[94m2␛[0m┃
+┃23│␛[94m1␛[0m␛[94m4␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 8␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│␛[94m3␛[0m␛[94m4␛[0m┃
+┃34│␛[94m1␛[0m␛[94m2␛[0m┃
+┠──┼──┨
+┃4␛[94m3␛[0m│␛[94m2␛[0m␛[94m1␛[0m┃
+┃2␛[94m1␛[0m│␛[94m4␛[0m␛[94m3␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 9␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│34┃
+┃34│␛[94m2␛[0m␛[94m1␛[0m┃
+┠──┼──┨
+┃43│␛[94m1␛[0m␛[94m2␛[0m┃
+┃21│43┃
+┗━━┷━━┛
+
+␛[34mSolution 10␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│␛[94m4␛[0m␛[94m3␛[0m┃
+┃34│␛[94m1␛[0m␛[94m2␛[0m┃
+┠──┼──┨
+┃43│␛[94m2␛[0m␛[94m1␛[0m┃
+┃21│␛[94m3␛[0m␛[94m4␛[0m┃
+┗━━┷━━┛
+
+␛[34mSolution 11␛[0m
+Sudoku(4,4)
+┏━━┯━━┓
+┃12│43┃
+┃34│␛[94m2␛[0m␛[94m1␛[0m┃
+┠──┼──┨
+┃43│␛[94m1␛[0m␛[94m2␛[0m┃
+┃21│34┃
+┗━━┷━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "Futoshiki::....<-->", "--column-wise"]
+2> gridpuzzle: error: Cannot parse puzzle input with class Futoshiki: row_wise=False is only supported for payloads without inequality symbols; transposing the inequality sections is not implemented
+exit status 2
+=== ["--str", "Futoshiki::....----", "--column-wise", "--max-solutions", "1"]
+Step [1] - Reached max_sols == 1
+␛[34mSolution 0␛[0m
+Futoshiki(2,2)
+┏━━━┓
+┃1 2┃
+┃   ┃
+┃2 1┃
+┗━━━┛
+
+Took a while.
+exit status 0
+=== ["--str", "-...", "-c", "latinsquare"]
+2> gridpuzzle: error: Cannot parse puzzle input with class LatinSquare: Cannot parse grid value '-'
+exit status 2
+=== ["--str", "1..."]
+2> gridpuzzle: error: Puzzle string contains no :: class separator (pass --class to parse bare value strings)
+exit status 2
+=== ["--str", ""]
+2> gridpuzzle: error: Puzzle string contains no :: class separator (pass --class to parse bare value strings)
+exit status 2
+=== ["--str", "", "-c", "sudoku"]
+2> gridpuzzle: error: Cannot parse puzzle input with class Sudoku: rows_in_box must be positive
+exit status 2
+=== ["--str", "Sudoku::...."]
+2> gridpuzzle: error: Cannot parse puzzle input with class Sudoku: Cannot infer equal square Sudoku boxes from grid side 2
+exit status 2
+=== ["--str", "Sodoku::1..."]
+2> gridpuzzle: error: Puzzle class 'sodoku' is not supported; choose one of diagonallatinsquare, futoshiki, kenken, killersudoku, latinsquare, pandiagonallatinsquare, sudoku
+exit status 2
+=== ["--str", "Futoshiki::....<<"]
+2> gridpuzzle: error: Cannot parse puzzle input with class Futoshiki: Cannot infer Futoshiki size from length 6; expected 3n²-2n
+exit status 2
+=== ["--str", "KillerSudoku::aaaa:a10"]
+2> gridpuzzle: error: Cannot parse puzzle input with class KillerSudoku: Cannot infer equal square Sudoku boxes from grid side 2
+exit status 2
+=== ["--str", "Kenken::ab:a+1b+2"]
+2> gridpuzzle: error: Cannot parse puzzle input with class Kenken: Cannot infer KenKen side length from non-square length 2
+exit status 2
+=== ["--str", "(solve 2 2 9 . . .)"]
+2> gridpuzzle: error: Slitherlink clue 9 at (0, 0) is outside 0..4
+exit status 2
+=== ["--str", "(solve 1 1 4"]
+2> gridpuzzle: error: CSP-Rules solve form is not closed
+exit status 2
+=== ["--str", "Mellon rating = 1\n(solve 2 2 9 . . .)"]
+2> gridpuzzle: error: Slitherlink clue 9 at (0, 0) is outside 0..4
+exit status 2
+=== ["--str", "11.. ; (solve 1 1 4)"]
+2> gridpuzzle: error: Puzzle string contains no :: class separator (pass --class to parse bare value strings)
+exit status 2
+=== ["--str", "é::1"]
+2> gridpuzzle: error: Puzzle class 'é' is not supported; choose one of diagonallatinsquare, futoshiki, kenken, killersudoku, latinsquare, pandiagonallatinsquare, sudoku
+exit status 2
+=== ["--file", "../Examples/Hidato/Mebane/Mebane-III.1-S.clp", "--max-solutions", "1"]
+␛[34mSolution 0␛[0m
+ 5  4  7  8  9
+ 3  6 ## 10 11
+ 2 ## ## ## 12
+ 1 19 ## 16 13
+20 18 17 15 14
+Took a while.
+exit status 0
+=== ["-f", "../Examples/KillerSudoku/26-cages.pzl", "--plain"]
+Solution 0
+KillerSudoku(9,9)
+┏━━━┯━━━┯━━━┓
+┃125│867│349┃
+┃897│243│615┃
+┃643│159│872┃
+┠───┼───┼───┨
+┃481│925│763┃
+┃362│784│591┃
+┃579│631│428┃
+┠───┼───┼───┨
+┃714│398│256┃
+┃936│572│184┃
+┃258│416│937┃
+┗━━━┷━━━┷━━━┛
+
+Took a while.
+exit status 0
+=== ["-f", "../Examples/Sudoku/16x16/Metcalf-16x16-NP.clp"]
+2> gridpuzzle: error: Cannot parse puzzle input with class Sudoku: Cannot infer Sudoku side length from non-square length 298
+exit status 2
+=== ["-f", "../Examples/Sudoku/16x16/Metcalf-16x16-NP.clp", "--space-separated", "--plain"]
+Solution 0
+Sudoku(16,16)
+┏━━━━━━━━┯━━━━━━━━┯━━━━━━━━┯━━━━━━━━┓
+┃ 3131015│ 816 614│ 9 1 412│11 5 7 2┃
+┃ 4 1 716│1315 3 5│ 6 2 811│1412 910┃
+┃ 9 811 2│ 4 71210│ 31413 5│16 1 615┃
+┃14 612 5│11 2 9 1│161015 7│ 8 413 3┃
+┠────────┼────────┼────────┼────────┨
+┃ 8 5 210│ 913 7 6│ 1 31614│ 4111512┃
+┃ 1 3 913│15 516 8│ 41211 6│ 2 71014┃
+┃ 6121614│10 111 4│15 8 7 2│ 3 9 513┃
+┃11 415 7│1412 2 3│10 9 513│ 116 8 6┃
+┠────────┼────────┼────────┼────────┨
+┃ 7 9 3 1│ 6111412│1315 2 4│ 51016 8┃
+┃16101311│ 7 8 1 2│ 5 614 3│ 91512 4┃
+┃ 214 5 4│16101315│1211 9 8│ 7 6 3 1┃
+┃1215 8 6│ 5 3 4 9│ 71610 1│1314 211┃
+┠────────┼────────┼────────┼────────┨
+┃10 2 612│ 1 4 5 7│1413 3 9│15 81116┃
+┃15 7 1 8│ 3 91013│11 41216│ 6 214 5┃
+┃131114 9│ 2 61516│ 8 5 110│12 3 4 7┃
+┃ 516 4 3│1214 811│ 2 7 615│1013 1 9┃
+┗━━━━━━━━┷━━━━━━━━┷━━━━━━━━┷━━━━━━━━┛
+
+Took a while.
+exit status 0
+=== ["-f", "../Examples/missing.pzl"]
+2> gridpuzzle: error: cannot read ../Examples/missing.pzl
+exit status 2
+=== ["-f", ""]
+2> gridpuzzle: error: cannot read 
+exit status 2
+=== ["-f", "../Examples/NOTICE.md"]
+2> gridpuzzle: error: Puzzle string contains no :: class separator
+exit status 2
+=== ["-e", "s", "--column-wise"]
+2> gridpuzzle: error: --column-wise does not apply to --example input
+exit status 2
+=== ["-e", "s", "--space-separated"]
+2> gridpuzzle: error: --space-separated does not apply to --example input
+exit status 2
+=== ["-e", "s", "--class", "sudoku"]
+2> gridpuzzle: error: --class only applies to --str input
+exit status 2
+=== ["-e", "s", "--column-wise", "-c", "sudoku"]
+2> gridpuzzle: error: --column-wise does not apply to --example input
+exit status 2
+=== ["-s", "(solve 1 1 4)", "--column-wise"]
+2> gridpuzzle: error: --column-wise does not apply to CSP-Rules input
+exit status 2
+=== ["-s", "(solve 1 1 4)", "--space-separated"]
+2> gridpuzzle: error: --space-separated does not apply to CSP-Rules input
+exit status 2
+=== ["-s", "(solve 1 1 4)", "-c", "sudoku", "--column-wise"]
+2> gridpuzzle: error: Cannot parse puzzle input with class Sudoku: Cannot infer Sudoku side length from non-square length 10
+exit status 2
+=== ["-f", "../Examples/Hidato/Mebane/Mebane-III.1-S.clp", "--column-wise"]
+2> gridpuzzle: error: --column-wise does not apply to CSP-Rules input
+exit status 2
+=== ["-f", "../Examples/Hidato/Mebane/Mebane-III.1-S.clp", "-c", "sudoku"]
+2> gridpuzzle: error: --class only applies to --str input
+exit status 2
+=== ["-s", "LatinSquare::123......", "-f", "x"]
+2> error: the argument '--str <TEXT>' cannot be used with '--file <FILE>'
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["-s", "LatinSquare::123......", "-s", "LatinSquare::123......"]
+2> error: the argument '--str <TEXT>' cannot be used multiple times
+2> 
+2> Usage: gridpuzzle [OPTIONS]
+2> 
+2> For more information, try '--help'.
+exit status 2
+=== ["--json", "../Examples/README.txt"]
+{"status":"invalid","message":"Puzzle data is not valid JSON"}
+exit status 0
+=== ["--json", "../Examples/missing.json"]
+2> gridpuzzle: error: cannot read ../Examples/missing.json
+exit status 2
+=== ["--json", "../Examples/README.txt", "--class", "sudoku"]
+2> gridpuzzle: error: --class only applies to --str input
+exit status 2

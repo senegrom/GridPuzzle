@@ -1,0 +1,208 @@
+/// What the solver is known to do, written down in the folder known/: the answers to puzzles and every step on the way there,
+/// what the techniques find, what is read from texts, and what the command line prints. known_tests holds the solver against
+/// these files. After a change that is meant,
+///
+///     blood run --release gridsolver.known.main
+///
+/// writes them anew, and `git diff` shows what has changed. The questions are those that the files have already, and the
+/// puzzles in Examples/, so that a new example gets its place.
+namespace gridsolver.known
+
+/// The folders of Examples/ that have puzzles in them.
+const FOLDERS: [str; 9] = ["Futoshiki", "Hidato", "Kakuro", "Kenken", "KillerSudoku", "LatinSquares", "Numbrix", "Slitherlink", "Sudoku"]
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, gridsolver.Unreadable, gridsolver.Invalid, gridsolver.Unsound } {
+    for folder in FOLDERS { write("logs/$folder.txt", logs(examples(folder)?)?)? }
+    write("puzzles.txt", puzzles()?)?
+    write("logs/boards.txt", logs(boards()?)?)?
+    write("techniques.txt", techniques()?)?
+    write("texts.txt", texts()?)?
+    provide { std.sys.Env.Test, std.sys.Stdio.Capture, std.tasks.PoolTasks } { write("commands.txt", commands()?)? }
+}
+
+fn write(name: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.write_text("known/$name", text)? }
+
+/// The lines of a file.
+fn recorded(name: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } { std.text.lines(std.sys.Fs.read_text("known/$name")?) }
+
+/// The puzzles in a folder of Examples/, by their paths in the repository. Two Sudokus with more than 25 rows would take a test
+/// half a minute.
+fn examples(folder: str) -> Vec<(str, gridsolver.Puzzle)> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, gridsolver.Unreadable } {
+    let found: Vec<(str, gridsolver.Puzzle)> = []
+    for entry in std.fs_ops.walk_dir("../Examples/$folder")? {
+        let name = entry.path.replace("\\", "/")
+        if entry.is_dir || name.ends_with("/README.txt") { continue }
+        let text = std.sys.Fs.read_text(entry.path)?
+        // Large boards have spaces between their numbers.
+        let p = gridsolver.read_file(text, gridsolver.Layout {}) ?? gridsolver.read_file(text, gridsolver.Layout { spaced: true })?
+        if p.board.rows <= 25 { found.push((name[3..].clone(), p)) }
+    }
+    found
+}
+
+/// Families and outcomes that the examples lack: the built-in puzzles, but for the last one, whose log is longer than all others
+/// here together, and the boards of puzzles.txt.
+fn boards() -> Vec<(str, gridsolver.Puzzle)> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, gridsolver.Invalid } {
+    let found: Vec<(str, gridsolver.Puzzle)> = []
+    for name in ["a", "b", "c", "d", "f", "m", "s"] { if gridsolver.example(name) is .Some(p) { found.push(("built-in $name", p)) } }
+    for line in recorded("puzzles.txt")? {
+        let parts = std.text.split(line, "\t")
+        if parts[0].starts_with("board ") { found.push((parts[0].clone(), gridsolver.from_json(std.json.Value.parse(parts[1])?)?)) }
+    }
+    found
+}
+
+/// Under the name of each puzzle every deduction and trial on the way to two solutions, and these. The last line stands for the
+/// log that shows every grid as well, which is some fifty times as long. Large boards go without it.
+fn logs(puzzles: Vec<(str, gridsolver.Puzzle)>) -> str fails { gridsolver.Unsound } {
+    let text = ""
+    for (name, p) in puzzles {
+        text.push("=== $name\n${log(p, gridsolver.EVERYTHING - 1)?}")
+        if p.board.rows > 15 { continue }
+        let whole = log(p, gridsolver.EVERYTHING)?
+        text.push("With every grid: ${std.text.lines_views(whole).len()} lines, checksum ${checksum(whole)}\n")
+    }
+    text
+}
+
+fn log(p: gridsolver.Puzzle, level: u64) -> str fails { gridsolver.Unsound } {
+    let run = gridsolver.Run.new(gridsolver.Report.new(level, false))
+    run.patience = std.u64.MAX  // what took long would be another line every time
+    let text = ""
+    let _ = gridsolver.solve(p, gridsolver.Options { most: .Some(2) }, mut run) { part => text.push(part) }?
+    text
+}
+
+fn checksum(text: [u8]) -> str { std.text.fmt_hex_u64(std.hash.crc32(text).to_u64(), 8) }
+
+/// In each line a name, a puzzle in the web app's JSON, and the answer, with tabs between: the examples, the payloads that the
+/// app's own tests have, and what the file has besides.
+fn puzzles() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, gridsolver.Unreadable } {
+    let asked: Vec<(str, str)> = []
+    for folder in FOLDERS { for (name, p) in examples(folder)? { asked.push((name.clone(), json(p))) } }
+    let payloads = std.json.Value.parse(std.sys.Fs.read_text("../web/tests/fixtures/payloads.json")?)?
+    for i in 0..payloads.len() {
+        let one = payloads.at(i) ?? .Null
+        asked.push(("payload: ${(one.get("name") ?? .Null).as_str() ?? ""}", (one.get("payload") ?? .Null).encode()))
+    }
+    for line in recorded("puzzles.txt")? {
+        let parts = std.text.split(line, "\t")
+        if !parts[0].starts_with("Examples/") && !parts[0].starts_with("payload: ") { asked.push((parts[0].clone(), parts[1].clone())) }
+    }
+    let text = ""
+    for (name, puzzle) in asked { text.push("$name\t$puzzle\t${answer(puzzle)}\n") }
+    text
+}
+
+/// The answer without the time that it took.
+fn answer(puzzle: str) -> str {
+    let whole = gridsolver.answer(puzzle)
+    let .Ok(timed) = try whole.split_once("\"elapsed\":") else { return whole }
+    let .Ok(rest) = try timed.after.split_once(",") else { return whole }
+    "${timed.before}${rest.after}"
+}
+
+/// The puzzle in the web app's JSON. No text can hold a Str8ts, so its black places are not needed here.
+fn json(p: gridsolver.Puzzle) -> str {
+    let board = p.board
+    let cells = [if clue is .Some(n) { "$n" } else { "null" } for clue in board.clues]
+    if p.family != .Slitherlink {
+        cells = Vec.filled(board.rows * board.cols, "\"#\"")
+        for c in 0..board.places.len() { cells[board.places[c]] = if p.start.known[c] > 0 { "${p.start.known[c]}" } else { "null" } }
+    }
+    let boxes = if p.box_rows > 0 { ",\"boxRows\":${p.box_rows},\"boxCols\":${p.box_cols}" } else { "" }
+    let cages: Vec<str> = []
+    let signs: Vec<str> = []
+    let totals = Vec.filled(board.rows * board.cols, "")
+    for rule in p.start.rules.items() {
+        let places = [board.places[c] for c in rule.cells.items() if p.family != .Slitherlink]
+        places.sort()
+        match rule.kind {
+            .SumAtMostOnce { target } if p.family == .Kakuro => {
+                // The clue stands on the black place before the run.
+                let across = places[1] == places[0] + 1
+                let at = places[0] - (if across { 1 } else { board.cols })
+                totals[at].push(",\"${if across { "across" } else { "down" }}\":$target")
+            }
+            .Sum { target } | .SumAtMostOnce { target } => cages.push(cage(places, "+", "$target"))
+            .Difference { target } => cages.push(cage(places, "-", "$target"))
+            .Product { target } => cages.push(cage(places, "*", "$target"))
+            .Quotient { target } => cages.push(cage(places, "/", "$target"))
+            .Less { smaller, larger } => signs.push("{\"less\":${board.places[smaller]},\"greater\":${board.places[larger]}}")
+            _ => {}
+        }
+    }
+    let clues = ["{\"cell\":$at${totals[at]}}" for at in 0..totals.len() if !totals[at].is_empty()]
+    let lists = ""
+    for (name, entries) in [("cages", cages), ("inequalities", signs), ("clues", clues)] {
+        if !entries.is_empty() { lists.push(",\"$name\":[${std.text.join(entries, ",")}]") }
+    }
+    let family = std.text.ascii_lower_str(p.family.name())
+    "{\"type\":\"$family\",\"rows\":${board.rows},\"cols\":${board.cols}$boxes,\"cells\":[${std.text.join(cells, ",")}]$lists}"
+}
+
+fn cage(places: Vec<u64>, op: str, target: str) -> str { "{\"cells\":[${gridsolver.readings.list(places)}],\"op\":\"$op\",\"target\":$target}" }
+
+/// Under each position, a line of JSON, every technique that finds something there, with a checksum of the candidates that it
+/// leaves, and what it says. The positions do not list which cells differ because they are in one group.
+fn techniques() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let text = ""
+    for line in recorded("techniques.txt")? {
+        if !line.starts_with("{") { continue }
+        text.push("$line\n")
+        let p = std.json.decode<gridsolver.positions.Position>(line)?.puzzle()
+        gridsolver.unequal_pairs(mut p.start)
+        for technique in gridsolver.Profile.Full.techniques(false) {
+            let (said, left) = gridsolver.positions.tried(p, technique)
+            if !said.is_empty() { text.push("${technique.label()} leaves ${checksum(left)}\n$said") }
+        }
+    }
+    text
+}
+
+/// In each line a text and how it is given, as JSON, and after a tab what is read from it: the family and size of the puzzle with
+/// a checksum of everything else about it, or why the text is refused.
+fn texts() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let text = ""
+    for line in recorded("texts.txt")? {
+        let asked = std.text.split(line, "\t")[0].clone()
+        let case = std.json.Value.parse(asked)?
+        let written = (case.get("text") ?? .Null).as_str() ?? ""
+        let read = std.text.splitn(gridsolver.readings.outcome(case, written), " | ", 2)
+        let rest = if read.len() > 1 { ", checksum ${checksum(read[1])}" } else { "" }
+        text.push("$asked\t${if gridsolver.is_csp_rules(written) { "form" } else { "values" }}, ${read[0]}$rest\n")
+    }
+    text
+}
+
+/// Under the arguments of each command line, a list in JSON, what the program prints, its errors after `2> `, and its exit status.
+fn commands() -> str needs { std.sys.Env, std.sys.Env.TestControl, std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl, std.tasks.Tasks }
+    fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let text = ""
+    for line in recorded("commands.txt")? {
+        if !line.starts_with("=== ") { continue }
+        let (status, out, errors) = command(std.json.decode<Vec<str>>(line[4..])?)
+        text.push("$line\n${steady(out, "")}${steady(errors, "2> ")}exit status $status\n")
+    }
+    text
+}
+
+/// Runs the program with these arguments. Returns the exit status, then what it wrote as output and as errors.
+fn command(args: Vec<str>) -> (u8, str, str) needs { std.sys.Env, std.sys.Env.TestControl, std.sys.Fs, std.sys.Stdio, std.sys.Stdio.CaptureControl, std.tasks.Tasks } {
+    std.sys.Env.Test.clear_args()
+    for arg in args { std.sys.Env.Test.push_arg(arg) }
+    let (out, errors) = (std.sys.Stdio.Capture.stdout_text() ?? "", std.sys.Stdio.Capture.stderr_text() ?? "")
+    let status = gridsolver.main.start(true)
+    let (out_after, errors_after) = (std.sys.Stdio.Capture.stdout_text() ?? "", std.sys.Stdio.Capture.stderr_text() ?? "")
+    (status, out_after[out.len()..].clone(), errors_after[errors.len()..].clone())
+}
+
+/// What a program has printed, each line after `mark`, without times, and with a visible sign for the start of a colour.
+fn steady(printed: str, mark: str) -> str {
+    let kept = ""
+    for line in std.text.lines(printed) {
+        if line.contains(" took ") { continue }
+        kept.push(if line.starts_with("Took ") { "Took a while.\n" } else { "$mark${line.replace("\x1b", "␛")}\n" })
+    }
+    kept
+}
