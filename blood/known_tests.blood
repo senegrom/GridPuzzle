@@ -26,7 +26,7 @@ test "the logs of the Slitherlinks" { provide { std.sys.SystemFs } { hold_logs("
 
 @timeout(secs: 300)
 test "the logs of all other examples" {
-    provide { std.sys.SystemFs } { for folder in ["Futoshiki", "Hidato", "Kakuro", "Kenken", "KillerSudoku", "LatinSquares", "Numbrix"] { hold_logs(folder)? } }
+    provide { std.sys.SystemFs } { for folder in gridsolver.known.folders()? { if folder != "Sudoku" && folder != "Slitherlink" { hold_logs(folder)? } } }
 }
 
 @timeout(secs: 300)
@@ -68,7 +68,7 @@ fn described(p: gridsolver.Puzzle) -> str {
 
 test "an example is the same puzzle in JSON as in its file" {
     provide { std.sys.SystemFs } {
-        for folder in gridsolver.known.FOLDERS {
+        for folder in gridsolver.known.folders()? {
             for (name, p) in gridsolver.known.examples(folder)? {
                 let again = gridsolver.from_json(std.json.Value.parse(gridsolver.known.json(p))?)?
                 assert "$name ${described(again)}" == "$name ${described(p)}"

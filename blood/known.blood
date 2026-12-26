@@ -8,11 +8,8 @@
 /// puzzles in Examples/, so that a new example gets its place.
 namespace gridsolver.known
 
-/// The folders of Examples/ that have puzzles in them.
-const FOLDERS: [str; 9] = ["Futoshiki", "Hidato", "Kakuro", "Kenken", "KillerSudoku", "LatinSquares", "Numbrix", "Slitherlink", "Sudoku"]
-
 pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, gridsolver.Unreadable, gridsolver.Invalid, gridsolver.Unsound } {
-    for folder in FOLDERS { write("logs/$folder.txt", logs(examples(folder)?)?)? }
+    for folder in folders()? { write("logs/$folder.txt", logs(examples(folder)?)?)? }
     write("puzzles.txt", puzzles()?)?
     write("logs/boards.txt", logs(boards()?)?)?
     write("techniques.txt", techniques()?)?
@@ -24,6 +21,13 @@ fn write(name: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } { 
 
 /// The lines of a file.
 fn recorded(name: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } { std.text.lines(std.sys.Fs.read_text("known/$name")?) }
+
+/// The folders of Examples/ that have puzzles in them: all but the one with pictures for the app's scanner.
+fn folders() -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let names = [entry.name.clone() for entry in std.sys.Fs.list("../Examples")? if entry.kind is .Dir && entry.name != "BrowserScanner"]
+    names.sort()
+    names
+}
 
 /// The puzzles in a folder of Examples/, by their paths in the repository. Two Sudokus with more than 25 rows would take a test
 /// half a minute.
@@ -79,7 +83,7 @@ fn checksum(text: [u8]) -> str { std.text.fmt_hex_u64(std.hash.crc32(text).to_u6
 /// app's own tests have, and what the file has besides.
 fn puzzles() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, gridsolver.Unreadable } {
     let asked: Vec<(str, str)> = []
-    for folder in FOLDERS { for (name, p) in examples(folder)? { asked.push((name.clone(), json(p))) } }
+    for folder in folders()? { for (name, p) in examples(folder)? { asked.push((name.clone(), json(p))) } }
     let payloads = std.json.Value.parse(std.sys.Fs.read_text("../web/tests/fixtures/payloads.json")?)?
     for i in 0..payloads.len() {
         let one = payloads.at(i) ?? .Null

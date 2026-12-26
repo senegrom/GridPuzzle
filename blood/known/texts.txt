@@ -1527,3 +1527,6 @@
 {"text":"(solve 4 15 . . . / 7 . . . / 15 . . . // 26 . . . / 10 . . . / 29 . . 8 //)"}	form, refused: Vertical Kakuro clue 8 at (3, 3) has no run
 {"text":"(solve 6 9 . . B 6 . / 2 . 15 . 26 . / 20 . . 27 . . / 18 . . . 1 . / 28 . . . . . // 8 . . . . 8 / 18 . 2 . . . / B 23 . 20 . . / B B 18 . 17 . / 9 . . . . . //)"}	form, refused: Vertical Kakuro clue 8 at (5, 1) has no run
 {"text":"(solve 6 12 . . . 13 . / 3 . 28 . 12 . / 27 . . . . . / 10 . 11 . . . / 2 . . . . . // \u001f5 59 . . . . / 9 . 7 . 25 . / 25 . . . . . / B B 11 . . . / 12 . . . . . //)","file":true}	form, refused: Vertical Kakuro clue 5 at (0, 1) has no run
+{"text":"# a puzzle\u2028LatinSquare::1...","file":true}	values, LatinSquare 2x2 of 2, boxes 0x0, full, checksum 1f4ae26a
+{"text":"; a puzzle\u2029LatinSquare::1...","file":true}	values, LatinSquare 2x2 of 2, boxes 0x0, full, checksum 1f4ae26a
+{"text":"LatinSquare::1..\u00ad"}	values, refused: Cannot parse puzzle input with class LatinSquare: Cannot parse grid value '\xad'
