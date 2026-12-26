@@ -26,7 +26,7 @@ The app is a multi-file static site, not a server. The solver, OCR, English trai
 - Rear-facing live camera with automatic stable-frame recognition and a solution preview on the same screen. Green values are recognised, yellow values are uncertain, red question marks are unknown, and blue values are solved entries. The shutter saves the exact annotated picture; it is never pressed automatically.
 - Photo-library import and a native camera-file fallback for denied/unavailable live camera access.
 - Four draggable crop corners, rotation, projective straightening, automatic continuous-grid size detection, explicit dimensions and puzzle-type selection.
-- Local printed-clue OCR with confidence/review flags and guided **Review highlighted clues → Save & next**.
+- Local printed-clue OCR with confidence/review flags and guided **Review highlighted clues → Save & next** (or **Clear**).
 - **Restart live scanning** when grid tracking has failed three times in a row; the shutter keeps working meanwhile.
 - All twelve solver families: Sudoku, Killer Sudoku, Futoshiki, KenKen, Latin square, diagonal Latin square, pandiagonal Latin square, Hidato, Numbrix, Kakuro, Slitherlink and Str8ts.
 - Str8ts support includes solid black street separators and numbered black cells. Numbered black cells constrain row/column uniqueness but do not join a street.
@@ -68,8 +68,9 @@ freeze decision, so a change applies to the reading on screen and starts
 nothing over ([LIVE_CAMERA.md](LIVE_CAMERA.md)).
 
 The full-screen camera is modal: background controls are inert, Tab and
-Shift+Tab remain inside it, and closing it restores the previous focus and
-background state.
+Shift+Tab remain inside it, and closing it restores the background state and
+gives the focus back to what had it, or to **Scan with camera** where nothing
+had, as after a tap in Safari.
 
 Kakuro Play feedback checks run duplicates and reachable sum bounds. Killer
 cages enforce distinct values and sum bounds; KenKen checks sum/product bounds

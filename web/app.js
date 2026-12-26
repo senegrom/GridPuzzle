@@ -25,6 +25,7 @@ import {
   reviewLabel,
   FILLED_IN,
   isCage,
+  blackCells,
   sameMarks,
   clueless,
   boxShape,
@@ -87,6 +88,7 @@ let worker = null,
   cancelSolver = null,
   playEditing = false,
   editing = 0,
+  roundAt = null, // when the round through the doubtful clues opened this cell; null for one opened from the board
   focused = 0,
   renderedJson = "";
 const storage = {
@@ -759,8 +761,9 @@ $("read-automatic").onclick = () => {
   typeControl();
   readAgain();
 };
-function openCell(i) {
+function openCell(i, round = false) {
   playEditing = false;
+  roundAt = round ? performance.now() : null;
   $("cell-value-label").textContent = "Printed value";
   $("save-cell").textContent = "Save clue";
   stopTask(tasks.busy ? "Stopped for editing." : null);
@@ -773,7 +776,6 @@ function openCell(i) {
   $("cell-value").value = Number.isInteger(p.cells[i]) ? p.cells[i] : "";
   $("blocked-cell").checked = p.cells[i] === "#" || (p.type === "str8ts" && (p.black || []).includes(i));
   $("block-option").hidden = !["hidato", "kakuro", "str8ts"].includes(p.type);
-  $("cell-error").textContent = "";
   const clue = p.clues.find((q) => q.cell === i);
   $("across-value").value = clue?.across ?? "";
   $("down-value").value = clue?.down ?? "";
@@ -794,17 +796,25 @@ function openCell(i) {
     ctx.drawImage(state.rectified, c * cw, r * ch, cw, ch, 0, 0, 180, 180);
   }
   $("save-next").hidden = !state.uncertain.size;
-  $("review-position").hidden = !state.uncertain.size;
-  $("review-position").textContent =
-    `${state.uncertain.size} readings left to check. Saving confirms only this cell.`;
+  $("save-cell").className = state.uncertain.size ? "" : "primary";
+  // In a cage puzzle the piece shows the cage's number, and the field below asks
+  // for a printed value: that is another one.
+  const caged = isCage(p.type) && !state.uncertain.has(i);
+  $("review-position").hidden = !caged && !state.uncertain.size;
+  $("review-position").textContent = caged
+    ? "The small number in the corner is the cage’s: choose Cages under Editing for it."
+    : `${plural(state.uncertain.size, "cell")} left to check.${state.uncertain.has(i) ? " Saving confirms this one." : ""}`;
   $("cell-dialog").showModal();
   $("cell-value").focus();
   $("cell-value").select();
 }
 function blockInputs() {
-  $("cell-value").disabled = $("blocked-cell").checked && state.puzzle.type !== "str8ts";
+  // Only Str8ts prints a value in a black cell. A Kakuro's sums take its place.
+  $("value-field").hidden = $("cell-value").disabled =
+    $("blocked-cell").checked && state.puzzle.type !== "str8ts";
   $("kakuro-inputs").hidden =
     state.puzzle.type !== "kakuro" || !$("blocked-cell").checked;
+  $("cell-error").textContent = "";
 }
 $("blocked-cell").onchange = blockInputs;
 // A range is opt-in: clue and answer fields keep their callers' own range
@@ -820,8 +830,23 @@ function numberInput(id, { min = 0, max = Number.MAX_SAFE_INTEGER, blank = true 
     throw Error(`Use a whole number from ${min} to ${max}${or}.`);
   return value;
 }
-function saveCell(advance = false) {
+// The round opens the next cell where the last one stood: the second tap of a
+// double tap must not settle a clue that nobody has seen.
+const justOpened = () => roundAt !== null && performance.now() - roundAt < 350;
+// What the window edits of a cell: its value, whether it is black, its sums.
+function contents(p) {
+  const clue = p.clues.find((q) => q.cell === editing);
+  return JSON.stringify([p.cells[editing], (p.black || []).includes(editing), clue?.across, clue?.down]);
+}
+function closeCell() {
+  $("cell-dialog").close();
+  // Rendering replaced the dialog's original focus target. Restore the
+  // edited cell before any Save & next dialog takes focus again.
+  $("board").querySelector(`[data-cell="${editing}"]`)?.focus();
+}
+function saveCell(advance = false, done = "Clue saved.") {
   if (playEditing) return savePlayCell();
+  if (justOpened()) return;
   try {
     const next = clone(state.puzzle),
       blocked = !$("block-option").hidden && $("blocked-cell").checked;
@@ -842,37 +867,57 @@ function saveCell(advance = false) {
         next.clues.push({ cell: editing, across, down });
     }
     checkShape(next);
-    mutate((draft) => {
-      draft.puzzle = next;
-      draft.uncertain.delete(editing);
-      draft.blackReadings = draft.blackReadings.filter((entry) => entry.cell !== editing);
-    });
-    $("cell-dialog").close();
-    // Rendering replaced the dialog's original focus target. Restore the
-    // edited cell before any Save & next dialog takes focus again.
-    $("board").querySelector(`[data-cell="${editing}"]`)?.focus();
-    status("Clue saved.", "The previous solution has been cleared.");
+    // Saved as it is, a clue in doubt is confirmed. Any other then stays as it
+    // was, and with it the solution and what Undo takes back.
+    const changed = state.uncertain.has(editing) || contents(next) !== contents(state.puzzle),
+      solved = state.result?.solutions?.length > 0;
+    if (changed)
+      mutate((draft) => {
+        draft.puzzle = next;
+        draft.uncertain.delete(editing);
+        draft.blackReadings = draft.blackReadings.filter((entry) => entry.cell !== editing);
+      });
+    closeCell();
+    if (changed) status(done, solved ? "The previous solution has been cleared." : "");
     if (advance) {
       const next = nextReviewCell(state.uncertain, editing);
-      if (next !== null) openCell(next);
-      else
+      if (next !== null) openCell(next, true);
+      else {
         status(
           "Highlighted readings checked.",
           sumsToMend(state.puzzle) || "Confirm the puzzle type and any structural clues, then solve.",
         );
+        // The page has moved with the cells.
+        intoView($("status"), "nearest");
+      }
     }
   } catch (e) {
-    $("cell-error").textContent = e.message;
+    // What is typed first from a printed Kakuro is a sum, which belongs in a
+    // black cell, and from a cage puzzle the number of its cage.
+    const way = isCage(state.puzzle.type) ? " For a cage’s number choose Cages under Editing."
+      : state.puzzle.type === "kakuro" && !$("blocked-cell").checked ? " For a sum tick Blocked and use Across or Down." : "";
+    $("cell-error").textContent = e.message + way;
   }
 }
 $("review-clues").onclick = () => {
   const cell = nextReviewCell(state.uncertain);
-  if (cell !== null) openCell(cell);
+  if (cell !== null) openCell(cell, true);
 };
 $("save-next").onclick = () => saveCell(true);
+// The tap that is ignored leaves the field its focus too, and with it an
+// iPhone its keyboard: Safari takes the focus away when a button is pressed.
+$("cell-form").onmousedown = (e) => {
+  if (justOpened() && e.target.closest("button")) e.preventDefault();
+};
 $("cell-form").onsubmit = (e) => {
   e.preventDefault();
   saveCell();
+};
+// Enter in a field presses the dark button, which is not always the form's own.
+$("cell-form").onkeydown = (e) => {
+  if (e.key !== "Enter" || $("save-next").hidden || !e.target.matches("input")) return;
+  e.preventDefault();
+  if (!e.repeat) saveCell(true);
 };
 $("clear-cell").onclick = () => {
   if (playEditing) {
@@ -880,12 +925,12 @@ $("clear-cell").onclick = () => {
     savePlayCell();
     return;
   }
-  const keepBlack =
-    state.puzzle.type === "str8ts" && (state.puzzle.black || []).includes(editing);
-  $("cell-value").value = "";
-  $("blocked-cell").checked = keepBlack;
-  $("across-value").value = $("down-value").value = "";
-  saveCell();
+  if (justOpened()) return;
+  // A black cell loses what is written in it and stays black: only Blocked,
+  // unticked, makes it white.
+  $("blocked-cell").checked = blackCells(state.puzzle).includes(editing);
+  $("cell-value").value = $("across-value").value = $("down-value").value = "";
+  saveCell(roundAt !== null, "Clue cleared.");
 };
 $("close-cell").onclick = () => $("cell-dialog").close();
 // ---- Play mode: answers live beside the puzzle, never inside it. ----
@@ -912,12 +957,13 @@ function openPlayCell(i) {
   $("cell-value-label").textContent = "Your answer";
   $("save-cell").textContent = "Save answer";
   $("cell-value").value = Number.isInteger(state.play[i]) ? state.play[i] : "";
-  $("cell-value").disabled = false;
+  $("value-field").hidden = $("cell-value").disabled = false;
   $("blocked-cell").checked = false;
   $("block-option").hidden = true;
   $("kakuro-inputs").hidden = true;
   $("clue-crop").hidden = true;
   $("save-next").hidden = true;
+  $("save-cell").className = "primary";
   $("review-position").hidden = false;
   $("review-position").textContent =
     `Enter 1 to ${maxValue(p)}, or leave the field blank to erase.`;
@@ -932,10 +978,10 @@ function savePlayCell() {
       max = maxValue(state.puzzle);
     if (entered !== null && (entered < 1 || entered > max))
       throw Error(`Answers must be from 1 to ${max}.`);
-    setPlay(editing, entered);
-    $("cell-dialog").close();
-    $("board").querySelector(`[data-cell="${editing}"]`)?.focus();
-    void reportPlayProgress();
+    const changed = entered !== state.play[editing];
+    if (changed) setPlay(editing, entered);
+    closeCell();
+    if (changed) void reportPlayProgress();
   } catch (e) {
     $("cell-error").textContent = e.message;
   }

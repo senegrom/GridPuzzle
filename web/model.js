@@ -130,16 +130,13 @@ export function checkShape(p) {
   // generic range check would report it as an out-of-range value.
   if (p.type === "str8ts")
     p.cells.forEach((v, i) => { if (v === "#" && !black.has(i)) throw Error("Every # Str8ts cell must be listed as black."); });
-  const maximum = maxValue(p);
+  const minimum = p.type === "slitherlink" ? 0 : 1,
+    maximum = maxValue(p);
   p.cells.forEach((v, i) => {
     if (v === null) return;
     if (v === "#" && (["hidato", "kakuro"].includes(p.type) || (p.type === "str8ts" && black.has(i)))) return;
-    if (
-      !Number.isInteger(v) ||
-      v < (p.type === "slitherlink" ? 0 : 1) ||
-      v > maximum
-    )
-      throw Error(`Cell ${i + 1} is outside the allowed range.`);
+    if (!Number.isInteger(v) || v < minimum || v > maximum)
+      throw Error(`${place(p, i, "Row")}: ${Number.isInteger(v) ? v : "the value"} is outside the allowed range, ${minimum} to ${maximum}${p.type === "hidato" ? ", one for each white cell" : ""}.`);
   });
   if (p.type === "str8ts") {
     for (const i of black) if (p.cells[i] === null) throw Error("A Str8ts black cell must contain # or a numbered clue.");
@@ -249,7 +246,6 @@ export function changePuzzleType(p, type, blackReadings = []) {
   if (!Object.hasOwn(TYPES, type))
     throw Error("Select an explicit puzzle type.");
   const again = `Choose a photo of it to read it as ${TYPES[type]}`,
-    place = (i) => `row ${Math.floor(i / p.cols) + 1}, column ${i % p.cols + 1}`,
     foreign = [["cages", p.cages, isCage(type)], ["inequality signs", p.inequalities, type === "futoshiki"],
       ["sums", p.clues, type === "kakuro"], ["black cells", p.black, type === "str8ts"]]
       .find(([, clues, kept]) => clues?.length && !kept);
@@ -265,7 +261,7 @@ export function changePuzzleType(p, type, blackReadings = []) {
   if (size) throw Error(`${size} Choose another type, or start a blank board.`);
   const blocked = p.cells.flatMap((value, i) => (value === "#" ? [i] : []));
   if (blocked.length && !["hidato", "kakuro", "str8ts"].includes(type))
-    throw Error(`${TYPES[type]} has no black cells, and this board has ${blocked.length} (the first in ${place(blocked[0])}). ${again}, or clear them first.`);
+    throw Error(`${TYPES[type]} has no black cells, and this board has ${blocked.length} (the first in ${place(p, blocked[0])}). ${again}, or clear them first.`);
   const next = clone(p);
   if (type === "str8ts" && p.type !== "str8ts")
     // Automatic recognition can propose Hidato for a Str8ts board without
@@ -278,7 +274,7 @@ export function changePuzzleType(p, type, blackReadings = []) {
   const [low, high] = [type === "slitherlink" ? 0 : 1, maxValue(next)],
     outside = next.cells.findIndex((n) => Number.isInteger(n) && (n < low || n > high));
   if (outside >= 0)
-    throw Error(`The ${next.cells[outside]} in ${place(outside)} is outside the allowed range of a ${TYPES[type]} (${low} to ${high}). ${again}, or correct it first.`);
+    throw Error(`The ${next.cells[outside]} in ${place(p, outside)} is outside the allowed range of a ${TYPES[type]} (${low} to ${high}). ${again}, or correct it first.`);
   checkShape(next);
   return next;
 }

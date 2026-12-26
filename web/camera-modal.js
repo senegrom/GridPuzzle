@@ -36,7 +36,7 @@ export function cameraModal(panel, fallbackFocus, doc = document) {
       for (const [node, inert] of saved) node.inert = inert;
       saved = [];
       panel.removeAttribute?.("aria-modal");
-      const target = previous?.isConnected && !panel.contains?.(previous) ? previous : fallbackFocus;
+      const target = previous?.isConnected && previous !== doc.body && !panel.contains?.(previous) ? previous : fallbackFocus;
       target?.focus?.(); previous = null;
     },
   };

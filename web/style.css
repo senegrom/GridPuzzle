@@ -680,14 +680,69 @@ dialog p {
 dialog .section-heading {
   justify-content: space-between;
 }
+/* The window for one cell: the piece of the photograph on the left; what is
+   typed, and the buttons, on its right. An iPhone's keyboard opens with the
+   window, and Safari then puts the field's middle into the middle of the height
+   that is left: 240 px on an iPhone SE, 110 on its side. So "Save & next" ends
+   50 px below the field, or stands beside it where the window is wide enough. */
+#cell-dialog {
+  max-width: 480px;
+  padding: 16px 20px;
+}
+#cell-dialog .section-heading,
+#cell-dialog .check,
+#cell-dialog p {
+  margin: 0 0 10px;
+}
+#cell-dialog p:empty {
+  margin: 0;
+}
+.cell-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
 #clue-crop {
-  display: block;
-  width: 140px;
-  height: 140px;
+  flex: none;
+  width: min(128px, 34vw);
+  height: min(128px, 34vw);
   border-radius: 12px;
-  margin: 12px auto;
   border: 1px solid var(--line);
-  image-rendering: auto;
+}
+.cell-entry {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 8px;
+}
+.cell-entry > .field,
+.cell-entry > .fields {
+  flex: 9 1 130px;
+  margin: 0;
+}
+.cell-entry input,
+.cell-entry button {
+  min-height: 44px;
+}
+/* iOS Safari zooms in on a smaller one and stays there. */
+.cell-entry input {
+  font-size: 16px;
+}
+.cell-entry input:focus-visible {
+  outline-offset: 0;
+}
+.cell-entry button {
+  flex: 1;
+  min-width: auto;
+  padding-inline: 8px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.cell-entry > .inline-buttons {
+  flex: 1 1 250px;
+  margin: 0;
 }
 .error-text {
   color: #a23d2b;

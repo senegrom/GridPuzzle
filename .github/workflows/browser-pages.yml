@@ -207,6 +207,8 @@ jobs:
         run: node scripts/live_noise_regressions.cjs
       - name: Real degraded-to-clear live recovery and stalled-frame safety
         run: node scripts/live_recovery_regressions.cjs
+      - name: The window for one cell on a phone's screen
+        run: node scripts/cell_editor_regressions.cjs
       - name: Repeated-session worker and image ownership soak
         run: node scripts/live_soak_regressions.cjs
 

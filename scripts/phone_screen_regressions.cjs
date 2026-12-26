@@ -187,6 +187,10 @@ async function answers(page, base, screen) {
   await answer("Find grid", tap("#detect-photo"), /^Grid found\./);
   await answer("Read puzzle", tap("#read-photo"), /^Puzzle read\./);
   expect("Read puzzle: no cell of the board can be seen", await inReach(page, "[data-cell]"));
+  // The page has moved with the cells that were checked.
+  await tapOn(page, "#review-clues");
+  await page.waitForTimeout(400);
+  await answer("Save & next on the last cell in doubt", tap("#save-next"), /^Highlighted readings checked\./);
 
   await top(page);
   await answer("A file that is no picture", () => choose(page, "#choose-photo", { ...png(photo), buffer: Buffer.from("text") }), /^The photo dimensions/);
@@ -376,6 +380,32 @@ async function doubleTaps(page, base) {
   await twice("#show-crop");
   await settled(page);
   assert.deepEqual(await now(), { reads: 1, says: "Puzzle read.", editor: true, stop: false, window: false }, "Adjust scan does not read the photograph again");
+  // The board's cells that lie under a button of the window which a tap on them
+  // opens: the clue would be confirmed, or cleared, unseen.
+  await page.tap("#hide-photo");
+  await settled(page);
+  await page.waitForTimeout(400);
+  await page.tap('[data-cell="40"]');
+  const buttons = await Promise.all(["save-next", "save-cell", "clear-cell"].map((id) => page.locator(`#${id}`).boundingBox()));
+  await page.waitForTimeout(400);
+  await page.tap("#close-cell");
+  const under = await page.evaluate((buttons) => [...document.querySelectorAll("[data-cell]")].flatMap((cell) => {
+    const { left, top, width, height } = cell.getBoundingClientRect(), x = left + width / 2, y = top + height / 2;
+    return buttons.some((b) => x > b.x + 4 && x < b.x + b.width - 4 && y > b.y + 4 && y < b.y + b.height - 4) ? [Number(cell.dataset.cell)] : [];
+  }), buttons.filter(Boolean));
+  assert.ok(under.length > 0, "no cell lies under a button");
+  const board = () => page.evaluate(() => document.getElementById("board").textContent), was = await board();
+  for (const cell of [under[0], under.at(-1)]) {
+    await twice(`[data-cell="${cell}"]`);
+    assert.equal(await page.textContent("#cell-title"), `Row ${Math.floor(cell / 9) + 1} · Column ${cell % 9 + 1}`, "the window of the cell that was tapped");
+    assert.equal((await now()).window, true, `cell ${cell}: its window stays open`);
+    await page.waitForTimeout(400);
+    await page.tap("#close-cell");
+    assert.equal(await board(), was);
+  }
+  await page.waitForTimeout(400);
+  await page.tap("#show-crop");
+  await settled(page);
   await page.evaluate(() => { phone.hold = true; });
   await twice("#read-photo", 0.97);
   assert.deepEqual(await now(), { reads: 2, says: "Reading printed clues…", editor: true, stop: true, window: false }, "Read puzzle is not stopped");
