@@ -10,4 +10,4 @@ Kenken(6,6)
 ┃126435┃
 ┗━━━━━━┛
 
-With every grid: 319 lines, checksum 2bfbd7f0
+With every grid: 319 lines, checksum f919e63f

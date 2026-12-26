@@ -21,7 +21,7 @@ Solution 0
 +   +---+---+---+   +   +   +   +   +   +
 | 3 |     1     | 3 |     0   1 |   | 1  
 +---+   +   +   +---+   +   +   +---+   +
-With every grid: 58 lines, checksum c87271a4
+With every grid: 58 lines, checksum 57c0ce51
 === Examples/Slitherlink/Kakuro-online/10x10-Gen-M#2-L96.clp
 Step [0] - Trial [0,211] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,15] == 1 with 0 previous solutions
@@ -55,7 +55,7 @@ Solution 0
 +---+   +---+   +---+   +   +   +---+   +
   2 | 2   3 |   | 3   1     | 1   1   0  
 +   +---+---+   +---+---+---+   +   +   +
-With every grid: 266 lines, checksum e8da4d0c
+With every grid: 266 lines, checksum a31a926a
 === Examples/Slitherlink/Kakuro-online/10x10-Gen-M#3-L86.clp
 Step [0] - Trial [0,55] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,59] == 1 with 0 previous solutions
@@ -101,7 +101,7 @@ Solution 0
 +   +   +   +---+   +   +---+---+---+---+
 |   | 1   0         |   |                
 +---+   +   +   +   +---+   +   +   +   +
-With every grid: 506 lines, checksum 9e098c3a
+With every grid: 506 lines, checksum 3fa1a909
 === Examples/Slitherlink/Kakuro-online/10x10-Handmade-H#246-xL104.clp
 Step [0] - Trial [0,89] == 1 with 0 previous solutions
 Step [1] - Struck out [0,89] == 1
@@ -129,7 +129,7 @@ Solution 0
 +   +---+---+---+---+---+   +   +   +   +
 | 2   2   2       2   2     | 2 | 2   2 |
 +---+---+---+---+---+---+---+   +---+---+
-With every grid: 158 lines, checksum 17ad682e
+With every grid: 158 lines, checksum e1dd3e54
 === Examples/Slitherlink/Kakuro-online/10x10-Handmade-H#252-xL96.clp
 Step [0] - Trial [0,204] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,19] == 1 with 0 previous solutions
@@ -157,7 +157,7 @@ Solution 0
 +   +   +---+---+---+---+---+---+   +   +
 | 2   1                           2 | 1  
 +---+---+---+---+---+---+---+---+---+   +
-With every grid: 158 lines, checksum 08c1804b
+With every grid: 158 lines, checksum bb27d3af
 === Examples/Slitherlink/Kakuro-online/15x15-Gen-M#1-L208.clp
 Step [0] - Trial [0,189] == 1 with 0 previous solutions
 Step [1] - Struck out [0,189] == 1
@@ -193,7 +193,7 @@ Solution 0
 +   +   +---+   +---+   +   +   +   +   +   +   +---+---+---+
         | 3     | 3 |     1   2 |   |   |   |   | 2   1   1  
 +   +   +---+---+   +---+---+---+   +---+   +---+   +   +   +
-With every grid: 130 lines, checksum df20f19a
+With every grid: 130 lines, checksum ec0f7cff
 === Examples/Slitherlink/Kakuro-online/15x15-Gen-M#2-L206.clp
 Step [0] - Trial [0,191] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,22] == 1 with 0 previous solutions
@@ -311,7 +311,7 @@ Solution 0
 +---+   +   +---+   +   +---+   +   +   +   +---+   +   +   +
 |     1     | 2   1 |   | 3 | 3 | 2 | 2   2 |   |     2 |    
 +---+---+---+   +   +---+   +---+   +---+---+   +---+---+   +
-With every grid: 1580 lines, checksum 62a5b9d2
+With every grid: 1580 lines, checksum ab2ac40a
 === Examples/Slitherlink/Mebane/#I.0-5x5-W1-L30.clp
 Solution 0
 +   +---+   +---+   +
@@ -325,7 +325,7 @@ Solution 0
 +   +---+   +---+   +
 | 3 | 3 |     3 |    
 +---+   +---+---+   +
-With every grid: 42 lines, checksum a637d388
+With every grid: 42 lines, checksum 1cb91ef6
 === Examples/Slitherlink/Mebane/#I.1-10x10-W1-L98.clp
 Step [0] - Trial [0,20] == 1 with 0 previous solutions
 Step [1] - Struck out [0,20] == 1
@@ -357,7 +357,7 @@ Solution 0
 +---+   +   +   +   +---+   +   +---+   +
 |     1   1     |       | 3 | 1   2 |   |
 +---+---+---+---+   +   +---+   +   +---+
-With every grid: 198 lines, checksum 4c11100a
+With every grid: 198 lines, checksum d9ddeabe
 === Examples/Slitherlink/Mebane/#I.10-10x10-MR2-W1-L62.clp
 Step [0] - Trial [0,23] == 1 with 0 previous solutions
 Step [1] - Struck out [0,23] == 1
@@ -383,7 +383,7 @@ Solution 0
 +   +---+---+   +   +   +   +   +---+   +
   0   1   1   0           0           0  
 +   +   +   +   +   +   +   +   +   +   +
-With every grid: 96 lines, checksum 555fe4f5
+With every grid: 96 lines, checksum bab5922a
 === Examples/Slitherlink/Mebane/#I.11-10x10-MR2-notW1.clp
 Step [0] - Trial [0,69] == 1 with 0 previous solutions
 Step [1] - Struck out [0,69] == 1
@@ -409,7 +409,7 @@ Solution 0
 +   +   +   +---+   +---+---+   +---+---+
       1 |   | 2   0   1   2 |   | 2      
 +   +   +---+   +   +   +   +---+   +   +
-With every grid: 108 lines, checksum 61904498
+With every grid: 108 lines, checksum c20d3a71
 === Examples/Slitherlink/Mebane/#I.12-10x10-MR2.5-T&E-notW7.clp
 Step [0] - Trial [0,48] == 1 with 0 previous solutions
 Step [1] - Struck out [0,48] == 1
@@ -439,7 +439,7 @@ Solution 0
 +   +   +---+---+---+---+   +   +   +---+
       0           1   2 |         2 |    
 +   +   +   +   +   +   +---+---+---+   +
-With every grid: 184 lines, checksum d7d97133
+With every grid: 184 lines, checksum f66b6ed5
 === Examples/Slitherlink/Mebane/#I.13-10x10-MR2.5-W1-L80.clp
 Step [0] - Trial [0,135] == 1 with 0 previous solutions
 Step [1] - Struck out [0,135] == 1
@@ -467,7 +467,7 @@ Solution 0
 +   +   +   +   +   +---+---+   +---+   +
 |     1   1   1   1         | 1     |   |
 +---+---+---+---+---+---+---+   +   +---+
-With every grid: 140 lines, checksum f552f36a
+With every grid: 140 lines, checksum bb818a0c
 === Examples/Slitherlink/Mebane/#I.14- 10x10-MR3-T&E-notW7.clp
 Step [0] - Trial [0,18] == 1 with 0 previous solutions
 Step [1] - Struck out [0,18] == 1
@@ -641,7 +641,7 @@ Solution 0
 +   +---+   +   +   +   +   +   +   +---+
     | 3           1   1       1     |    
 +   +---+---+---+---+---+---+---+---+   +
-With every grid: 2704 lines, checksum 45f1b062
+With every grid: 2704 lines, checksum 62afa3b3
 === Examples/Slitherlink/Mebane/#I.15-10x10-MR4-T&E-notW7.clp
 Step [0] - Trial [0,53] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,66] == 1 with 0 previous solutions
@@ -675,7 +675,7 @@ Solution 0
 +   +   +---+   +---+---+---+---+   +---+
 |     2 |     1 |     2   2   2   2 | 2  
 +---+---+   +   +---+---+---+---+---+   +
-With every grid: 266 lines, checksum 5ffd4599
+With every grid: 266 lines, checksum 33146edf
 === Examples/Slitherlink/Mebane/#I.2-10x10-MR1-W1-84.clp
 Solution 0
 +   +---+   +---+   +   +---+   +---+---+
@@ -699,7 +699,7 @@ Solution 0
 +   +---+   +   +---+---+   +   +   +---+
     | 3       2 |       | 2       2 |    
 +   +---+---+---+   +   +---+---+---+   +
-With every grid: 46 lines, checksum 418b649b
+With every grid: 46 lines, checksum 3e6aeb4b
 === Examples/Slitherlink/Mebane/#I.3-10x10-MR1-notW5.clp
 Step [0] - Trial [0,3] == 1 with 0 previous solutions
 Step [1] - Struck out [0,3] == 1
@@ -725,7 +725,7 @@ Solution 0
 +---+   +---+   +   +---+   +---+---+   +
 | 3   1       1     |     0           0  
 +---+---+---+---+---+   +   +   +   +   +
-With every grid: 114 lines, checksum a358728c
+With every grid: 114 lines, checksum 43f607d9
 === Examples/Slitherlink/Mebane/#I.4-10x10-MR1-xL90.clp
 Step [0] - Trial [0,82] == 1 with 0 previous solutions
 Step [1] - Struck out [0,82] == 1
@@ -751,7 +751,7 @@ Solution 0
 +   +---+   +---+---+---+   +---+   +---+
 |         1           2     |   | 3 |    
 +---+---+---+---+---+---+---+   +---+   +
-With every grid: 114 lines, checksum f4bce091
+With every grid: 114 lines, checksum d1ff5279
 === Examples/Slitherlink/Mebane/#I.5-10x10-MR1-W1-L36.clp
 Solution 0
 +   +---+---+---+---+---+   +   +   +   +
@@ -775,7 +775,7 @@ Solution 0
 +---+---+---+   +   +---+   +   +   +   +
   1   1   1   1 | 3 | 3 | 2   1   1   2 |
 +   +   +   +   +---+   +---+---+---+---+
-With every grid: 46 lines, checksum b0bc1649
+With every grid: 46 lines, checksum 49b3adc2
 === Examples/Slitherlink/Mebane/#I.6-10x10-MR1-xL54.clp
 Step [0] - Trial [0,43] == 1 with 0 previous solutions
 Step [1] - Struck out [0,43] == 1
@@ -801,7 +801,7 @@ Solution 0
 +   +   +   +   +   +---+   +   +   +   +
       0     |     2 |     0              
 +   +   +   +---+---+   +   +   +   +   +
-With every grid: 84 lines, checksum e878c636
+With every grid: 84 lines, checksum a2c63fa6
 === Examples/Slitherlink/Mebane/#I.7-10x10-MR1.5-W1-L102.clp
 Step [0] - Trial [0,12] == 1 with 0 previous solutions
 Step [1] - Struck out [0,12] == 1
@@ -827,7 +827,7 @@ Solution 0
 +   +---+---+   +---+   +---+   +---+   +
 |         2   2 |       | 3   1         |
 +---+---+---+---+   +   +---+---+---+---+
-With every grid: 78 lines, checksum 0c57ef36
+With every grid: 78 lines, checksum 6b953a7d
 === Examples/Slitherlink/Mebane/#I.8-10x10-MR1.5-W1-L94.clp
 Solution 0
 +---+   +   +---+   +   +   +---+---+---+
@@ -851,7 +851,7 @@ Solution 0
 +   +   +---+   +   +---+   +---+---+   +
 | 3 |       | 2   1   2   1           2 |
 +---+   +   +---+---+---+---+---+---+---+
-With every grid: 52 lines, checksum 10c8982d
+With every grid: 52 lines, checksum 5219000e
 === Examples/Slitherlink/Mebane/#I.9-10x10-MR1.5-T&E-notW7.clp
 Step [0] - Trial [0,7] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,18] == 1 with 0 previous solutions
@@ -887,7 +887,7 @@ Solution 0
 +   +   +---+   +---+   +   +   +---+   +
 |   |     1         | 3 |   | 3 | 3 | 3 |
 +---+   +   +   +   +---+   +---+   +---+
-With every grid: 304 lines, checksum 7195f12a
+With every grid: 304 lines, checksum 2065989c
 === Examples/Slitherlink/Puzzle-loop/H10x10/0,189,906-L116.clp
 Solution 0
 +---+   +---+---+---+---+---+---+   +---+
@@ -911,7 +911,7 @@ Solution 0
 +   +   +   +---+   +---+   +   +---+   +
 | 3 |   | 2   3 |       | 3 |       |   |
 +---+   +---+---+   +   +---+   +   +---+
-With every grid: 46 lines, checksum d4fe19ff
+With every grid: 46 lines, checksum a908034a
 === Examples/Slitherlink/Puzzle-loop/H10x10/0,349,140-L118.clp
 Step [0] - Trial [0,106] == 1 with 0 previous solutions
 Step [1] - Struck out [0,106] == 1
@@ -937,7 +937,7 @@ Solution 0
 +   +   +---+   +---+---+   +---+---+   +
 | 3 |   | 3               1           2 |
 +---+   +---+---+---+---+---+---+---+---+
-With every grid: 108 lines, checksum 1a8950d5
+With every grid: 108 lines, checksum 8a82454d
 === Examples/Slitherlink/Puzzle-loop/H10x10/0,547,490-L118.clp
 Step [0] - Trial [0,19] == 1 with 0 previous solutions
 Step [1] - Struck out [0,19] == 1
@@ -983,7 +983,7 @@ Solution 0
 +---+---+---+   +   +   +---+   +---+   +
 | 3   2         | 2 |     3 |   | 3     |
 +---+---+---+---+   +---+---+   +---+---+
-With every grid: 548 lines, checksum 39965c55
+With every grid: 548 lines, checksum a976db07
 === Examples/Slitherlink/Puzzle-loop/H10x10/0,821,575-L112.clp
 Step [0] - Trial [0,185] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,39] == 1 with 0 previous solutions
@@ -1039,7 +1039,7 @@ Solution 0
 +---+   +---+   +---+---+   +---+---+---+
   2 |     2   2 | 2   2 |     2       3 |
 +   +---+---+---+   +   +---+---+---+---+
-With every grid: 690 lines, checksum a51b474e
+With every grid: 690 lines, checksum dffa05b8
 === Examples/Slitherlink/Puzzle-loop/H10x10/10,500,000-L118.clp
 Solution 0
 +   +---+---+---+---+---+---+---+---+---+
@@ -1063,7 +1063,7 @@ Solution 0
 +   +---+   +   +   +---+---+   +   +   +
 |     3 |   | 3 |   |     2   2 |   | 3 |
 +---+---+   +---+   +---+---+---+   +---+
-With every grid: 76 lines, checksum 6543af61
+With every grid: 76 lines, checksum 8e8bcec0
 === Examples/Slitherlink/Puzzle-loop/H10x10/3,858,923-L116.clp
 Solution 0
 +---+---+---+   +---+---+   +---+   +---+
@@ -1087,7 +1087,7 @@ Solution 0
 +   +---+   +---+   +---+   +---+---+---+
 |   | 3 |             2       2       3 |
 +---+   +---+---+---+---+---+---+---+---+
-With every grid: 52 lines, checksum 6a27ef3c
+With every grid: 52 lines, checksum c3d665a7
 === Examples/Slitherlink/Puzzle-loop/H10x10/7,716,100-L116.clp
 Step [0] - Trial [0,13] == 1 with 0 previous solutions
 Step [1] - Struck out [0,13] == 1
@@ -1119,7 +1119,7 @@ Solution 0
 +   +   +---+   +---+---+---+---+   +---+
 |       |     1 |                 1     |
 +---+---+   +   +---+---+---+---+---+---+
-With every grid: 216 lines, checksum d6580d1e
+With every grid: 216 lines, checksum 6d7420af
 === Examples/Slitherlink/Puzzle-loop/H10x10/7,777,777-L114.clp
 Step [0] - Trial [0,29] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,10] == 1 with 0 previous solutions
@@ -1199,7 +1199,7 @@ Solution 0
 +---+   +   +   +---+---+---+   +---+---+
     |   |   | 2                       3 |
 +   +---+   +---+---+---+---+---+---+---+
-With every grid: 1062 lines, checksum 6803a122
+With every grid: 1062 lines, checksum 73165f56
 === Examples/Slitherlink/Puzzle-loop/H10x10/8,286,074-L116.clp
 Step [0] - Trial [0,16] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,39] == 1 with 0 previous solutions
@@ -1245,7 +1245,7 @@ Solution 0
 +   +---+   +---+   +---+   +---+   +---+
 | 3 |   | 3 |           | 3 |   | 2     |
 +---+   +---+   +   +   +---+   +---+---+
-With every grid: 524 lines, checksum 49d0e12e
+With every grid: 524 lines, checksum 56a1372b
 === Examples/Slitherlink/Puzzle-loop/H10x10/8,953,383-L116.clp
 Solution 0
 +---+---+   +   +---+   +---+   +---+---+
@@ -1269,7 +1269,7 @@ Solution 0
 +---+---+   +---+   +   +---+   +   +---+
 | 3       1   3 | 2 |     3 |   | 3 |    
 +---+---+---+---+   +---+---+   +---+   +
-With every grid: 58 lines, checksum dd6ca058
+With every grid: 58 lines, checksum 171559c5
 === Examples/Slitherlink/Puzzle-loop/H10x10/9,318,586-L118.clp
 Step [0] - Trial [0,90] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,93] == 1 with 0 previous solutions
@@ -1309,7 +1309,7 @@ Solution 0
 +---+   +   +---+   +---+---+   +---+   +
 |       |   |               |   |     2 |
 +---+---+   +---+---+---+---+   +---+---+
-With every grid: 422 lines, checksum 825213cd
+With every grid: 422 lines, checksum 6575336f
 === Examples/Slitherlink/Puzzle-loop/H10x10/9,600,102-L118.clp
 Step [0] - Trial [0,3] == 1 with 0 previous solutions
 Step [1] - Struck out [0,3] == 1
@@ -1339,7 +1339,7 @@ Solution 0
 +   +---+---+   +---+---+---+   +---+---+
 |                             1   2     |
 +---+---+---+---+---+---+---+---+---+---+
-With every grid: 214 lines, checksum 5d0af411
+With every grid: 214 lines, checksum c28b7c03
 === Examples/Slitherlink/Puzzle-loop/H10x10/9,609,387-L116.clp
 Solution 0
 +---+---+   +   +---+   +---+   +   +---+
@@ -1363,7 +1363,7 @@ Solution 0
 +   +   +   +---+---+---+   +   +   +---+
 |       | 2 | 3       2   2 |   |     3 |
 +---+---+   +---+---+---+---+   +---+---+
-With every grid: 70 lines, checksum e577c520
+With every grid: 70 lines, checksum ab87b976
 === Examples/Slitherlink/Puzzle-loop/H15x15/1,098,496-L212.clp
 Step [0] - Trial [0,473] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,182] == 1 with 0 previous solutions
@@ -1465,7 +1465,7 @@ Solution 0
 +---+   +---+---+   +   +   +   +---+   +   +   +---+   +---+
     |             2 |   | 3 |   | 3   1     |   |       |    
 +   +---+---+---+---+   +---+   +---+---+---+   +---+---+   +
-With every grid: 1648 lines, checksum 1e86f566
+With every grid: 1648 lines, checksum 98c82645
 === Examples/Slitherlink/Puzzle-loop/H15x15/1,460,363-L242.clp
 Step [0] - Trial [0,368] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,37] == 1 with 0 previous solutions
@@ -1659,7 +1659,7 @@ Solution 0
 +---+---+   +---+---+   +---+   +---+   +   +   +   +   +   +
 | 3       1           1           3 |   |   |   | 3 |   | 3 |
 +---+---+---+---+---+---+---+---+---+   +---+   +---+   +---+
-With every grid: 3216 lines, checksum f7c19e9e
+With every grid: 3216 lines, checksum 9e2d6130
 === Examples/Slitherlink/Puzzle-loop/H15x15/4,364,030-L250.clp
 Step [0] - Trial [0,20] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,5] == 1 with 0 previous solutions
@@ -1771,7 +1771,7 @@ Solution 0
 +---+---+   +---+   +   +   +   +---+   +   +   +   +---+   +
 |     2         |   |   | 2 |       | 2 | 3 |   | 3 |   | 3 |
 +---+---+---+---+   +---+   +---+---+   +---+   +---+   +---+
-With every grid: 1526 lines, checksum 3c909761
+With every grid: 1526 lines, checksum 3606842a
 === Examples/Slitherlink/Puzzle-loop/H15x15/4,407,009-L240.clp
 Step [0] - Trial [0,127] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,378] == 1 with 0 previous solutions
@@ -1837,7 +1837,7 @@ Solution 0
 +---+   +---+   +---+   +---+   +---+   +---+   +---+---+   +
 |       |           |   |     0     |                       |
 +---+---+   +   +   +---+   +   +   +---+---+---+---+---+---+
-With every grid: 724 lines, checksum cf38c65c
+With every grid: 724 lines, checksum 8a1c6545
 === Examples/Slitherlink/Puzzle-loop/H15x15/9,050,649-L242.clp
 Step [0] - Trial [0,19] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,4] == 1 with 0 previous solutions
@@ -2165,7 +2165,7 @@ Solution 0
 +   +   +   +---+   +---+   +---+   +---+   +   +   +---+   +
 | 3 |   | 3 |   | 3 |   | 2       2 | 3 |   |   | 3 | 3 |   |
 +---+   +---+   +---+   +---+---+---+   +---+   +---+   +---+
-With every grid: 5768 lines, checksum 427644a0
+With every grid: 5768 lines, checksum d680b5ca
 === Examples/Slitherlink/Puzzle-loop/H5x5/0,324,173-L32.clp
 Solution 0
 +---+---+---+---+---+
@@ -2179,7 +2179,7 @@ Solution 0
 +   +---+---+   +---+
 |   | 2   2 | 3 |    
 +---+   +   +---+   +
-With every grid: 42 lines, checksum 38657105
+With every grid: 42 lines, checksum fb5138cb
 === Examples/Slitherlink/Puzzle-loop/H5x5/0,739,597-L34.clp
 Step [0] - Trial [0,9] == 1 with 0 previous solutions
 Step [1] - Struck out [0,9] == 1
@@ -2197,7 +2197,7 @@ Solution 0
 +   +---+   +   +   +
 | 3 |   | 3 |   |   |
 +---+   +---+   +---+
-With every grid: 124 lines, checksum 269496a7
+With every grid: 124 lines, checksum 069f29e2
 === Examples/Slitherlink/Puzzle-loop/H5x5/1,090,499-L34.clp
 Solution 0
 +---+---+---+   +---+
@@ -2211,7 +2211,7 @@ Solution 0
 +   +---+   +---+   +
 | 2   3 | 2 |       |
 +---+---+   +---+---+
-With every grid: 42 lines, checksum 3b232411
+With every grid: 42 lines, checksum 78694a4f
 === Examples/Slitherlink/Puzzle-loop/H5x5/1,101,107-L34.clp
 Solution 0
 +---+   +---+---+   +
@@ -2225,7 +2225,7 @@ Solution 0
 +---+---+   +---+   +
 | 3       1   2   2 |
 +---+---+---+---+---+
-With every grid: 42 lines, checksum 0ae61c5c
+With every grid: 42 lines, checksum 5417fbb8
 === Examples/Slitherlink/Puzzle-loop/H5x5/1,394,944-L34.clp
 Solution 0
 +---+---+   +---+---+
@@ -2239,7 +2239,7 @@ Solution 0
 +   +---+   +---+   +
 | 2   2     | 3 |   |
 +---+---+---+   +---+
-With every grid: 42 lines, checksum 48d66504
+With every grid: 42 lines, checksum 28a10221
 === Examples/Slitherlink/Puzzle-loop/H5x5/1,627,728-L34.clp
 Solution 0
 +   +---+   +---+---+
@@ -2253,7 +2253,7 @@ Solution 0
 +   +   +---+---+   +
 | 3 |   | 3       2 |
 +---+   +---+---+---+
-With every grid: 36 lines, checksum ea969e4f
+With every grid: 36 lines, checksum c31db20b
 === Examples/Slitherlink/Puzzle-loop/H5x5/1,708,887-L34.clp
 Solution 0
 +---+---+---+---+---+
@@ -2267,7 +2267,7 @@ Solution 0
 +   +---+   +   +---+
 | 3 |   |           |
 +---+   +---+---+---+
-With every grid: 48 lines, checksum ed1c4786
+With every grid: 48 lines, checksum 1c501db9
 === Examples/Slitherlink/Puzzle-loop/H5x5/2,248,438-L34.clp
 Solution 0
 +   +---+   +---+---+
@@ -2281,7 +2281,7 @@ Solution 0
 +---+---+   +---+---+
 | 3       1       3 |
 +---+---+---+---+---+
-With every grid: 36 lines, checksum a6454f3a
+With every grid: 36 lines, checksum 4194af26
 === Examples/Slitherlink/Puzzle-loop/H5x5/2,580,689-L30.clp
 Step [0] - Trial [0,34] == 1 with 0 previous solutions
 Step [1] - Struck out [0,34] == 1
@@ -2297,7 +2297,7 @@ Solution 0
 +---+---+---+   +---+
 |     2       2 |    
 +---+---+---+---+   +
-With every grid: 80 lines, checksum 20a17e1a
+With every grid: 80 lines, checksum a87c8dae
 === Examples/Slitherlink/Puzzle-loop/H5x5/3,698,492-L32.clp
 Solution 0
 +---+   +---+   +---+
@@ -2311,7 +2311,7 @@ Solution 0
 +   +---+---+   +---+
 | 3 |     2 | 2     |
 +---+   +   +---+---+
-With every grid: 36 lines, checksum 87631e13
+With every grid: 36 lines, checksum f91ef003
 === Examples/Slitherlink/Puzzle-loop/H5x5/4,416,829-L34.clp
 Solution 0
 +---+   +---+---+---+
@@ -2325,7 +2325,7 @@ Solution 0
 +   +---+   +---+   +
 | 3 | 3 |   |   | 3 |
 +---+   +---+   +---+
-With every grid: 36 lines, checksum 7a9f5db3
+With every grid: 36 lines, checksum 4b871dc3
 === Examples/Slitherlink/Puzzle-loop/H5x5/5,532,383-L36.clp
 Step [0] - Trial [0,9] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,14] == 1 with 0 previous solutions
@@ -2345,7 +2345,7 @@ Solution 0
 +   +---+   +---+   +
 |         2 |   | 3 |
 +---+---+---+   +---+
-With every grid: 150 lines, checksum 025be2b8
+With every grid: 150 lines, checksum b4aab4bf
 === Examples/Slitherlink/Puzzle-loop/H5x5/5,566,208-L36.clp
 Step [0] - Trial [0,5] == 1 with 0 previous solutions
 Step [1] - Struck out [0,5] == 1
@@ -2363,7 +2363,7 @@ Solution 0
 +---+   +---+   +   +
 |     1   3 | 2 |   |
 +---+---+---+   +---+
-With every grid: 130 lines, checksum 57496d42
+With every grid: 130 lines, checksum 1ac3fe21
 === Examples/Slitherlink/Puzzle-loop/H5x5/6,580,184-L34.clp
 Solution 0
 +---+---+---+---+---+
@@ -2377,7 +2377,7 @@ Solution 0
 +   +   +---+   +---+
 | 3 | 1   2 |     3 |
 +---+   +   +---+---+
-With every grid: 48 lines, checksum fd197023
+With every grid: 48 lines, checksum cd13783d
 === Examples/Slitherlink/Puzzle-loop/H5x5/7,376,148-L34.clp
 Solution 0
 +---+---+---+   +---+
@@ -2391,7 +2391,7 @@ Solution 0
 +   +---+   +---+---+
 |         1       3 |
 +---+---+---+---+---+
-With every grid: 36 lines, checksum ffd53fcf
+With every grid: 36 lines, checksum 9501077f
 === Examples/Slitherlink/Puzzle-loop/H5x5/8,440,744-L34.clp
 Solution 0
 +---+---+   +---+---+
@@ -2405,7 +2405,7 @@ Solution 0
 +   +   +---+   +---+
 | 3 |       |     3 |
 +---+   +   +---+---+
-With every grid: 48 lines, checksum c74e536b
+With every grid: 48 lines, checksum 1ab6acf5
 === Examples/Slitherlink/Puzzle-loop/H5x5/8,440,745-L34.clp
 Step [0] - Trial [0,9] == 1 with 0 previous solutions
 Step [1] - Struck out [0,9] == 1
@@ -2421,7 +2421,7 @@ Solution 0
 +   +---+   +---+   +
 |   | 3 |   | 3 |   |
 +---+   +---+   +---+
-With every grid: 74 lines, checksum a57bc80f
+With every grid: 74 lines, checksum 08a94b8f
 === Examples/Slitherlink/Puzzle-loop/H5x5/8,614,857-L32.clp
 Solution 0
 +---+   +---+---+---+
@@ -2435,7 +2435,7 @@ Solution 0
 +---+   +---+   +---+
   2 | 3 | 3 | 3 |    
 +   +---+   +---+   +
-With every grid: 42 lines, checksum 614d2e1a
+With every grid: 42 lines, checksum c99e9644
 === Examples/Slitherlink/Puzzle-loop/H5x5/8,996,713-L34.clp
 Step [0] - Trial [0,2] == 1 with 0 previous solutions
 Step [1] - Struck out [0,2] == 1
@@ -2451,7 +2451,7 @@ Solution 0
 +   +---+   +---+---+
 |   |   |     2     |
 +---+   +---+---+---+
-With every grid: 74 lines, checksum 192695d4
+With every grid: 74 lines, checksum 4d49dbe7
 === Examples/Slitherlink/Puzzle-loop/H7x7/0,013,417-L62.clp
 Step [0] - Trial [0,25] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,8] == 1 with 0 previous solutions
@@ -2479,7 +2479,7 @@ Solution 0
 +---+---+---+   +---+---+   +
 | 3   2   2   1           2 |
 +---+---+---+---+---+---+---+
-With every grid: 230 lines, checksum 534618b0
+With every grid: 230 lines, checksum 17f5160b
 === Examples/Slitherlink/Puzzle-loop/H7x7/0,021,244-L62.clp
 Step [0] - Trial [0,8] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,66] == 1 with 0 previous solutions
@@ -2503,7 +2503,7 @@ Solution 0
 +   +   +   +   +   +   +   +
 |   |   | 3 |   | 3 | 2 |   |
 +---+   +---+   +---+   +---+
-With every grid: 148 lines, checksum d8c55e46
+With every grid: 148 lines, checksum e8ddbd7d
 === Examples/Slitherlink/Puzzle-loop/H7x7/0,068,839-L60.clp
 Step [0] - Trial [0,105] == 1 with 0 previous solutions
 Step [1] - Struck out [0,105] == 1
@@ -2523,7 +2523,7 @@ Solution 0
 +---+   +---+   +   +   +---+
 | 3   1     | 2 | 2     |    
 +---+---+---+   +---+---+   +
-With every grid: 90 lines, checksum 22dadaa9
+With every grid: 90 lines, checksum bd57eea5
 === Examples/Slitherlink/Puzzle-loop/H7x7/0,074,648-L60.clp
 Solution 0
 +---+---+   +---+---+---+---+
@@ -2541,7 +2541,7 @@ Solution 0
 +---+---+---+---+   +   +   +
 |                 2 |   | 3 |
 +---+---+---+---+---+   +---+
-With every grid: 70 lines, checksum 320b2e8c
+With every grid: 70 lines, checksum be98eefe
 === Examples/Slitherlink/Puzzle-loop/H7x7/0,143,097-L60.clp
 Step [0] - Trial [0,13] == 1 with 0 previous solutions
 Step [1] - Struck out [0,13] == 1
@@ -2563,7 +2563,7 @@ Solution 0
 +---+   +   +   +---+   +---+
     | 3 |   | 3 |   |       |
 +   +---+   +---+   +---+---+
-With every grid: 128 lines, checksum 3c50400e
+With every grid: 128 lines, checksum 09cfb0e9
 === Examples/Slitherlink/Puzzle-loop/H7x7/0,543,086-L62.clp
 Step [0] - Trial [0,10] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,3] == 1 with 0 previous solutions
@@ -2585,7 +2585,7 @@ Solution 0
 +---+---+   +---+---+   +   +
 | 3               3 |   |   |
 +---+---+---+---+---+   +---+
-With every grid: 110 lines, checksum 9d6bc770
+With every grid: 110 lines, checksum 1638309b
 === Examples/Slitherlink/Puzzle-loop/H7x7/0,633,537-L62.clp
 Solution 0
 +---+   +---+   +---+   +---+
@@ -2603,7 +2603,7 @@ Solution 0
 +   +   +---+   +   +---+   +
 |   | 2 | 3   1       2   2 |
 +---+   +---+---+---+---+---+
-With every grid: 70 lines, checksum d55bc5c9
+With every grid: 70 lines, checksum 544aa286
 === Examples/Slitherlink/Puzzle-loop/H7x7/0,658,039-L62.clp
 Step [0] - Trial [0,7] == 1 with 0 previous solutions
 Step [1] - Struck out [0,7] == 1
@@ -2623,7 +2623,7 @@ Solution 0
 +---+   +   +---+   +---+---+
 | 3   2 | 2 |               |
 +---+---+   +---+---+---+---+
-With every grid: 90 lines, checksum 91cb000f
+With every grid: 90 lines, checksum c220238b
 === Examples/Slitherlink/Puzzle-loop/H7x7/0,878,882-L62.clp
 Step [0] - Trial [0,10] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,30] == 1 with 0 previous solutions
@@ -2657,7 +2657,7 @@ Solution 0
 +   +---+   +---+   +---+   +
 |       |   | 3             |
 +---+---+   +---+---+---+---+
-With every grid: 344 lines, checksum 4bf33b26
+With every grid: 344 lines, checksum f7e15989
 === Examples/Slitherlink/Puzzle-loop/H7x7/5,317,753-L60.clp
 Solution 0
 +---+---+---+---+---+---+---+
@@ -2675,7 +2675,7 @@ Solution 0
 +   +   +   +   +---+   +   +
 | 2     |   | 2       1     |
 +---+---+   +---+---+---+---+
-With every grid: 70 lines, checksum 32675657
+With every grid: 70 lines, checksum ae545e87
 === Examples/Slitherlink/Puzzle-loop/H7x7/5,451,296-L64.clp
 Step [0] - Trial [0,44] == 1 with 0 previous solutions
 Step [1] - Struck out [0,44] == 1
@@ -2697,7 +2697,7 @@ Solution 0
 +   +   +---+   +   +---+   +
 |   |   | 3     |   | 3     |
 +---+   +---+---+   +---+---+
-With every grid: 152 lines, checksum af6d9af5
+With every grid: 152 lines, checksum 8086c4ba
 === Examples/Slitherlink/Puzzle-loop/H7x7/6,560,623-L60.clp
 Step [0] - Trial [0,12] == 1 with 0 previous solutions
 Step [1] - Struck out [0,12] == 1
@@ -2717,7 +2717,7 @@ Solution 0
 +   +---+---+   +---+---+   +
 |                           |
 +---+---+---+---+---+---+---+
-With every grid: 102 lines, checksum a7cb8487
+With every grid: 102 lines, checksum ffbf4953
 === Examples/Slitherlink/Tatham/H10x10-L100-W7.clp
 Step [0] - Trial [0,158] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,44] == 1 with 0 previous solutions
@@ -2777,7 +2777,7 @@ Solution 0
 +   +---+   +   +   +   +---+---+   +   +
 |   | 3 |     1   1     |       |   | 1  
 +---+   +---+---+---+---+   +   +---+   +
-With every grid: 754 lines, checksum ae4aaf90
+With every grid: 754 lines, checksum 7c247134
 === Examples/Slitherlink/Tatham/H7x7-L10-W5.clp
 Step [0] - Trial [0,9] == 1 with 0 previous solutions
 Step [1] - Struck out [0,9] == 1
@@ -2797,7 +2797,7 @@ Solution 0
 +---+   +---+   +---+   +---+
 | 3   1   3 | 2 |           |
 +---+---+---+   +---+---+---+
-With every grid: 96 lines, checksum 78ae2a73
+With every grid: 96 lines, checksum 40ed71da
 === Examples/Slitherlink/Tatham/H7x7-L60.clp
 Step [0] - Trial [0,57] == 1 with 0 previous solutions
 Step [1] - Struck out [0,57] == 1
@@ -2835,4 +2835,4 @@ Solution 0
 +---+---+---+   +---+   +---+
 |                 2   1   3 |
 +---+---+---+---+---+---+---+
-With every grid: 462 lines, checksum 4ff4a33a
+With every grid: 462 lines, checksum 61ddffec

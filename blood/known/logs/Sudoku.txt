@@ -1742,7 +1742,7 @@ Sudoku(9,9)
 ┃964│271│538┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1019 lines, checksum 4b1b0f42
+With every grid: 1019 lines, checksum 0679088a
 === Examples/Sudoku/CLIPS-puzzles/cbg-000#2.clp
 ALS-XY-Wing - (5, 3): 8 removed (X=1,Y=6) w/ ALS [(5, 4)]+[(1, 3), (4, 3), (7, 3)] hinge [(0, 4), (0, 5), (0, 7)]
 ALS-XY-Wing - (5, 6): 2 removed (X=3,Y=8) w/ ALS [(3, 2), (3, 4), (3, 6)]+[(5, 3), (5, 4), (5, 5)] hinge [(4, 3)]
@@ -1772,7 +1772,7 @@ Sudoku(9,9)
 ┃948│261│375┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1588 lines, checksum c1c225ab
+With every grid: 1588 lines, checksum 304a0d10
 === Examples/Sudoku/CLIPS-puzzles/cbg-000#30.clp
 ChainXY - (2, 1): 1 removed from {1, 8, 9} w/ chain (0, 0)..(2, 3)
 ChainXY - (0, 3): 1 removed from {1, 4, 5, 6, 7} w/ chain (0, 0)..(2, 3)
@@ -1911,7 +1911,7 @@ Sudoku(9,9)
 ┃892│671│354┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 2457 lines, checksum 40d4b0c1
+With every grid: 2457 lines, checksum ffd21544
 === Examples/Sudoku/CLIPS-puzzles/cbg-000#7.clp
 Skyscraper - (6, 2): 4 removed w/ tops (3, 2),(6, 7)
 WingW - (3, 8): 2 removed from {2, 3} w/ wing [(1, 8), (5, 8), (5, 1), (3, 0)]
@@ -1944,7 +1944,7 @@ Sudoku(9,9)
 ┃891│234│657┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1991 lines, checksum 8b0ede5b
+With every grid: 1991 lines, checksum 175c8c04
 === Examples/Sudoku/CLIPS-puzzles/cbg-000#9.clp
 Skyscraper - (4, 7): 8 removed w/ tops (0, 7),(4, 1)
 Skyscraper - (2, 6): 8 removed w/ tops (5, 6),(2, 1)
@@ -1981,7 +1981,7 @@ Sudoku(9,9)
 ┃942│517│638┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 2075 lines, checksum 831703b6
+With every grid: 2075 lines, checksum 1cb782c8
 === Examples/Sudoku/CLIPS-puzzles/grid3x3-p1.clp
 Solution 0
 Sudoku(9,9)
@@ -1999,7 +1999,7 @@ Sudoku(9,9)
 ┃971│865│432┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 256 lines, checksum 813fd3c7
+With every grid: 256 lines, checksum 273c77c8
 === Examples/Sudoku/CLIPS-puzzles/grid3x3-p16.clp
 NakedTuple@3 - (2, 3): {1, 3, 6} in [(2, 0), (2, 2), (2, 7)] - removed {1, 6} from {1, 2, 6, 8}
 NakedTuple@2 - (7, 0): {7, 9} in [(7, 3), (7, 8)] - removed {7, 9} from {4, 5, 7, 9}
@@ -2025,7 +2025,7 @@ Sudoku(9,9)
 ┃318│742│695┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 944 lines, checksum 885cc5e0
+With every grid: 944 lines, checksum 9029bdfa
 === Examples/Sudoku/CLIPS-puzzles/grid3x3-p17.clp
 NakedTuple@2 - (2, 4): {2, 3} in [(2, 1), (2, 7)] - removed {3} from {3, 7, 8}
 NakedTuple@2 - (2, 5): {2, 3} in [(2, 1), (2, 7)] - removed {3} from {3, 7, 8}
@@ -2079,7 +2079,7 @@ Sudoku(9,9)
 ┃596│841│327┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 932 lines, checksum db6802c4
+With every grid: 932 lines, checksum 74542193
 === Examples/Sudoku/CLIPS-puzzles/grid3x3-p18.clp
 Skyscraper - (3, 5): 8 removed w/ tops (8, 5),(3, 2)
 EmptyRectangle - (3, 4): 8 removed w/ ER [(3, 3), (5, 3), (6, 3)] pair (6, 2)-(3, 2)
@@ -2189,7 +2189,7 @@ Sudoku(9,9)
 ┃896│234│175┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 2068 lines, checksum d1ee733b
+With every grid: 2068 lines, checksum 9e09ed29
 === Examples/Sudoku/CLIPS-puzzles/grid3x3-p4.clp
 Solution 0
 Sudoku(9,9)
@@ -2207,7 +2207,7 @@ Sudoku(9,9)
 ┃285│137│649┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 616 lines, checksum 76f7276b
+With every grid: 616 lines, checksum 1f68c69d
 === Examples/Sudoku/CLIPS-puzzles/grid3x3-p5.clp
 Skyscraper - (0, 1): 3 removed w/ tops (3, 1),(0, 5)
 EmptyRectangle - (0, 1): 4 removed w/ ER [(4, 1), (4, 3), (4, 4)] pair (5, 5)-(0, 5)
@@ -2229,7 +2229,7 @@ Sudoku(9,9)
 ┃462│738│519┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 900 lines, checksum e31ce1ad
+With every grid: 900 lines, checksum cdd0264b
 === Examples/Sudoku/CLIPS-puzzles-big/grid4x4-p10.clp
 Skyscraper - (2, 13): 3 removed w/ tops (13, 13),(2, 9)
 Skyscraper - (2, 9): 5 removed w/ tops (14, 9),(2, 4)
@@ -2848,7 +2848,7 @@ Sudoku(9,9)
 ┃869│172│354┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1263 lines, checksum ab290f94
+With every grid: 1263 lines, checksum f0a02a6d
 === Examples/Sudoku/Fewer-steps/pisces2#523-9.0-W7.clp
 ALS-XZ - (6, 1): 4 removed (X=8) w/ ALS [(6, 0)]+[(8, 1), (8, 2), (8, 6)]
 ALS-XZ - (8, 3): 5 removed (X=2) w/ ALS [(8, 6)]+[(6, 0), (8, 1), (8, 2)]
@@ -2950,7 +2950,7 @@ Sudoku(9,9)
 ┃142│879│563┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 4940 lines, checksum 541af1d9
+With every grid: 4940 lines, checksum b4761253
 === Examples/Sudoku/HLS2-Examples/XIV.3.4-Royle17#35802.clp
 NakedTuple@3 - (5, 3): {4, 6, 9} in [(5, 0), (5, 2), (5, 7)] - removed {9} from {2, 9}
 NakedTuple@3 - (5, 4): {4, 6, 9} in [(5, 0), (5, 2), (5, 7)] - removed {9} from {2, 3, 7, 9}
@@ -3005,7 +3005,7 @@ Sudoku(9,9)
 ┃318│742│596┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1133 lines, checksum 53ecabe4
+With every grid: 1133 lines, checksum 1229098e
 === Examples/Sudoku/HLS2-Examples/XIV.3.6-Royle17#17265.clp
 NakedTuple@4 - (2, 1): {1, 3, 7, 9} in [(2, 0), (2, 4), (2, 5), (2, 8)] - removed {1, 7, 9} from {1, 2, 4, 7, 9}
 NakedTuple@4 - (2, 2): {1, 3, 7, 9} in [(2, 0), (2, 4), (2, 5), (2, 8)] - removed {7, 9} from {2, 4, 7, 9}
@@ -3074,7 +3074,7 @@ Sudoku(9,9)
 ┃146│325│798┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 987 lines, checksum 70c1fcf3
+With every grid: 987 lines, checksum 9cd74336
 === Examples/Sudoku/HLS2-Examples/XV.3.1-Royle17#211.clp
 WingW - (7, 4): 9 removed from {2, 9} w/ wing [(6, 5), (6, 3), (5, 3), (3, 4)]
 WingW - (8, 4): 9 removed from {2, 9} w/ wing [(6, 5), (6, 3), (5, 3), (3, 4)]
@@ -3096,7 +3096,7 @@ Sudoku(9,9)
 ┃639│128│745┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 740 lines, checksum a7ad7869
+With every grid: 740 lines, checksum 4650b190
 === Examples/Sudoku/HLS2-Examples/XVIII.2.10-Royle17#2995.clp
 NakedTuple@4 - (1, 4): {2, 3, 4, 7} in [(1, 1), (1, 6), (1, 7), (1, 8)] - removed {3, 7} from {3, 5, 7, 9}
 NakedTuple@4 - (1, 5): {2, 3, 4, 7} in [(1, 1), (1, 6), (1, 7), (1, 8)] - removed {3, 7} from {3, 5, 7, 9}
@@ -3150,7 +3150,7 @@ Sudoku(9,9)
 ┃436│512│897┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 2812 lines, checksum 9c5c912e
+With every grid: 2812 lines, checksum 261272e9
 === Examples/Sudoku/HLS2-Examples/XVIII.2.2-Royle17#8530.clp
 Skyscraper - (5, 8): 2 removed w/ tops (3, 8),(6, 8)
 Skyscraper - (7, 8): 2 removed w/ tops (3, 8),(6, 8)
@@ -3217,7 +3217,7 @@ Sudoku(9,9)
 ┃429│856│137┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 4745 lines, checksum f6a80116
+With every grid: 4745 lines, checksum 2f75b7c7
 === Examples/Sudoku/HLS2-Examples/XVIII.2.5-Royle17#1092.clp
 NakedTuple@3 - (3, 1): {5, 6, 9} in [(3, 0), (3, 5), (3, 8)] - removed {5, 9} from {2, 5, 8, 9}
 NakedTuple@3 - (3, 3): {5, 6, 9} in [(3, 0), (3, 5), (3, 8)] - removed {9} from {2, 8, 9}
@@ -3240,7 +3240,7 @@ Sudoku(9,9)
 ┃815│267│943┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1341 lines, checksum 76c54ad9
+With every grid: 1341 lines, checksum c2d8a326
 === Examples/Sudoku/Magictour-top1465/#1-W10.clp
 NakedTuple@3 - (6, 4): {4, 6, 8} in [(6, 0), (6, 1), (6, 2)] - removed {4, 6} from {4, 6, 9}
 NakedTuple@3 - (6, 7): {4, 6, 8} in [(6, 0), (6, 1), (6, 2)] - removed {6} from {3, 5, 6}
@@ -3360,7 +3360,7 @@ Sudoku(9,9)
 ┃927│345│186┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 6078 lines, checksum 0f429f32
+With every grid: 6078 lines, checksum cecdd08e
 === Examples/Sudoku/Magictour-top1465/#113-W16.clp
 Skyscraper - (4, 3): 9 removed w/ tops (2, 3),(4, 2)
 Skyscraper - (4, 5): 8 removed w/ tops (3, 5),(6, 5)
@@ -3537,7 +3537,7 @@ Sudoku(9,9)
 ┃245│816│739┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 12175 lines, checksum 2ed895b7
+With every grid: 12175 lines, checksum fd2f74cf
 === Examples/Sudoku/Magictour-top1465/#182-W22.clp
 EmptyRectangle - (8, 4): 7 removed w/ ER [(6, 2), (6, 3), (6, 4)] pair (3, 2)-(3, 4)
 ChainX - (6, 1): 1 removed from {1, 3, 8, 9} w/ chain [(6, 8), (8, 6), (5, 6), (5, 3), (2, 3), (2, 1)]
@@ -3787,7 +3787,7 @@ Sudoku(9,9)
 ┃581│246│793┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 18768 lines, checksum cf6fd547
+With every grid: 18768 lines, checksum 8216a448
 === Examples/Sudoku/Magictour-top1465/#2-gW16.clp
 NakedTuple@6 - (2, 3): {1, 2, 3, 4, 6, 9} in [(2, 1), (2, 2), (2, 4), (2, 6), (2, 7), (2, 8)] - removed {3, 4, 9} from {3, 4, 7, 8, 9}
 NakedTuple@6 - (2, 5): {1, 2, 3, 4, 6, 9} in [(2, 1), (2, 2), (2, 4), (2, 6), (2, 7), (2, 8)] - removed {2, 3, 4, 9} from {2, 3, 4, 7, 8, 9}
@@ -3883,7 +3883,7 @@ Sudoku(9,9)
 ┃275│864│931┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 5094 lines, checksum 6ac50504
+With every grid: 5094 lines, checksum 6acc7ef1
 === Examples/Sudoku/Magictour-top1465/#29-W12.clp
 NakedTuple@3 - (4, 6): {1, 3, 8} in [(4, 0), (4, 1), (4, 2)] - removed {1, 3, 8} from {1, 3, 8, 9}
 NakedTuple@3 - (4, 4): {1, 3, 8} in [(4, 0), (4, 1), (4, 2)] - removed {1, 8} from {1, 2, 6, 8}
@@ -3946,7 +3946,7 @@ Sudoku(9,9)
 ┃145│378│269┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 2541 lines, checksum 371a3370
+With every grid: 2541 lines, checksum 89fc082d
 === Examples/Sudoku/Magictour-top1465/#3-gW16.clp
 NakedTuple@6 - (2, 3): {1, 2, 3, 4, 6, 9} in [(2, 1), (2, 2), (2, 4), (2, 6), (2, 7), (2, 8)] - removed {3, 4, 9} from {3, 4, 7, 8, 9}
 NakedTuple@6 - (2, 5): {1, 2, 3, 4, 6, 9} in [(2, 1), (2, 2), (2, 4), (2, 6), (2, 7), (2, 8)] - removed {2, 3, 4, 9} from {2, 3, 4, 7, 8, 9}
@@ -4042,7 +4042,7 @@ Sudoku(9,9)
 ┃275│864│931┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 5094 lines, checksum 6ac50504
+With every grid: 5094 lines, checksum 6acc7ef1
 === Examples/Sudoku/Magictour-top1465/#7-W16.clp
 NakedTuple@6 - (0, 2): {1, 2, 3, 4, 6, 8} in [(1, 2), (3, 2), (4, 2), (5, 2), (7, 2), (8, 2)] - removed {3, 6, 8} from {3, 6, 7, 8, 9}
 NakedTuple@6 - (2, 2): {1, 2, 3, 4, 6, 8} in [(1, 2), (3, 2), (4, 2), (5, 2), (7, 2), (8, 2)] - removed {2, 3, 6, 8} from {2, 3, 6, 7, 8, 9}
@@ -4239,7 +4239,7 @@ Sudoku(9,9)
 ┃964│723│815┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 14235 lines, checksum 27f0c476
+With every grid: 14235 lines, checksum aa89b3f6
 === Examples/Sudoku/Magictour-top1465/#89-B12notW.clp
 EmptyRectangle - (5, 6): 7 removed w/ ER [(4, 5), (4, 6), (4, 7)] pair (1, 5)-(1, 6)
 AIC - (3, 8): 9 removed (chain len 7: [(3, 2)]..[(3, 2), (3, 7)])
@@ -4607,7 +4607,7 @@ Sudoku(9,9)
 ┃135│629│847┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 22246 lines, checksum ea761cd6
+With every grid: 22246 lines, checksum 9fa4980a
 === Examples/Sudoku/Misc/Mauricio-W31-GW12-B19-gB11.clp
 NakedTuple@4 - (0, 1): {4, 5, 6, 7} in [(3, 1), (5, 1), (6, 1), (8, 1)] - removed {4, 6, 7} from {3, 4, 6, 7, 9}
 NakedTuple@4 - (2, 1): {4, 5, 6, 7} in [(3, 1), (5, 1), (6, 1), (8, 1)] - removed {4, 6, 7} from {3, 4, 6, 7, 9}
@@ -4858,7 +4858,7 @@ Sudoku(9,9)
 ┃361│542│987┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 20129 lines, checksum cd5eb5ea
+With every grid: 20129 lines, checksum 499b8b33
 === Examples/Sudoku/Misc/Metcalf-B7B.clp
 NakedTuple@4 - (6, 0): {1, 5, 7, 8} in [(7, 0), (6, 1), (8, 1), (7, 2)] - removed {1, 7} from {1, 2, 4, 7}
 NakedTuple@4 - (8, 2): {1, 5, 7, 8} in [(7, 0), (6, 1), (8, 1), (7, 2)] - removed {1, 7} from {1, 2, 4, 7}
@@ -5208,7 +5208,7 @@ Sudoku(9,9)
 ┃914│826│735┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 41468 lines, checksum 6a05808b
+With every grid: 41468 lines, checksum 23861518
 === Examples/Sudoku/Misc/Urhegy-8.5.clp
 SueDeCoq - (0, 6): 8 removed from box-rem (locked to ALS+intersection)
 SueDeCoq - (1, 6): 5 removed from box-rem (locked to ALS+intersection)
@@ -5245,7 +5245,7 @@ Sudoku(9,9)
 ┃837│124│569┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 915 lines, checksum 636d291f
+With every grid: 915 lines, checksum 72c25836
 === Examples/Sudoku/Misc/xy-wing.pzl
 NakedTuple@3 - (6, 0): {2, 4, 8} in [(6, 2), (6, 4), (6, 5)] - removed {8} from {1, 7, 8}
 NakedTuple@3 - (6, 1): {2, 4, 8} in [(6, 2), (6, 4), (6, 5)] - removed {8} from {7, 8, 9}
@@ -5270,7 +5270,7 @@ Sudoku(9,9)
 ┃784│631│259┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 863 lines, checksum 7d28091a
+With every grid: 863 lines, checksum 840e4072
 === Examples/Sudoku/Mith-puzzles/Chironex-fleckeri-9.4-gW9-SFin+W4.clp
 AIC - (7, 2): 2 removed (chain len 7: [(1, 2)]..[(7, 8)])
 AIC - (7, 0): 2 removed (chain len 9: [(3, 0)]..[(7, 8)])
@@ -5450,7 +5450,7 @@ Sudoku(9,9)
 ┃824│763│519┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 18218 lines, checksum 4857ff9a
+With every grid: 18218 lines, checksum cdbbdaa3
 === Examples/Sudoku/Mith-puzzles/Lots-of-Subsets.clp
 EmptyRectangle - (5, 5): 2 removed w/ ER [(1, 0), (1, 1), (1, 5)] pair (0, 2)-(5, 2)
 EmptyRectangle - (0, 5): 2 removed w/ ER [(4, 0), (4, 1), (4, 5)] pair (5, 2)-(0, 2)
@@ -5488,7 +5488,7 @@ Sudoku(9,9)
 ┃487│165│293┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 3636 lines, checksum 50d28224
+With every grid: 3636 lines, checksum e33414d4
 === Examples/Sudoku/Mith-puzzles/Subsets+z-chains.clp
 NakedTuple@4 - (2, 0): {3, 7, 8, 9} in [(1, 0), (0, 1), (2, 1), (1, 2)] - removed {3, 7, 8, 9} from {3, 4, 5, 7, 8, 9}
 NakedTuple@4 - (0, 2): {3, 7, 8, 9} in [(1, 0), (0, 1), (2, 1), (1, 2)] - removed {7, 8, 9} from {4, 5, 7, 8, 9}
@@ -5525,7 +5525,7 @@ Sudoku(9,9)
 ┃724│689│153┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 2595 lines, checksum 9a6f0960
+With every grid: 2595 lines, checksum 0c38424a
 === Examples/Sudoku/Mith-puzzles/Tatooine-moisture-farm.clp
 NakedTuple@3 - (4, 0): {1, 2, 3} in [(4, 1), (4, 4), (4, 7)] - removed {1, 2, 3} from {1, 2, 3, 4, 6}
 NakedTuple@3 - (4, 5): {1, 2, 3} in [(4, 1), (4, 4), (4, 7)] - removed {1, 2} from {1, 2, 5, 6}
@@ -5615,7 +5615,7 @@ Sudoku(9,9)
 ┃942│368│751┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 2328 lines, checksum 316855ea
+With every grid: 2328 lines, checksum bdde2fe0
 === Examples/Sudoku/Mith-puzzles/tatooine-sunset-sunrise.clp
 NakedTuple@4 - (7, 0): {1, 5, 6, 8} in [(6, 0), (6, 1), (7, 2), (8, 2)] - removed {1, 8} from {1, 7, 8, 9}
 NakedTuple@4 - (8, 1): {1, 5, 6, 8} in [(6, 0), (6, 1), (7, 2), (8, 2)] - removed {1} from {1, 7, 9}
@@ -5739,7 +5739,7 @@ Sudoku(9,9)
 ┃375│496│281┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 4482 lines, checksum da339e0d
+With every grid: 4482 lines, checksum fb38abbd
 === Examples/Sudoku/Oddagons/ObiWahn+Tarek#160-W5.clp
 AIC - (7, 2): 3 removed (chain len 9: [(0, 2)]..[(7, 0), (7, 3), (7, 5)])
 NakedTuple@5 - (0, 2): {1, 4, 5, 8, 9} in [(2, 2), (4, 2), (5, 2), (7, 2), (8, 2)] - removed {5, 8} from {2, 3, 5, 8}
@@ -6045,7 +6045,7 @@ Sudoku(9,9)
 ┃865│192│473┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 8744 lines, checksum 1eb6f485
+With every grid: 8744 lines, checksum 11892764
 === Examples/Sudoku/Oddagons/ObiWahn+Tarek#197-W9.clp
 AIC - (1, 4): 2 removed (chain len 9: [(2, 5)]..[(4, 4)])
 AIC - (2, 6): 2 removed (chain len 9: [(2, 5)]..[(6, 6)])
@@ -6114,7 +6114,7 @@ Sudoku(9,9)
 ┃514│269│873┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 5467 lines, checksum ae8eef4d
+With every grid: 5467 lines, checksum 01fb5faa
 === Examples/Sudoku/Oddagons/ObiWahn+Tarek#26-BC3.clp
 AIC - (8, 2): 5 removed (chain len 7: [(6, 0)]..[(8, 7), (8, 8)])
 Skyscraper - (0, 7): 9 removed w/ tops (6, 7),(0, 5)
@@ -6200,7 +6200,7 @@ Sudoku(9,9)
 ┃683│749│251┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 3604 lines, checksum f30a8f9e
+With every grid: 3604 lines, checksum 290fee46
 === Examples/Sudoku/Oddagons/ObiWahn+Tarek#38-W5.clp
 AIC - (8, 6): 5 removed (chain len 7: [(4, 6)]..[(8, 0)])
 AIC - (6, 5): 1 removed (chain len 9: [(8, 5)]..[(6, 3), (6, 7), (6, 8)])
@@ -6242,7 +6242,7 @@ Sudoku(9,9)
 ┃792│631│485┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 3480 lines, checksum 570faf95
+With every grid: 3480 lines, checksum cfde3ac3
 === Examples/Sudoku/Oddagons/ObiWahn+Tarek#426-W17-W+O14.clp
 AIC - (0, 1): 3 removed (chain len 9: [(2, 0)]..[(0, 6), (0, 7)])
 AIC - (0, 2): 7 removed (chain len 9: [(0, 1)]..[(0, 1), (0, 7), (0, 8)])
@@ -6359,7 +6359,7 @@ Sudoku(9,9)
 ┃124│687│593┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 6035 lines, checksum fa5d1ef9
+With every grid: 6035 lines, checksum a53f06bf
 === Examples/Sudoku/Oddagons/ObiWahn+Tarek#8.clp
 Skyscraper - (0, 1): 4 removed w/ tops (3, 1),(0, 3)
 NakedTuple@4 - (1, 7): {1, 2, 3, 8} in [(0, 7), (4, 7), (6, 7), (7, 7)] - removed {1, 2} from {1, 2, 5, 9}
@@ -6388,7 +6388,7 @@ Sudoku(9,9)
 ┃623│891│574┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 947 lines, checksum 27ef756e
+With every grid: 947 lines, checksum c5aa0a33
 === Examples/Sudoku/Subsets/S2/FSHP-col-SE4.sdk
 Skyscraper - (6, 8): 1 removed w/ tops (1, 8),(6, 1)
 Skyscraper - (6, 8): 8 removed w/ tops (1, 8),(6, 1)
@@ -6408,7 +6408,7 @@ Sudoku(9,9)
 ┃354│691│782┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 458 lines, checksum 9c7ad324
+With every grid: 458 lines, checksum 8954ed60
 === Examples/Sudoku/Subsets/S2/HP-col-Royle17-262.sdk
 NakedTuple@6 - (2, 7): {1, 3, 5, 6, 7, 9} in [(2, 1), (2, 2), (2, 3), (2, 4), (2, 5), (2, 6)] - removed {7, 9} from {4, 7, 8, 9}
 NakedTuple@6 - (2, 8): {1, 3, 5, 6, 7, 9} in [(2, 1), (2, 2), (2, 3), (2, 4), (2, 5), (2, 6)] - removed {1, 7, 9} from {1, 4, 7, 8, 9}
@@ -6437,7 +6437,7 @@ Sudoku(9,9)
 ┃971│328│564┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 787 lines, checksum 120ab3f0
+With every grid: 787 lines, checksum 55f735aa
 === Examples/Sudoku/Subsets/S2/HP-col-SE1.sdk
 Skyscraper - (7, 8): 9 removed w/ tops (4, 8),(7, 3)
 NakedTuple@3 - (3, 2): {4, 5, 9} in [(2, 2), (6, 2), (7, 2)] - removed {4} from {2, 4, 7}
@@ -6459,7 +6459,7 @@ Sudoku(9,9)
 ┃293│765│481┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 860 lines, checksum 9dd9ab45
+With every grid: 860 lines, checksum 90e2ad65
 === Examples/Sudoku/Subsets/S2/HP-col-bl-SE2.sdk
 Skyscraper - (0, 5): 7 removed w/ tops (5, 5),(0, 1)
 NakedTuple@4 - (4, 4): {2, 4, 7, 9} in [(4, 1), (4, 2), (4, 3), (4, 8)] - removed {4, 7, 9} from {1, 3, 4, 7, 9}
@@ -6492,7 +6492,7 @@ Sudoku(9,9)
 ┃365│894│721┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 751 lines, checksum 4077aab7
+With every grid: 751 lines, checksum dcf0f891
 === Examples/Sudoku/Subsets/S2/HP-row-1.sdk
 Skyscraper - (1, 3): 2 removed w/ tops (4, 3),(1, 0)
 EmptyRectangle - (0, 3): 2 removed w/ ER [(2, 1), (2, 3), (2, 4), (2, 5)] pair (4, 1)-(4, 3)
@@ -6524,7 +6524,7 @@ Sudoku(9,9)
 ┃438│516│297┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 710 lines, checksum a8a8c148
+With every grid: 710 lines, checksum f573447c
 === Examples/Sudoku/Subsets/S2/HP-row-2.sdk
 Skyscraper - (7, 2): 6 removed w/ tops (3, 2),(7, 7)
 Skyscraper - (4, 7): 7 removed w/ tops (2, 7),(4, 1)
@@ -6551,7 +6551,7 @@ Sudoku(9,9)
 ┃586│712│943┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 665 lines, checksum 0cb63ee1
+With every grid: 665 lines, checksum 6846a8bb
 === Examples/Sudoku/Subsets/S2/HP-row-3.sdk
 Skyscraper - (7, 2): 6 removed w/ tops (3, 2),(7, 7)
 Skyscraper - (4, 7): 7 removed w/ tops (2, 7),(4, 1)
@@ -6578,7 +6578,7 @@ Sudoku(9,9)
 ┃586│712│943┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 665 lines, checksum 0cb63ee1
+With every grid: 665 lines, checksum 6846a8bb
 === Examples/Sudoku/Subsets/S2/NP-row-Royle17-144.sdk
 NakedTuple@2 - (1, 7): {6, 9} in [(1, 0), (1, 8)] - removed {6, 9} from {5, 6, 9}
 NakedTuple@2 - (1, 4): {6, 9} in [(1, 0), (1, 8)] - removed {9} from {4, 5, 7, 9}
@@ -6610,7 +6610,7 @@ Sudoku(9,9)
 ┃138│576│249┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 830 lines, checksum 332c592e
+With every grid: 830 lines, checksum 19840182
 === Examples/Sudoku/Subsets/S2/NP-row-bl-SE1.sdk
 Skyscraper - (2, 4): 2 removed w/ tops (5, 4),(6, 4)
 Skyscraper - (4, 0): 2 removed w/ tops (5, 0),(6, 0)
@@ -6633,7 +6633,7 @@ Sudoku(9,9)
 ┃356│981│724┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 621 lines, checksum 8ac295a2
+With every grid: 621 lines, checksum 42265ec5
 === Examples/Sudoku/Subsets/S2/NP-row-bl-SE2.sdk
 EmptyRectangle - (6, 6): 8 removed w/ ER [(4, 2), (5, 2), (6, 2)] pair (3, 0)-(3, 6)
 NakedTuple@2 - (0, 0): {4, 9} in [(0, 3), (0, 7)] - removed {4, 9} from {2, 4, 8, 9}
@@ -6664,7 +6664,7 @@ Sudoku(9,9)
 ┃231│756│489┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 829 lines, checksum 0953fff9
+With every grid: 829 lines, checksum faa9e2ee
 === Examples/Sudoku/Subsets/S2/NProw+HPcol-Royle17-500.sdk
 NakedTuple@2 - (6, 4): {4, 7} in [(6, 1), (6, 7)] - removed {4} from {3, 4, 6}
 NakedTuple@2 - (6, 8): {4, 7} in [(6, 1), (6, 7)] - removed {4} from {3, 4, 6}
@@ -6686,7 +6686,7 @@ Sudoku(9,9)
 ┃145│329│786┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 780 lines, checksum 0fdf2b22
+With every grid: 780 lines, checksum 00af6c73
 === Examples/Sudoku/Subsets/S2/Royle17-92-HP-row-col.sdk
 EmptyRectangle - (5, 5): 1 removed w/ ER [(4, 3), (4, 5), (4, 7)] pair (7, 7)-(7, 5)
 NakedTuple@5 - (0, 3): {3, 4, 7, 8, 9} in [(0, 0), (0, 1), (0, 2), (0, 4), (0, 6)] - removed {9} from {5, 6, 9}
@@ -6728,7 +6728,7 @@ Sudoku(9,9)
 ┃687│249│135┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 800 lines, checksum fe698213
+With every grid: 800 lines, checksum 69cf5a36
 === Examples/Sudoku/Subsets/S2/SHP-col-SE1.sdk
 Skyscraper - (2, 6): 1 removed w/ tops (0, 6),(8, 6)
 Skyscraper - (6, 6): 1 removed w/ tops (0, 6),(8, 6)
@@ -6753,7 +6753,7 @@ Sudoku(9,9)
 ┃698│231│457┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 543 lines, checksum 9e155aaa
+With every grid: 543 lines, checksum 16c1cd65
 === Examples/Sudoku/Subsets/S2/SHP-col-SE2.sdk
 Skyscraper - (1, 6): 3 removed w/ tops (8, 6),(1, 1)
 Skyscraper - (7, 6): 3 removed w/ tops (7, 1),(7, 7)
@@ -6784,7 +6784,7 @@ Sudoku(9,9)
 ┃368│542│197┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 589 lines, checksum 336b1122
+With every grid: 589 lines, checksum 2eb31baa
 === Examples/Sudoku/Subsets/S2/SHP-row-Royle17-6973.sdk
 Skyscraper - (8, 7): 5 removed w/ tops (1, 7),(7, 7)
 Skyscraper - (0, 1): 5 removed w/ tops (1, 1),(7, 1)
@@ -6807,7 +6807,7 @@ Sudoku(9,9)
 ┃389│156│472┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 741 lines, checksum 1e1d8352
+With every grid: 741 lines, checksum c49733e5
 === Examples/Sudoku/Subsets/S3/FSHP+HTrow.sdk
 Skyscraper - (4, 1): 1 removed w/ tops (0, 1),(4, 3)
 Skyscraper - (4, 6): 5 removed w/ tops (3, 7),(6, 6)
@@ -6838,7 +6838,7 @@ Sudoku(9,9)
 ┃459│718│263┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 789 lines, checksum a1ea6aa0
+With every grid: 789 lines, checksum 9b26baf3
 === Examples/Sudoku/Subsets/S3/FSHP+SHTcol-SE3.sdk
 Skyscraper - (1, 1): 5 removed w/ tops (5, 1),(1, 5)
 Skyscraper - (6, 7): 8 removed w/ tops (3, 7),(6, 2)
@@ -6904,7 +6904,7 @@ Sudoku(9,9)
 ┃479│516│382┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 704 lines, checksum 8da85448
+With every grid: 704 lines, checksum 8d0fe5f0
 === Examples/Sudoku/Subsets/S3/FSHProw+NT-row-col-bl-SE4.sdk
 Skyscraper - (8, 2): 3 removed w/ tops (3, 2),(8, 6)
 NakedTuple@3 - (2, 1): {4, 5, 6} in [(2, 0), (2, 4), (2, 5)] - removed {4, 5} from {2, 4, 5, 8}
@@ -6949,7 +6949,7 @@ Sudoku(9,9)
 ┃856│971│342┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1523 lines, checksum 5661fc2f
+With every grid: 1523 lines, checksum c3aa07fb
 === Examples/Sudoku/Subsets/S3/FSHProw+NTbl-SE3.sdk
 Skyscraper - (2, 8): 1 removed w/ tops (1, 7),(4, 8)
 Skyscraper - (6, 8): 5 removed w/ tops (4, 8),(6, 3)
@@ -6979,7 +6979,7 @@ Sudoku(9,9)
 ┃649│273│185┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 908 lines, checksum e3d5b980
+With every grid: 908 lines, checksum 8510c18d
 === Examples/Sudoku/Subsets/S3/FSHProw+NTrow-Royle17-11200.sdk
 EmptyRectangle - (7, 5): 6 removed w/ ER [(8, 4), (8, 5), (8, 6)] pair (2, 6)-(2, 5)
 EmptyRectangle - (7, 5): 5 removed w/ ER [(0, 7), (1, 7), (7, 7)] pair (2, 8)-(2, 5)
@@ -7007,7 +7007,7 @@ Sudoku(9,9)
 ┃487│395│621┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 786 lines, checksum e47daeca
+With every grid: 786 lines, checksum abddab2b
 === Examples/Sudoku/Subsets/S3/FSHTcol-SE3.sdk
 Skyscraper - (5, 0): 9 removed w/ tops (1, 0),(5, 8)
 Skyscraper - (3, 6): 9 removed w/ tops (1, 6),(3, 1)
@@ -7027,7 +7027,7 @@ Sudoku(9,9)
 ┃869│517│432┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 578 lines, checksum c9c0299d
+With every grid: 578 lines, checksum 4367eaeb
 === Examples/Sudoku/Subsets/S3/FSHTrow-SE8.sdk
 Skyscraper - (2, 3): 8 removed w/ tops (0, 4),(3, 3)
 Skyscraper - (5, 4): 8 removed w/ tops (0, 4),(3, 3)
@@ -7054,7 +7054,7 @@ Sudoku(9,9)
 ┃816│745│329┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 665 lines, checksum 4216705c
+With every grid: 665 lines, checksum 740aee1c
 === Examples/Sudoku/Subsets/S3/HT-row-bl-SE4.sdk
 Skyscraper - (0, 1): 1 removed w/ tops (8, 1),(0, 5)
 Skyscraper - (0, 3): 9 removed w/ tops (4, 3),(0, 2)
@@ -7090,7 +7090,7 @@ Sudoku(9,9)
 ┃714│659│283┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1194 lines, checksum 4f97d953
+With every grid: 1194 lines, checksum 38a30802
 === Examples/Sudoku/Subsets/S3/HTrow-Royle17-13727.sdk
 NakedTuple@5 - (1, 2): {3, 4, 7, 8, 9} in [(1, 0), (1, 3), (1, 4), (1, 5), (1, 6)] - removed {3, 4, 8} from {3, 4, 5, 6, 8}
 NakedTuple@5 - (1, 8): {3, 4, 7, 8, 9} in [(1, 0), (1, 3), (1, 4), (1, 5), (1, 6)] - removed {4, 7, 8, 9} from {4, 5, 6, 7, 8, 9}
@@ -7114,7 +7114,7 @@ Sudoku(9,9)
 ┃174│386│592┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 862 lines, checksum 6fbdfdc5
+With every grid: 862 lines, checksum 3edb44e9
 === Examples/Sudoku/Subsets/S3/HTrow-SE3.sdk
 NakedTuple@3 - (5, 1): {5, 6, 8} in [(5, 3), (5, 4), (5, 6)] - removed {5, 8} from {1, 2, 5, 8}
 NakedTuple@3 - (5, 2): {5, 6, 8} in [(5, 3), (5, 4), (5, 6)] - removed {6, 8} from {1, 2, 6, 8}
@@ -7140,7 +7140,7 @@ Sudoku(9,9)
 ┃735│649│281┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 824 lines, checksum 772fc526
+With every grid: 824 lines, checksum 60620643
 === Examples/Sudoku/Subsets/S3/HTrow-SE4.sdk
 Skyscraper - (4, 1): 1 removed w/ tops (0, 1),(4, 3)
 Skyscraper - (4, 6): 5 removed w/ tops (3, 7),(6, 6)
@@ -7171,7 +7171,7 @@ Sudoku(9,9)
 ┃459│718│263┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 789 lines, checksum a1ea6aa0
+With every grid: 789 lines, checksum 9b26baf3
 === Examples/Sudoku/Subsets/S3/NT+HT-SE5.sdk
 EmptyRectangle - (4, 6): 4 removed w/ ER [(5, 0), (5, 6), (5, 8)] pair (8, 0)-(8, 6)
 NakedTuple@4 - (0, 0): {3, 4, 7, 9} in [(5, 0), (6, 0), (7, 0), (8, 0)] - removed {3, 4, 9} from {2, 3, 4, 6, 9}
@@ -7205,7 +7205,7 @@ Sudoku(9,9)
 ┃416│938│572┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1072 lines, checksum b3564032
+With every grid: 1072 lines, checksum 78c769b5
 === Examples/Sudoku/Subsets/S3/NT-col-bl-SE5.sdk
 NakedTuple@6 - (0, 1): {1, 2, 4, 6, 7, 9} in [(0, 0), (0, 3), (0, 4), (0, 5), (0, 7), (0, 8)] - removed {1, 6} from {1, 5, 6, 8}
 NakedTuple@6 - (0, 2): {1, 2, 4, 6, 7, 9} in [(0, 0), (0, 3), (0, 4), (0, 5), (0, 7), (0, 8)] - removed {1, 6} from {1, 5, 6, 8}
@@ -7230,7 +7230,7 @@ Sudoku(9,9)
 ┃875│213│964┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 743 lines, checksum 55b697ae
+With every grid: 743 lines, checksum 48c564f7
 === Examples/Sudoku/Subsets/S3/Royle17-23337-NP+HP+NTcol.sdk
 NakedTuple@5 - (5, 7): {1, 4, 5, 6, 9} in [(5, 1), (5, 3), (5, 4), (5, 5), (5, 6)] - removed {1, 4, 9} from {1, 2, 3, 4, 9}
 NakedTuple@5 - (5, 8): {1, 4, 5, 6, 9} in [(5, 1), (5, 3), (5, 4), (5, 5), (5, 6)] - removed {1, 4, 6, 9} from {1, 2, 3, 4, 6, 9}
@@ -7266,7 +7266,7 @@ Sudoku(9,9)
 ┃542│169│783┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 874 lines, checksum daa64243
+With every grid: 874 lines, checksum c0766b75
 === Examples/Sudoku/Subsets/S3/SHTrow-SE5.sdk
 EmptyRectangle - (7, 7): 4 removed w/ ER [(7, 0), (7, 1), (8, 1), (7, 2)] pair (0, 1)-(0, 7)
 NakedTuple@2 - (4, 1): {4, 9} in [(4, 0), (4, 4)] - removed {4, 9} from {2, 4, 6, 9}
@@ -7291,7 +7291,7 @@ Sudoku(9,9)
 ┃175│342│698┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1063 lines, checksum dc803651
+With every grid: 1063 lines, checksum 0c21233e
 === Examples/Sudoku/Subsets/S4/FSHTrow+SHQcol-2.sdk
 NakedTuple@6 - (3, 3): {1, 2, 4, 6, 7, 9} in [(3, 0), (3, 1), (3, 2), (3, 6), (3, 7), (3, 8)] - removed {1, 4, 6, 7, 9} from {1, 4, 5, 6, 7, 9}
 NakedTuple@6 - (3, 4): {1, 2, 4, 6, 7, 9} in [(3, 0), (3, 1), (3, 2), (3, 6), (3, 7), (3, 8)] - removed {4, 6, 7, 9} from {3, 4, 5, 6, 7, 8, 9}
@@ -7332,7 +7332,7 @@ Sudoku(9,9)
 ┃463│857│219┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 3119 lines, checksum 4f043892
+With every grid: 3119 lines, checksum 17fe4205
 === Examples/Sudoku/Subsets/S4/FSHTrow+SHQcol.sdk
 NakedTuple@7 - (3, 4): {1, 4, 5, 6, 7, 8, 9} in [(3, 0), (3, 1), (3, 2), (3, 3), (3, 6), (3, 7), (3, 8)] - removed {4, 6, 7, 8, 9} from {2, 3, 4, 6, 7, 8, 9}
 NakedTuple@7 - (3, 5): {1, 4, 5, 6, 7, 8, 9} in [(3, 0), (3, 1), (3, 2), (3, 3), (3, 6), (3, 7), (3, 8)] - removed {1, 6, 8, 9} from {1, 2, 3, 6, 8, 9}
@@ -7395,7 +7395,7 @@ Sudoku(9,9)
 ┃174│965│832┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 5301 lines, checksum 3febaff6
+With every grid: 5301 lines, checksum 872074f1
 === Examples/Sudoku/Subsets/S4/HQbl-SE2.sdk
 NakedTuple@5 - (3, 3): {1, 3, 4, 5, 6} in [(4, 3), (3, 4), (4, 4), (5, 4), (4, 5)] - removed {4, 6} from {2, 4, 6, 7, 8}
 NakedTuple@5 - (5, 3): {1, 3, 4, 5, 6} in [(4, 3), (3, 4), (4, 4), (5, 4), (4, 5)] - removed {4, 6} from {2, 4, 6, 8, 9}
@@ -7417,7 +7417,7 @@ Sudoku(9,9)
 ┃452│369│817┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 700 lines, checksum 798031ca
+With every grid: 700 lines, checksum 7037b08f
 === Examples/Sudoku/Subsets/S4/HQcol-NTrow-SE1.sdk
 Skyscraper - (4, 4): 3 removed w/ tops (7, 4),(4, 2)
 Skyscraper - (6, 1): 5 removed w/ tops (2, 1),(6, 8)
@@ -7447,7 +7447,7 @@ Sudoku(9,9)
 ┃475│861│923┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 988 lines, checksum 69952b30
+With every grid: 988 lines, checksum 8937905e
 === Examples/Sudoku/Subsets/S4/HTcol+SHQcol-SE5.sdk
 Skyscraper - (8, 0): 6 removed w/ tops (8, 1),(8, 7)
 Skyscraper - (8, 8): 6 removed w/ tops (8, 1),(8, 7)
@@ -7503,7 +7503,7 @@ Sudoku(9,9)
 ┃784│392│165┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1454 lines, checksum 1080fc5b
+With every grid: 1454 lines, checksum 850dc12b
 === Examples/Sudoku/Subsets/S4/NQbl-SE2.sdk
 EmptyRectangle - (0, 3): 3 removed w/ ER [(2, 0), (2, 4), (2, 5)] pair (3, 0)-(3, 3)
 NakedTuple@2 - (1, 1): {1, 4} in [(1, 2), (1, 3)] - removed {1, 4} from {1, 2, 4, 5}
@@ -7526,7 +7526,7 @@ Sudoku(9,9)
 ┃436│718│529┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 901 lines, checksum 6c5ee1d8
+With every grid: 901 lines, checksum 7171c04a
 === Examples/Sudoku/Subsets/S4/NQbl-SE3.sdk
 Skyscraper - (1, 3): 2 removed w/ tops (0, 5),(7, 3)
 Skyscraper - (8, 5): 2 removed w/ tops (0, 5),(7, 3)
@@ -7560,7 +7560,7 @@ Sudoku(9,9)
 ┃479│318│625┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 752 lines, checksum d11b6fc8
+With every grid: 752 lines, checksum b70e5cd8
 === Examples/Sudoku/Subsets/S4/NQcol-5610.sdk
 NakedTuple@4 - (0, 8): {1, 4, 7, 8} in [(4, 8), (5, 8), (7, 8), (8, 8)] - removed {1, 4, 8} from {1, 2, 4, 5, 8, 9}
 NakedTuple@4 - (2, 8): {1, 4, 7, 8} in [(4, 8), (5, 8), (7, 8), (8, 8)] - removed {1, 4, 8} from {1, 2, 4, 5, 6, 8}
@@ -7582,7 +7582,7 @@ Sudoku(9,9)
 ┃628│415│937┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 740 lines, checksum b26ded5f
+With every grid: 740 lines, checksum ad3ba4af
 === Examples/Sudoku/Subsets/S4/NQcol-FSHT-SE1.sdk
 Skyscraper - (0, 8): 3 removed w/ tops (5, 8),(0, 5)
 Skyscraper - (8, 4): 5 removed w/ tops (2, 4),(8, 1)
@@ -7612,7 +7612,7 @@ Sudoku(9,9)
 ┃769│582│134┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 788 lines, checksum 294e00db
+With every grid: 788 lines, checksum a4edb245
 === Examples/Sudoku/Subsets/S4/SHQcol-SE1.sdk
 WingW - (0, 2): 7 removed from {2, 7} w/ wing [(0, 6), (7, 6), (7, 1), (2, 1)]
 WingW - (2, 6): 7 removed from {2, 7} w/ wing [(0, 6), (7, 6), (7, 1), (2, 1)]
@@ -7635,7 +7635,7 @@ Sudoku(9,9)
 ┃541│279│638┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 741 lines, checksum ab1b2cb5
+With every grid: 741 lines, checksum c1576782
 === Examples/Sudoku/Subsets/S4/SHQcol-SE2.sdk
 NakedTuple@3 - (2, 0): {1, 4, 5} in [(2, 3), (2, 4), (2, 8)] - removed {5} from {5, 6, 7}
 NakedTuple@3 - (2, 1): {1, 4, 5} in [(2, 3), (2, 4), (2, 8)] - removed {5} from {5, 6, 7}
@@ -7662,7 +7662,7 @@ Sudoku(9,9)
 ┃163│894│257┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 905 lines, checksum f33dab4f
+With every grid: 905 lines, checksum 28756be3
 === Examples/Sudoku/Subsets/S4/SHQcol-SE4.sdk
 WingW - (6, 1): 2 removed from {2, 4} w/ wing [(6, 3), (8, 5), (8, 1), (3, 1)]
 WingW - (7, 4): 2 removed from {2, 4} w/ wing [(6, 3), (8, 5), (8, 1), (7, 2)]
@@ -7687,7 +7687,7 @@ Sudoku(9,9)
 ┃938│714│256┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 663 lines, checksum ec916231
+With every grid: 663 lines, checksum b68be7ab
 === Examples/Sudoku/cbg-000/#14800-gW4-W5-TyW29.clp
 NakedTuple@2 - (7, 4): {6, 9} in [(7, 3), (7, 6)] - removed {6, 9} from {2, 6, 9}
 NakedTuple@2 - (7, 0): {6, 9} in [(7, 3), (7, 6)] - removed {6, 9} from {1, 2, 6, 8, 9}
@@ -7856,7 +7856,7 @@ Sudoku(9,9)
 ┃972│861│354┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 5007 lines, checksum 9466f13c
+With every grid: 5007 lines, checksum 5486ee19
 === Examples/Sudoku/cbg-000/#2862-W7-S+W3-gW2.clp
 NakedTuple@6 - (4, 0): {1, 2, 3, 4, 5, 9} in [(4, 1), (4, 3), (4, 4), (4, 5), (4, 6), (4, 7)] - removed {2, 4, 9} from {2, 4, 6, 8, 9}
 NakedTuple@6 - (4, 2): {1, 2, 3, 4, 5, 9} in [(4, 1), (4, 3), (4, 4), (4, 5), (4, 6), (4, 7)] - removed {1, 4, 5, 9} from {1, 4, 5, 6, 8, 9}
@@ -7883,7 +7883,7 @@ Sudoku(9,9)
 ┃897│263│415┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1945 lines, checksum c41420b3
+With every grid: 1945 lines, checksum bbe018fa
 === Examples/Sudoku/cbg-000/#4918-W10-U+W4.clp
 NakedTuple@5 - (0, 1): {1, 6, 7, 8, 9} in [(2, 1), (4, 1), (5, 1), (7, 1), (8, 1)] - removed {1, 7, 9} from {1, 2, 3, 7, 9}
 NakedTuple@5 - (3, 1): {1, 6, 7, 8, 9} in [(2, 1), (4, 1), (5, 1), (7, 1), (8, 1)] - removed {6, 9} from {2, 3, 6, 9}
@@ -7933,7 +7933,7 @@ Sudoku(9,9)
 ┃617│845│293┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 3488 lines, checksum bd06e1cc
+With every grid: 3488 lines, checksum 5d5404b8
 === Examples/Sudoku/cbg-000/#6427-W7-U+W3.clp
 Skyscraper - (7, 1): 5 removed w/ tops (5, 1),(7, 5)
 NakedTuple@5 - (4, 3): {1, 2, 5, 6, 9} in [(4, 0), (4, 1), (4, 2), (4, 5), (4, 7)] - removed {1, 2, 5, 6} from {1, 2, 4, 5, 6, 8}
@@ -8098,7 +8098,7 @@ Sudoku(9,9)
 ┃971│328│465┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 6163 lines, checksum 7092425b
+With every grid: 6163 lines, checksum 761722aa
 === Examples/Sudoku/times/20230918_superfiendish.pzl
 Solution 0
 Sudoku(9,9)
@@ -8116,7 +8116,7 @@ Sudoku(9,9)
 ┃215│467│938┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 496 lines, checksum d8634c37
+With every grid: 496 lines, checksum 945a5902
 === Examples/Sudoku/times/202309xx_fiendish.pzl
 Solution 0
 Sudoku(9,9)
@@ -8134,7 +8134,7 @@ Sudoku(9,9)
 ┃516│723│948┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 536 lines, checksum 95c7b38f
+With every grid: 536 lines, checksum fd140230
 === Examples/Sudoku/z-chains/cbg-000#36-Z6-W6.clp
 Skyscraper - (5, 1): 8 removed w/ tops (4, 0),(5, 4)
 Skyscraper - (4, 3): 8 removed w/ tops (4, 0),(5, 4)
@@ -8175,7 +8175,7 @@ Sudoku(9,9)
 ┃935│624│817┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 2799 lines, checksum ae1683d2
+With every grid: 2799 lines, checksum c0fd627c
 === Examples/Sudoku/z-chains/lightning1#241-8.2-Z4.clp
 Skyscraper - (7, 0): 8 removed w/ tops (2, 0),(7, 5)
 NakedTuple@3 - (2, 8): {4, 5, 7} in [(2, 3), (2, 6), (2, 7)] - removed {4, 5, 7} from {1, 4, 5, 7}
@@ -8222,4 +8222,4 @@ Sudoku(9,9)
 ┃849│215│637┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 2525 lines, checksum e6da56bd
+With every grid: 2525 lines, checksum b9aa71cb

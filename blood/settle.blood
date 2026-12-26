@@ -45,8 +45,8 @@ pub fn settle(p: Puzzle, mut g: Grid, steps: [u64], checked: u64, mut run: Run) 
     }
     let status: Status = if valid { g.status() } else { .Invalid }
     if run.report.tells(EVERYTHING) {
-        let name = match status { .Open => "NONE", .Solved => "SOLVED", .Invalid => "INVALID" }
-        run.report.say(EVERYTHING, "Done after $count steps: \tSolveStatus.$name")
+        let outcome = match status { .Open => "open", .Solved => "solved", .Invalid => "contradiction" }
+        run.report.say(EVERYTHING, "Done after $count steps: $outcome")
         run.report.show(EVERYTHING, p, g)
     }
     status

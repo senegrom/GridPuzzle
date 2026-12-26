@@ -302,7 +302,7 @@ LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
 ┃ 2│1 ┃
 ┗━━┷━━┛
 
-Done after 2 steps: 	SolveStatus.SOLVED
+Done after 2 steps: solved
 LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
 ┏━━┯━━┓
 ┃1 │ 2┃
@@ -344,7 +344,7 @@ LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
 ┃ 2│1 ┃
 ┗━━┷━━┛
 
-Done after 2 steps: 	SolveStatus.SOLVED
+Done after 2 steps: solved
 LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
 ┏━━┯━━┓
 ┃1 │ 2┃
@@ -386,7 +386,7 @@ LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
 ┃ 2│1 ┃
 ┗━━┷━━┛
 
-Done after 2 steps: 	SolveStatus.SOLVED
+Done after 2 steps: solved
 LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
 ┏━━┯━━┓
 ┃1 │ 2┃
@@ -468,7 +468,7 @@ LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
 ┃ 2│1 ┃
 ┗━━┷━━┛
 
-Done after 2 steps: 	SolveStatus.SOLVED
+Done after 2 steps: solved
 LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
 ┏━━┯━━┓
 ┃1 │ 2┃
@@ -510,7 +510,7 @@ LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
 ┃ 2│1 ┃
 ┗━━┷━━┛
 
-Done after 2 steps: 	SolveStatus.SOLVED
+Done after 2 steps: solved
 LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
 ┏━━┯━━┓
 ┃1 │ 2┃
@@ -552,7 +552,7 @@ LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
 ┃ 2│1 ┃
 ┗━━┷━━┛
 
-Done after 2 steps: 	SolveStatus.SOLVED
+Done after 2 steps: solved
 LatinSquare(2,2) - [0 rls, 8 ria, 0 gts, 8 gia]
 ┏━━┯━━┓
 ┃1 │ 2┃
@@ -618,9 +618,7 @@ exit status 2
 Took a while.
 exit status 0
 === ["--str", "LatinSquare::.........", "--plain", "--max-solutions", "1"]
-Step [0, 0, 1] - Reached max_sols == 1
-Step [0, 1] - Reached max_sols == 1
-Step [1] - Reached max_sols == 1
+Reached the limit of solutions: 1
 Solution 0
 LatinSquare(3,3)
 ┏━━━┓
@@ -632,8 +630,7 @@ LatinSquare(3,3)
 Took a while.
 exit status 0
 === ["--str", "LatinSquare::.........", "--plain", "--max-solutions", "2"]
-Step [0, 1] - Reached max_sols == 2
-Step [1] - Reached max_sols == 2
+Reached the limit of solutions: 2
 Solution 0
 LatinSquare(3,3)
 ┏━━━┓
@@ -851,8 +848,7 @@ LatinSquare(3,3)
 Took a while.
 exit status 0
 === ["--str", ".........", "--class", "latinsquare", "--max-solutions", "2"]
-Step [0, 1] - Reached max_sols == 2
-Step [1] - Reached max_sols == 2
+Reached the limit of solutions: 2
 ␛[34mSolution 0␛[0m
 LatinSquare(3,3)
 ┏━━━┓
@@ -917,7 +913,7 @@ exit status 0
 exit status 2
 === ["--str", "LatinSquare::....", "--max-solutions", "1", "--detail", "3", "--plain"]
 Step [0] - Trial [0,0] == 1 with 0 previous solutions
-Step [1] - Reached max_sols == 1
+Reached the limit of solutions: 1
 Solution 0
 LatinSquare(2,2)
 ┏━━┓
@@ -1064,7 +1060,7 @@ LatinSquare(2,2) - [8 rls, 0 ria, 0 gts, 0 gia]
 ┃12│12┃
 ┗━━┷━━┛
 
-Done after 0 steps: 	SolveStatus.INVALID
+Done after 0 steps: contradiction
 LatinSquare(2,2) - [8 rls, 0 ria, 0 gts, 0 gia]
 ┏━━┯━━┓
 ┃1 │╳╳┃
@@ -1690,7 +1686,7 @@ exit status 0
 2> gridpuzzle: error: Cannot parse puzzle input with class Futoshiki: A Futoshiki with inequality signs cannot be read column by column
 exit status 2
 === ["--str", "Futoshiki::....----", "--column-wise", "--max-solutions", "1"]
-Step [1] - Reached max_sols == 1
+Reached the limit of solutions: 1
 ␛[34mSolution 0␛[0m
 Futoshiki(2,2)
 ┏━━━┓

@@ -50,7 +50,7 @@ Futoshiki(7,7)
 ┃2<3<5<7>6 1<4┃
 ┗━━━━━━━━━━━━━┛
 
-With every grid: 6419 lines, checksum 1655dcb0
+With every grid: 6419 lines, checksum 0bdbc80e
 === Examples/Futoshiki/ATK/7x7-H7176-W13.clp
 ForcingChain - (0, 4): 1 of 2 branches contradict, forcing (0, 4)=1
 ForcingChain - (2, 4): 1 of 2 branches contradict, forcing (2, 4)=5
@@ -73,7 +73,7 @@ Futoshiki(7,7)
 ┃2 3<4 6 7 5 1┃
 ┗━━━━━━━━━━━━━┛
 
-With every grid: 2069 lines, checksum 5bfe0455
+With every grid: 2069 lines, checksum 262bc9a9
 === Examples/Futoshiki/ATK/7x7-H733-W9,gW8,gB7.clp
 ForcingChain - (1, 1): 1 of 2 branches contradict, forcing (1, 1)=6
 ForcingChain - (0, 3): 1 of 2 branches contradict, forcing (0, 3)=5
@@ -95,7 +95,7 @@ Futoshiki(7,7)
 ┃2 4>1<3 7 5 6┃
 ┗━━━━━━━━━━━━━┛
 
-With every grid: 1684 lines, checksum 5a83f91f
+With every grid: 1684 lines, checksum 1c2a6b35
 === Examples/Futoshiki/ATK/9x9-H1117-gB7.clp
 Solution 0
 Futoshiki(9,9)
@@ -119,7 +119,7 @@ Futoshiki(9,9)
 ┃5 3>1 9 4 7 2 6<8┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 942 lines, checksum c78b4a9c
+With every grid: 942 lines, checksum 34bad7a8
 === Examples/Futoshiki/ATK/9x9-H1157-NQ,W11.clp
 Solution 0
 Futoshiki(9,9)
@@ -143,7 +143,7 @@ Futoshiki(9,9)
 ┃8>3 1<5 7 2 9>6>4┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 742 lines, checksum a9eef8ff
+With every grid: 742 lines, checksum 8a1e18d3
 === Examples/Futoshiki/ATK/9x9-H2343-NT.clp
 Solution 0
 Futoshiki(9,9)
@@ -167,7 +167,7 @@ Futoshiki(9,9)
 ┃4 6 1 5<9 2 8 7 3┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 702 lines, checksum bffe089c
+With every grid: 702 lines, checksum 561e72f2
 === Examples/Futoshiki/ATK/9x9-H337-BRT.clp
 Solution 0
 Futoshiki(9,9)
@@ -191,7 +191,7 @@ Futoshiki(9,9)
 ┃7>5>4<9>8>1<2<3<6┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 382 lines, checksum 42c43046
+With every grid: 382 lines, checksum 37613ef9
 === Examples/Futoshiki/ATK/9x9-H4062-NT.clp
 Solution 0
 Futoshiki(9,9)
@@ -215,7 +215,7 @@ Futoshiki(9,9)
 ┃6 1<5 4 7 3 8 9 2┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 702 lines, checksum 35f0d23f
+With every grid: 702 lines, checksum e02dbedf
 === Examples/Futoshiki/Tatham/7x7-Extreme-SHP.clp
 Skyscraper - (5, 0): 7 removed w/ tops (5, 3),(5, 5)
 Skyscraper - (5, 1): 7 removed w/ tops (5, 3),(5, 5)
@@ -240,7 +240,7 @@ Futoshiki(7,7)
 ┃1 3 2 4<6 5 7┃
 ┗━━━━━━━━━━━━━┛
 
-With every grid: 503 lines, checksum cc226157
+With every grid: 503 lines, checksum f4f04ff7
 === Examples/Futoshiki/Tatham/9x9-Extreme-NQ.clp
 Skyscraper - (1, 8): 1 removed w/ tops (2, 8),(8, 8)
 Skyscraper - (5, 8): 1 removed w/ tops (2, 8),(8, 8)
@@ -271,7 +271,7 @@ Futoshiki(9,9)
 ┃5 6>1 7 4>2 8<9 3┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 909 lines, checksum 4164cea5
+With every grid: 909 lines, checksum 0051c822
 === Examples/Futoshiki/Tatham/9x9-Extreme-SHP.clp
 Skyscraper - (5, 8): 9 removed w/ tops (2, 8),(4, 8)
 Skyscraper - (1, 4): 9 removed w/ tops (2, 4),(4, 4)
@@ -298,7 +298,7 @@ Futoshiki(9,9)
 ┃5>3 6 7 1 8<9 4>2┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 945 lines, checksum 067860db
+With every grid: 945 lines, checksum d9929124
 === Examples/Futoshiki/Tatham/9x9-Extreme-SHQ.clp
 Skyscraper - (7, 7): 1 removed w/ tops (1, 7),(8, 7)
 Skyscraper - (0, 0): 1 removed w/ tops (1, 0),(8, 0)
@@ -348,7 +348,7 @@ Futoshiki(9,9)
 ┃5<9>6>4>3 7>2>1 8┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 2768 lines, checksum 284aba8a
+With every grid: 2768 lines, checksum cd32c109
 === Examples/Futoshiki/Tatham/9x9-Extreme-SHT.clp
 Solution 0
 Futoshiki(9,9)
@@ -372,7 +372,7 @@ Futoshiki(9,9)
 ┃9>7 6<8 4 1<2 5>3┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 862 lines, checksum 741694ee
+With every grid: 862 lines, checksum 4f499e85
 === Examples/Futoshiki/Tatham/9x9-Extreme-W2.clp
 Skyscraper - (8, 3): 1 removed w/ tops (8, 0),(8, 8)
 Skyscraper - (8, 5): 1 removed w/ tops (8, 0),(8, 8)
@@ -399,7 +399,7 @@ Futoshiki(9,9)
 ┃5 8 6>4 9 2<7 3>1┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 1105 lines, checksum ba918d41
+With every grid: 1105 lines, checksum 26d2539c
 === Examples/Futoshiki/Tatham/9x9-Extreme-W4.clp
 NakedTuple@2 - (0, 5): {1, 2} in [(1, 5), (6, 5)] - removed {1} from {1, 5, 8, 9}
 NakedTuple@2 - (2, 5): {1, 2} in [(1, 5), (6, 5)] - removed {2} from {2, 4, 5, 6}
@@ -461,7 +461,7 @@ Futoshiki(9,9)
 ┃8<9 3<6 4 7 1 5>2┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 1140 lines, checksum f9caebfe
+With every grid: 1140 lines, checksum 9f3ceb8b
 === Examples/Futoshiki/Tatham/9x9-Extreme2-W4.clp
 Skyscraper - (3, 7): 9 removed w/ tops (4, 7),(8, 7)
 WingW - (4, 7): 4 removed from {4, 5} w/ wing [(1, 7), (0, 7), (0, 2), (4, 2)]
@@ -490,7 +490,7 @@ Futoshiki(9,9)
 ┃2 4 6>3<5 1 7 9 8┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 1027 lines, checksum f59c9fbd
+With every grid: 1027 lines, checksum fba7d260
 === Examples/Futoshiki/Tatham/9x9-Recursive-W10.clp
 Skyscraper - (1, 4): 7 removed w/ tops (1, 3),(1, 8)
 Skyscraper - (1, 6): 7 removed w/ tops (1, 3),(1, 8)
@@ -647,7 +647,7 @@ Futoshiki(9,9)
 ┃1 2 6>4 5 9 7 3 8┃
 ┗━━━━━━━━━━━━━━━━━┛
 
-With every grid: 19435 lines, checksum 12b84433
+With every grid: 19435 lines, checksum c946db93
 === Examples/Futoshiki/times/times_202309xx.pzl
 Solution 0
 Futoshiki(5,5)
@@ -663,4 +663,4 @@ Futoshiki(5,5)
 ┃5>4 2<3 1┃
 ┗━━━━━━━━━┛
 
-With every grid: 147 lines, checksum d92ea896
+With every grid: 147 lines, checksum 381b82ed

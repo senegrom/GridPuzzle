@@ -15,7 +15,7 @@ KillerSudoku(9,9)
 ┃518│736│942┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 376 lines, checksum c5362413
+With every grid: 376 lines, checksum 96b62f3d
 === built-in b
 ForcingChain - (2, 1): 1 of 2 branches contradict, forcing (2, 1)=5
 Skyscraper - (7, 5): 5 removed w/ tops (5, 5),(7, 6)
@@ -93,7 +93,7 @@ KillerSudoku(9,9)
 ┃534│269│178┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 4596 lines, checksum b2e95333
+With every grid: 4596 lines, checksum f07eddac
 === built-in c
 Solution 0
 KillerSudoku(9,9)
@@ -111,7 +111,7 @@ KillerSudoku(9,9)
 ┃541│792│368┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1096 lines, checksum 766bbacd
+With every grid: 1096 lines, checksum 7e3368a0
 === built-in d
 Solution 0
 KillerSudoku(9,9)
@@ -129,7 +129,7 @@ KillerSudoku(9,9)
 ┃638│427│591┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 1016 lines, checksum edc96981
+With every grid: 1016 lines, checksum 06949512
 === built-in f
 Solution 0
 Futoshiki(5,5)
@@ -145,7 +145,7 @@ Futoshiki(5,5)
 ┃4 3 5 1<2┃
 ┗━━━━━━━━━┛
 
-With every grid: 109 lines, checksum 175503f9
+With every grid: 109 lines, checksum 4c2892c6
 === built-in m
 Solution 0
 Sudoku(9,9)
@@ -163,7 +163,7 @@ Sudoku(9,9)
 ┃948│372│615┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 976 lines, checksum 20a87b13
+With every grid: 976 lines, checksum 37f223dc
 === built-in s
 NakedTuple@3 - (1, 4): {4, 5, 7} in [(1, 0), (1, 1), (1, 2)] - removed {4} from {2, 4}
 NakedTuple@3 - (1, 7): {4, 5, 7} in [(1, 0), (1, 1), (1, 2)] - removed {4, 5, 7} from {4, 5, 6, 7, 9}
@@ -203,7 +203,7 @@ Sudoku(9,9)
 ┃561│734│928┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 718 lines, checksum 5c8df643
+With every grid: 718 lines, checksum fd83f6c0
 === board diagonallatinsquare 8x8, one solution
 Skyscraper - (5, 4): 6 removed w/ tops (0, 4),(5, 3)
 Skyscraper - (3, 7): 6 removed w/ tops (3, 2),(0, 7)
@@ -277,7 +277,7 @@ DiagonalLatinSquare(8,8)
 ┃25174683┃
 ┗━━━━━━━━┛
 
-With every grid: 4608 lines, checksum 0394e197
+With every grid: 4608 lines, checksum 21ae18c2
 === board diagonallatinsquare 7x7, several solutions
 Nishio - (2, 0): 2 removed (empty candidates at (1, 1))
 Step [0] - Trial (guarantee) [0,0] == 2 with 0 previous solutions
@@ -346,19 +346,7 @@ Skyscraper - (4, 3): 5 removed w/ tops (4, 1),(4, 2)
 ChainX - (6, 3): 1 removed from {1, 3, 5} w/ chain [(5, 3), (5, 5), (4, 4), (2, 4), (0, 6), (1, 6), (1, 2), (6, 2)]
 WingW - (5, 3): 5 removed from {3, 5} w/ wing [(5, 4), (5, 5), (6, 5), (6, 3)]
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] - Trial [1,6] == 1 with 1 previous solutions
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 1] - Reached max_sols == 2
-Step [0, 1] - Reached max_sols == 2
-Step [1] - Reached max_sols == 2
+Reached the limit of solutions: 2
 Solution 0
 DiagonalLatinSquare(7,7)
 ┏━━━━━━━┓
@@ -383,7 +371,7 @@ DiagonalLatinSquare(7,7)
 ┃5614273┃
 ┗━━━━━━━┛
 
-With every grid: 7912 lines, checksum 8f2f807b
+With every grid: 7900 lines, checksum ab244143
 === board diagonallatinsquare 6x6, no solution
 Skyscraper - (5, 4): 5 removed w/ tops (1, 4),(5, 5)
 Skyscraper - (2, 1): 5 removed w/ tops (4, 1),(2, 2)
@@ -440,7 +428,7 @@ WingW - (5, 1): 5 removed from {4, 5} w/ wing [(5, 5), (5, 3), (4, 3), (4, 1)]
 WingW - (4, 5): 5 removed from {4, 5} w/ wing [(5, 5), (5, 3), (4, 3), (4, 1)]
 WingW - (2, 2): 5 removed from {4, 5} w/ wing [(5, 5), (0, 0), (0, 2), (1, 2)]
 No solution found.
-With every grid: 2519 lines, checksum 28935784
+With every grid: 2519 lines, checksum 2d38bd53
 === board futoshiki 6x6, several solutions
 IneqBounds - (0, 2): [4] removed (0 below, 4 above)
 ForcingChain - (2, 4): 5 removed from (2, 4) (all 3 branches from (2, 2) eliminate)
@@ -477,15 +465,7 @@ Step [0, 0, 0, 0, 0, 0, 1, 0] - Trial [0,0] == 5 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0, 1, 0, 0] - Trial [3,1] == 2 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0, 1, 0, 1] - Struck out [3,1] == 2
 Step [0, 0, 0, 0, 0, 0, 1, 0, 1] - Trial [2,0] == 3 with 1 previous solutions
-Step [0, 0, 0, 0, 0, 0, 1, 0, 2] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 1, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 2] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 1] - Reached max_sols == 2
-Step [0, 1] - Reached max_sols == 2
-Step [1] - Reached max_sols == 2
+Reached the limit of solutions: 2
 Solution 0
 Futoshiki(6,6)
 ┏━━━━━━━━━━━┓
@@ -518,7 +498,7 @@ Futoshiki(6,6)
 ┃3 6 1 2<5 4┃
 ┗━━━━━━━━━━━┛
 
-With every grid: 7336 lines, checksum be0da9cc
+With every grid: 7328 lines, checksum 79a1eb9f
 === board futoshiki 8x8, no solution
 Skyscraper - (1, 3): 4 removed w/ tops (5, 3),(7, 3)
 Skyscraper - (4, 1): 4 removed w/ tops (5, 1),(7, 1)
@@ -550,7 +530,7 @@ ChainXY - (2, 0): 5 removed from {2, 3, 4, 5} w/ chain (6, 0)..(6, 0)
 LoopXY - (3, 5): all but 5 removed from {5} w/ loop (3, 5)
 ChainXY - (3, 6): 5 removed from {5, 6, 7} w/ chain (3, 5)..(3, 5)
 No solution found.
-With every grid: 534 lines, checksum 2188fd58
+With every grid: 534 lines, checksum e769d6f0
 === board hidato 8x6, one solution
 Step [0] - Trial [0,3] == 13 with 0 previous solutions
 Step [0, 0] - Trial [0,9] == 15 with 0 previous solutions
@@ -814,7 +794,7 @@ Solution 0
 33 32 38 45  5 43
 34 37 46 39 44 42
 35 36 ## 47 40 41
-With every grid: 9394 lines, checksum 2c06a2bc
+With every grid: 9394 lines, checksum 97d5e2e0
 === board hidato 7x7, several solutions
 Step [0] - Trial [0,0] == 1 with 0 previous solutions
 Step [1] - Struck out [0,0] == 1
@@ -849,17 +829,7 @@ Step [2, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 0] - Trial [0,42] == 12 with 0 previous s
 Step [2, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 1] - Struck out [0,42] == 12
 Step [2, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 1] - Trial [0,33] == 12 with 0 previous solutions
 Step [2, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 2] - Struck out [0,33] == 12
-Step [2, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5] - Reached max_sols == 2
-Step [2, 0, 0, 0, 0, 0, 0, 0, 0, 4] - Reached max_sols == 2
-Step [2, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [2, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [2, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [2, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [2, 0, 0, 0, 1] - Reached max_sols == 2
-Step [2, 0, 0, 1] - Reached max_sols == 2
-Step [2, 0, 1] - Reached max_sols == 2
-Step [2, 1] - Reached max_sols == 2
-Step [3] - Reached max_sols == 2
+Reached the limit of solutions: 2
 Solution 0
 38 37 32 31 30 29 27
 39 41 36 33 34 26 28
@@ -876,7 +846,7 @@ Solution 1
 45 44 10 22  8  3  4
 13 11 16  9 21 19  2
 12 14 15 17 18 20  1
-With every grid: 1296 lines, checksum 9daea25e
+With every grid: 1286 lines, checksum e1daf7db
 === board hidato 6x7, no solution
 Step [0] - Trial (guarantee) [0,16] == 19 with 0 previous solutions
 Step [0, 0] - Trial (guarantee) [0,23] == 9 with 0 previous solutions
@@ -889,7 +859,7 @@ Step [0, 1, 1] - Struck out [0,23] == 8
 Step [0, 2] - Struck out [0,19] == 13
 Step [1] - Struck out [0,16] == 19
 No solution found.
-With every grid: 374 lines, checksum 13b93852
+With every grid: 374 lines, checksum 572d4fcf
 === board kakuro 8x9, several solutions
 Step [0] - Trial [0,12] == 2 with 0 previous solutions
 Step [0, 0] - Trial [0,28] == 6 with 0 previous solutions
@@ -909,22 +879,7 @@ Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] - Trial [0,3] == 2 with 0 pre
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] - Trial [0,1] == 5 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] - Trial [0,11] == 6 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Struck out [0,11] == 6
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 1] - Reached max_sols == 2
-Step [0, 1] - Reached max_sols == 2
-Step [1] - Reached max_sols == 2
+Reached the limit of solutions: 2
 Solution 0
 # # # # # # # # #
 # 9 5 3 2 1 7 4 8
@@ -943,7 +898,7 @@ Solution 1
 # 5 8 6 1 7 4 2 9
 # 4 2 7 3 8 6 1 5
 # 6 7 9 5 # 1 5 4
-With every grid: 1588 lines, checksum ff6e6fdf
+With every grid: 1573 lines, checksum c4f8efb2
 === board kakuro 13x10, several solutions
 Nishio - (0, 38): 9 removed (empty candidates at (0, 44))
 Step [0] - Trial [0,0] == 5 with 0 previous solutions
@@ -1178,24 +1133,7 @@ Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] - Trial [0,45] == 3 wit
 Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] - Trial [0,43] == 4 with 0 previous solutions
 Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Struck out [0,43] == 4
 Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Trial [0,43] == 5 with 1 previous solutions
-Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2] - Reached max_sols == 2
-Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 0, 1] - Reached max_sols == 2
-Step [1, 0, 1] - Reached max_sols == 2
-Step [1, 1] - Reached max_sols == 2
-Step [2] - Reached max_sols == 2
+Reached the limit of solutions: 2
 Solution 0
 # # # # # # # # # #
 # # # # 5 7 # # # #
@@ -1224,10 +1162,10 @@ Solution 1
 # # # # # 3 9 5 4 #
 # # # # # 9 3 4 7 #
 # # # # # # # # # #
-With every grid: 10783 lines, checksum 5330a464
+With every grid: 10766 lines, checksum 66d9c76d
 === board kakuro 8x9, no solution
 No solution found.
-With every grid: 17 lines, checksum 9c848ebf
+With every grid: 17 lines, checksum 54257dd2
 === board kenken 8x8, several solutions
 NakedTuple@2 - (6, 1): {1, 2} in [(6, 0), (6, 7)] - removed {2} from {2, 7, 8}
 NakedTuple@2 - (6, 4): {1, 2} in [(6, 0), (6, 7)] - removed {2} from {2, 4, 6, 7, 8}
@@ -1326,7 +1264,7 @@ Kenken(8,8)
 ┃23456718┃
 ┗━━━━━━━━┛
 
-With every grid: 13669 lines, checksum 5d1f9e01
+With every grid: 13669 lines, checksum 85cc27f7
 === board kenken 9x9, no solution
 NakedTuple@3 - (0, 8): {2, 5, 8} in [(2, 8), (3, 8), (4, 8)] - removed {5} from {1, 3, 5, 7}
 NakedTuple@3 - (1, 8): {2, 5, 8} in [(2, 8), (3, 8), (4, 8)] - removed {5} from {1, 3, 5, 9}
@@ -1370,7 +1308,7 @@ Fish@2 - (1, 4): 5 removed from {2, 5, 6} w/ fish-set {(0, 4), (5, 4), (6, 4), (
 Fish@2 - (1, 5): 5 removed from {2, 3, 5, 6} w/ fish-set {(0, 4), (5, 4), (6, 4), (0, 5), (4, 5), (5, 5), (6, 5)}
 Fish@2 - (2, 5): 5 removed from {2, 5, 6} w/ fish-set {(0, 4), (5, 4), (6, 4), (0, 5), (4, 5), (5, 5), (6, 5)}
 No solution found.
-With every grid: 4122 lines, checksum 36976362
+With every grid: 4122 lines, checksum 1183b642
 === board killersudoku 6x6, several solutions
 AIC - (3, 3): 5 removed (chain len 5: [(4, 3)]..[(2, 5), (3, 5)])
 AIC - (3, 3): 5 removed (chain len 5: [(4, 3)]..[(2, 5), (3, 5)])
@@ -1415,10 +1353,7 @@ Step [0, 0, 0] - Trial [0,3] == 4 with 0 previous solutions
 Step [0, 0, 0, 0] - Trial [2,1] == 2 with 0 previous solutions
 Step [0, 0, 0, 1] - Struck out [2,1] == 2
 Step [0, 0, 0, 1] - Trial [3,4] == 4 with 1 previous solutions
-Step [0, 0, 0, 2] - Reached max_sols == 2
-Step [0, 0, 1] - Reached max_sols == 2
-Step [0, 1] - Reached max_sols == 2
-Step [1] - Reached max_sols == 2
+Reached the limit of solutions: 2
 Solution 0
 KillerSudoku(6,6)
 ┏━━━┯━━━┓
@@ -1445,7 +1380,7 @@ KillerSudoku(6,6)
 ┃215│364┃
 ┗━━━┷━━━┛
 
-With every grid: 16133 lines, checksum 399d1a05
+With every grid: 16130 lines, checksum 86030397
 === board killersudoku 9x9, no solution
 EmptyRectangle - (4, 6): 7 removed w/ ER [(3, 3), (3, 4), (5, 4), (3, 5), (4, 5), (5, 5)] pair (3, 0)-(4, 0)
 EmptyRectangle - (0, 6): 8 removed w/ ER [(6, 5), (7, 5), (3, 6), (4, 6)] pair (2, 5)-(2, 6)
@@ -1507,7 +1442,7 @@ ForcingChain - (6, 0): 1 of 2 branches contradict, forcing (6, 0)=4
 ALS-XZ - (5, 7): 9 removed (X=3) w/ ALS [(4, 2), (4, 7), (4, 8)]+[(4, 3), (4, 4), (5, 4)]
 ALS-XZ - (5, 8): 9 removed (X=3) w/ ALS [(4, 2), (4, 7), (4, 8)]+[(4, 3), (4, 4), (5, 4)]
 No solution found.
-With every grid: 23300 lines, checksum ac07b0b8
+With every grid: 23300 lines, checksum 4d53a8c0
 === board latinsquare 9x9, several solutions
 AIC - (1, 0): 8 removed (chain len 7: [(1, 2)]..[(1, 2), (1, 5), (1, 7)])
 ChainXY - (7, 0): 8 removed from {2, 5, 7, 8} w/ chain (0, 0)..(7, 4)
@@ -1556,12 +1491,7 @@ Step [0, 0, 0, 0, 0] - Trial [1,7] == 2 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0] - Trial [1,1] == 4 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0, 0] - Trial [6,5] == 4 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0, 1] - Struck out [6,5] == 4
-Step [0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 1] - Reached max_sols == 2
-Step [0, 1] - Reached max_sols == 2
-Step [1] - Reached max_sols == 2
+Reached the limit of solutions: 2
 Solution 0
 LatinSquare(9,9)
 ┏━━━━━━━━━┓
@@ -1590,10 +1520,10 @@ LatinSquare(9,9)
 ┃128794365┃
 ┗━━━━━━━━━┛
 
-With every grid: 23801 lines, checksum d71ca3ae
+With every grid: 23796 lines, checksum 712207ac
 === board latinsquare 9x9, no solution
 No solution found.
-With every grid: 81 lines, checksum 11a598bf
+With every grid: 81 lines, checksum 35652575
 === board numbrix 9x6, several solutions
 Step [0] - Trial (guarantee) [0,23] == 29 with 0 previous solutions
 Step [0, 0] - Trial (guarantee) [0,17] == 28 with 0 previous solutions
@@ -1614,21 +1544,7 @@ Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0] - Trial [0,24] == 1 with 0 previ
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0] - Trial (guarantee) [0,37] == 36 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0] - Trial [0,35] == 49 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1] - Struck out [0,35] == 49
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 1] - Reached max_sols == 2
-Step [0, 1] - Reached max_sols == 2
-Step [1] - Reached max_sols == 2
+Reached the limit of solutions: 2
 Solution 0
 21 22 23 24 25 26
 20 19 18 17 16 27
@@ -1649,7 +1565,7 @@ Solution 1
 37 36 35 54 53 50
 38 41 42 45 46 49
 39 40 43 44 47 48
-With every grid: 1110 lines, checksum e3752fae
+With every grid: 1096 lines, checksum a56dfb50
 === board numbrix 7x6, no solution
 Step [0] - Trial [0,36] == 29 with 0 previous solutions
 Step [0, 0] - Trial [0,0] == 9 with 0 previous solutions
@@ -1698,7 +1614,7 @@ Step [1, 0, 5] - Struck out [0,32] == 2
 Step [1, 1] - Struck out [0,0] == 9
 Step [2] - Struck out [0,36] == 31
 No solution found.
-With every grid: 1994 lines, checksum ba7d137c
+With every grid: 1994 lines, checksum 55d9fb2f
 === board pandiagonallatinsquare 7x7, several solutions
 NakedTuple@4 - (1, 6): {1, 3, 4, 6} in [(1, 0), (1, 1), (1, 2), (1, 5)] - removed {3, 4} from {2, 3, 4}
 NakedTuple@4 - (1, 3): {1, 3, 4, 6} in [(1, 0), (1, 1), (1, 2), (1, 5)] - removed {3, 4} from {3, 4, 5, 7}
@@ -1747,10 +1663,10 @@ PandiagonalLatinSquare(7,7)
 ┃3175426┃
 ┗━━━━━━━┛
 
-With every grid: 4111 lines, checksum acae8d76
+With every grid: 4111 lines, checksum c732f376
 === board pandiagonallatinsquare 7x7, no solution
 No solution found.
-With every grid: 65 lines, checksum c71d40b3
+With every grid: 65 lines, checksum 102795f9
 === board slitherlink 8x8, several solutions
 Step [0] - Trial [0,54] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,4] == 1 with 0 previous solutions
@@ -1768,20 +1684,7 @@ Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] - Trial [0,50] == 1 with 0 previous
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] - Trial [0,56] == 1 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] - Trial [0,57] == 1 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Struck out [0,57] == 1
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 1] - Reached max_sols == 2
-Step [0, 1] - Reached max_sols == 2
-Step [1] - Reached max_sols == 2
+Reached the limit of solutions: 2
 Solution 0
 +---+   +---+---+   +---+   +   +
 |   | 2 |       | 2 |   |        
@@ -1818,7 +1721,7 @@ Solution 1
 +   +---+---+   +---+---+---+   +
 |   |       | 3 |         1   0  
 +---+   +   +---+   +   +   +   +
-With every grid: 468 lines, checksum 99a91bce
+With every grid: 455 lines, checksum 4a8c2bcc
 === board slitherlink 8x9, no solution
 Step [0] - Trial [0,9] == 1 with 0 previous solutions
 Step [0, 0] - Trial [0,11] == 1 with 0 previous solutions
@@ -1855,7 +1758,7 @@ Step [1, 0] - Trial [0,157] == 1 with 0 previous solutions
 Step [1, 1] - Struck out [0,157] == 1
 Step [2] - Struck out [0,68] == 1
 No solution found.
-With every grid: 659 lines, checksum b8b2c03b
+With every grid: 659 lines, checksum a6f310e9
 === board str8ts 9x9, one solution
 Step [0] - Trial [0,4] == 7 with 0 previous solutions
 Step [0, 0] - Trial [0,32] == 4 with 0 previous solutions
@@ -2110,7 +2013,7 @@ Solution 0
 # # # 1 [2] # 4 3 #
 # 4 1 2 3 # # 5 6
 1 3 2 # 4 5 # 6 [7]
-With every grid: 9189 lines, checksum 23bd2f05
+With every grid: 9189 lines, checksum c70e3abe
 === board str8ts 8x8, several solutions
 Step [0] - Trial [0,3] == 3 with 0 previous solutions
 Step [0, 0] - Trial [0,0] == 1 with 0 previous solutions
@@ -2130,22 +2033,7 @@ Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] - Trial [0,2] == 7 with 0 pre
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] - Trial [0,26] == 1 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Struck out [0,26] == 1
 Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Trial [0,26] == 4 with 1 previous solutions
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 1] - Reached max_sols == 2
-Step [0, 1] - Reached max_sols == 2
-Step [1] - Reached max_sols == 2
+Reached the limit of solutions: 2
 Solution 0
 1 2 # # # # 7 #
 # 3 4 2 # # # 1
@@ -2164,7 +2052,7 @@ Solution 1
 # 5 # 3 4 # # #
 3 # # # 5 6 4 #
 [6] 4 # # # # 3 2
-With every grid: 620 lines, checksum 55519e62
+With every grid: 605 lines, checksum 9de9458d
 === board str8ts 7x7, no solution
 Step [0] - Trial [0,15] == 3 with 0 previous solutions
 Step [0, 0] - Trial [0,3] == 4 with 0 previous solutions
@@ -2275,7 +2163,7 @@ Step [4] - Struck out [0,32] == 3
 Step [4] - Trial [0,32] == 4 with 0 previous solutions
 Step [5] - Struck out [0,32] == 4
 No solution found.
-With every grid: 3429 lines, checksum 6138b151
+With every grid: 3429 lines, checksum ca88ec0a
 === board sudoku 9x9, several solutions
 ALS-XY-Wing - (5, 1): 1 removed (X=3,Y=9) w/ ALS [(3, 0), (3, 1), (3, 7)]+[(5, 4)] hinge [(5, 0), (5, 5), (5, 7)]
 Skyscraper - (4, 1): 3 removed w/ tops (0, 1),(4, 3)
@@ -2330,11 +2218,7 @@ Step [0, 0, 0, 0] - Trial [3,1] == 1 with 0 previous solutions
 Step [0, 0, 0, 0, 0] - Trial [5,4] == 1 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 0] - Trial [4,4] == 6 with 0 previous solutions
 Step [0, 0, 0, 0, 0, 1] - Struck out [4,4] == 6
-Step [0, 0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 0, 1] - Reached max_sols == 2
-Step [0, 0, 1] - Reached max_sols == 2
-Step [0, 1] - Reached max_sols == 2
-Step [1] - Reached max_sols == 2
+Reached the limit of solutions: 2
 Solution 0
 Sudoku(9,9)
 ┏━━━┯━━━┯━━━┓
@@ -2367,7 +2251,7 @@ Sudoku(9,9)
 ┃453│169│827┃
 ┗━━━┷━━━┷━━━┛
 
-With every grid: 23170 lines, checksum 1de2e499
+With every grid: 23166 lines, checksum f981f538
 === board sudoku 8x8, no solution
 No solution found.
-With every grid: 73 lines, checksum 8fb0569e
+With every grid: 73 lines, checksum d9f405e5
