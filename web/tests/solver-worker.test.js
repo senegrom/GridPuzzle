@@ -45,8 +45,13 @@ test("the largest boards are answered, also with hardly a clue", async () => {
   // longest there are.
   const blank = (type, size, more = {}) => ({ version: 1, type, rows: size, cols: size, cells: Array(size * size).fill(null), ...more });
   const boxes = { boxRows: 5, boxCols: 5 }, lines = Array.from({ length: 25 }, (_, r) => ({ cells: Array.from({ length: 25 }, (_, c) => r * 25 + c), op: "+", target: 325 }));
+  // A Sudoku that takes more steps by rules alone than smaller boards get. The techniques would take minutes with it.
+  const some = Array.from({ length: 625 }, (_, i) => {
+    const r = Math.floor(i / 25), c = i % 25;
+    return (r * r * 19 + c * c * 7 + r * c * 3 + c) % 101 < 43 ? (((r % 5) * 5 + Math.floor(r / 5) + c) % 25) + 1 : null;
+  });
   const h = workerHarness();
-  for (const puzzle of [blank("sudoku", 25, boxes), blank("killersudoku", 25, { ...boxes, cages: lines }), blank("kenken", 25, { cages: lines }),
+  for (const puzzle of [blank("sudoku", 25, boxes), blank("sudoku", 25, { ...boxes, cells: some }), blank("killersudoku", 25, { ...boxes, cages: lines }), blank("kenken", 25, { cages: lines }),
     blank("latinsquare", 25), blank("diagonallatinsquare", 25), blank("pandiagonallatinsquare", 11), blank("futoshiki", 25), blank("slitherlink", 25),
     blank("hidato", 16), blank("numbrix", 20), blank("str8ts", 9)]) {
     const { status, message } = await h.solve(puzzle.type, puzzle);
