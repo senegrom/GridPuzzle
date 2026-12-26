@@ -39,7 +39,7 @@ def lower_bounds(pyproject: dict, extras: list[str]) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("extras", nargs="?", default="", help="comma-separated extras, e.g. dev,corpus")
+    parser.add_argument("extras", nargs="?", default="", help="comma-separated extras, e.g. dev")
     parser.add_argument("--pyproject", default="pyproject.toml")
     args = parser.parse_args(argv)
     with open(args.pyproject, "rb") as file:
