@@ -49,12 +49,12 @@ The _Miracle Sudoku_ (`gridpuzzle --example m`) shows that the built-in rules ca
 
 ```bash
 gridpuzzle --str "Sudoku::1..4 .... .... .32."
-gridpuzzle --str "Futoshiki::1........ <- -- -> >- <- --"
-gridpuzzle --str "KillerSudoku::aab1 cab1 ccdd eedd: a7 b5 16 c8 d10 e4"
-gridpuzzle --str "Kenken::aab cab ccd: d+3 c+6 b-1 a*6"
+gridpuzzle --str "Futoshiki::1........ -< -- -- -- -> --"
+gridpuzzle --str "KillerSudoku::aabb acdd ccde ffee: a6 b7 c9 d7 e6 f5"
+gridpuzzle --str "Kenken::abb acc dde: a/3 b-1 c*2 d+5 e+1"
 ```
 
-- A Futoshiki has its signs after the values: first those in the rows, row by row, then those in the columns. A `<` stands before the larger cell, a `-` where there is no sign.
+- A Futoshiki has its signs after the values: first those in the rows, row by row, then those in the columns, column by column. A `<` stands before the larger cell, a `-` where there is no sign.
 - A Killer Sudoku or KenKen has cage labels instead of values, then a colon and what each cage comes to.
 
 Hidato, Numbrix, Kakuro and Slitherlink are written as in the files of CSP-Rules, of which `Examples/` has many:
@@ -67,7 +67,7 @@ gridpuzzle --file Examples/Slitherlink/Tatham/H7x7-L10-W5.clp --max-solutions 1
 
 In a file lines that begin with `#` or `;` are comments.
 
-Str8ts, boxes that are not square, Hidatos and Kakuros that are not square, and given digits in a cage puzzle cannot be written that way. `--json` takes them all, in [the data of the phone app](web/README.md#data-contract), and so it is the way for other programs too.
+Str8ts, boxes that are not square, Hidatos, Numbrixes and Kakuros that are not square, and given digits in a cage puzzle or a Kakuro cannot be written that way. `--json` takes them all in [the data of the phone app](web/README.md#data-contract), up to 25x25, and answers with at most two solutions. It is the way for other programs too.
 
 ## Options
 

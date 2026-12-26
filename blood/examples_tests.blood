@@ -37,6 +37,18 @@ test "every folder of examples has a test here" {
 // On a busy PC the folders with the most puzzles take longer than a test may otherwise.
 @timeout(secs: 120)
 test "Sudokus" { provide { std.sys.SystemFs } { solve_all("Sudoku", .Sudoku)? } }
+test "the puzzles that the readme shows have one solution" {
+    provide { std.sys.SystemFs } {
+        let shown = [line.clone() for line in std.text.lines(std.sys.Fs.read_text("../README.md")?) if line.starts_with("gridpuzzle --str \"")]
+        assert !shown.is_empty()
+        for line in shown {
+            let p = gridsolver.read_puzzle(std.text.split(line, "\"")[1], gridsolver.Layout {})?
+            let found = gridsolver.search_tests.all(p, gridsolver.Options { most: .Some(2) })?
+            assert "$line: ${found.len()} solutions" == "$line: 1 solutions"
+        }
+    }
+}
+
 test "Killer Sudokus" { provide { std.sys.SystemFs } { solve_all("KillerSudoku", .KillerSudoku)? } }
 test "Futoshikis" { provide { std.sys.SystemFs } { solve_all("Futoshiki", .Futoshiki)? } }
 test "KenKens" { provide { std.sys.SystemFs } { solve_all("Kenken", .Kenken)? } }
