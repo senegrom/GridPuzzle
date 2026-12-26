@@ -315,8 +315,8 @@ test "the solutions found here are as many as are known" {
     for (b, count) in boards { assert b.solutions(1000, mut rng).len() == count }
 }
 
-/// Every way to solve a puzzle comes to the same: with the techniques of its family, with more or fewer of them, with threads,
-/// and as the web app asks. With a limit there are as many solutions as it allows.
+/// Every way to solve a puzzle comes to the same: with the techniques of its family, with more or fewer of them, with threads, in
+/// a search that starts over, and as the web app asks. With a limit there are as many solutions as it allows.
 test "the solver finds every solution and no other" (seed: u64) {
     let rng = std.rand.seeded(seed)
     let seen: Vec<u64> = [0, 0, 0]
@@ -335,10 +335,12 @@ test "the solver finds every solution and no other" (seed: u64) {
             // The solver counts its cells in another order.
             let expected = [if family == "slitherlink" { one.clone() } else { [one[place] for place in p.board.places] } for one in all]
             expected.sort()
-            for profile in [p.profile, .RulesOnly, .Tuples, .Generic, .Full] {
+            for profile in [p.profile, .Full, .Generic, .Tuples, .RulesOnly] {
                 p.profile = profile
                 assert told(board, gridsolver.search_tests.all(p, gridsolver.Options {})?) == told(board, expected)
             }
+            // The rules alone leave most to guess.
+            assert told(board, gridsolver.search_tests.in_pieces(p)) == told(board, expected)
             provide { std.tasks.PoolTasks } { assert told(board, gridsolver.search_tests.in_parallel(p, .None, 2)?) == told(board, expected) }
             assert "$board ${gridsolver.answer_tests.status(board)}" == "$board ${match all.len() { 0 => "no-solution", 1 => "unique", _ => "multiple" }}"
             for most in 1..=2u64 { assert gridsolver.search_tests.within_limit(gridsolver.search_tests.all(p, gridsolver.Options { most: .Some(most) })?, most, expected) }
