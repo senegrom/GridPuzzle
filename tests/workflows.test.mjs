@@ -176,6 +176,10 @@ test("CI checks, lints and tests the whole solver on Linux and Windows, and buil
   const { blood } = jobsOf("ci.yml"), steps = stepsOf(blood);
   // Each a step of its own: nothing leaves a test out, and nothing keeps one of them from running.
   for (const command of ["check", "lint", "test"]) assert.ok(steps.includes(`run: blood ${command}\n`), command);
+  // blood test passes over the largest example (examples_tests.blood), so the finished program has to solve it.
+  const tried = stepOf(blood, "blood build gridsolver.main.main ");
+  assert.doesNotMatch(tried, CONDITION);
+  assert.match(tried, /^ +board="\$GITHUB_WORKSPACE\/Examples\/Sudoku\/25x25\+\/Metcalf-49x49-W3\.clp"\n +\[ .+ --file "\$board" .+ = 1 \]$/m);
   const again = stepOf(blood, "cmp out/solver.wasm solver.wasm\n");
   assert.ok(again.includes("\n        if: matrix.platform == 'Linux'\n"));
   // With the command by which web.blood says that the file is made.
