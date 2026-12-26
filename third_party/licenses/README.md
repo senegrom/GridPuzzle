@@ -3,7 +3,7 @@
 The ready-made programs (`.github/workflows/programs.yml`) come with the texts in `blood/`, because parts of Blood's library are
 compiled into them, and on Linux with musl's.
 
-`scripts/build_web.py` ships a licence text for every browser dependency it
+`scripts/build_web.cjs` ships a licence text for every browser dependency it
 self-hosts, and refuses to build when a pinned package has none. Most packages
 bring their own licence file. The texts here fill the gaps for the ones that do
 not, and are copied into `_site/licenses/` next to the packages' own files.
@@ -39,6 +39,6 @@ libraries Emscripten links (libc++, libc++abi, compiler-rt) are Apache-2.0
 with the LLVM exception, which waives the notice requirement for compiled
 object code.
 
-When a pin in `scripts/build_web.py`, or the Blood version, moves, check
+When a version in `package.json`, or the Blood version, moves, check
 whether these texts changed, whether the package now ships its own, and
 whether the binaries link a different set of libraries.

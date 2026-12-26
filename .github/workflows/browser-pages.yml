@@ -10,8 +10,8 @@ on:
       - "engine/**"
       - "LICENSE"
       - "third_party/licenses/**"
-      - "scripts/build_web.py"
-      - "scripts/fetch_live_fixtures.py"
+      - "package.json"
+      - "package-lock.json"
       - "scripts/*.cjs"
       - "corpus/benchmark-runner.cjs"
       - "corpus/detect_benchmark.cjs"
@@ -52,8 +52,8 @@ jobs:
             engine/**
             LICENSE
             third_party/licenses/**
-            scripts/build_web.py
-            scripts/fetch_live_fixtures.py
+            package.json
+            package-lock.json
             scripts/*.cjs
             corpus/benchmark-runner.cjs
             corpus/detect_benchmark.cjs
@@ -65,20 +65,15 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
-    # The scanner jobs run in the Playwright image of the version
-    # setup-scanner installs, pinned by digest: Chromium, WebKit and their
+    # The scanner jobs run in the Playwright image of the version that
+    # package.json names, pinned by digest: Chromium, WebKit and their
     # system packages come with it instead of from an apt mirror and
     # Playwright's CDN on every job (apt-get once took 19 of a job's 20
     # minutes). They run as the runner's user, who owns the checkout, and
     # with the runner's DejaVu and Lato fonts, which the image lacks: the
     # suites draw DejaVu, and WebKit's serif and sans-serif are DejaVu;
-    # Lato only keeps the runner's font set. The image's Ubuntu, 24.04, is
-    # also the runners': setup-python takes Python from the runner's tool
-    # cache, built for the runner's release, and setup-scanner compares the
-    # image's release with the runner's os-release, mounted where a
-    # container finds its host's. Moving to 26.04 is one deliberate change
-    # of both, the image's -resolute variant (tag and digest) on ubuntu-26.04
-    # runners, not ubuntu-latest's.
+    # Lato only keeps the runner's font set. For the sake of those fonts the
+    # jobs name one Ubuntu and not ubuntu-latest, which moves by itself.
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
@@ -86,14 +81,13 @@ jobs:
       volumes:
         - /usr/share/fonts/truetype/dejavu:/usr/share/fonts/truetype/dejavu:ro
         - /usr/share/fonts/truetype/lato:/usr/share/fonts/truetype/lato:ro
-        - /etc/os-release:/run/host/os-release:ro
     timeout-minutes: 30
     outputs:
       # The artifact this attempt packs. A re-run keeps the artifacts of the
       # attempts before it, also of a build that failed in a suite, and
       # deploy-pages refuses a run that has two of the name it looks for.
       pages: github-pages-${{ github.run_attempt }}
-      # What the app is, whichever commit it was built from (build_web.py).
+      # What the app is, whichever commit it was built from (build_web.cjs).
       content: ${{ steps.site.outputs.content }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -164,7 +158,6 @@ jobs:
       volumes:
         - /usr/share/fonts/truetype/dejavu:/usr/share/fonts/truetype/dejavu:ro
         - /usr/share/fonts/truetype/lato:/usr/share/fonts/truetype/lato:ro
-        - /etc/os-release:/run/host/os-release:ro
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -177,23 +170,24 @@ jobs:
           build: "false"
       - name: Verify exact deployment build
         run: node -e "const fs=require('node:fs');if(JSON.parse(fs.readFileSync('_site/build-info.json')).build!==process.env.GITHUB_SHA.slice(0,12))process.exit(1)"
-      # The pinned picture slice comes from the cache once a run has saved it:
-      # fetch_live_fixtures.py checks every file it finds there against its
-      # SHA-256 pin and downloads only a missing or different one. The key is
-      # the script, which holds the pins and decides where the store keeps
-      # each file, so a deployment needs huggingface.co only when the cache
-      # is cold or the script changed. A saved cache is never replaced: under
-      # a key of the pins alone, a script that moved the files would keep
-      # restoring the old layout and download on every run. GitHub drops a
-      # cache no run has used for a week, so a quiet spell costs a download.
+      # The pinned pictures come from the cache once a run has saved them:
+      # fetch_live_fixtures.cjs checks every file it finds there against its
+      # SHA-256 in ground-truth.json and downloads only a missing or different
+      # one. The key is that file and the script, which decides where the store
+      # keeps each picture, so a deployment needs huggingface.co only when the
+      # cache is cold or one of the two changed. A saved cache is never
+      # replaced: under a key of the digests alone, a script that moved the
+      # files would keep restoring the old layout and download on every run.
+      # GitHub drops a cache no run has used for a week, so a quiet spell costs
+      # a download.
       - name: Restore the pinned external pictures
         id: live-fixtures
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: live-fixtures/source
-          key: live-fixtures-${{ hashFiles('scripts/fetch_live_fixtures.py') }}
+          key: live-fixtures-${{ hashFiles('scripts/fetch_live_fixtures.cjs', 'Examples/BrowserScanner/External/ground-truth.json') }}
       - name: Fetch bounded external picture tests
-        run: python scripts/fetch_live_fixtures.py
+        run: node scripts/fetch_live_fixtures.cjs
       # Parallel jobs may race to save the same key; the losers only warn.
       - name: Save the pinned external pictures
         if: steps.live-fixtures.outputs.cache-hit != 'true'
@@ -239,7 +233,6 @@ jobs:
       volumes:
         - /usr/share/fonts/truetype/dejavu:/usr/share/fonts/truetype/dejavu:ro
         - /usr/share/fonts/truetype/lato:/usr/share/fonts/truetype/lato:ro
-        - /etc/os-release:/run/host/os-release:ro
     timeout-minutes: 20
     strategy:
       fail-fast: false

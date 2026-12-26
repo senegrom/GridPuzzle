@@ -1,5 +1,4 @@
-"""The weekly comparison of the runtime pins with their releases: the browser
-runtime's npm pins with the registry, and the forward-compatibility legs with
+"""The weekly comparison of the forward-compatibility legs with
 actions/python-versions. No test here reads the network."""
 
 import io
@@ -36,96 +35,6 @@ def offline(monkeypatch):
 @pytest.fixture
 def repository(monkeypatch):
     monkeypatch.chdir(_ROOT)
-
-
-def test_the_pins_are_read_from_the_files_that_use_them(repository):
-    found = pins.read_pins()
-    assert set(found) == {"tesseract.js", "tesseract.js-core", "@tesseract.js-data/eng", "playwright"}
-    for version in found.values():
-        pins.release(version)
-    action = pins.SETUP_SCANNER.read_text(encoding="utf-8")
-    assert f"playwright@{found['playwright']}" in action
-    build = pins.BUILD.read_text(encoding="utf-8")
-    assert re.search(rf'"tesseract.js": \(\s*"{re.escape(found["tesseract.js"])}"', build)
-
-
-def test_the_checked_in_deferrals_are_well_formed(repository):
-    deferrals = pins.read_deferrals(pins.DEFERRALS.read_text(encoding="utf-8"))
-    assert set(deferrals) <= set(pins.read_pins())
-    assert deferrals["tesseract.js"]["reason"]
-
-
-def test_malformed_deferrals_are_rejected():
-    with pytest.raises(ValueError, match="reason"):
-        pins.read_deferrals('[[deferred]]\npackage = "a"\nversion = "1.0.0"\n')
-    with pytest.raises(ValueError, match="twice"):
-        entry = '[[deferred]]\npackage = "a"\nversion = "1.0.0"\nreason = "r"\n'
-        pins.read_deferrals(entry * 2)
-    with pytest.raises(ValueError, match="plain"):
-        pins.read_deferrals('[[deferred]]\npackage = "a"\nversion = "1.0"\nreason = "r"\n')
-
-
-_DEFERRED = {"b": {"version": "2.0.0", "reason": "baselines first"}}
-
-
-@pytest.mark.parametrize(
-    ("newest", "expected"),
-    [
-        # current pins pass silently
-        ({"a": "1.2.3", "b": "1.0.0"}, []),
-        # a newer release nobody acknowledged fails
-        ({"a": "1.2.4", "b": "1.0.0"}, [("error", "a is pinned at 1.2.3; npm's latest is 1.2.4")]),
-        # the acknowledged release only prints its reason
-        ({"a": "1.2.3", "b": "2.0.0"}, [("notice", "b 1.0.0 stays behind 2.0.0: baselines first")]),
-        # and a release after it fails again
-        ({"a": "1.2.3", "b": "2.1.0"}, [("error", "acknowledges only 2.0.0")]),
-        # numeric order, not text order
-        ({"a": "1.10.0", "b": "1.0.0"}, [("error", "latest is 1.10.0")]),
-    ],
-)
-def test_assess(newest, expected):
-    findings = pins.assess({"a": "1.2.3", "b": "1.0.0"}, newest, _DEFERRED)
-    assert [level for level, _ in findings] == [level for level, _ in expected]
-    for (_, message), (_, fragment) in zip(findings, expected, strict=True):
-        assert fragment in message
-
-
-def test_stale_and_unknown_deferrals_are_reported():
-    findings = pins.assess(
-        {"b": "2.0.0"},
-        {"b": "2.0.0"},
-        {**_DEFERRED, "c": {"version": "1.0.0", "reason": "typo"}},
-    )
-    assert [level for level, _ in findings] == ["error", "warning"]
-    assert "defers c, which nothing pins" in findings[0][1]
-    assert "remove it" in findings[1][1]
-
-
-def test_main_fails_only_on_unacknowledged_releases(repository, monkeypatch, capsys):
-    current = pins.read_pins()
-    monkeypatch.setattr(pins, "latest", lambda name: current[name])
-    assert pins.main(["npm"]) == 0
-    monkeypatch.setattr(pins, "latest", lambda name: "999.0.0" if name == "playwright" else current[name])
-    assert pins.main(["npm"]) == 1
-    assert "::error::playwright is pinned at" in capsys.readouterr().out
-
-
-def test_the_registry_is_asked_for_the_package_s_dist_tags(monkeypatch):
-    asked = []
-
-    def urlopen(request, timeout=None):
-        asked.append((request.full_url, request.get_header("Accept"), request.get_header("User-agent"), timeout))
-        return io.BytesIO(b'{"latest": "1.0.0"}')
-
-    monkeypatch.setattr(pins, "urlopen", urlopen)
-    assert pins.latest("@tesseract.js-data/eng") == "1.0.0"
-    assert asked == [(
-        "https://registry.npmjs.org/-/package/@tesseract.js-data%2Feng/dist-tags",
-        "application/json", "GridPuzzle-runtime-pins/1", 30,
-    )]
-    monkeypatch.setattr(pins, "urlopen", lambda request, timeout=None: io.BytesIO(b'{"next": "7.0.0"}'))
-    with pytest.raises(pins.SourceError, match="names no latest release"):
-        pins.latest("tesseract.js")
 
 
 def _recorded() -> list[dict]:
@@ -215,7 +124,7 @@ _FINAL_316 = pins.Leg("Python 3.16", "3.16", False, False)
 def test_assess_python(legs, record, published, expected):
     manifest = [_entry(version) for version in published] + _recorded()
     findings = pins.assess_python(legs, pins.cpython_releases(manifest), frozenset(record))
-    assert findings == [("error", message) for message in expected]
+    assert findings == expected
 
 
 def test_the_manifest_is_read_in_the_order_setup_python_takes_its_versions():
@@ -232,7 +141,7 @@ def test_the_manifest_is_read_in_the_order_setup_python_takes_its_versions():
     releases = pins.cpython_releases([_entry(v) for v in ("3.9.0", "3.10.0-alpha.9", "3.10.0-alpha.10")])
     assert releases[(3, 10)] == ["3.10.0-alpha.10", "3.10.0-alpha.9"]
     findings = pins.assess_python([pins.Leg("Python 3.9", "3.9", False, False)], releases, frozenset({"3.9"}))
-    assert [message.split(":")[0] for _, message in findings] == [
+    assert [message.split(":")[0] for message in findings] == [
         "CPython 3.10.0-alpha.10 is newer than every forward-compatibility leg"
     ]
 
@@ -289,13 +198,13 @@ def test_main_holds_the_legs_and_the_record_to_the_manifest(repository, monkeypa
         return manifest
 
     monkeypatch.setattr(pins, "fetch_json", fetch_json)
-    assert pins.main(["python"]) == 0
+    assert pins.main() == 0
     output = capsys.readouterr().out
     assert "::" not in output
     assert all(leg.label in output for leg in legs)
     major, minor = max(pins.feature(leg.version) for leg in legs)
     manifest.insert(0, _entry(f"{major}.{minor + 1}.0-alpha.1"))
-    assert pins.main(["python"]) == 1
+    assert pins.main() == 1
     assert f"::error::CPython {major}.{minor + 1}.0-alpha.1 is newer than every" in capsys.readouterr().out
 
 
@@ -308,7 +217,7 @@ def test_each_leg_is_shown_the_newest_release_it_accepts(repository, monkeypatch
     monkeypatch.setattr(pins, "FINAL_RELEASES", frozenset({"3.14", "3.15"}))
     published = [_entry("3.16.0-alpha.1"), _entry("3.15.1-rc.1")]
     monkeypatch.setattr(pins, "fetch_json", lambda url: published + _recorded())
-    assert pins.main(["python"]) == 1  # the 3.15 prerelease leg, as before #145
+    assert pins.main() == 1  # the 3.15 prerelease leg, as before #145
     assert capsys.readouterr().out.splitlines()[:6] == [
         "Python 3.14 free-threaded  3.14   final only  newest 3.14.8",
         "Python 3.15                3.15   final only  newest 3.15.0",
@@ -317,26 +226,6 @@ def test_each_leg_is_shown_the_newest_release_it_accepts(repository, monkeypatch
         "actions/python-versions    newest 3.16.0-alpha.1",
         "FINAL_RELEASES             3.14, 3.15",
     ]
-
-
-def test_main_runs_both_checks_by_default(repository, monkeypatch, capsys):
-    current = pins.read_pins()
-    legs = pins.compatibility_legs(pins.FORWARD_COMPATIBILITY.read_text(encoding="utf-8"))
-    monkeypatch.setattr(pins, "latest", lambda name: current[name])
-    monkeypatch.setattr(pins, "fetch_json", lambda url: _agreeing(legs, pins.FINAL_RELEASES))
-    assert pins.main([]) == 0
-    output = capsys.readouterr().out
-    assert "playwright" in output and legs[0].label in output
-
-    # a source that cannot be read fails its own check, and the other check still runs
-    def unreadable(name):
-        raise pins.SourceError(f"could not read the dist-tags of {name}")
-
-    monkeypatch.setattr(pins, "latest", unreadable)
-    assert pins.main([]) == 1
-    output = capsys.readouterr().out
-    assert output.count("::error::") == 1 and "::error::could not read the dist-tags of " in output
-    assert legs[0].label in output
 
 
 def _raising(failure):
@@ -382,11 +271,8 @@ def test_a_source_that_cannot_be_read_fails_its_check_with_a_message(
     repository, monkeypatch, capsys, urlopen, reason
 ):
     monkeypatch.setattr(pins, "urlopen", urlopen)
-    assert pins.main(["python"]) == 1
+    assert pins.main() == 1
     assert f"::error::could not read {pins.PYTHON_VERSIONS}: {reason}\n" in capsys.readouterr().out
-    assert pins.main(["npm"]) == 1
-    registry = r"https://registry\.npmjs\.org/-/package/\S+/dist-tags"
-    assert re.search(rf"^::error::could not read {registry}: {re.escape(reason)}$", capsys.readouterr().out, re.M)
 
 
 def test_an_error_response_is_closed(monkeypatch):
@@ -404,13 +290,11 @@ def test_an_error_response_is_closed(monkeypatch):
 
 def test_a_source_that_is_not_json_fails_its_check_with_a_message(repository, monkeypatch, capsys):
     monkeypatch.setattr(pins, "urlopen", lambda request, timeout=None: io.BytesIO(b"<html>429</html>"))
-    assert pins.main(["python"]) == 1
+    assert pins.main() == 1
     output = capsys.readouterr().out
     assert f"::error::could not read {pins.PYTHON_VERSIONS}: Expecting value: line 1 column 1 (char 0)\n" in output
 
 
-def test_the_weekly_workflow_runs_each_check_in_a_job_of_its_own():
+def test_the_weekly_workflow_runs_the_check():
     text = (_ROOT / ".github" / "workflows" / "runtime-pins.yml").read_text(encoding="utf-8")
-    runs = re.findall(r"^        run: python scripts/check_runtime_pins\.py (\w+)$", text, re.M)
-    assert sorted(runs) == sorted(pins.CHECKS)
-    assert text.count("\n    runs-on: ") == len(pins.CHECKS)
+    assert "        run: python scripts/check_runtime_pins.py\n" in text

@@ -135,13 +135,13 @@ async function externalTracking(fixtures) {
   return output;
 }
 // The external pictures' tracking, from the twelve pictures that
-// scripts/fetch_live_fixtures.py puts in live-fixtures/ (CI's live-acceptance
+// scripts/fetch_live_fixtures.cjs puts in live-fixtures/ (CI's live-acceptance
 // job fetches them first). Without them the suite passes on the rest, so it
 // says so in its log and records the skip in its report (corpus.skipped).
 async function externalPictures(page,report,log,file='live-fixtures/fixtures.json'){
   if(!fs.existsSync(file)){
     report.corpus={skipped:`no ${file}`};
-    log(`external pictures skipped: no ${file} (python scripts/fetch_live_fixtures.py fetches them)`);
+    log(`external pictures skipped: no ${file} (node scripts/fetch_live_fixtures.cjs fetches them)`);
     return;
   }
   const corpus=JSON.parse(fs.readFileSync(file,'utf8'));log(`tracking ${corpus.fixtures.length} external pictures`);

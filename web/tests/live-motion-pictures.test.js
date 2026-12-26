@@ -33,7 +33,7 @@ test("without live-fixtures/ the suite says it skips the external pictures and r
   assert.deepEqual(report.checks, []);
   assert.equal(browser.calls.length, 0);
   assert.equal(lines.length, 1);
-  assert.match(lines[0], /^external pictures skipped: no .*fixtures\.json \(python scripts\/fetch_live_fixtures\.py fetches them\)$/);
+  assert.match(lines[0], /^external pictures skipped: no .*fixtures\.json \(node scripts\/fetch_live_fixtures\.cjs fetches them\)$/);
 });
 
 test("with live-fixtures/ the suite tracks the pictures as before", async (t) => {

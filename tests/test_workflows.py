@@ -267,6 +267,7 @@ def _publishes(tmp_path: Path, *, event="push", newest=f"573 {_COMMIT}", content
 
 
 _NEEDS_BASH = pytest.mark.skipif(_bash() is None, reason="needs the bash GitHub runs the script with")
+_NEEDS_NODE = pytest.mark.skipif(shutil.which("node") is None, reason="asks scripts/build_web.cjs for its inputs")
 
 
 @_NEEDS_BASH
@@ -376,15 +377,18 @@ _SAMPLE_PATHS = (
     "Examples/Sudoku/a.clp",
     "Examples/BrowserScanner/Newspaper/ground-truth.json",
     "Examples/BrowserScanner/Newspaper/README.md",
+    "Examples/BrowserScanner/External/ground-truth.json",
     "web/app.js",
     "web/README.md",
     "web/tests/model.test.js",
     "scripts/harness.cjs",
     "scripts/live_camera_regressions.cjs",
     "scripts/nested/deep.cjs",
-    "scripts/build_web.py",
-    "scripts/fetch_live_fixtures.py",
+    "scripts/build_web.cjs",
+    "scripts/fetch_live_fixtures.cjs",
     "scripts/smoke_wheel.py",
+    "package.json",
+    "package-lock.json",
     "corpus/score.cjs",
     "corpus/benchmark-runner.cjs",
     "corpus/detect_benchmark.cjs",
@@ -530,24 +534,31 @@ def _files(path: str) -> set[str]:
     }
 
 
+def _site_inputs() -> list[str]:
+    """What the site is made of, as scripts/build_web.cjs itself says: files
+    and folders, the two that npm ci reads among them."""
+    script = "console.log(JSON.stringify(require('./scripts/build_web.cjs').INPUTS))"
+    run = subprocess.run(["node", "-e", script], cwd=_ROOT, capture_output=True, text=True, check=True)
+    return json.loads(run.stdout)
+
+
 def _scanner_inputs(workflow: str, *modules: str) -> set[str]:
     """The repository files a workflow of scanner jobs reads.
 
-    The workflow and setup-scanner, the build's `ROOT / "..."` inputs (the
-    jobs build the site, or download one built from them), the scripts the
-    jobs run and `modules`, every relative module those load, and the
-    fixture directories the suites name. A module counts as loaded when
-    require() or createRequire(import.meta.url)() names it by a literal
-    relative path; one loaded by a path built at run time, such as
-    require(path.join(__dirname, "x.cjs")), is missed, so scripts load
-    their modules by literal paths.
+    The workflow and setup-scanner, what the site is made of (the jobs build
+    it, or download one that was built), the scripts the jobs run and
+    `modules`, every relative module those load, and the fixture directories
+    the suites name. A module counts as loaded when require() or
+    createRequire(import.meta.url)() names it by a literal relative path; one
+    loaded by a path built at run time, such as
+    require(path.join(__dirname, "x.cjs")), is missed, so scripts load their
+    modules by literal paths.
     """
     action = _GITHUB / "actions" / "setup-scanner" / "action.yml"
     text = _workflow(workflow) + action.read_text(encoding="utf-8")
     inputs = _files(f".github/workflows/{workflow}")
     inputs |= _files(".github/actions/setup-scanner")
-    build = (_ROOT / "scripts" / "build_web.py").read_text(encoding="utf-8")
-    for name in re.findall(r'ROOT / "([^"]+)"', build):
+    for name in _site_inputs():
         inputs |= _files(name)
     pending = re.findall(r"(?:node|python) (scripts/[\w.-]+)", text)
     pending += modules
@@ -583,6 +594,7 @@ def test_the_deployment_gates_pull_requests_use_its_push_paths():
     assert _changes_paths(text) == _push_paths(text)
 
 
+@_NEEDS_NODE
 def test_the_deployment_redeploys_on_what_it_reads_and_nothing_else():
     paths = _push_paths(_workflow("browser-pages.yml"))
     inputs = {path for path in _deployment_inputs() if not path.endswith(".md")}
@@ -593,9 +605,13 @@ def test_the_deployment_redeploys_on_what_it_reads_and_nothing_else():
         "corpus/benchmark-runner.cjs",
         "corpus/detect_benchmark.cjs",
         "corpus/score.cjs",
+        "Examples/BrowserScanner/External/ground-truth.json",
         "Examples/BrowserScanner/Newspaper/ground-truth.json",
         "LICENSE",
-        "scripts/fetch_live_fixtures.py",
+        "package-lock.json",
+        "package.json",
+        "scripts/build_web.cjs",
+        "scripts/fetch_live_fixtures.cjs",
         "scripts/harness.cjs",
     ):
         assert path in inputs, path
@@ -634,6 +650,7 @@ def test_every_change_that_runs_scanner_quality_runs_the_deployment_gate():
 _SCANNER_QUALITY_UNUSED = ("engine/**", "LICENSE", "third_party/licenses/**")
 
 
+@_NEEDS_NODE
 def test_scanner_quality_runs_on_what_its_suites_read():
     """Four of its suites run in no other workflow, so a pull request that
     changes only a module one of them loads, a fixture it names or a script
@@ -643,10 +660,13 @@ def test_scanner_quality_runs_on_what_its_suites_read():
     inputs = {path for path in _scanner_inputs("scan-input.yml") if not path.endswith(".md")}
     for path in (
         ".github/actions/setup-scanner/action.yml",
+        "Examples/BrowserScanner/External/ground-truth.json",
         "Examples/BrowserScanner/Newspaper/ground-truth.json",
-        "scripts/build_web.py",
+        "package-lock.json",
+        "package.json",
+        "scripts/build_web.cjs",
         "scripts/external_replay_regressions.cjs",
-        "scripts/fetch_live_fixtures.py",
+        "scripts/fetch_live_fixtures.cjs",
         "scripts/harness.cjs",
         "scripts/ocr_quality_regressions.cjs",
         "scripts/recognition_fragments_regressions.cjs",
@@ -766,22 +786,14 @@ def test_each_forward_compatibility_leg_is_named_for_the_python_it_sets_up():
         )
 
 
-# The Ubuntu release of each Playwright image variant.
-_UBUNTU_RELEASES = {"noble": "24.04", "resolute": "26.04"}
-
-
 def test_the_scanner_jobs_run_in_the_playwright_image_of_the_pinned_version():
     """setup-scanner installs nothing with apt: the browsers and their system
-    packages come with the Playwright image, which must be of the version the
-    action installs and pinned by digest. The runners have the image's Ubuntu
-    release, not ubuntu-latest's, since setup-python takes Python from the
-    runner's tool cache, built for the runner's release. The tag names that
-    release, but only the image itself shows that the digest is of it, so
-    setup-scanner compares the two releases when the job runs."""
-    from scripts.check_runtime_pins import playwright_pin
-
+    packages come with the Playwright image, which must be of the version
+    package.json names and pinned by digest. The fonts the suites draw come
+    from the runner, so all jobs name the same Ubuntu and not ubuntu-latest,
+    which moves by itself."""
     action = (_GITHUB / "actions" / "setup-scanner" / "action.yml").read_text(encoding="utf-8")
-    version = playwright_pin(action)
+    version = json.loads((_ROOT / "package.json").read_text(encoding="utf-8"))["devDependencies"]["playwright"]
     assert "--with-deps" not in action and "apt-get" not in action and "install-deps" not in action
     assert "/ms-playwright/.docker-info" in action
     jobs = {
@@ -794,81 +806,75 @@ def test_the_scanner_jobs_run_in_the_playwright_image_of_the_pinned_version():
         "browser-pages.yml build", "browser-pages.yml live-acceptance", "browser-pages.yml live-camera",
         "scan-input.yml recognition", "scan-input.yml live",
     }
-    images = set()
+    machines = set()
     for name, job in jobs.items():
         container = re.search(
             r"^    container:\n      image: (\S+)\n      options: (.+)\n      volumes:\n((?:        - .+\n)+)", job, re.M
         )
         assert container, name
         image, options, volumes = container.groups()
-        pinned = re.fullmatch(
-            rf"mcr\.microsoft\.com/playwright:v{re.escape(version)}-([a-z]+)@sha256:[0-9a-f]{{64}}", image
-        )
-        assert pinned, (name, image)
-        assert f"\n    runs-on: ubuntu-{_UBUNTU_RELEASES[pinned.group(1)]}\n" in job, name
+        assert re.fullmatch(
+            rf"mcr\.microsoft\.com/playwright:v{re.escape(version)}-[a-z]+@sha256:[0-9a-f]{{64}}", image
+        ), (name, image)
+        runner = re.search(r"^    runs-on: (ubuntu-\d\d\.\d\d)$", job, re.M)
+        assert runner, name
+        machines.add((image, runner.group(1)))
         # the host's /dev/shm for the browsers, an init that reaps orphans,
         # and the runner's user, who owns the checkout
         assert options.split() == ["--ipc=host", "--init", "--user", "1001"], (name, options)
         # the runner's fonts that the image lacks, read-only where the
-        # runner keeps them, and its os-release where a container finds its
-        # host's, for setup-scanner's comparison of the two releases
+        # runner keeps them
         assert volumes.split() == [
             "-", "/usr/share/fonts/truetype/dejavu:/usr/share/fonts/truetype/dejavu:ro",
             "-", "/usr/share/fonts/truetype/lato:/usr/share/fonts/truetype/lato:ro",
-            "-", "/etc/os-release:/run/host/os-release:ro",
         ], (name, volumes)
-        images.add(image)
-    assert len(images) == 1, images
-    # The releases are compared before setup-python takes the runner's
-    # Python. setup-scanner stops without the DejaVu fonts the suites draw;
-    # Lato only keeps the runner's font set, so a runner image without it
-    # must not stop every deployment.
-    assert action.index("/run/host/os-release") < action.index("uses: actions/setup-python@")
+    assert len(machines) == 1, machines
+    # setup-scanner stops without the DejaVu fonts the suites draw; Lato only
+    # keeps the runner's font set, so a runner image without it must not stop
+    # every deployment.
     families = re.search(r"^ +for family in (.+); do$", action, re.M)
     assert families, "setup-scanner checks no fonts"
     assert re.findall(r'"([^"]+)"', families.group(1)) == ["DejaVu Sans", "DejaVu Serif", "DejaVu Sans Mono"]
 
 
 @pytest.mark.gate  # it reads a document, whose own pull request runs no other suite
-def test_the_testing_guide_installs_playwright_as_setup_scanner_does():
-    """The repository has no package.json at its root, so npm has nothing to
-    install from there, and the Playwright version lives in setup-scanner
-    alone. Every npm command web/TESTING.md gives (to run the suites from an
-    export) is therefore the one setup-scanner runs, with the version left
-    to that action."""
+def test_the_testing_guide_installs_the_npm_packages_as_setup_scanner_does():
+    """npm ci installs the versions of the lock file and changes neither it nor
+    package.json, and --ignore-scripts keeps the packages' own scripts from
+    running. `npm install` does none of that, so every npm command that
+    web/TESTING.md gives is the one setup-scanner runs."""
     action = (_GITHUB / "actions" / "setup-scanner" / "action.yml").read_text(encoding="utf-8")
-    install = re.search(r"^ +(npm install .*\bplaywright@)\d+\.\d+\.\d+$", action, re.M)
-    assert install, "setup-scanner installs no Playwright with npm"
+    (install,) = re.findall(r"^ +run: (npm .+)$", action, re.M)
+    assert install == "npm ci --ignore-scripts"
     guide = (_ROOT / "web" / "TESTING.md").read_text(encoding="utf-8")
     commands = [" ".join(command.split()) for command in re.findall(r"`(npm [^`]*)`", guide)]
-    assert commands == [f"{install.group(1)}<that version>"]
+    assert commands == [install]
 
 
 def test_the_external_pictures_come_from_the_cache_when_it_holds_them():
-    """Every job that fetches the pinned picture slice restores the fetch
-    script's store from the cache first and saves it after a miss, so a
-    deployment needs huggingface.co only when the cache is cold or a pin
-    changed. The key is the script, which holds the pins; the script checks
-    every restored file against its pin, so a stale or damaged cache costs a
-    download, never a different picture."""
-    from scripts.fetch_live_fixtures import STORE
-
+    """Every job that fetches the pinned pictures restores the fetch script's
+    store from the cache first and saves it after a miss, so a deployment
+    needs huggingface.co only when the cache is cold or a pin changed. The key
+    is the script and the file with the pins; the script checks every restored
+    file against its pin, so a stale or damaged cache costs a download, never
+    a different picture."""
     fetching = {
         f"{path.name} {job_id}": job
         for path in sorted((_GITHUB / "workflows").glob("*.yml"))
         for job_id, job in _jobs(path.read_text(encoding="utf-8")).items()
-        if "python scripts/fetch_live_fixtures.py" in job
+        if "node scripts/fetch_live_fixtures.cjs" in job
     }
     assert set(fetching) == {"browser-pages.yml live-acceptance", "scan-input.yml live"}
     for name, job in fetching.items():
         restore = _step(job, "uses: actions/cache/restore@")
         save = _step(job, "uses: actions/cache/save@")
-        fetch = _step(job, "run: python scripts/fetch_live_fixtures.py\n")
+        fetch = _step(job, "run: node scripts/fetch_live_fixtures.cjs\n")
         assert job.index(restore) < job.index(fetch) < job.index(save), name
         cache = re.search(r"^        id: (\S+)$", restore, re.M).group(1)
         for step in (restore, save):
-            assert f"\n          path: {STORE.as_posix()}\n" in step, name
-        assert "\n          key: live-fixtures-${{ hashFiles('scripts/fetch_live_fixtures.py') }}\n" in restore, name
+            assert "\n          path: live-fixtures/source\n" in step, name
+        pins = "'scripts/fetch_live_fixtures.cjs', 'Examples/BrowserScanner/External/ground-truth.json'"
+        assert f"\n          key: live-fixtures-${{{{ hashFiles({pins}) }}}}\n" in restore, name
         assert f"\n        if: steps.{cache}.outputs.cache-hit != 'true'\n" in save, name
         assert f"\n          key: ${{{{ steps.{cache}.outputs.cache-primary-key }}}}\n" in save, name
 

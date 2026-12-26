@@ -21,7 +21,7 @@ function jobs(source){
 function suiteRuns(job){
  return job.split(/^      - /m).slice(1).flatMap(step=>{
   const pushOnly=/^        if: github\.event_name (== 'push'|!= 'pull_request')$/m.test(step);
-  return [...step.matchAll(/node scripts\/(\w+)\.cjs/g)].map(([,suite])=>({suite,events:pushOnly?['push']:['pull_request','push']}));
+  return [...step.matchAll(/node scripts\/(\w+_regressions|browser_smoke)\.cjs/g)].map(([,suite])=>({suite,events:pushOnly?['push']:['pull_request','push']}));
  });
 }
 // The engines each leg of a job runs: a job without an engine matrix is one
@@ -54,7 +54,7 @@ test('master deployment waits for moving-camera acceptance of the exact built ar
   assert.match(gate,/name: scanner-static-build/,id);
   assert.match(gate,/GITHUB_SHA\.slice\(0,12\)/,id);
   for (const name of names) assert.ok(gate.includes(`node scripts/${name}_regressions.cjs`),`${id}: ${name}`);
-  assert.doesNotMatch(gate,/build_web\.py/,'test the artifact rather than a separate rebuild');
+  assert.doesNotMatch(gate,/build_web/,'test the artifact rather than a separate rebuild');
  }
  // live-camera is one job per engine: each leg installs and tests only its
  // engine, one failing leg does not cancel the other, and each leg uploads
