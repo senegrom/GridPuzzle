@@ -203,14 +203,14 @@ node --test --test-timeout=60000 tests/*.test.mjs
 
 The last line needs Node.js 22 or newer and tests what is not Python: the GitHub workflows, the build of the phone app and the tools of its browser suites.
 
-`corpus/` has the tools that made the pictures on which the app's scanner is measured. They are Python programs with requirements of their own and need nothing of the solver above, but Node.js, since the app's own files check their puzzles:
+The `slow` marker holds the long example-corpus checks and the longest deterministic tests (blank-grid enumerations, the 100x100 Sudoku), which only extended CI runs (`python -X dev -m pytest -m slow`). [DEVELOPMENT.md](DEVELOPMENT.md) describes the CI workflows, the isolated corpus runner and its timeout policy.
+
+The tools in `corpus/` collect and draw the pictures on which the app's scanner is measured. They are Python programs too, with packages of their own. They need Node.js, in which the app's own files check their puzzles, and nothing of the solver above:
 
 ```bash
 python -m pip install -r corpus/requirements.txt
 python -X dev -m pytest -q corpus
 ```
-
-The `slow` marker holds the long example-corpus checks and the longest deterministic tests (blank-grid enumerations, the 100x100 Sudoku), which only extended CI runs (`python -X dev -m pytest -m slow`). [DEVELOPMENT.md](DEVELOPMENT.md) describes the CI workflows, the isolated corpus runner and its timeout policy.
 
 ## Documentation
 

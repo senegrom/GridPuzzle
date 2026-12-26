@@ -167,9 +167,9 @@ jobs:
           path: blood/out/solver.wasm
           if-no-files-found: ignore
 
-  # The tools in corpus/, which made the pictures that the scanner is measured
-  # on. They need nothing of the Python solver: the app's own files check their
-  # puzzles, in the runner's Node.
+  # The tools in corpus/, which collect and draw the pictures that the scanner
+  # is measured on. They need nothing of the Python solver: the app's own files
+  # check their puzzles, in the runner's Node.
   corpus:
     name: Corpus tools
     needs: changes
