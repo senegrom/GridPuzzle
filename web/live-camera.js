@@ -70,8 +70,10 @@ export function createLiveCamera({ $, video, canvas, getSettings,
   setTimer = setTimeout, clearTimer = clearTimeout, now = () => performance.now() }) {
   let active = false, detection = null, epoch = 0, lastDetect = -Infinity, trackAfter = -Infinity, anchorMs = 0;
   // Whether a closer look is due (see locate) and from when on, and whether one
-  // found the grid that no usual look has found since.
-  let closer = false, closerFrom = -Infinity, held = false;
+  // found the grid that no usual look has found since. `part`: the help line of
+  // the last closer look where it saw only a part of a lattice of dots, which
+  // the usual looks cannot see. `asked`: the line that last asked for the grid.
+  let closer = false, closerFrom = -Infinity, held = false, part = "", asked = NO_GRID;
   const noCloser = (ms) => { closer = false; closerFrom = Math.max(closerFrom, now() + ms); };
   let ownVerifiedAt = -Infinity;
   // Verification frames of the camera's own readback lost in a row, for want
@@ -304,7 +306,10 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       };
       const found = boxed(await reader.read(frame.image, frame.corners, frame.settings.type, frame.rows, frame.cols, progress,
         { onPreview: (partial) => onPreview(boxed(partial)), onDiagnostic: event => diagnostics?.event(event),
-          orient: false }));
+          orient: false }).catch((error) => {
+        // The reader's advice is for a photograph, whose crop and size can be set.
+        throw /^No printed clues found\b/.test(error?.message) ? Error("No printed clues found. Move closer, or hold the page in even light.") : error;
+      }));
       // A live overlay is explicitly a preview. Capturing must not silently
       // confirm inferred rules or accept OCR on behalf of the user.
       found.needsReview = true;
@@ -547,9 +552,9 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       // closer ones come in between: more pixels, and every reading but the
       // smaller copies. After one the next waits three times as long as it took,
       // so they take a quarter of the time at most, however slow the device; one
-      // that fails or runs out of time is as if it had not been. What they find of
-      // another size than the controls' or 9 x 9 is hardly ever a grid
-      // (GRID_DETECTION.md, "A closer look").
+      // that fails or runs out of time is as if it had not been. What they find by
+      // its lines and of another size than the controls' or 9 x 9 is hardly ever a
+      // grid (GRID_DETECTION.md, "A closer look").
       const usual = draw(detectCanvas, LIVE_SIDE), small = close ? draw(closerCanvas ??= document.createElement("canvas"), CLOSER_SIDE) : usual;
       diagnostics?.event({stage:"detecting",reason:"started",background:session.busy || !!session.preview});
       let found;
@@ -559,17 +564,28 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       if (!current()) return;
       diagnostics?.geometry({ ...found, width: small.width, height: small.height, coordinateSpace: "detector-input" });
       const corners = found.corners?.map((p) => ({ x: p.x * (image.width - 1) / (small.width - 1), y: p.y * (image.height - 1) / (small.height - 1) }));
-      const sized = (rows, cols) => found.rows === rows && found.cols === cols;
-      const missed = found.confidence < .8 || !validQuad(corners, image.width, image.height) ||
-        (close && !sized(settings.rows, settings.cols) && !sized(9, 9));
+      // Of the size expected: the controls', which may be the last puzzle's, or
+      // 9 x 9, the usual one. For dots 9 x 9 says nothing: it is where the controls
+      // start, hardly a Slitherlink has it, and one of 10 x 10 with a corner out
+      // of view shows it.
+      const sized = (rows, cols) => found.rows === rows && found.cols === cols, dots = found.dots && ["auto", "slitherlink"].includes(settings.type);
+      const expected = dots ? sized(settings.rows, settings.cols) && !sized(9, 9) : sized(settings.rows, settings.cols) || sized(9, 9);
+      const missed = found.confidence < .8 || !validQuad(corners, image.width, image.height) || (close && !dots && !expected);
+      // A grid that is followed is in the picture with all its cells: found again
+      // at its size it is whole, however near to the edge it has come.
+      const followed = Object.values(proofs).some(Boolean);
+      const cut = found.cut && !expected && !(followed && guideFrame?.rows === found.rows && guideFrame?.cols === found.cols);
       if (missed) {
-        if (close) held = false; else closer = true;
+        if (close) { held = false; part = ""; } else closer = true;
         // That a usual look misses a grid which only the closer one finds says
         // nothing new, as long as the view follows it.
-        if (held && Object.values(proofs).some(Boolean)) return;
-        diagnostics?.event({stage:"detecting",reason:"no-grid"});
-        lost(NO_GRID); return;
+        if (held && followed) return;
+        diagnostics?.event({stage:"detecting",reason:part ? "grid-cut" : "no-grid"});
+        lost(asked = part || NO_GRID); return;
       }
+      // Nor does one look that makes something else of a followed grid, or of the
+      // paper beside it, call it a part.
+      if (cut && followed) return;
       if (close) closer = true; else noCloser(CLOSER_AFTER);
       held = close;
       const rows = found.rows || settings.rows, cols = found.cols || settings.cols;
@@ -579,9 +595,11 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       // Boxes guessed from the grid's size, the settings being for another
       // size or type, that are not square: a 6 × 6 Sudoku's boxes are 2 rows ×
       // 3 columns or 3 × 2, and the guess can be the wrong one. A reading of
-      // the frame then says so wherever it shows a result (boxGuess). (A size
-      // like 7 has no boxes but its rows, which is no guess.)
-      const guessedBoxes = !selected && br !== bc && br > 1;
+      // the frame then says so wherever it shows a result (boxGuess). Boxes that
+      // the page put into the settings by itself, with a typed or a found size,
+      // are as much a guess. (A size like 7 has no boxes but its rows, which is
+      // none.)
+      const guessedBoxes = (!selected || settings.suggestedBoxes === true) && br !== bc && br > 1;
       const puzzle = makePuzzle(settings.type === "auto" ? "hidato" : settings.type, rows, cols);
       // Auto validates the boxes only after recognition chooses a boxed type.
       // Other families must never inherit hidden, possibly incomplete inputs.
@@ -600,6 +618,16 @@ export function createLiveCamera({ $, video, canvas, getSettings,
         lost(`Detected ${rows} × ${cols}, which does not fit ${TYPES[puzzle.type]}: ${needed ? `it needs ${needed}.` : error.message} Keep the whole grid in view, or change the puzzle type or the grid settings.`);
         return;
       }
+      if (cut) {
+        // Rows or columns may lie outside the picture (geometry.js). A part of a
+        // puzzle can have a solution of its own, so it is not read.
+        const line = `Only ${rows} × ${cols} cells are in view. Move back to show the whole grid.${sized(settings.rows, settings.cols) ? ""
+          : ` If there are no more, close the camera and set ${rows} × ${cols} in Grid size & settings.`}`;
+        held = false; part = close ? line : "";
+        diagnostics?.event({ stage: "detecting", reason: "grid-cut" });
+        lost(asked = line); return;
+      }
+      part = "";
       // Anchoring is bounded by the tracker's own, longer anchor deadline; this
       // one covers detection only, which a slow anchor must not time out.
       job.anchoring = true; clearTimer(job.deadline);
@@ -732,9 +760,9 @@ export function createLiveCamera({ $, video, canvas, getSettings,
             session.observe(candidate); guideFrame = session.anchorFrame ?? guideFrame;
             // Reading starts with the second find. After a closer look that can
             // take seconds: once the page is outlined, the line that asked for it
-            // no longer holds. (While the session holds another page's frame,
-            // nothing is outlined yet.)
-            if (held && isCurrent(guideFrame) && $("camera-help").textContent === NO_GRID) say(aiming());
+            // no longer holds, and one that named a part of it never does. (While
+            // the session holds another page's frame, nothing is outlined yet.)
+            if ((held || asked !== NO_GRID) && isCurrent(guideFrame) && $("camera-help").textContent === asked) say(aiming());
           }
         } else {
           release(candidate.image); session.suspend(""); unmatchedCandidates++;
@@ -893,7 +921,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
     // until it did, the canvas still carried a frozen or captured picture's
     // state and label from the session before here (closed, or saved and
     // scanned again). The session's own are written all the same.
-    start() { if (active) return; active = true; epoch++; lastDetect = trackAfter = ownVerifiedAt = closerFrom = -Infinity; noCloser(CLOSER_AFTER); seenFrame = awaitingFirstFrame = pausedPicture = false; startedAt = now(); canvas.setAttribute?.("data-view", "live"); canvas.setAttribute?.("aria-label", PREVIEW_NAME); countCells(null, null); canvas.dataset.overlay = "none"; canvas.dataset.delayed = "0"; session.start(); recovery.reset(); solverPrepared = false; reader.prepare?.(); prepareSolver(); say(aiming()); scheduler.start(); },
+    start() { if (active) return; active = true; epoch++; lastDetect = trackAfter = ownVerifiedAt = closerFrom = -Infinity; noCloser(CLOSER_AFTER); part = ""; seenFrame = awaitingFirstFrame = pausedPicture = false; startedAt = now(); canvas.setAttribute?.("data-view", "live"); canvas.setAttribute?.("aria-label", PREVIEW_NAME); countCells(null, null); canvas.dataset.overlay = "none"; canvas.dataset.delayed = "0"; session.start(); recovery.reset(); solverPrepared = false; reader.prepare?.(); prepareSolver(); say(aiming()); scheduler.start(); },
     stop() { active = false; epoch++; view = "live"; frozen = null; seenFrame = awaitingFirstFrame = pausedPicture = false; startedAt = -Infinity; scheduler.stop(); cancelDetection(); session.stop(); reader.cancel(); tracker.reset(); discardCandidate(); recovery.reset(); release(contentCanvas); release(detectCanvas); release(closerCanvas); closerCanvas = null; release(raw); dropScanned(); diagnostics?.overlay?.(null); lastPaint = null; solverPrepared = false; unmatchedCandidates = 0; raw = guide = guideFrame = displayed = solvedReading = null; settingsKey = ""; setting = null; dropProofs(); sampledAt = adoptedAt = laggedAt = -Infinity; showLegend(null); updateRestartControl(); },
     get view() { return view; },
     // Clear: discard the frozen picture and its reading and scan again from
@@ -907,7 +935,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       view = "live"; frozen = null; epoch++;
       release(raw); raw = displayed = guide = guideFrame = solvedReading = null; dropProofs(); lastPaint = null;
       lastDetect = trackAfter = ownVerifiedAt = -Infinity; sampledAt = adoptedAt = laggedAt = -Infinity;
-      noCloser(CLOSER_AFTER);
+      noCloser(CLOSER_AFTER); part = "";
       recovery.reset(); retryTrackingAt = 0; unmatchedCandidates = 0;
       seenFrame = awaitingFirstFrame = false; pausedPicture = true; startedAt = now();
       session.invalidate("cleared");

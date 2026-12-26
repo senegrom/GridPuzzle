@@ -1,5 +1,6 @@
 import { STAGE_LABELS, REASON_LABELS } from './scan-diagnostics.js';
 import { downloadBlob } from './download.js';
+import { intoView } from './into-view.js';
 
 // Export is always a separate click after a frozen preview. Images are encoded
 // only after explicit opt-in and are re-rendered to omit original EXIF metadata.
@@ -14,6 +15,18 @@ export function diagnosticImage(source, doc = document) {
     return { width: canvas.width, height: canvas.height, mime: 'image/jpeg', dataUrl };
   } finally { canvas.width = canvas.height = 0; }
 }
+// What the editor's status line says of the solver, in the report's codes. Only
+// known lines become codes: free-form text and stack traces are never copied
+// into the exported diagnostic data.
+const SOLVER_LINES = [
+  [/^(Starting the on-device solver|Solving|Checking your answers)/, { stage: 'solving', reason: 'started' }],
+  [/^(Solved ·|\d+ right ·|Puzzle complete|Hint: row|Every cell is already right)/, { stage: 'complete', reason: 'unique' }],
+  [/^(No solution to these clues|These clues have no solution)/, { stage: 'checking', reason: 'no-solution' }],
+  [/^(More than one solution|Multiple solutions)/, { stage: 'checking', reason: 'multiple' }],
+  [/^Check the puzzle data/, { stage: 'checking', reason: 'invalid' }],
+  [/^(Search limit reached|The solver could not finish|The solver stopped unexpectedly)/, { stage: 'idle', reason: 'unfinished' }],
+];
+export const solverEvent = (text) => SOLVER_LINES.find(([line]) => line.test(text))?.[1] ?? null;
 export function setupDiagnosticsUI({ $, diagnostics, getSource }) {
   const panels = ['scan-diagnostics', 'live-diagnostics'].map($).filter(panel => panel?.querySelector);
   for (const panel of panels) {
@@ -60,21 +73,20 @@ export function setupDiagnosticsUI({ $, diagnostics, getSource }) {
       if (!frozen) return;
       downloadBlob(new Blob([JSON.stringify(frozen, null, 2)], {type:'application/json'}), 'gridpuzzle-diagnostic.json');
     };
-    panel.addEventListener('toggle', () => { if (!panel.open) clear(); else update(); });
+    panel.addEventListener('toggle', () => {
+      if (!panel.open) { clear(); return; }
+      update();
+      // On a small phone the camera's lines scroll, and the answer lies below them.
+      if (panel.id === 'live-diagnostics') intoView(reason, 'nearest');
+    });
     diagnostics.subscribe(update); update();
     window.addEventListener('pagehide', clear);
   }
-  // Editor solver status is already announced through this live region. Only
-  // known status patterns become codes: free-form text and stack traces are
-  // never copied into the exported diagnostic data.
+  // Editor solver status is already announced through this live region.
   if (typeof MutationObserver !== 'undefined' && $('status-text')?.nodeType) {
     const observer = new MutationObserver(() => {
-      const text = $('status-text').textContent;
-      if (/^(Starting the on-device solver|Solving|Checking your answers)/.test(text)) diagnostics.event({stage:'solving',reason:'started'});
-      else if (text.startsWith('Solved ·')) diagnostics.event({stage:'complete',reason:'unique'});
-      else if (text.startsWith('No solution to these clues')) diagnostics.event({stage:'checking',reason:'no-solution'});
-      else if (text.startsWith('More than one solution')) diagnostics.event({stage:'checking',reason:'multiple'});
-      else if (/^(Search limit reached|The solver could not finish)/.test(text)) diagnostics.event({stage:'solving',reason:'unfinished'});
+      const event = solverEvent($('status-text').textContent);
+      if (event) diagnostics.event(event);
     });
     observer.observe($('status-text'), {childList:true,characterData:true,subtree:true});
   }

@@ -1,5 +1,5 @@
 import { homography, project, validQuad } from "./geometry.js";
-import { checkShape, checkSolveReady, conflicts, clueless, CLUELESS } from "./model.js";
+import { blackCells, checkShape, checkSolveReady, conflicts, lacksSum, clueless, CLUELESS } from "./model.js";
 
 export const SCAN_COLOURS = Object.freeze({
   recognised: "#22c55e", uncertain: "#facc15", unknown: "#ef4444", solution: "#3b82f6",
@@ -30,12 +30,19 @@ export function overlayCells(found, result = null) {
   });
 }
 // The counts that the legend and the accessible names give of a reading: its
-// cells as the pictures colour them, and the clues of its cages, which stand in
-// no cell of their own.
+// cells as the pictures colour them, and the clues that stand in no cell of
+// their own.
 export function readingCounts(found, result = null) {
   const counts = { recognised: 0, uncertain: 0, unknown: 0, solution: 0 };
   for (const { kind } of overlayCells(found, result)) counts[kind]++;
   for (const cage of found?.puzzle?.cages ?? []) counts[cage.target == null ? "unknown" : "recognised"]++;
+  // A Kakuro's sums stand in black cells, which the pictures leave alone.
+  if (found?.puzzle?.type === "kakuro")
+    for (const cell of blackCells(found.puzzle)) for (const direction of ["across", "down"])
+      if (found.puzzle.clues.some((clue) => clue.cell === cell && clue[direction] != null)) counts.recognised++;
+      else if (lacksSum(found.puzzle, cell, direction)) counts.unknown++;
+  // A Slitherlink's solution is its loop, drawn edge by edge.
+  counts.solution += result?.solutions?.[0]?.edges?.length ?? 0;
   return counts;
 }
 

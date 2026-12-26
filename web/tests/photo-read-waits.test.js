@@ -1650,10 +1650,11 @@ test("app.js tells the photo flow when a task stops, and keeps the warm solver w
   assert.ok(rest.startsWith("onStop: (wasBusy) => {") && end > 0, "app.js has the task controller's onStop, its last option");
   const onStop = rest.slice("onStop: ".length, end) + "\n}";
   const outcome = (busy, opening) => {
-    const calls = [], worker = { terminate() { calls.push("terminate"); } };
+    const calls = [], worker = { terminate() { calls.push("terminate"); } }; let told;
     const context = vm.createContext({ cancelSolver: null, worker, state: { solverWarm: true },
-      stopCamera() { calls.push("stopCamera"); }, taskStopped() { calls.push("taskStopped"); return opening; } });
+      stopCamera() { calls.push("stopCamera"); }, taskStopped(running) { told = running; calls.push("taskStopped"); return opening; } });
     vm.runInContext(`(${onStop})(${busy})`, context);
+    assert.equal(told, busy, "with whether a task was running");
     return { calls, warm: context.worker === worker && context.state.solverWarm };
   };
   assert.deepEqual(outcome(true, false), { calls: ["stopCamera", "taskStopped", "terminate"], warm: false }, "a running task's stop ends it");

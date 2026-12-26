@@ -35,7 +35,16 @@ camera. Before, the canvas covered the video with snapshots of it, 3 to 8 new
 pictures a second, which looked like a slideshow. The camera stays open while
 recognition and the local solver work in the background; the preview
 needs no second board or confirmation dialog. **Read stable camera frames
-automatically** can pause recognition; it never presses the shutter.
+automatically** can pause recognition; it never presses the shutter. A camera
+that gives no frame within eight seconds of its opening, as during a call, gets
+**Start preview**; a first frame that comes later starts the scan by itself.
+
+On a phone held on its side the picture takes the whole height on the left, and
+the lines and buttons stand beside it. Where the lines, or an open "Why isn't
+this working?", need more room than there is, they scroll, and the panel's
+answer is brought into view as it opens. The buttons keep their place in every
+state of the panel, and so does the picture on its side; upright it gives way,
+down to 160 pixels.
 
 In the frozen and captured pictures, green numbers are recognised printed
 values, yellow numbers with a question mark are uncertain readings, and a red
@@ -132,6 +141,18 @@ selected, a 12 × 12 Str8ts), the help line gives the reason and asks to keep
 the whole grid in view or to change the puzzle type or the grid settings; such
 a grid is neither outlined nor read.
 
+Nor is a grid that may go on outside the picture ([GRID_DETECTION.md](GRID_DETECTION.md)),
+unless it is 9 × 9 or has the size in the grid settings: a part of a puzzle would
+be read as another, and can have a solution of its own. The help line names what is
+in view, and the way out for a whole grid that fills the picture: "Only 9 × 8 cells
+are in view. Move back to show the whole grid. If there are no more, close the
+camera and set 9 × 8 in Grid size & settings." 9 × 9 always counts, since the
+settings hold the size of the last puzzle; for a lattice of dots it does not, which
+shows 9 × 9 where a corner of a 10 × 10 Slitherlink is out of view. A grid that is
+outlined counts as whole when it is found again at its size, however near to the
+edge it has come. A part whose picture was read in the editor counts too from then
+on: the editor puts the size it found into the settings.
+
 The list of puzzle types is behind the panel, so its small line names the one
 that is set. A reading of a page that does not fit a type set by hand (what
 counts as that: [README.md](README.md)) is not solved, and the help line says
@@ -165,7 +186,8 @@ after **Review captured clues**. Before, the help line said "No solution to
 these readings — move closer or review the clues." on every re-read, and the
 freeze said nothing of the boxes. The live view does not try the transposed
 layout. Boxes from the settings (the grid's size set, and Sudoku, Killer
-Sudoku or automatic detection chosen) are used as they are.
+Sudoku or automatic detection chosen) are used as they are, and named as a guess
+where the page put them there by itself, with a typed or a found size.
 
 The live camera never turns a reading: only a still photograph is checked for
 a quarter or a half turn, by reading it again turned ([SCAN_INPUT.md](SCAN_INPUT.md),
@@ -369,8 +391,8 @@ not kept, because a kept reading would freeze again on the next verified
 frame; the warm OCR engine, the geometry worker and an idle solver
 are. If playback is refused, interrupted (WebKit rejects play() while a call
 holds the media session) or stays silent for eight seconds, the frozen view
-stays and **Start preview** retries; on a phone held upright it takes a line of
-its own above Save picture and Clear. A stream that plays but delivers no frame
+stays and **Start preview** retries; it takes a line of its own above Save
+picture and Clear. A stream that plays but delivers no frame
 for three seconds offers Start preview too, frames that arrive later take it
 back (also after a failed retry), and the camera says when no picture has
 arrived a second after Clear.
@@ -459,10 +481,10 @@ for arbitrary photographs or handwriting.
 
 ## Shutter and saved pictures
 
-**Save picture** stores an annotated camera frame, with the colour legend and
-the PREVIEW label, and the panel then shows exactly the stored picture, whose
-accessible label and counts then describe it ("Saved picture: 14 recognised,
-…", or "Saved picture without a reading"). While
+**Save picture**, which is off until the live camera runs, stores an annotated
+camera frame, with the colour legend and the PREVIEW label, and the panel then
+shows exactly the stored picture, whose accessible label and counts then describe
+it ("Saved picture: 14 recognised, …", or "Saved picture without a reading"). While
 the solution is frozen it stores exactly the frozen picture, its frame and its
 reading, also after the camera was turned off. A capture whose own
 revalidation shows a solved reading freezes the view and stores the frozen
@@ -573,7 +595,11 @@ usual looks have found none for a second and a half, closer ones come in between
   steady and no longer asks for the grid.
 - While the view follows a grid that only the closer look found, a usual look
   that misses it changes nothing. The closer look's own miss counts.
-- A closer look counts only where it finds the size in the controls, or 9 × 9.
+- What a closer look finds by its lines counts only at the size in the controls, or
+  9 × 9. A lattice of dots, which no usual look sees, counts at any size for the
+  types Automatic and Slitherlink, where a further row would have been in the
+  picture on every side. Where it would not, the usual looks between two closer
+  ones leave the line that says so as it is.
 - It comes with the usual copy, and the frame's sharpness and the size of its
   numbers are judged on that one: both depend on the scale, and the advice to
   hold still or to move closer is set for 640 pixels.
@@ -607,12 +633,12 @@ can finish off-screen and is queued, solving starts only after the exact sample
 verifies again, and a late solver result stays hidden until reverified too.
 Two mutually matching fresh detections of changed content retire the old job;
 settings changes and Stop do so at once. A smaller grid counts as changed
-content like any other: with its outer column out of the picture for a moment,
-a 9 × 9 grid is found as 9 × 8, and until December 2026 one such detection
-dropped the read in progress, or the finished reading, at once. A larger grid
-than the one followed still takes its place at once, since over the picture's
-edge a grid only loses rows and columns. A size that the chosen type cannot
-take only hides the view, and so does no grid at all; the help line keeps
+content like any other, unless it may go on outside the picture: a 9 × 9 grid
+whose outer column is out of view for a moment is found as 9 × 8, which only hides
+the view, and says nothing at all while the followed grid still verifies, all of its
+cells in view. A larger grid than the one followed takes its place at once, since over
+the picture's edge a grid only loses rows and columns. A size that the chosen type
+cannot take only hides the view, and so does no grid at all; the help line keeps
 saying which, in place of "Aligning the grid" and "Grid lost", until a grid is
 followed again or the detector finds another. Five seconds of unverified loss retire
 retained work, and the 90-second OCR timeout still applies. A grid that was
@@ -1464,9 +1490,10 @@ Unit tests (`node --test web/tests/*.test.js`):
   snapshot itself, and a copy only of a frame tracking verifies, whose copy
   a detection finding no grid releases at once. Closer looks: they start where the
   usual ones have found nothing for a second and a half, take a quarter of the
-  time at most, count for two sizes only, and end where a usual one finds the
-  grid; one that fails or runs out of time changes nothing, and neither does a
-  usual one that misses a grid only they find. Once nothing is left to
+  time at most, count for two sizes only but for a lattice of dots, and end where a
+  usual one finds the grid; one that fails or runs out of time changes nothing, and
+  neither does a usual one that misses a grid only they find. A grid that may go on
+  outside the picture is not read, but for those sizes, and the line names it. Once nothing is left to
   verify (a guide's grid aimed away, a failing detection, a lost reading
   retired) it is back to one snapshot per detection, and the back-off and
   the pause after tracking failures sample nothing. The scratch canvases

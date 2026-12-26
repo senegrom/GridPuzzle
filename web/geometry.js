@@ -710,6 +710,14 @@ function tenthOfCell(quad, rows, cols) {
   return 0.1 * Math.min((side(quad[0], quad[1]) + side(quad[3], quad[2])) / (2 * cols),
     (side(quad[0], quad[3]) + side(quad[1], quad[2])) / (2 * rows));
 }
+// Whether a rows x cols grid in `quad` stands nearer than `cells` of its own
+// cells to an edge of the picture.
+function nearEdge(quad, rows, cols, width, height, cells) {
+  const side = (a, b) => Math.hypot(quad[b].x - quad[a].x, quad[b].y - quad[a].y),
+    across = (cells * (side(0, 1) + side(3, 2))) / (2 * cols),
+    down = (cells * (side(0, 3) + side(1, 2))) / (2 * rows);
+  return quad.some((p) => Math.min(p.x, width - 1 - p.x) < across || Math.min(p.y, height - 1 - p.y) < down);
+}
 // A confirmation found the lattice it was asked to confirm, whole.
 function sameLattice(found, expected) {
   return found.rows === expected.rows && found.cols === expected.cols && !found.partial;
@@ -996,7 +1004,7 @@ function findIn(image, b, thorough = true) {
       cols: 0,
       boxes: false,
     };
-  const result = (settled, confidence) => ({ corners: settled.corners, confidence, ...settled.estimated, lines: undefined, extent: undefined, quality: undefined, partial: undefined }),
+  const result = (settled, confidence) => ({ corners: settled.corners, cut: settled.cut, confidence, ...settled.estimated, lines: undefined, extent: undefined, quality: undefined, partial: undefined }),
     found = (settled) => Boolean(settled.estimated.rows && settled.estimated.cols),
     complete = (settled) => found(settled) && !settled.estimated.partial,
     pitch = (settled) => Math.hypot(settled.corners[1].x - settled.corners[0].x, settled.corners[1].y - settled.corners[0].y) / settled.estimated.cols,
@@ -1023,7 +1031,12 @@ function findIn(image, b, thorough = true) {
             wider.estimated.quality > plain.estimated.quality - 0.1)))
           outcome = wider;
       }
-      return (candidate.tried = outcome);
+      // Whether the grid may go on outside the picture: its ink runs to the
+      // edge, and a further line would have had no room before it.
+      const { rows, cols } = outcome.estimated,
+        cut = (candidate.minx <= 2 || candidate.miny <= 2 || candidate.maxx >= w - 3 || candidate.maxy >= h - 3) &&
+          nearEdge(outcome.corners, rows, cols, w, h, 1.5);
+      return (candidate.tried = { ...outcome, cut });
     };
   // A photograph of a page on a dark table makes the page's edge the largest
   // component, a thin ring around the grid. When a substantial candidate lies
@@ -1094,9 +1107,18 @@ function blobs(b, w, h, side) {
   }
   return out;
 }
+// The blobs of the commonest size: a page's dots are all of one, and its
+// digits, which small print makes blobs as well, are of others.
+function alike(all) {
+  let best = [];
+  for (const side of [...new Set(all.map((d) => d.side))].sort((a, b) => a - b)) {
+    const some = all.filter((d) => d.side >= side && d.side <= 1.35 * side + 1);
+    if (some.length > best.length) best = some;
+  }
+  return best;
+}
 // The dots of a dot lattice among small blobs: those with at least two
-// neighbours at about the common nearest-neighbour distance. Digits sit at
-// cell centres, off that distance, and are not round anyway.
+// neighbours at about the common nearest-neighbour distance.
 function latticeDots(dots) {
   if (dots.length < 12 || dots.length > 3000) return [];
   const nearest = dots.map((d, i) => {
@@ -1139,12 +1161,41 @@ function dotGroups(values, length) {
 // A grid drawn as dots at the lattice points (Slitherlink): the dots' extreme
 // points are the quad, the dots re-found in the padded warp give the lattice
 // on each axis, and the outer dots are the corners, mapped back through the
-// homography.
+// homography. Digits taken for dots spoil the common distance, so the blobs of
+// the commonest size are tried first; where they show no lattice, or one that
+// goes on in dots of another size, all.
 function dotGrid(image, b) {
+  const all = blobs(b, image.width, image.height, Math.max(4, Math.round(Math.max(image.width, image.height) * 0.02))),
+    some = alike(all);
+  let part = null;
+  for (const dots of some.length < all.length ? [some, all] : [all]) {
+    const found = latticeGrid(image, dots);
+    if (found && !goesOn(found, all)) return found;
+    part ??= found && { ...found, cut: true };
+  }
+  return part;
+}
+// How many of `dots` lie within some tenths of a cell of a lattice's point in
+// row r and column c.
+function dotsNear({ corners, rows, cols }, dots, tenths) {
+  const m = homography(corners), reach = tenths * tenthOfCell(corners, rows, cols);
+  return (r, c) => {
+    const p = project(m, c / cols, r / rows);
+    return dots.filter((d) => Math.hypot(d.x - p.x, d.y - p.y) < reach).length;
+  };
+}
+// Whether the dots go on beyond a side of the lattice: three quarters of the
+// next row's points hold one, and nothing else is near it, as in a line of text.
+function goesOn(found, dots) {
+  const { rows, cols } = found, near = dotsNear(found, dots, 3.5),
+    along = (n, at) => Array.from({ length: n + 1 }, (_, i) => at(i)).filter((k) => k === 1).length >= 0.75 * (n + 1);
+  return along(cols, (c) => near(-1, c)) || along(cols, (c) => near(rows + 1, c)) ||
+    along(rows, (r) => near(r, -1)) || along(rows, (r) => near(r, cols + 1));
+}
+function latticeGrid(image, some) {
   const w = image.width,
     h = image.height,
-    side = Math.max(4, Math.round(Math.max(w, h) * 0.02)),
-    dots = latticeDots(blobs(b, w, h, side));
+    dots = latticeDots(some);
   if (dots.length < 12) return null;
   let minsum = Infinity,
     maxsum = -Infinity,
@@ -1187,7 +1238,16 @@ function dotGrid(image, b) {
     },
     tight = [at(across.first, down.first), at(across.last, down.first), at(across.last, down.last), at(across.first, down.last)];
   if (!validQuad(tight, w, h)) return null;
-  return { corners: tight, confidence: 0.94, rows: down.cells, cols: across.cells, boxes: false };
+  // No ink of a dot lattice runs to the picture's edge: it may go on outside
+  // wherever a further row would not have been in the picture.
+  const rows = down.cells, cols = across.cells, cut = nearEdge(tight, rows, cols, w, h, 1),
+    found = { corners: tight, cut, dots: true, confidence: 0.94, rows, cols, boxes: false }, near = dotsNear(found, some, 2);
+  // Nearly every point of a lattice of dots holds one (all but 3 % on whole
+  // pages). Small digits in some cells of another grid line up as well, and
+  // leave most points empty; so does a lattice that missed a row.
+  let held = 0;
+  for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) held += near(r, c) > 0;
+  return held < 0.75 * (rows + 1) * (cols + 1) ? null : found;
 }
 // A smaller copy: every pixel the mean of those that fall on it.
 function shrunk({ width, height, data }, scale) {

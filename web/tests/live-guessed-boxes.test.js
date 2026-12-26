@@ -128,6 +128,14 @@ test("a 6 × 6 Sudoku seen with 9 × 9 settings is solved with guessed 2 × 3 bo
   assert.ok(shot.found.notes.includes(NOTE), "the reading carries the note the photo flow gives a suggested box layout");
 });
 
+test("boxes that the page itself put into the settings are named as a guess too", async (t) => {
+  const settings = { ...NINE, rows: 6, cols: 6, boxRows: 2, boxCols: 3 };
+  const typed = live(t, { settings: { ...settings, suggestedBoxes: true } }); assert.ok(await typed.until(() => typed.frozen()));
+  assert.equal(typed.help, `Solution preview — frozen, solved with ${GUESS}. ${SET_BOXES} Save picture keeps this picture; Clear returns to the live camera.`);
+  const chosen = live(t, { settings: { ...settings, suggestedBoxes: false } }); assert.ok(await chosen.until(() => chosen.frozen()));
+  assert.equal(chosen.help, FROZEN_HELP);
+});
+
 test("no solution, or several, with guessed boxes that are not square names them and the settings, never asks to move closer", async (t) => {
   for (const [answer, start] of [["no-solution", "No solution"], ["multiple", "More than one solution"]]) {
     const h = live(t, { answer });

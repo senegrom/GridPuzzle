@@ -77,7 +77,7 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: max(28px, calc(env(safe-area-inset-top) + 16px)) 32px 4px;
+  padding: max(28px, calc(env(safe-area-inset-top) + 16px)) max(32px, env(safe-area-inset-right)) 4px max(32px, env(safe-area-inset-left));
 }
 .brand {
   display: flex;
@@ -112,11 +112,11 @@ button:disabled {
 main {
   max-width: 1220px;
   margin: auto;
-  padding: 0 32px;
+  padding: 0 max(32px, env(safe-area-inset-right)) 0 max(32px, env(safe-area-inset-left));
 }
 .update-banner {
   box-sizing: border-box;
-  width: min(100% - 64px, 1156px);
+  width: min(100% - 2 * max(32px, env(safe-area-inset-left), env(safe-area-inset-right)), 1156px);
   margin: 4px auto 0;
   padding: 12px 16px;
   border-radius: 12px;
@@ -767,19 +767,23 @@ summary:focus-visible {
   outline: 3px solid var(--teal);
   outline-offset: 3px;
 }
+/* iOS Safari zooms the page when a control smaller than 16 px gains focus
+   and leaves it zoomed. So every field has 16 px on a phone, also on its side,
+   where the page is wider than the phone layout goes. */
+@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
+  input,
+  select,
+  textarea,
+  .board-toolbar select {
+    font-size: 16px;
+  }
+}
 @media (max-width: 760px) {
   .masthead {
     padding: max(20px, calc(env(safe-area-inset-top) + 10px)) max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left));
   }
   main {
     padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
-  }
-  /* iOS Safari zooms the page when a control smaller than 16 px gains focus
-     and leaves it zoomed. Every field on the phone layout stays at 16 px. */
-  input,
-  select,
-  textarea {
-    font-size: 16px;
   }
   .intro {
     padding: 26px 4px 18px;
@@ -970,6 +974,13 @@ body.camera-open { overflow: hidden; }
    WebKit can show native playback controls. */
 #live-preview { z-index: 1; }
 #camera-panel video { pointer-events: none; }
+/* Where the lines find no room, they scroll: the picture above them and the
+   buttons below keep their place on the screen, and none is painted over the
+   next. (A scrolling box cuts off what stands out of it: the focus mark of
+   "Why isn't this working?" goes inside.) */
+.camera-text { display: flex; flex-direction: column; gap: .65rem; overflow: auto; }
+.camera-text > *, .camera-actions { flex: none; }
+#live-diagnostics > summary:focus-visible { outline-offset: -3px; }
 .live-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem 1rem; font-size: .8rem; font-weight: 650; }
 /* The counts of the live or frozen reading, which the camera sets on each
    colour's name: a count takes the name's place in the same box ("14 ·
@@ -994,7 +1005,7 @@ body.camera-open { overflow: hidden; }
    Start preview joins it (a Clear whose playback was refused or stayed
    silent), the row may wrap rather than squeeze three buttons into one
    line, and Start preview takes a line of its own above Save picture and
-   Clear, except on a short landscape screen, where all three fit one. */
+   Clear. */
 .view-state { margin-left: auto; padding: .2rem .65rem; border-radius: 999px; background: #2563eb; color: #fff; font-size: .8rem; font-weight: 700; letter-spacing: .02em; }
 .camera-actions #clear-freeze { min-height: 58px; min-width: 104px; border-radius: 40px; font-size: 1.1rem; }
 #camera-panel[data-view="frozen"] .camera-actions:not(:has(> #start-camera:not([hidden]))) { flex-wrap: nowrap; }
@@ -1007,11 +1018,19 @@ body.camera-open { overflow: hidden; }
 #camera-panel[data-view="captured"] #video { visibility: hidden; }
 .saved-capture { margin: 1rem 0; padding: 1rem; border: 1px solid #d7e3dd; border-radius: 12px; }
 .saved-capture img { display: block; width: 100%; max-height: 360px; object-fit: contain; margin: .65rem 0; }
+/* A phone on its side: the picture takes the full height on the left, and
+   everything else stands beside it. */
 @media (orientation: landscape) and (max-height: 520px) {
-  #camera-panel:not([hidden]) { gap: .25rem; }
-  #camera-help { min-height: 1.3em; font-size: .8rem; }
-  .camera-actions .shutter, .camera-actions #clear-freeze { min-height: 44px; }
-  #camera-panel[data-view="frozen"] .camera-actions #start-camera { flex: 0 1 auto; }
+  #camera-panel:not([hidden]) { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(15rem, 38%); gap: .4rem .75rem; }
+  #camera-panel > * { grid-column: 2; }
+  #camera-panel .viewfinder { grid-area: 1 / 1 / -1 / 2; min-height: 0; }
+  .camera-heading { gap: .5rem; }
+  .camera-heading h2 { font-size: 1rem; }
+  .camera-text { gap: .4rem; }
+  #camera-help { min-height: 1.3em; font-size: .85rem; }
+  .camera-actions { gap: .4rem; }
+  .camera-actions button { min-height: 44px; padding: 8px 12px; font-size: .85rem; }
+  .camera-actions .shutter, .camera-actions #clear-freeze { min-height: 44px; min-width: 0; font-size: .95rem; }
 }
 
 /* Diagnostics stay out of the way until opened, including in the camera modal. */
@@ -1019,5 +1038,4 @@ body.camera-open { overflow: hidden; }
 .scan-diagnostics pre { max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; }
 .scan-diagnostics img { width: 100%; max-height: 240px; object-fit: contain; }
 #camera-panel .scan-diagnostics { margin: 0; background: #172531; color: #fff; border-radius: .5rem; padding: .3rem .6rem; }
-#camera-panel .scan-diagnostics[open] { max-height: 45vh; overflow: auto; }
 #camera-panel .scan-diagnostics .muted, #camera-panel .scan-diagnostics .small-note { color: #cbd5e1; }

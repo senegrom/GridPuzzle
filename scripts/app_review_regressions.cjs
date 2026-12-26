@@ -108,6 +108,69 @@ async function focusChecks(page, report) {
   await page.selectOption('#edit-tool','value');
   report.checks.push('keyboard focus stays visible on a selected board cell in the Cages and Inequalities tools');
 }
+// Phone screens as Safari leaves them with its bars shown, on the side and
+// upright: iPhone 15, 13 mini and SE. The camera's panel is put into each of
+// its states by hand, under a line as long as the longest that the camera
+// writes and with "Why isn't this working?" closed and open: every button of
+// the state and the cross are what a finger finds in their place, and no line
+// runs into the next; on the side the picture takes the whole height. And no
+// field of the page is under 16 px, where iOS zooms in on a tap and stays so.
+const SCREENS=[[852,343],[812,331],[667,331],[393,659],[375,547]];
+const PANEL_STATES={live:['take-photo'],silent:['start-camera','take-photo'],stalled:['restart-live','take-photo'],frozen:['take-photo','clear-freeze'],
+  refused:['start-camera','take-photo','clear-freeze'],captured:['retake-photo','download-live-capture','use-live-capture']};
+const LONGEST='Solution preview — frozen, solved with boxes of 2 rows × 3 columns, guessed from the grid size. If the printed boxes differ, close the camera and set Rows, Columns, Box height and Box width in Grid size & settings. Save picture keeps this picture; Clear returns to the live camera.';
+async function screenChecks(page, report) {
+  const size=page.viewportSize(),panel=(states,line)=>page.evaluate(([states,line])=>{
+    const $=id=>document.getElementById(id),panel=$('camera-panel'),help=$('camera-help'),said=help.textContent,buttons=[...panel.querySelectorAll('.camera-actions button')],wrong=[];
+    const found=node=>{const b=node.getBoundingClientRect();return [[.5,.5],[.2,.5],[.8,.5],[.5,.15],[.5,.85]].every(([x,y])=>node.contains(document.elementFromPoint(b.x+b.width*x,b.y+b.height*y)));};
+    panel.hidden=false;help.textContent=line;
+    for(const [state,shown] of Object.entries(states))for(const open of [false,true]){
+      const at=`${innerWidth} x ${innerHeight}, ${state}${open?', the report open':''}: `;
+      panel.dataset.view={refused:'frozen',captured:'captured',frozen:'frozen'}[state]??'live';$('view-state').hidden=panel.dataset.view!=='frozen';$('live-diagnostics').open=open;
+      for(const button of buttons)button.hidden=!shown.includes(button.id);
+      for(const id of [...shown,'close-camera'])if(!found($(id)))wrong.push(at+id);
+      const rows=[panel.querySelector('.live-legend'),help,panel.querySelector('.live-warning'),$('live-diagnostics')],text=document.createRange();
+      rows.slice(1).forEach((row,i)=>{text.selectNodeContents(rows[i]);if(text.getBoundingClientRect().bottom>row.getBoundingClientRect().top+1)wrong.push(`${at}line ${i} runs into the next`);});
+      const picture=panel.querySelector('.viewfinder').getBoundingClientRect().height,style=getComputedStyle(panel);
+      if(innerWidth>innerHeight&&picture<innerHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-1)wrong.push(`${at}the picture is ${picture} px high`);
+      if(panel.scrollWidth>panel.clientWidth)wrong.push(`${at}too wide`);
+    }
+    // As it was: a closed panel, without a session.
+    for(const button of buttons)button.hidden=button.id!=='take-photo';
+    $('view-state').hidden=panel.hidden=true;$('live-diagnostics').open=false;delete panel.dataset.view;help.textContent=said;return wrong;
+  },[states,line]);
+  const fields=()=>page.evaluate(()=>{
+    const closed=[...document.querySelectorAll('details:not([open])')],own=[...document.querySelectorAll('#cage-editor,#kakuro-inputs,#value-field')],were=own.map(node=>node.hidden),dialog=document.getElementById('cell-dialog');
+    closed.forEach(node=>{node.open=true;});own.forEach(node=>{node.hidden=false;});dialog.showModal();
+    const all=[...document.querySelectorAll('input:not([type=checkbox],[type=file]),select,textarea')].filter(node=>node.getClientRects().length);
+    const small=all.filter(node=>parseFloat(getComputedStyle(node).fontSize)<16).map(node=>node.id),wide=document.documentElement.scrollWidth>innerWidth;
+    dialog.close();own.forEach((node,i)=>{node.hidden=were[i];});closed.forEach(node=>{node.open=false;});return {fields:all.length,small,wide};
+  });
+  const text=()=>page.evaluate(()=>{
+    const boxes=[...document.querySelectorAll('.brand,.privacy-pill,main h1,main h2,main p,footer span')].filter(node=>node.getClientRects().length).map(node=>node.getBoundingClientRect());
+    return [Math.min(...boxes.map(b=>b.left)),innerWidth-Math.max(...boxes.map(b=>b.right))];
+  });
+  report.screens={};
+  for(const [width,height] of SCREENS){
+    await page.setViewportSize({width,height});
+    assert.deepEqual(await panel(PANEL_STATES,LONGEST),[]);
+    const seen=report.screens[`${width}x${height}`]=await fields();
+    assert.ok(seen.fields>=13,`${seen.fields} fields seen`);assert.deepEqual([seen.small,seen.wide],[[],false],`${width} x ${height}`);
+  }
+  // An iPhone's notch and home bar on its side, which only Chromium can stand in for.
+  if(report.browser==='chromium'){
+    const cdp=await page.context().newCDPSession(page),insets=(side,bottom)=>cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{left:side,leftMax:side,right:side,rightMax:side,bottom,bottomMax:bottom}});
+    await insets(59,21);
+    for(const [width,height] of SCREENS.slice(0,2)){
+      await page.setViewportSize({width,height});
+      assert.deepEqual(await panel(PANEL_STATES,LONGEST),[],'beside the notch');
+      const [left,right]=await text();assert.ok(left>=59&&right>=59,`the page's text keeps clear of the notch: ${left} and ${right} px`);
+    }
+    await insets(0,0);await cdp.detach();
+  }
+  await page.setViewportSize(size);
+  report.checks.push("on an iPhone's screens, upright and on its side, every button of the camera's panel is in reach in each of its states and no line runs into the next, the picture takes the full height of a phone on its side, no field is under 16 px, and the page keeps clear of the notch");
+}
 async function preferenceChecks(page, report) {
   await page.evaluate(async()=>{
     const {Scanner}=await import('./scanner.js'),{makePuzzle}=await import('./model.js');
@@ -194,7 +257,7 @@ async function run() {
       report.checks = [];
       try {
         await backupChecks(page, report, server.base); await arithmeticChecks(page, report); await markChecks(page, report); await focusChecks(page, report);
-        await preferenceChecks(page, report);
+        await screenChecks(page, report); await preferenceChecks(page, report);
       } catch (error) {
         report.statusText = await page.textContent('#status-text').catch(() => null);
         report.camera = await page.textContent('#camera-help').catch(() => null);
@@ -205,5 +268,5 @@ async function run() {
     await server.close();
   }
 }
-module.exports = { run };
+module.exports = { run, screenChecks };
 main(module, run);
