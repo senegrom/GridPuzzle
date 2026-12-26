@@ -94,9 +94,9 @@ of it that walks them in a fixed order, the same as here. Logs are compared with
 
 Last run on 25 December 2026, without any difference but those listed below: the complete logs of 2,771 real puzzles and of
 2,018 with clues missed or misread, up to 1,000 lines each or as far as Python came in 6 seconds; the logs of 328 puzzles
-with every grid; single techniques tried 5,800 times; 9,800 answers, 670 command lines, 121,000 states and 52,000 texts. And
-on 26 December everything in `known/`: 1,825 answers, 277 complete logs, 25 techniques on 47 positions, 1,529 texts and 127
-command lines.
+with every grid; 9,800 answers, 670 command lines, 121,000 states and 52,000 texts. On 26 December, after the last change of
+the search: everything in `known/`, which is 1,828 answers, 277 complete logs, 25 techniques on 47 positions, 1,532 texts and
+127 command lines; and single techniques tried 2,400 times.
 
 Asked for two solutions as by the web app, the original needs 41 seconds for the real puzzles and this solver 0.9, for none of
 them longer than 0.05. Those with mistakes take 76 and 1.3 seconds, the hardest 0.2. On boards of 25 x 25 it held at most 160 MB.
@@ -120,7 +120,7 @@ In corners:
   Numbers after an option have 64 bits here, and no blanks around them.
 - Wrong options, files that cannot be read, text that is no JSON and faults of the solver itself are reported in other words. A
   fault that nobody foresaw, such as no memory left, ends with status 101 instead of 3.
-- For every guess that it is within the solver keeps a copy of the grid, where the original keeps a list of changes. That is
+- For every guess that it is within, the solver keeps a copy of the grid, where the original keeps a list of changes. That is
   much for a large board without clues: a Slitherlink of 50 x 50 places takes 1.1 GB.
 - Rare invisible characters stand in messages as they are; Python writes them as escapes.
 - `(solve 99999999999 0)` is refused. The original builds that many empty rows until the memory is full.
