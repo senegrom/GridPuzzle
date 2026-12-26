@@ -319,11 +319,14 @@ def _solve_full(
     fail, and all others depend on them. So a search for a few solutions in
     which many guesses fail starts over, each time with more patience. It does
     not forget where guesses failed, nor what it has struck out at the start.
+    In puzzles that have techniques, squares above all, that costs more than
+    it saves.
     """
+    may_start_over = max_sols > 0 and grid.technique_profile is TechniqueProfile.RULES_ONLY
     progress = _Progress(
         max_sols,
         steps_left=inf if max_steps is None else max_steps,
-        limit=inf if max_sols == -1 else FAILURES,
+        limit=FAILURES if may_start_over else inf,
     )
     steps = [*steps, 0]
     while not _explore(grid, steps, progress, hidden_pair_checked_gts):

@@ -114,9 +114,11 @@ const FAILURES: u64 = 100
 ///
 /// The first guesses are made when nothing is known yet about where guesses fail, and all others depend on them. So a search
 /// for a few solutions in which many guesses fail starts over, each time with more patience. It does not forget where guesses
-/// failed, nor what it has struck out at the start.
+/// failed, nor what it has struck out at the start. In puzzles that have techniques, squares above all, that costs more than
+/// it saves.
 fn search(p: Puzzle, mut g: Grid, steps: [u64], most: Option<u64>, left: u64, mut run: Run, tell: |str| -> () fails E) -> Option<Vec<Vec<u64>>> fails E {
-    let s = Progress { found: Set.new(), most: most ?? std.u64.MAX, left, failures: 0, limit: if most is .None { std.u64.MAX } else { FAILURES } }
+    let limit = if most is .Some(_) && p.profile == .RulesOnly { FAILURES } else { std.u64.MAX }
+    let s = Progress { found: Set.new(), most: most ?? std.u64.MAX, left, failures: 0, limit }
     let way = steps.to_vec()
     way.push(0)
     while !explore(p, mut g, mut way, mut s, mut run, tell)? {
@@ -200,33 +202,36 @@ fn explore(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, mut s: Progress, mut run
 const HALF: u64 = 16
 
 /// How good it is to choose from so many values, or places: the fewer the better, and the more often guesses failed there.
-fn rank(options: u64, failures: u64) -> f64 { options.to_f64() / (HALF + failures).to_f64() }
+/// In puzzles that have techniques failures only decide between equally many.
+fn Puzzle.rank(p: Puzzle, options: u64, failures: u64) -> f64 {
+    options.to_f64() / ((if p.profile == .RulesOnly { HALF } else { 1u64 << 40 }) + failures).to_f64()
+}
 
 /// What to try: the values of the best cell, or the places of a value if they are better yet. A solution may have the
 /// value in several of these, unless they are in one group, and then it comes up several times. `overlap` allows that.
 fn branches(p: Puzzle, g: Grid, overlap: bool) -> (Vec<(u64, u64)>, bool) {
     let cell = best_cell(p, g)
-    if best_value(g) is .Some(one) && g.rank_value(one) < g.rank_cell(p, cell) && (overlap || g.groups().any({ group => one.cells.is_subset(group) })) {
+    if best_value(p, g) is .Some(one) && g.rank_value(p, one) < g.rank_cell(p, cell) && (overlap || g.groups().any({ group => one.cells.is_subset(group) })) {
         return ([(c, one.value) for c in one.cells.items()], true)
     }
     ([(cell, v) for v in g.candidates[cell].items()], false)
 }
 
-fn Grid.rank_cell(g: Grid, p: Puzzle, c: u64) -> f64 { rank(g.candidates[c].len(), g.trouble[c] + g.sides.weight(p.edges, c)) }
+fn Grid.rank_cell(g: Grid, p: Puzzle, c: u64) -> f64 { p.rank(g.candidates[c].len(), g.trouble[c] + g.sides.weight(p.edges, c)) }
 
-fn Grid.rank_value(g: Grid, one: Guarantee) -> f64 {
+fn Grid.rank_value(g: Grid, p: Puzzle, one: Guarantee) -> f64 {
     let failures: u64 = 0
     if !g.failed.is_empty() { for c in one.cells.each() { failures += g.failed[c * g.places.len() + one.value] } }
-    rank(one.cells.len(), failures)
+    p.rank(one.cells.len(), failures)
 }
 
 /// The guarantee with the best rank. Among those the one whose cells have the most candidates to lose, then the one with
 /// the smallest value and the earliest cells.
-fn best_value(g: Grid) -> Option<view Guarantee> {
+fn best_value(p: Puzzle, g: Grid) -> Option<view Guarantee> {
     let best: Option<(f64, u64, u64)> = .None
     for n in g.guarantees.numbers().each() {
         let one = g.guarantees.at(n)
-        let own = g.rank_value(one)
+        let own = g.rank_value(p, one)
         if best is .Some((least, _, _)) && own > least { continue }
         let loss: u64 = 0
         for c in one.cells.each() { loss += g.candidates[c].len() }

@@ -49,9 +49,9 @@ As a library:
 - `settle` tries the techniques in turn, in the order of `techniques`. They are in `houses`, `wings`, `chains`, `locked_sets`,
   `tuples`, `fish`, `inference`, `trials`, and `cages`, which finds new rules. `placements` spares most of the searches that
   would find nothing.
-- `search` tries out what deduction leaves open, first where trials have failed most often, and starts over with what it knows
-  when many have failed. From the first trial on the solver only deduces, with fewer techniques. `check` holds every solution
-  against the rules before it is told.
+- `search` tries out what deduction leaves open, first where trials have failed most often. In puzzles without techniques, such
+  as paths and loops, it starts over with what it knows when many have failed. From the first trial on the solver only deduces,
+  with fewer techniques. `check` holds every solution against the rules before it is told.
 - `text`, `solve_form`, `cage_text`, `words` and `payload` read puzzles. `report`, `draw`, `solution` and `stats` tell about them.
   `main` is the command line, `answer` the JSON interface, `examples` has the built-in puzzles.
 

@@ -29,11 +29,6 @@ from gridsolver.util import flatten, is_integer
 _HALF = 16
 
 
-def _rank(options: int, failures: int) -> float:
-    """How good it is to choose from so many values, or places: the lower the better."""
-    return options / (_HALF + failures)
-
-
 class SolveStatus(Enum):
     NONE = 0
     SOLVED = 1
@@ -610,11 +605,19 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         """What speaks for guessing at each cell, besides few candidates: how often that failed."""
         return self.trouble
 
+    def _rank(self, options: int, failures: int) -> float:
+        """How good it is to choose from so many values, or places: the lower the better.
+
+        In puzzles that have techniques failures only decide between equally many.
+        """
+        half = _HALF if self.technique_profile is TechniqueProfile.RULES_ONLY else 1 << 40
+        return options / (half + failures)
+
     def rank_cell(self, cell: int) -> float:
-        return _rank(len(self._candidates[cell]), self.branch_weights()[cell])
+        return self._rank(len(self._candidates[cell]), self.branch_weights()[cell])
 
     def rank_guarantee(self, guarantee: Guarantee) -> float:
-        return _rank(len(guarantee.cells), sum(self.failures[cell, guarantee.val] for cell in guarantee.cells))
+        return self._rank(len(guarantee.cells), sum(self.failures[cell, guarantee.val] for cell in guarantee.cells))
 
     def get_smallest_candidate_set_gt1(self) -> tuple[int, set[int]]:
         """The open cell with the best rank, and of these the one whose candidates its peers want most."""
@@ -642,7 +645,7 @@ class Grid(ImmutableGrid, RuleContainer, MutableSequence[int]):
         )
         weights = self.branch_weights()
         ranks = {
-            cell: _rank(len(possible), weights[cell])
+            cell: self._rank(len(possible), weights[cell])
             for cell, possible in enumerate(self._candidates) if len(possible) > 1
         }
         if not ranks:

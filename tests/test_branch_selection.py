@@ -2,11 +2,12 @@
 
 Implicit global peers reproduce the exact explicit branch order, follow rule
 changes and rollback, never materialise a clique on large Slitherlink
-boards. The cell with the fewest candidates comes first, where contradictions
-that came up and guesses that failed make up for more candidates; ties prefer
-the cell with more candidate pressure. The place of a value is guessed instead
-if that ranks better, in parallel capped searches only where its places
-exclude each other. A search in which many guesses fail starts over.
+boards. The cell with the fewest candidates comes first, then the one where
+more contradictions came up or guesses failed, then the one with more candidate
+pressure; where there are no techniques, failures make up for more candidates.
+The place of a value is guessed instead if that ranks better, in parallel capped
+searches only where its places exclude each other. Without techniques a search
+in which many guesses fail starts over.
 """
 
 import logging
@@ -43,7 +44,7 @@ def _reference_branch_choice(grid):
             len(possible & grid._candidates[peer])
             for peer in peers if grid._known[peer] == 0
         )
-        choices.append(((len(possible) / (16 + grid.trouble[cell]), -pressure, cell), cell))
+        choices.append(((len(possible), -grid.trouble[cell], -pressure, cell), cell))
     if not choices:
         raise ValueError("No cell has more than one candidate")
     return min(choices)[1]
@@ -191,17 +192,27 @@ def test_failed_guesses_are_counted_at_their_cell():
     assert {cell for cell, _ in grid.failures} == {cell for cell in range(5) if grid.trouble[cell]}
 
 
-def test_failed_guesses_make_up_for_more_options():
+def test_failed_guesses_make_up_for_more_options_where_there_are_no_techniques():
     # The first cell has three values and the second two, and a 1 has three places and a 3 two.
     grid = Grid(1, 4, max_elem=3)
+    grid.technique_profile = TechniqueProfile.RULES_ONLY
     grid.get_candidates(1).discard(3)
     grid.add_gtees_checked((_guarantee(grid, 1, (0, 2, 3)), _guarantee(grid, 3, (2, 3))))
+
+    def guess():
+        return grid.get_smallest_candidate_set_gt1()[0], grid.get_smallest_guarantee().val
     for _ in range(7):
         grid.note_failure(0, 1)
-    assert (grid.get_smallest_candidate_set_gt1()[0], grid.get_smallest_guarantee().val) == (1, 3)
+    assert guess() == (1, 3)
     for _ in range(2):
         grid.note_failure(0, 1)
-    assert (grid.get_smallest_candidate_set_gt1()[0], grid.get_smallest_guarantee().val) == (0, 1)
+    assert guess() == (0, 1)
+    # Elsewhere they decide between equals.
+    grid.technique_profile = TechniqueProfile.GENERIC
+    assert guess() == (1, 3)
+    grid.get_candidates(2).discard(1)
+    grid.note_failure(2, 3)
+    assert guess() == (2, 3)
 
 
 def test_techniques_that_try_values_out_run_before_the_first_guess_only():

@@ -54,11 +54,11 @@ test "what is tried is where a value can be if that is less than a cell can hold
 }
 
 test "among values with equally few places the one that takes most from their cells is tried" {
-    let g = gridsolver.rules_tests.open_cells(6, 6).start
-    for one in [about(3, [0, 1, 3]), about(2, [3, 4]), about(1, [0, 1])] { g.add_guarantee(one.clone()) }
-    assert (gridsolver.best_value(g) is .Some(one)) && one.value == 1
-    g.restrict(0, gridsolver.Bits.of([1, 2, 3]))
-    assert (gridsolver.best_value(g) is .Some(one)) && one.value == 2
+    let p = gridsolver.rules_tests.open_cells(6, 6)
+    for one in [about(3, [0, 1, 3]), about(2, [3, 4]), about(1, [0, 1])] { p.start.add_guarantee(one.clone()) }
+    assert (gridsolver.best_value(p, p.start) is .Some(one)) && one.value == 1
+    p.start.restrict(0, gridsolver.Bits.of([1, 2, 3]))
+    assert (gridsolver.best_value(p, p.start) is .Some(one)) && one.value == 2
 }
 
 test "failed guesses are counted at their cell" {
@@ -72,16 +72,26 @@ test "failed guesses are counted at their cell" {
     assert g.trouble[0] + g.trouble[1] == 0 && g.trouble[2] + g.trouble[3] + g.trouble[4] > 0
 }
 
-test "failed guesses make up for more options" {
+/// The cell and the value to guess first at, whichever of them it will be.
+fn next(p: gridsolver.Puzzle) -> (u64, u64) { (gridsolver.best_cell(p, p.start), if gridsolver.best_value(p, p.start) is .Some(one) { one.value } else { 0 }) }
+
+test "failed guesses make up for more options where there are no techniques" {
     // The first cell has three values and the second two, and a 1 has three places and a 3 two.
     let p = gridsolver.rules_tests.open_cells(4, 3)
+    p.profile = .RulesOnly
     p.start.restrict(1, gridsolver.Bits.of([1, 2]))
     p.start.add_guarantee(about(1, [0, 2, 3]))
     p.start.add_guarantee(about(3, [2, 3]))
     for _ in 0..7u64 { p.start.note_failure(0, 1) }
-    assert gridsolver.best_cell(p, p.start) == 1 && ((gridsolver.best_value(p.start) is .Some(one)) && one.value == 3)
+    assert next(p) == (1, 3)
     for _ in 0..2u64 { p.start.note_failure(0, 1) }
-    assert gridsolver.best_cell(p, p.start) == 0 && ((gridsolver.best_value(p.start) is .Some(one)) && one.value == 1)
+    assert next(p) == (0, 1)
+    // Elsewhere they decide between equals.
+    p.profile = .Generic
+    assert next(p) == (1, 3)
+    p.start.restrict(2, gridsolver.Bits.of([2, 3]))
+    p.start.note_failure(2, 3)
+    assert next(p) == (2, 3)
 }
 
 test "techniques that try things out run before the first guess only" {
