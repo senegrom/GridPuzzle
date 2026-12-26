@@ -1,4 +1,4 @@
-/// Every puzzle in `Examples/` is of the kind that its folder says and has one solution.
+/// Every puzzle in `Examples/` is of the kind that its folder says and has one solution. So has each one in the readme.
 namespace gridsolver.examples_tests
 
 /// Reads and solves all files in a folder and in the folders below it, but for the readme.

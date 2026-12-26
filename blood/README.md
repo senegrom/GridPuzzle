@@ -57,7 +57,8 @@ This is for packages in the same checkout. Other programs can call `gridpuzzle -
 - `witness_tests` hold whole puzzles of every family against a small solver of their own, which knows only what is printed on
   the board. `definitions_tests` and `technique_definitions_tests` hold the techniques against plain definitions, and
   `soundness_tests` the rules against all ways to fill their cells.
-- `examples_tests` solve every puzzle in [`Examples/`](../Examples) but the largest one, which CI gives to the finished program.
+- `examples_tests` solve every puzzle in [`Examples/`](../Examples) but the largest one, which CI gives to the finished program, and
+  those that the readme shows.
 - `known` writes down what the solver comes to, in [known/](known/README.md): answers, complete logs, what the techniques find
   (`positions`), what is read from texts (`readings`) and what the command line prints. `known_tests` hold the solver against
   these files. After a change that is meant, write them anew.
