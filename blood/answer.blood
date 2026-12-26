@@ -2,8 +2,11 @@
 namespace gridsolver
 
 /// How far the rules and naked tuples alone may search before the other techniques start. A puzzle with a missed clue mostly
-/// has several solutions, and no technique can decide between these. Of 3,801 boards, read well or badly, the hardest took 970.
+/// has several solutions, and no technique can decide between these. Of 3,801 boards, read well or badly, the hardest took 525.
 const QUICK_STEPS: u64 = 1000
+
+/// In squares of more than 16 x 16 it takes more steps, and the other techniques take far longer than a page waits.
+fn quick_steps(p: Puzzle) -> u64 { if p.values > 16 { 10 * QUICK_STEPS } else { QUICK_STEPS } }
 
 /// The answer to the puzzle in `text`: `{"status": "unique" | "multiple" | "no-solution" | "invalid" |
 /// "error", ...}` with up to two solutions, or a message.
@@ -16,7 +19,7 @@ pub fn answer(text: [u8]) -> str {
         Invalid { message } => return refusal("invalid", message),
         std.json.Bad { .. } => return refusal("invalid", "Puzzle data is not valid JSON"),
     }
-    let options = Options { most: .Some(2), quick_steps: QUICK_STEPS }
+    let options = Options { most: .Some(2), quick_steps: quick_steps(p) }
     let run = Run.new(Report.quiet())
     let found = try { solve(p, options, mut run, { _text => () })? } catch { Unsound { message } => return refusal("error", message) }
     let status = match found.len() { 0 => "no-solution", 1 => "unique", _ => "multiple" }
