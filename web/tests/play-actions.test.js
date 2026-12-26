@@ -353,6 +353,18 @@ test("a superseded worker cannot complete the newer request", async (t) => {
   second.result(h.unique); await flush();
   assert.equal(h.state.hints.size, 0); assert.match(h.text(), /1 wrong/);
 });
+test("the search limit starts with the words that the solver's worker sends, unless there is none", (t) => {
+  const words = fs.readFileSync(new URL("../solver-worker.js", import.meta.url), "utf8").match(/await load\(status\);\s*status\("([^"]+)"\)/)[1];
+  for (const [limit, left] of [["30", 1], ["0", 0]]) {
+    const h = harness(t); h.$("time-limit").value = limit; h.$("solve").onclick();
+    assert.equal(h.timers.size, 1, "the deadline of the load");
+    const worker = h.worker(), { id } = worker.messages.findLast((m) => m.puzzle);
+    worker.onmessage({ data: { id, type: "status", message: words } });
+    assert.equal(h.timers.size, left, `limit ${limit}`);
+    for (const run of [...h.timers.values()]) run();
+    if (left) assert.match(h.text(), /^Search limit reached/);
+  }
+});
 test("invalid cage structure is rejected before confirmation or clearing warnings", (t) => {
   const h = harness(t); h.state.puzzle = model.makePuzzle("kenken", 2); h.state.needsReview = true;
   h.requestSolve("hint");

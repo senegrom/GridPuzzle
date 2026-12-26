@@ -431,13 +431,15 @@ async function checkStartupCancellation(browser, image, report) {
       await page.evaluate(async () => {
         const app = await import("./app.js"),
           model = await import("./model.js");
-        // 13 cells of the first row can hold only 12 values, since the block
-        // below them uses the other 13 in every column. A search needs far
-        // longer than this test to find that out, so Stop interrupts one.
+        // The block in the corner holds only two 1s, so twelve of its rows need
+        // theirs in the eleven columns beside it (Ryser's theorem). No rule
+        // sees that, and a search needs far longer than this test to find it
+        // out, so Stop interrupts one.
         const puzzle = model.makePuzzle("latinsquare", 25);
-        for (let row = 0; row < 13; row++)
-          for (let col = 0; col < 13; col++)
-            puzzle.cells[(row + 1) * 25 + col] = ((row + col) % 13) + 1;
+        for (let row = 0; row < 14; row++)
+          for (let col = 0; col < 14; col++)
+            puzzle.cells[row * 25 + col] = ((row + col) % 25) + 1;
+        puzzle.cells[0] = 21;
         app.loadPuzzle(puzzle);
       });
       assert.ok(

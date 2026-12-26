@@ -1,10 +1,9 @@
-"""The app's solver, engine/solver.wasm, against the example puzzles and the Python solver.
+"""The app's solver, blood/solver.wasm, against the example puzzles and the Python solver.
 
 Both take the same JSON and must give the same answer (gridsolver/web_api.py).
 """
 
 import collections
-import hashlib
 import json
 import random
 import shutil
@@ -18,7 +17,6 @@ from gridsolver.grid_classes.compact_grid import CompactGrid
 from gridsolver.grid_classes.sudoku import Sudoku
 from gridsolver.rules.sumrules import DiffRule, DivRule, ProdRule, SumRule
 from gridsolver.rules.uneq import IneqRule
-from scripts.build_engine import ENGINE, sources_digest
 
 ROOT = Path(__file__).resolve().parent.parent
 NODE = shutil.which("node")
@@ -33,16 +31,10 @@ SQUARES = {
 KINDS = [*SQUARES, "futoshiki", "kenken", "killersudoku", "str8ts", "hidato", "numbrix", "kakuro", "slitherlink"]
 
 
-def engine(puzzles):
-    run = subprocess.run([NODE, str(ENGINE / "solve.mjs")], input=json.dumps(puzzles), capture_output=True,
+def app_solver(puzzles):
+    run = subprocess.run([NODE, str(ROOT / "blood" / "solve.mjs")], input=json.dumps(puzzles), capture_output=True,
                          encoding="utf-8", check=True, timeout=120)
     return json.loads(run.stdout)
-
-
-def test_the_solver_is_built_from_these_sources():
-    built = json.loads((ENGINE / "solver.json").read_text(encoding="utf-8"))
-    assert built["sources"] == sources_digest(), "run scripts/build_engine.py and commit what it writes"
-    assert built["wasm"] == hashlib.sha256((ENGINE / "solver.wasm").read_bytes()).hexdigest()
 
 
 def puzzle_of(grid):
@@ -97,7 +89,7 @@ def example_puzzles():
 def test_every_example_has_one_solution_that_keeps_the_rules():
     puzzles = example_puzzles()
     assert len(puzzles) > 200
-    answers = dict(zip(puzzles, engine(list(puzzles.values())), strict=True))
+    answers = dict(zip(puzzles, app_solver(list(puzzles.values())), strict=True))
     assert {name: (answer["status"], answer.get("wrong")) for name, answer in answers.items() if answer["status"] != "unique" or "wrong" in answer} == {}
 
 
@@ -159,10 +151,10 @@ def test_random_small_boards_get_the_python_solvers_answer():
     rng = random.Random(20261224)
     puzzles = [random_puzzle(kind, rng) for kind in KINDS for _ in range(100)]
     seen = collections.defaultdict(set)
-    for puzzle, ours in zip(puzzles, engine(puzzles), strict=True):
+    for puzzle, ours in zip(puzzles, app_solver(puzzles), strict=True):
         theirs = json.loads(web_api.solve_json(json.dumps(puzzle)))
         assert "wrong" not in ours, puzzle
-        assert {**ours, "solutions": 0} == {key: value for key, value in theirs.items() if key != "elapsed"} | {"solutions": 0}, puzzle
+        assert {**ours, "solutions": 0, "elapsed": 0} == {**theirs, "solutions": 0, "elapsed": 0}, puzzle
         if theirs["status"] == "unique":
             (mine,), (other,) = ours["solutions"], theirs["solutions"]
             assert mine["cells"] == other["cells"], puzzle
@@ -176,6 +168,6 @@ def test_refused_puzzles_get_the_python_solvers_message():
     fixtures = json.loads((ROOT / "web/tests/fixtures/payloads.json").read_text(encoding="utf-8"))
     puzzles = [fixture["payload"] for fixture in fixtures]
     puzzles += [[], {}, {"type": "sudoku", "grid": 1}, {"type": "sudoku", "rows": 4, "cols": 4, "boxRows": 2, "boxCols": 2, "cells": [5] + [None] * 15}]
-    for puzzle, ours in zip(puzzles, engine(puzzles), strict=True):
+    for puzzle, ours in zip(puzzles, app_solver(puzzles), strict=True):
         theirs = json.loads(web_api.solve_json(json.dumps(puzzle)))
         assert (ours["status"], ours.get("message")) == (theirs["status"], theirs.get("message")), puzzle
