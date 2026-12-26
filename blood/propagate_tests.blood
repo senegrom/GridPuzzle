@@ -103,3 +103,51 @@ test "rules follow each other to the end" {
     g.assign(0, 3)
     assert gridsolver.propagate(p, mut g) == .Invalid
 }
+
+test "what has no solution at first sight needs no trial" {
+    let boards: Vec<str> = [
+        // On the left the runs across come to 45 and those down to 46, and on the right it is the other way round.
+        "'kakuro','rows':4,'cols':8,'cells':['#','#','#','#','#','#','#','#','#',_,_,_,'#',_,_,_,'#',_,_,_,'#',_,_,_,'#',_,_,_,'#',_,_,_],'clues':[{'cell':8,'across':15},{'cell':16,'across':15},{'cell':24,'across':15},{'cell':1,'down':15},{'cell':2,'down':15},{'cell':3,'down':16},{'cell':12,'across':15},{'cell':20,'across':15},{'cell':28,'across':16},{'cell':5,'down':15},{'cell':6,'down':15},{'cell':7,'down':15}]",
+        // Four numbers for three cells: from 1 to 6, 6 to 11, 11 to 16 and 16 to 21 the path crosses the board as fast as it can, and
+        // for 5, 7, 15 and 17 that leaves the same three cells.
+        "'hidato','rows':6,'cols':6,'cells':[1,_,_,_,_,6,11,_,_,_,_,16,21,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_]",
+        // Two regions.
+        "'hidato','rows':2,'cols':5,'cells':[_,_,'#',_,_,_,_,'#',_,_]",
+    ]
+    for board in boards {
+        let p = gridsolver.draw_tests.from_json("{'type':$board}")?
+        assert gridsolver.propagate(p, mut p.start.clone()) == .Invalid
+    }
+}
+
+/// Solves a puzzle by guesses. Each time the rules rest, a new grid with the same candidates has nothing more to say, neither with
+/// the rules and guarantees that are left nor with those of the start, although all of them have their first turn there.
+test "it makes no difference in what steps a state is reached" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let rests: u64 = 0
+    for n in 0..40u64 {
+        let (p, g) = if n % 2 == 0 {
+            gridsolver.definitions_tests.random_rules(mut rng)
+        } else {
+            let p = gridsolver.techniques_tests.random_board(mut rng)
+            let g = p.start.clone()
+            let _ = gridsolver.techniques_tests.follow_rules(p, mut g)
+            (p, g)
+        }
+        while gridsolver.propagate(p, mut g) == .Open {
+            rests += 1
+            for source in [g.clone(), p.start.clone()] {
+                let fresh = gridsolver.Grid.new(g.known.len(), p.values)
+                for rule in source.rules.items() { fresh.add_rule(rule.to_owned()) }
+                for one in source.guarantees.items() { fresh.add_guarantee(one.to_owned()) }
+                for c in 0..g.known.len() { if g.known[c] > 0 { fresh.assign(c, g.known[c]) } else { fresh.restrict(c, g.candidates[c]) } }
+                assert gridsolver.techniques_tests.follow_rules(p, mut fresh) == .Open && fresh.candidates == g.candidates
+            }
+            let open = g.open.items()
+            let cell = open[rng.below(open.len())]
+            let options = g.candidates[cell].items()
+            g.assign(cell, options[rng.below(options.len())])
+        }
+    }
+    assert rests > 25
+}

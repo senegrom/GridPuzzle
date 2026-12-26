@@ -48,14 +48,16 @@ fn compare(p: gridsolver.Puzzle, rule: gridsolver.Rule, exact: bool) needs { std
     }
 }
 
-/// Gives each cell a known value now and then, and otherwise candidates, each value as often as not.
+/// Gives each cell a known value now and then, and otherwise candidates: each value as often as not on a small board, and on a
+/// large one two or three of them, so that there are not too many ways to fill the cells.
 fn scatter(mut p: gridsolver.Puzzle, mut rng: std.rand.Rng) {
+    let share = std.num.max(p.values / 2, 2)
     for c in 0..p.start.known.len() {
         let one = 1 + rng.below(p.values)
         if rng.below(4) == 0 {
             p.start.assign(c, one)
         } else {
-            p.start.restrict(c, gridsolver.Bits.pick(p.values + 1) { v => v == one || (v > 0 && rng.below(2) == 0) })
+            p.start.restrict(c, gridsolver.Bits.pick(p.values + 1) { v => v == one || (v > 0 && rng.below(share) == 0) })
         }
     }
 }
@@ -83,11 +85,11 @@ fn some_kind(which: u64, cells: u64, values: u64, mut rng: std.rand.Rng) -> grid
 
 test "nothing that satisfies a rule is lost" (seed: u64) {
     let rng = std.rand.seeded(seed)
-    for _ in 0..40 {
+    for n in 0..50u64 {
         for which in 0..14 {
-            let two = which is 4 | 6 | 7
-            let values = 3 + rng.below(3)
-            let cells = if two { 2 } else if which == 12 { values } else { 2 + rng.below(3) }
+            let large = n % 5 == 0 && which != 12
+            let values = if large { 6 + rng.below(20) } else { 3 + rng.below(3) }
+            let cells = if which is 4 | 6 | 7 { 2 } else if which == 12 { values } else { 2 + rng.below(if large { 5 } else { 3 }) }
             if which == 10 && cells > values { continue }
             let p = gridsolver.rules_tests.open_cells(cells, values)
             scatter(mut p, mut rng)
@@ -98,12 +100,24 @@ test "nothing that satisfies a rule is lost" (seed: u64) {
                 for _ in 0..rng.below(3) {
                     let one = rng.below(cells)
                     let among = gridsolver.Bits.pick(cells) { c => c == one || rng.below(2) == 0 }
+                    // Guarantees about cells that are known, or about the last open one, are not for the rule to follow.
+                    if !among.is_subset(p.start.open) || p.start.open.len() < 2 { exact = false }
                     p.start.add_guarantee(gridsolver.Guarantee { value: 1 + rng.below(values), cells: move among })
-                    exact = false
                 }
             }
             compare(p, rule, exact)
         }
+    }
+}
+
+test "a cage over a whole line of a large board" {
+    for n in [16u64, 25] {
+        let p = gridsolver.rules_tests.open_cells(n, n)
+        p.start.add_rule(gridsolver.Rule { kind: .SumAtMostOnce { target: (n * (n + 1) / 2).to_i64() }, cells: gridsolver.Bits.range(0, n) })
+        // Two cells take up the 1 and the 2, so that the third one holds a 3.
+        for c in 0..n { p.start.restrict(c, if c < 2 { gridsolver.Bits.of([1, 2]) } else if c == 2 { gridsolver.Bits.of([1, 2, 3]) } else { gridsolver.Bits.range(4, n + 1) }) }
+        let g = p.start.clone()
+        assert gridsolver.propagate(p, mut g) == .Open && g.known[2] == 3 && g.candidates[0].len() == 2 && g.candidates[3].len() == n - 3
     }
 }
 

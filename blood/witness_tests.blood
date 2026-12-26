@@ -1,0 +1,365 @@
+/// Whole puzzles against all the solutions there are.
+///
+/// These are found here without the solver: a small board is what is printed on paper, its places get their numbers one after
+/// the other, and a number stays as long as nothing that is printed speaks against it. The solver has to come to the same
+/// solutions for every family, with any choice of techniques.
+namespace gridsolver.witness_tests
+
+/// A board as it is printed. Its places count row by row.
+struct Printed {
+    /// As the web app calls it.
+    family: str
+    rows: u64
+    cols: u64
+    /// The boxes of a Sudoku.
+    box_rows: u64
+    box_cols: u64
+    numbers: Vec<Option<u64>>
+    /// The black places. Only those of a Str8ts may have a number.
+    black: Vec<u64>
+    /// The cages, the runs of a Kakuro, or the streets of a Str8ts.
+    groups: Vec<Group>
+    /// The places beside each sign of a Futoshiki, the smaller one first.
+    signs: Vec<(u64, u64)>
+}
+
+/// Some places in ascending order, and what their numbers come to by one of the signs + - * and /.
+struct Group { places: Vec<u64>, sign: str, target: u64 }
+
+/// What numbers come to, or 0 if they have no quotient. The difference is that of the largest and the smallest one.
+fn come_to(sign: str, numbers: Vec<u64>) -> u64 {
+    let most = numbers.fold(0u64) { most, number => std.num.max(most, number) }
+    let least = numbers.fold(most) { least, number => std.num.min(least, number) }
+    match sign {
+        "+" => numbers.fold(0u64) { sum, number => sum + number },
+        "*" => numbers.fold(1u64) { product, number => product * number },
+        "-" => most - least,
+        _ => if most % least == 0 { most / least } else { 0 },
+    }
+}
+
+/// The largest number there is.
+fn Printed.most(b: Printed) -> u64 { match b.family { "hidato" | "numbrix" => b.numbers.len() - b.black.len(), "kakuro" => 9, _ => b.rows } }
+
+/// The row and the column of a place.
+fn Printed.position(b: Printed, place: u64) -> (u64, u64) { (place / b.cols, place % b.cols) }
+
+/// Whether two places need different numbers.
+fn Printed.differ(b: Printed, one: u64, other: u64) -> bool {
+    let grouped = b.groups.any { group => group.places.contains(one) && group.places.contains(other) }
+    if b.family == "kakuro" || (b.family == "killersudoku" && grouped) { return grouped }
+    let (row, col) = b.position(one)
+    let (other_row, other_col) = b.position(other)
+    if row == other_row || col == other_col { return true }
+    let last = b.rows - 1
+    match b.family {
+        "sudoku" | "killersudoku" => row / b.box_rows == other_row / b.box_rows && col / b.box_cols == other_col / b.box_cols,
+        "diagonallatinsquare" => (row == col && other_row == other_col) || (row + col == last && other_row + other_col == last),
+        // Diagonals go on at the opposite side.
+        "pandiagonallatinsquare" => (row + other_col) % b.rows == (other_row + col) % b.rows || (row + col) % b.rows == (other_row + other_col) % b.rows,
+        _ => false,
+    }
+}
+
+/// Whether the number that was written last goes with those before it.
+fn Printed.allows(b: Printed, written: Vec<u64>) -> bool {
+    let last = written.len() - 1
+    for i in 0..last { if written[i] == written[last] && written[last] > 0 && b.differ(i, last) { return false } }
+    for (less, more) in b.signs { if std.num.max(less, more) == last && written[less] >= written[more] { return false } }
+    for group in b.groups {
+        if group.places[group.places.len() - 1] == last && come_to(group.sign, [written[i] for i in group.places]) != group.target { return false }
+    }
+    true
+}
+
+/// Goes on with the first place that has no number, until `enough` boards are full. The numbers come in any order, so that the
+/// first full board can be each of them.
+fn Printed.fill(b: Printed, enough: u64, mut written: Vec<u64>, mut full: Vec<Vec<u64>>, mut rng: std.rand.Rng) {
+    if full.len() == enough { return }
+    let place = written.len()
+    if place == b.numbers.len() { full.push(written.clone()); return }
+    // A black place without a number counts as 0.
+    let options: Vec<u64> = if b.numbers[place] is .Some(number) { [number] } else if b.black.contains(place) { [0] } else { [number for number in 1..=b.most()] }
+    rng.shuffle(mut options)
+    for number in options {
+        written.push(number)
+        if b.allows(written) { b.fill(enough, mut written, mut full, mut rng) }
+        let _ = written.try_pop()
+    }
+}
+
+/// Goes on with `number` at `place`, and from there to every place next to it, until `enough` paths are complete.
+fn Printed.walk(b: Printed, place: u64, number: u64, enough: u64, mut written: Vec<u64>, mut full: Vec<Vec<u64>>, mut rng: std.rand.Rng) {
+    if full.len() == enough || written[place] > 0 || b.black.contains(place) { return }
+    // A printed number belongs there and nowhere else.
+    if b.numbers[place] != .Some(number) && (b.numbers[place] is .Some(_) || b.numbers.contains(.Some(number))) { return }
+    written[place] = number
+    if number == b.most() { full.push(written.clone()) }
+    let next = [i for i in 0..written.len() if is_step(b.position(place), b.position(i), b.family == "hidato")]
+    rng.shuffle(mut next)
+    for i in next { b.walk(i, number + 1, enough, mut written, mut full, mut rng) }
+    written[place] = 0
+}
+
+/// Whether one step leads from one position to the other.
+fn is_step(one: (u64, u64), other: (u64, u64), diagonal: bool) -> bool {
+    let down = std.num.max(one.0, other.0) - std.num.min(one.0, other.0)
+    let across = std.num.max(one.1, other.1) - std.num.min(one.1, other.1)
+    down + across == 1 || (diagonal && down == 1 && across == 1)
+}
+
+/// Goes on from the last corner of a line along every edge, and keeps the lines that are back at their first corner. That is
+/// the smallest one, and of the two directions around a loop one is enough.
+fn Printed.draw(b: Printed, mut line: Vec<u64>, mut closed: Vec<Vec<u64>>) {
+    let wide = b.cols + 1
+    let here = line[line.len() - 1]
+    for corner in line[0]..(b.rows + 1) * wide {
+        if !is_step((here / wide, here % wide), (corner / wide, corner % wide), false) { continue }
+        if corner == line[0] && line[1] < here { closed.push(line.clone()) }
+        if line.contains(corner) { continue }
+        line.push(corner)
+        b.draw(mut line, mut closed)
+        let _ = line.try_pop()
+    }
+}
+
+/// Every loop that fits the numbers: 2 for an edge in the loop and 1 for one left out, first the edges that go across, row by
+/// row, and then those that go down.
+fn Printed.loops(b: Printed) -> Vec<Vec<u64>> {
+    let wide = b.cols + 1
+    let ends = [(i + i / b.cols, i + i / b.cols + 1) for i in 0..(b.rows + 1) * b.cols]
+    for corner in 0..b.rows * wide { ends.push((corner, corner + wide)) }
+    let closed: Vec<Vec<u64>> = []
+    for corner in 0..(b.rows + 1) * wide { b.draw(mut [corner], mut closed) }
+    let loops = [[if follows(line, one, other) || follows(line, other, one) { 2u64 } else { 1 } for (one, other) in ends] for line in closed]
+    loops.retain { edges =>
+        let around = b.edges_around(edges)
+        [i for i in 0..around.len()].all { i => (b.numbers[i] ?? around[i]) == around[i] }
+    }
+    loops
+}
+
+/// Whether `other` comes after `one` in a closed line.
+fn follows(line: Vec<u64>, one: u64, other: u64) -> bool {
+    let at = line.index_of(one) ?? { return false }
+    line[(at + 1) % line.len()] == other
+}
+
+/// For every place of a Slitherlink how many of its edges are in the loop.
+fn Printed.edges_around(b: Printed, edges: Vec<u64>) -> Vec<u64> {
+    let found: Vec<u64> = []
+    for i in 0..b.numbers.len() {
+        let left = (b.rows + 1) * b.cols + i + i / b.cols
+        let own: Vec<u64> = [i, i + b.cols, left, left + 1]
+        found.push(own.count { edge => edges[edge] == 2 })
+    }
+    found
+}
+
+/// The solutions, but no more than `enough` of them, in any order.
+fn Printed.solutions(b: Printed, enough: u64, mut rng: std.rand.Rng) -> Vec<Vec<u64>> {
+    let full: Vec<Vec<u64>> = []
+    match b.family {
+        "slitherlink" => {
+            full = b.loops()
+            rng.shuffle(mut full)
+            full.truncate(enough)
+        },
+        "hidato" | "numbrix" => {
+            let starts = [i for i in 0..b.numbers.len()]
+            let written: Vec<u64> = Vec.filled(starts.len(), 0)
+            rng.shuffle(mut starts)
+            for start in starts { b.walk(start, 1, enough, mut written, mut full, mut rng) }
+        },
+        _ => b.fill(enough, mut [], mut full, mut rng),
+    }
+    full
+}
+
+/// Rows and then columns, cut where a place is black.
+fn Printed.lines(b: Printed) -> Vec<Vec<u64>> {
+    let lines: Vec<Vec<u64>> = []
+    for down in [false, true] {
+        let (count, length) = if down { (b.cols, b.rows) } else { (b.rows, b.cols) }
+        for i in 0..count {
+            lines.push([])
+            for k in 0..length {
+                let place = if down { k * b.cols + i } else { i * b.cols + k }
+                if b.black.contains(place) { lines.push([]) } else { let last = lines.len() - 1; lines[last].push(place) }
+            }
+        }
+    }
+    lines.retain { line => line.len() > 1 }
+    lines
+}
+
+/// The places next to each other, along the rows and then down the columns.
+fn Printed.neighbours(b: Printed) -> Vec<(u64, u64)> {
+    let pairs: Vec<(u64, u64)> = []
+    for line in b.lines() { for i in 1..line.len() { pairs.push((line[i - 1], line[i])) } }
+    pairs
+}
+
+/// A board of this size with nothing on it.
+fn blank(family: str, rows: u64, cols: u64) -> Printed {
+    Printed { family: family.clone(), rows, cols, box_rows: 0, box_cols: 0, numbers: Vec.filled(rows * cols, .None), black: [], groups: [], signs: [] }
+}
+
+/// The same with boxes.
+fn boxed(family: str, box_rows: u64, box_cols: u64) -> Printed { Printed { box_rows, box_cols, ..blank(family, box_rows * box_cols, box_rows * box_cols) } }
+
+/// A small board of this family, with some black places if they belong to it.
+fn small_board(family: str, mut rng: std.rand.Rng) -> Printed {
+    let b = match family {
+        "sudoku" => match rng.below(3) { 0 => boxed(family, 2, 3), 1 => boxed(family, 3, 2), _ => boxed(family, 2, 2) },
+        "killersudoku" => boxed(family, 2, 2),
+        "pandiagonallatinsquare" => blank(family, 5, 5),
+        "hidato" => blank(family, 3, 3),
+        "numbrix" => blank(family, 2 + rng.below(3), 2 + rng.below(3)),
+        "kakuro" => blank(family, 3 + rng.below(2), 3 + rng.below(2)),
+        "slitherlink" => blank(family, 1 + rng.below(3), 1 + rng.below(3)),
+        _ => blank(family, 4, 4),
+    }
+    let places = b.rows * b.cols
+    // The first row and column of a Kakuro are for its totals. Three runs of three have too many solutions.
+    if family == "kakuro" { b.black = [i for i in 0..places if i < b.cols || i % b.cols == 0 || i == 15] }
+    if family is "hidato" | "str8ts" { b.black = [i for i in 0..places if rng.below(6) == 0] }
+    if family == "str8ts" {
+        for place in b.black { if rng.below(2) == 0 { b.numbers[place] = .Some(1 + rng.below(4)) } }
+        // The numbers of a street differ and leave no gap.
+        for street in b.lines() { b.groups.push(Group { places: street.clone(), sign: "-", target: street.len() - 1 }) }
+    }
+    b
+}
+
+/// A small board with some clues of one of its solutions. One in four is misprinted: before the clues are taken, two numbers of
+/// the solution, or two edges of the loop, change places.
+fn random_board(family: str, mut rng: std.rand.Rng) -> Printed {
+    let b = small_board(family, mut rng)
+    let found = b.solutions(1, mut rng)
+    let .Some(truth) = found.try_pop() else { return b }
+    if rng.below(4) == 0 {
+        let filled = [i for i in 0..truth.len() if truth[i] > 0]
+        truth.swap(filled[rng.below(filled.len())], filled[rng.below(filled.len())])
+    }
+    match family {
+        "kakuro" => { for run in b.lines() { b.groups.push(group_of(run, "+", truth)) } },
+        "killersudoku" => { for area in b.areas(truth, mut rng) { b.groups.push(group_of(area, "+", truth)) } },
+        "kenken" => { for area in b.areas(truth, mut rng) { b.groups.push(group_of(area, ["+", "-", "*", "/"][rng.below(4)], truth)) } },
+        "futoshiki" => { for (one, other) in b.neighbours() { if rng.below(2) == 0 { b.signs.push(if truth[one] < truth[other] { (one, other) } else { (other, one) }) } } },
+        "slitherlink" => truth = b.edges_around(truth),
+        _ => {},
+    }
+    // Large boards with few numbers would take too long here.
+    let share = if family is "killersudoku" | "kenken" | "kakuro" { rng.below(2) } else if b.rows == 6 { 4 } else { 1 + rng.below(4) }
+    for i in 0..b.numbers.len() { if !b.black.contains(i) && rng.below(6) < share { b.numbers[i] = .Some(truth[i]) } }
+    b
+}
+
+/// The group of these places that comes to what they hold, by their sum if the sign is only for two places or cannot say it.
+fn group_of(places: Vec<u64>, sign: str, truth: Vec<u64>) -> Group {
+    let held = [truth[i] for i in places]
+    let usable = come_to(sign, held) > 0 && (places.len() == 2 || sign is "+" | "*")
+    let used = if usable { sign.clone() } else { "+" }
+    Group { places: places.clone(), sign: used.clone(), target: come_to(used, held) }
+}
+
+/// Splits the board into areas of up to four places that hang together. In a Killer Sudoku they hold different numbers.
+fn Printed.areas(b: Printed, truth: Vec<u64>, mut rng: std.rand.Rng) -> Vec<Vec<u64>> {
+    // For every place the first one of its area.
+    let first = [i for i in 0..truth.len()]
+    for (one, other) in b.neighbours() {
+        let both = [i for i in 0..truth.len() if first[i] == first[one] || first[i] == first[other]]
+        let held: Set<u64> = Set.new()
+        for i in both { let _ = held.insert(truth[i]) }
+        if rng.below(2) == 0 && both.len() <= 4 && (b.family == "kenken" || held.len() == both.len()) { for i in both { first[i] = both[0] } }
+    }
+    let areas = [[i for i in 0..truth.len() if first[i] == start] for start in 0..truth.len()]
+    areas.retain { area => !area.is_empty() }
+    areas
+}
+
+fn listed(items: Vec<str>) -> str { "[${std.text.join(items, ",")}]" }
+fn numbered(items: Vec<u64>) -> str { listed(["$i" for i in items]) }
+
+/// The board as the web app's data, with ' for " and _ for null.
+fn Printed.json(b: Printed) -> str {
+    let cells = [if b.numbers[i] is .Some(number) { "$number" } else if b.black.contains(i) { "'#'" } else { "_" } for i in 0..b.numbers.len()]
+    let text = "{'type':'${b.family}','rows':${b.rows},'cols':${b.cols},'cells':${listed(cells)}"
+    if b.box_rows > 0 { text.push(",'boxRows':${b.box_rows},'boxCols':${b.box_cols}") }
+    if !b.signs.is_empty() { text.push(",'inequalities':${listed(["{'less':${sign.0},'greater':${sign.1}}" for sign in b.signs])}") }
+    match b.family {
+        "str8ts" => text.push(",'black':${numbered(b.black)}"),
+        "kenken" | "killersudoku" => text.push(",'cages':${listed(["{'cells':${numbered(cage.places)},'op':'${cage.sign}','target':${cage.target}}" for cage in b.groups])}"),
+        "kakuro" => {
+            // The total of a run stands on the black place before it.
+            let clues = [if run.places[1] == run.places[0] + 1 { "{'cell':${run.places[0] - 1},'across':${run.target}}" } else { "{'cell':${run.places[0] - b.cols},'down':${run.target}}" } for run in b.groups]
+            text.push(",'clues':${listed(clues)}")
+        },
+        _ => {},
+    }
+    "$text}"
+}
+
+/// A board and what is said about it, so that a failure shows both.
+fn told(board: str, solutions: Vec<Vec<u64>>) -> str { "$board: ${std.text.join([numbered(one) for one in solutions], " ")}" }
+
+test "the solutions found here are as many as are known" {
+    let rng = std.rand.seeded(0)
+    let boards = [
+        (blank("latinsquare", 4, 4), 576u64), (blank("diagonallatinsquare", 4, 4), 48), (blank("pandiagonallatinsquare", 5, 5), 240), (boxed("sudoku", 2, 2), 288),
+        (blank("numbrix", 2, 3), 16), (blank("numbrix", 3, 3), 40), (blank("hidato", 2, 2), 24), (blank("hidato", 3, 3), 784),
+        // https://oeis.org/A140517
+        (blank("slitherlink", 1, 1), 1), (blank("slitherlink", 2, 2), 13), (blank("slitherlink", 3, 3), 213),
+    ]
+    for (b, count) in boards { assert b.solutions(1000, mut rng).len() == count }
+}
+
+/// Every way to solve a puzzle comes to the same: with the techniques of its family, with more or fewer of them, with threads, in
+/// a search that starts over, and as the web app asks. With a limit there are as many solutions as it allows.
+test "the solver finds every solution and no other" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let seen: Vec<u64> = [0, 0, 0]
+    let families = [
+        "sudoku", "killersudoku", "futoshiki", "kenken", "latinsquare", "diagonallatinsquare", "pandiagonallatinsquare", "hidato", "numbrix", "kakuro",
+        "slitherlink", "str8ts",
+    ]
+    for family in families {
+        for _ in 0..4u64 {
+            let b = random_board(family, mut rng)
+            let all = b.solutions(41, mut rng)
+            if all.len() > 40 { continue }
+            seen[std.num.min(all.len(), 2)] += 1
+            let board = b.json()
+            let p = gridsolver.draw_tests.from_json(board)?
+            // The solver counts its cells in another order.
+            let expected = [if family == "slitherlink" { one.clone() } else { [one[place] for place in p.board.places] } for one in all]
+            expected.sort()
+            for profile in [p.profile, .Full, .Generic, .Tuples, .RulesOnly] {
+                p.profile = profile
+                assert told(board, gridsolver.search_tests.all(p, gridsolver.Options {})?) == told(board, expected)
+            }
+            // The rules alone leave most to guess.
+            assert told(board, gridsolver.search_tests.in_pieces(p)) == told(board, expected)
+            provide { std.tasks.PoolTasks } { assert told(board, gridsolver.search_tests.in_parallel(p, .None, 2)?) == told(board, expected) }
+            assert "$board ${gridsolver.answer_tests.status(board)}" == "$board ${match all.len() { 0 => "no-solution", 1 => "unique", _ => "multiple" }}"
+            for most in 1..=2u64 { assert gridsolver.search_tests.within_limit(gridsolver.search_tests.all(p, gridsolver.Options { most: .Some(most) })?, most, expected) }
+        }
+    }
+    // Boards without a solution, with one, and with several.
+    assert seen.all { count => count > 0 }
+}
+
+test "lines, boxes and diagonals of any size" {
+    let boards = [
+        boxed("sudoku", 3, 3), boxed("sudoku", 2, 4), boxed("sudoku", 5, 3), blank("diagonallatinsquare", 7, 7), blank("pandiagonallatinsquare", 7, 7),
+        blank("pandiagonallatinsquare", 17, 17),
+    ]
+    for b in boards {
+        let p = gridsolver.draw_tests.from_json(b.json())?
+        let places = p.board.places
+        let apart = Vec.filled(places.len(), gridsolver.Bits.new())
+        for group in p.start.groups() { for c in group.each() { apart[c].union_with(group) } }
+        for c in 0..places.len() { assert apart[c] == gridsolver.Bits.pick(places.len()) { other => b.differ(places[c], places[other]) } }
+    }
+}

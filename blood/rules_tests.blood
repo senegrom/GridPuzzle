@@ -80,6 +80,7 @@ test "one cell that differs from others" {
     assert knowing(7, [1, 2], .Unequal { origin: 0 }, ". . .") == "12345689 . ."
     // At least 2 apart: next to a 3 or 4 there is neither, next to a 3 or 5 there is no 4.
     assert after(.ApartByTwo { origin: 0 }, "=4 . .") == "=4 126789 126789"
+    assert after(.ApartByTwo { origin: 0 }, ". =4 68") == "12689 =4 68"
     assert after(.ApartByTwo { origin: 1 }, ". 34") == "1256789 34"
     assert after(.ApartByTwo { origin: 0 }, "35 .") == "35 12356789"
     assert after(.ApartByTwo { origin: 0 }, "4 .") == "4 ."
@@ -135,6 +136,11 @@ test "differences, products and quotients" {
     assert after(.Product { target: std.bigint.BigInt.from_u64(35) }, "=5 .") == "=5 7, satisfied"
     assert after(.Product { target: std.bigint.BigInt.from_u64(35) }, "=5 =7") == "=5 =7, satisfied"
     assert after(.Product { target: std.bigint.BigInt.from_u64(35) }, "=2 . .") == "- - -, impossible"
+    // Beyond 2^64 as well: twenty nines leave a nine of 9^21.
+    let nines = std.bigint.BigInt.from_u64(9).pow(21)
+    let row = "${std.text.repeat("=9 ", 20)}."
+    assert after(.Product { target: nines.clone() }, row).ends_with(" 9, satisfied")
+    assert after(.Product { target: nines.add(std.bigint.BigInt.one()) }, row).ends_with(", impossible")
 }
 
 test "streets" {

@@ -100,6 +100,42 @@ test "fish are what their definition says" (seed: u64) {
     }
 }
 
+/// A board of 5 x 6 cells on which every row holds a 1, and each of the first `size` columns. The first `size` rows have it only
+/// in these columns, which makes a fish, but for a place more now and then, a fin. Some guarantees have a cell that has lost the
+/// 1 just now, as another fish leaves it.
+fn random_fish(size: u64, mut rng: std.rand.Rng) -> gridsolver.Puzzle {
+    let p = gridsolver.rules_tests.open_cells(30, 6)
+    let places = gridsolver.Bits.pick(30) { c => if c / 6 < size { c % 6 < size && rng.below(3) > 0 } else { rng.below(2) == 0 } }
+    if rng.below(2) == 0 { places.insert(rng.below(30)) }
+    let groups = [gridsolver.Bits.pick(30) { c => if i < 5 { c / 6 == i } else { c % 6 == i - 5 } } for i in 0..11u64]
+    for _ in 0..2u64 { groups.push(gridsolver.Bits.of([rng.below(30), rng.below(30), rng.below(30), rng.below(30)])) }
+    for i in 0..groups.len() {
+        p.start.add_rule(gridsolver.Rule { kind: .AtMostOnce, cells: groups[i].clone() })
+        let cells = groups[i].intersection(places)
+        if i < 5 + size && !cells.is_empty() { p.start.add_guarantee(gridsolver.Guarantee { value: 1, cells }) }
+    }
+    for c in 0..30u64 { if !places.contains(c) || rng.below(20) == 0 { let _ = p.start.remove(c, 1) ?? false } }
+    p
+}
+
+test "larger fish are what their definition says" (seed: u64) {
+    let rng = std.rand.seeded(seed)
+    let kinds = [(gridsolver.Technique.Fish { most: 3 }, 3u64, 0u64), (gridsolver.Technique.Fish { most: 4 }, 4, 0), (gridsolver.Technique.FinnedFish { most: 3 }, 3, 1)]
+    for (technique, most, spare) in kinds {
+        for _ in 0..10u64 {
+            let p = random_fish(most, mut rng)
+            let after = p.start.clone()
+            let possible = gridsolver.techniques_tests.attempt(technique, p, mut after)
+            let lost = gridsolver.Bits.new()
+            for size in 2..=most {
+                lost.union_with(fish_by_definition(p, p.start, 1, size, spare))
+            }
+            let gone = p.start.places[1].difference(after.places[1])
+            assert if possible { gone == lost } else { gone.is_subset(lost) }
+        }
+    }
+}
+
 test "the first chain is found among many searches at once" (seed: u64) {
     let rng = std.rand.seeded(seed)
     for _ in 0..10u64 {
@@ -150,6 +186,43 @@ test "no hidden tuple is overlooked" (seed: u64) {
                 for c in cells.items() { assert g.candidates[c].is_subset(wanted) }
             }
         }
+        // When more guarantees come it is enough to look for tuples with one of these.
+        let known = g.guarantees.known()
+        let some = g.clone()
+        for _ in 0..2u64 {
+            let cells = all[rng.below(all.len())].cells.union(gridsolver.Bits.of([rng.below(g.known.len())]))
+            some.add_guarantee(gridsolver.Guarantee { value: 1 + rng.below(p.values), cells })
+        }
+        let every = some.clone()
+        every.sought = Vec.filled(8, 0)
+        let possible = finds_hidden(p, mut some, known)
+        assert possible == finds_hidden(p, mut every, 0) && (!possible || some.candidates == every.candidates)
+    }
+}
+
+/// Looks for hidden tuples of up to three values, but not among the guarantees before number `checked`. Says whether there is
+/// no contradiction.
+fn finds_hidden(p: gridsolver.Puzzle, mut g: gridsolver.Grid, checked: u64) -> bool {
+    try { gridsolver.hidden_tuples(p, mut g, 3, checked, mut gridsolver.Report.quiet())?; true } catch { gridsolver.Contradiction { .. } => false }
+}
+
+test "hidden tuples of every size" {
+    for size in 2..=7u64 {
+        // The first cells of a row are the only places for as many values, each of which has two of them. The next value has one of
+        // these and the cell after it, up to the last one, so that no smaller tuple is hidden there.
+        let p = gridsolver.rules_tests.open_cells(9, 9)
+        for value in 1..=size { p.start.add_guarantee(gridsolver.Guarantee { value, cells: gridsolver.Bits.of([value - 1, value % size]) }) }
+        for most in [3u64, 4, 7] {
+            let g = p.start.clone()
+            assert gridsolver.techniques_tests.attempt(.HiddenTuples { most }, p, mut g)
+            for c in 0..9u64 { assert g.candidates[c] == gridsolver.Bits.range(1, if size <= most && c < size { size + 1 } else { 10 }) }
+        }
+        // It is found too after smaller ones have been looked for in vain.
+        let g = p.start.clone()
+        let run = gridsolver.Run.new(gridsolver.Report.quiet())
+        run.only = ["hidden_tuples3", "hidden_tuples4", "hidden_tuples"]
+        let _ = gridsolver.settle(p, mut g, [0], 0, mut run)
+        assert g.candidates[0] == gridsolver.Bits.range(1, size + 1)
     }
 }
 

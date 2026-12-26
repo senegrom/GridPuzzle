@@ -17,3 +17,13 @@ test "tries, hits and what they changed" {
         fish2                            2      1   50.00       3        0       0.3
         """
 }
+
+test "a technique that takes long is told from detail 11 on" {
+    let p = gridsolver.latin_square(4)
+    for (level, told) in [(10u64, false), (11, true)] {
+        let run = gridsolver.Run.new(gridsolver.Report.new(level, false))
+        run.patience = 0
+        let _ = gridsolver.settle(p, mut p.start.clone(), [0], 0, mut run)
+        assert run.report.take().contains("    naked_tuples took ") == told
+    }
+}

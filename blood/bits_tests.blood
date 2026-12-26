@@ -2,8 +2,8 @@ namespace gridsolver.bits_tests
 
 test "sets agree with a plain list of flags" (seed: u64) {
     let rng = std.rand.seeded(seed)
-    let sizes: Vec<u64> = [60, 100, 300]
-    let size = sizes[seed % 3]
+    let sizes: Vec<u64> = [60, 100, 150, 300]
+    let size = sizes[seed % 4]
     let a = gridsolver.Bits.new()
     let b = gridsolver.Bits.new()
     let in_a = Vec.filled(size, false)
