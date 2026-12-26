@@ -1,14 +1,13 @@
 name: Set up the scanner suites
 description: >-
-  Python 3.14, Node 22, the pinned self-hosted runtime built into _site (or
-  one already downloaded, with build set to "false") and the repository's
-  Playwright version, for a job that runs in that version's Playwright image,
-  which brings Chromium, WebKit and their system packages, so that no job
-  waits on an apt mirror or a browser download. The Playwright version lives
-  here; the scanner jobs' container images name the same version.
+  Node 22 with the npm packages of package-lock.json, and the self-hosted
+  site built into _site (or one already downloaded, with build set to
+  "false"), for a job that runs in the Playwright image of the version that
+  package.json names. The image brings Chromium, WebKit and their system
+  packages, so that no job waits on an apt mirror or a browser download.
 inputs:
   build:
-    description: Build _site with scripts/build_web.py ("true"), or expect it to be present already
+    description: Build _site with scripts/build_web.cjs ("true"), or expect it to be present already
     default: "true"
   browsers:
     description: The Playwright browsers the job uses, space-separated; each must be in the job's image
@@ -16,40 +15,20 @@ inputs:
 runs:
   using: composite
   steps:
-    # setup-python takes Python from the runner's tool cache, built for the
-    # runner's Ubuntu release, so the image must be of that release as well:
-    # Ubuntu 26.04's Python cannot load ssl in the 24.04 image. The jobs mount
-    # the runner's os-release where a container finds its host's, and a job
-    # whose image (variant or digest) and runs-on disagree stops here, first.
-    - name: Check that the image's Ubuntu release is the runner's
-      shell: bash
-      run: |
-        image=$(. /etc/os-release && echo "$VERSION_CODENAME")
-        runner=$(. /run/host/os-release && echo "$VERSION_CODENAME") || {
-          echo "::error::no /run/host/os-release: run this job in the Playwright image, with the runner's /etc/os-release mounted there"; exit 1; }
-        [ "$image" = "$runner" ] || {
-          echo "::error::the image is Ubuntu $image and the runner Ubuntu $runner: change the image's variant and digest and runs-on together"; exit 1; }
-        echo "image and runner: Ubuntu $image"
-    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-      with:
-        python-version: "3.14"
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
         node-version: "22"
-    # Downloads only: npm keeps the tarballs it packs in ~/.npm, and the build
-    # still checks every packed tarball against its SHA-512 pin in
-    # scripts/build_web.py, so a restored cache cannot change what ships. The
-    # keys cover that file and this one, where the Playwright version lives.
-    - name: Restore npm downloads
-      id: npm-cache
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-      with:
-        path: ~/.npm
-        key: scanner-npm-${{ runner.os }}-${{ hashFiles('scripts/build_web.py', '.github/actions/setup-scanner/action.yml') }}
-    - name: Build pinned self-hosted runtime
+        # What npm has downloaded, by the lock file. npm ci checks each package
+        # against its SHA-512 there, so a cache cannot change what ships.
+        cache: npm
+    # Exactly the packages of the lock file, and none of their scripts.
+    - name: Install the npm packages
+      shell: bash
+      run: npm ci --ignore-scripts
+    - name: Build the site
       shell: bash
       run: |
-        if [ "${{ inputs.build }}" = "true" ]; then python scripts/build_web.py; else echo "using the _site already present"; fi
+        if [ "${{ inputs.build }}" = "true" ]; then node scripts/build_web.cjs; else echo "using the _site already present"; fi
     # The image keeps its browsers in /ms-playwright under the revisions of the
     # Playwright version it was built for, which /ms-playwright/.docker-info
     # names. A job without the container, or in an image of another version,
@@ -57,12 +36,11 @@ runs:
     # so does one without the runner's DejaVu fonts, which the suites draw. The
     # jobs mount the runner's Lato as well, only to keep its font set: nothing
     # draws Lato, so a runner image without it is no reason to stop.
-    - name: Install repository browser test versions
+    - name: Check the image's browsers and fonts
       shell: bash
       env:
         BROWSERS: ${{ inputs.browsers }}
       run: |
-        npm install --no-save --package-lock=false --ignore-scripts playwright@1.66.1
         node -e '
           const fs = require("node:fs"), playwright = require("playwright");
           const { version } = require("playwright/package.json");
@@ -80,10 +58,3 @@ runs:
         for family in "DejaVu Sans" "DejaVu Serif" "DejaVu Sans Mono"; do
           fc-list -q "$family" || { echo "::error::no $family font: mount the runner's fonts into the job's container"; exit 1; }
         done
-    # Parallel jobs may race to save the same key; the losers only warn.
-    - name: Save npm downloads
-      if: steps.npm-cache.outputs.cache-hit != 'true' && inputs.build == 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-      with:
-        path: ~/.npm
-        key: ${{ steps.npm-cache.outputs.cache-primary-key }}

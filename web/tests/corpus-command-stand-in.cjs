@@ -1,7 +1,7 @@
 /* Playwright and the HTTP server for a corpus command run in a process of its
    own, for the tests of how such a process ends: corpus-command.test.js and,
    for corpus/benchmark.cjs, which stays out of the deployment's inputs,
-   tests/test_corpus_benchmark_cli.py. A tree of the test's own holds this file
+   tests/corpus-benchmark-cli.test.mjs. A tree of the test's own holds this file
    as node_modules/playwright/index.js, and the command starts with --require
    on it, so that it is in place before the runner takes spawn. No browser, no
    server and no fixed port: spawn starts nothing, and every request answers.

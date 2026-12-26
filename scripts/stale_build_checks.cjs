@@ -4,7 +4,7 @@
    return 404 after the next deploy, while worker X keeps serving page X until
    the user chooses "Update app & reload" (web/README.md, "Offline
    behaviour"). The server here serves the built site as X, then as a later
-   build: X's files under that build's names, restamped as build_web.py
+   build: X's files under that build's names, restamped as build_web.cjs
    stamps them, and that build's own asset list. The tab stays open across
    both deploys, neither navigated nor asking the browser to look for an
    update, so the banner comes from worker X's own check when it meets the
@@ -24,7 +24,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
   ".json": "application/json", ".wasm": "application/wasm", ".css": "text/css", ".svg": "image/svg+xml",
   ".png": "image/png", ".webmanifest": "application/manifest+json",
   ".gz": "application/gzip", ".txt": "text/plain; charset=utf-8" };
-// What build_web.py stamps with the build: text outside vendor/.
+// What build_web.cjs stamps with the build: text outside vendor/.
 const STAMPED = new Set([".html", ".js", ".css", ".svg", ".webmanifest", ".json", ".txt"]);
 const ADVICE = "An updated version of the app is ready. Use “Update app & reload”, then";
 

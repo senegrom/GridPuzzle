@@ -222,8 +222,9 @@ The default workflow:
   compiler that `blood/package.blood` names, solves puzzles with its command
   line outside the checkout, and builds the app's solver again on Linux: the
   file in the repository must be the one its sources make.
-- runs the repository's own tests in Node, `tests/*.test.mjs`, on Windows. On
-  Linux "Browser branch tests" runs them, on every pull request.
+- runs the repository's own tests in Node, `tests/*.test.mjs`, on Linux and
+  Windows. "Browser branch tests" runs them too, on every pull request, because
+  some of them test what decides whether the jobs of this workflow run.
 
 Corpus modules that are intentionally excluded from every push carry the
 `slow` marker at module scope and are selected explicitly by extended CI. A
@@ -243,17 +244,23 @@ in `scripts/check_runtime_pins.py`, the record of the CPython feature
 releases that have a final release. `tests/test_workflows.py` checks every
 leg's label and that rule on every pull request.
 
-The weekly "Runtime pins" workflow compares what Dependabot does not track
-with its releases, in one job per check of `scripts/check_runtime_pins.py`
-(`python scripts/check_runtime_pins.py [npm | python]` runs them locally;
-`tests/test_runtime_pins.py` tests them offline, the python check against a
-manifest recorded in `tests/test_data/`). The npm job fails when a package
-that `scripts/build_web.py` pins for the browser runtime, or the Playwright
-version of `.github/actions/setup-scanner`, trails npm's latest release,
-unless `scripts/runtime_pin_deferrals.toml` acknowledges that release with a
-reason. The python job reads actions/python-versions' `versions-manifest.json`,
-the list of CPython builds setup-python installs, and fails with the change
-to make:
+`package.json` and `package-lock.json` pin the npm packages: what the phone app
+ships (tesseract.js, its core and the English model), and Playwright for the
+browser suites. `npm ci --ignore-scripts` installs exactly those versions,
+checks each package against its SHA-512 in the lock file and runs none of their
+scripts. Dependabot proposes newer releases every week, apart from those that
+`.github/dependabot.yml` lists as put off, with the reason. By hand,
+`npm install --ignore-scripts --save-exact NAME@VERSION` changes both files. A
+change of either runs every browser suite. A new Playwright needs its image in
+the five scanner jobs too, which Dependabot does not raise:
+`tests/workflows.test.mjs` fails until they agree.
+
+The weekly "Runtime pins" workflow holds the forward-compatibility legs against
+the releases of CPython, with `scripts/check_runtime_pins.py` (which runs
+locally too; `tests/test_runtime_pins.py` tests it offline against a manifest
+recorded in `tests/test_data/`). The script reads actions/python-versions'
+`versions-manifest.json`, the list of CPython builds setup-python installs, and
+fails with the change to make:
 
 - a leg that allows prereleases has a final release: set the leg's
   `allow-prereleases` to false, drop "prerelease" from its label, and add its
@@ -264,10 +271,10 @@ to make:
 - `FINAL_RELEASES` lists a version that has no final release, or lacks one
   that a leg tests and that has one.
 
-The python job checks the record against the manifest instead of deriving
+The script checks the record against the manifest instead of deriving
 its own list from it, so that the record each pull request's test relies on
-cannot stay wrong for more than a week. A source that cannot be read fails
-its job with an error that names it.
+cannot stay wrong for more than a week. A manifest that cannot be read fails
+the job with an error that names it.
 
 The extended workflow runs weekly, on demand and on every pull request and push
 to master that changes `gridsolver/`, the example corpora, the corpus runner,

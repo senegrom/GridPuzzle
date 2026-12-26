@@ -1,4 +1,4 @@
-# One grouped pull request per ecosystem, weekly.
+# Every week, what belongs together in one pull request.
 version: 2
 updates:
   # The SHA pins of the actions. "/" covers .github/workflows; the composite
@@ -16,6 +16,31 @@ updates:
         patterns:
           - "*"
     open-pull-requests-limit: 3
+  # What the phone app ships from npm, and Playwright, from package.json. A
+  # pull request that raises them runs every browser suite. One for Playwright
+  # stays red until somebody moves the image of the scanner jobs in
+  # browser-pages.yml and scan-input.yml to the same version.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      # tesseract.js, its core and its English model belong together.
+      tesseract:
+        patterns:
+          - "*tesseract*"
+    open-pull-requests-limit: 3
+    # Releases that somebody has looked at and put off: they change the text
+    # recognition, so the baselines of the recognition suites have to be
+    # reviewed first. A later one is proposed again. Each is named: where only
+    # the newest is left out, Dependabot takes the next newest, and a range
+    # would hide a later 6.1.3 too, even one that closes a security hole.
+    ignore:
+      - dependency-name: "tesseract.js"
+        versions: ["7.0.0"]
+      - dependency-name: "tesseract.js-core"
+        versions: ["6.1.0", "6.1.1", "6.1.2", "7.0.0"]
   # The exact versions CI tests, in .github/actions/setup-project/constraints.txt
   # (Dependabot reads any requirements-format .txt file in the directory, and
   # .python-version there makes it resolve for Python 3.14). pyproject.toml's

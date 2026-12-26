@@ -981,7 +981,7 @@ module.exports = { chromium: engine("chromium"), webkit: engine("webkit") };
 // and main(), with the suite's report file and context, and the check called
 // with the engine's report, as the suite calls it (the test of what each
 // suite hands its steps, above, reads that call). It names the tree's modules
-// by paths it builds, so that tests/test_workflows.py does not take them for
+// by paths it builds, so that tests/workflows.test.mjs does not take them for
 // modules of this file.
 const OWNERSHIP_RUNNER = `const inTree = (name) => require("node:path").join(__dirname, name);
 const { SMALL_PHONE, engines, main } = require(inTree("scripts/harness.cjs"));

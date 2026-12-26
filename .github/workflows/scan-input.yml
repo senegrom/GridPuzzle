@@ -35,8 +35,10 @@ jobs:
             scripts/*regressions.cjs
             scripts/harness.cjs
             scripts/watch.cjs
-            scripts/build_web.py
-            scripts/fetch_live_fixtures.py
+            package.json
+            package-lock.json
+            scripts/build_web.cjs
+            scripts/fetch_live_fixtures.cjs
             Examples/BrowserScanner/**
             .github/workflows/scan-input.yml
             .github/actions/setup-scanner/**
@@ -50,8 +52,8 @@ jobs:
   recognition:
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
-    # Both jobs run in the Playwright image, on the runners of its Ubuntu
-    # release; the build job in browser-pages.yml explains why.
+    # Both jobs run in the Playwright image; the build job in
+    # browser-pages.yml explains why.
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
@@ -59,7 +61,6 @@ jobs:
       volumes:
         - /usr/share/fonts/truetype/dejavu:/usr/share/fonts/truetype/dejavu:ro
         - /usr/share/fonts/truetype/lato:/usr/share/fonts/truetype/lato:ro
-        - /etc/os-release:/run/host/os-release:ro
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -100,21 +101,20 @@ jobs:
       volumes:
         - /usr/share/fonts/truetype/dejavu:/usr/share/fonts/truetype/dejavu:ro
         - /usr/share/fonts/truetype/lato:/usr/share/fonts/truetype/lato:ro
-        - /etc/os-release:/run/host/os-release:ro
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-scanner
-      # from the cache when it holds the pinned slice, as the deployment
+      # from the cache when it holds the pinned pictures, as the deployment
       # gate's live-acceptance job explains
       - name: Restore the pinned external pictures
         id: live-fixtures
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: live-fixtures/source
-          key: live-fixtures-${{ hashFiles('scripts/fetch_live_fixtures.py') }}
+          key: live-fixtures-${{ hashFiles('scripts/fetch_live_fixtures.cjs', 'Examples/BrowserScanner/External/ground-truth.json') }}
       - name: Fetch bounded external picture tests
-        run: python scripts/fetch_live_fixtures.py
+        run: node scripts/fetch_live_fixtures.cjs
       - name: Save the pinned external pictures
         if: steps.live-fixtures.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6

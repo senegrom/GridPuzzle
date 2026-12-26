@@ -131,9 +131,9 @@ jobs:
         working-directory: blood
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # They need no Blood; "Browser branch tests" runs them on Linux.
+      # They need no Blood. "Browser branch tests" runs them too, on every pull
+      # request, whatever it changes.
       - name: The repository's own tests in Node
-        if: matrix.platform == 'Windows'
         working-directory: .
         run: node --test --test-timeout=60000 tests/*.test.mjs
       - uses: ./.github/actions/setup-blood
