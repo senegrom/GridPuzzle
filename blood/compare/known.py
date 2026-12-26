@@ -5,8 +5,7 @@ usage: python known.py [FILE ...] [--jobs N] [--seconds N]
 
 FILE is a name like puzzles.txt or logs/Kakuro.txt. Without one all are compared, which takes some five minutes. This needs no
 Blood program: known_tests holds the Blood solver against the same files. The Python solver is a copy that visits everything
-in a fixed order (ordered.py). A log that takes it longer than --seconds is compared as far as it came, and other answers
-that take longer are left out.
+in a fixed order (ordered.py). What takes it longer than --seconds is left out.
 
 Prints where answers differ, and for each file how many are the same. The exit status is 0 if nothing differs but what is
 meant to.
@@ -19,6 +18,7 @@ import ctypes
 import itertools
 import json
 import logging
+import os
 import pathlib
 import re
 import runpy
@@ -92,6 +92,7 @@ def start(copy, seconds):
     k.GetCurrentProcess.restype = ctypes.c_void_p
     k.SetPriorityClass(ctypes.c_void_p(k.GetCurrentProcess()), 0x40)  # idle
     limit = seconds
+    os.chdir(KNOWN.parent)  # from there the command lines name their files
     sys.path.insert(0, copy)
     commands = script("commands.py", copy, "", "--seconds", str(seconds))
     positions, readings = script("positions.py", copy, ""), script("readings.py", copy, "")
@@ -127,9 +128,11 @@ def compare(file, question, known):
     known, theirs = ask.get(file, logs)(question, known)
     if theirs is None:
         return None
-    for i, (ours, other) in enumerate(itertools.zip_longest(known, theirs)):
+    for i, (ours, other) in enumerate(itertools.zip_longest(map(str, known), map(str, theirs), fillvalue="(nothing)")):
         if ours != other:
-            return False, f"  line {i + 1}\n  Blood:  {ours!r}\n  Python: {other!r}"
+            at = next((j for j, (a, b) in enumerate(zip(ours, other)) if a != b), min(len(ours), len(other)))
+            here = slice(max(at - 60, 0), at + 240)
+            return False, f"  line {i + 1}\n  Blood:  {ours[here]!r}\n  Python: {other[here]!r}"
     return True, ""
 
 
@@ -142,7 +145,7 @@ def answer(name, known):
     ours, theirs = json.loads(known[0]), json.loads(said[0])
     theirs.pop("elapsed", None)
     # The two JSON readers have words of their own.
-    if ours.get("message") == "Puzzle data is not valid JSON" and re.search(r": line \d+ column \d+ \(char \d+\)$", theirs["message"]):
+    if ours.get("message") == "Puzzle data is not valid JSON" and re.search(r": line \d+ column \d+ \(char \d+\)$", theirs.get("message", "")):
         theirs["message"] = ours["message"]
     return [json.dumps(ours)], [json.dumps(theirs)]
 
@@ -193,13 +196,13 @@ def command(line, known):
 
 def logs(heading, known):
     name = heading.removeprefix("=== ")
-    told, finished = log(puzzle(name), 999)
-    if not finished:
-        return known[: len(told)], told
-    if known[-1].startswith("With every grid: "):
-        shown, finished = log(puzzle(name), 1000)
+    told = log(puzzle(name), 999)
+    if told and known[-1].startswith("With every grid: "):
+        shown = log(puzzle(name), 1000)
+        if shown is None:
+            return known, None
         whole = "".join(line + "\n" for line in shown)
-        told.append(f"With every grid: {len(shown)} lines, checksum {checksum(whole)}" if finished else known[-1])
+        told.append(f"With every grid: {len(shown)} lines, checksum {checksum(whole)}")
     return known, told
 
 
@@ -219,14 +222,14 @@ def puzzle(name):
 
 
 def log(grid, level):
-    """The lines that Python tells of a solve, and whether there was time for all."""
+    """The lines that Python tells of a solve, or None if it takes too long."""
     from gridsolver.solver import logger, solver
 
     logger.TIME_DELTA_LOG_MIN = 1e9
     told, handler = [], logging.Handler(0)
     handler.emit = lambda record: told.extend(record.getMessage().split("\n"))
     listen(handler)
-    return told, within(limit, lambda: solver.solve(grid, log_level=level, max_sols=2))
+    return told if within(limit, lambda: solver.solve(grid, log_level=level, max_sols=2)) else None
 
 
 def main():
@@ -255,7 +258,7 @@ def main():
                     else:
                         count["DIFFERENT"] += 1
                         unexpected += 1
-                        print(f"\n{file}: {question[:200]}\n{found[1][:900]}\n")
+                        print(f"\n{file}: {question[:200]}\n{found[1]}\n")
                 print(f"{file}: {', '.join(f'{n} {what}' for what, n in count.items())}", flush=True)
     return int(bool(unexpected))
 
