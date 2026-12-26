@@ -229,9 +229,18 @@ class Log(logging.Handler):
 def attempt(grid, label):
     """What the solver says when it tries this technique, and the candidates it leaves."""
     log.text, act = "", atomic_solver.AtomicSolver._act
-    atomic_solver.AtomicSolver._act = lambda self, one, action, *rest: (
-        act(self, one, action, *rest) if one == label else one
-    )
+
+    def alone(self, one, action, *rest):
+        if one != label:
+            return one
+        # In a solve these leave out what the techniques before them have looked at in vain.
+        if one == "nishio":
+            rest = (grid,)
+        if one.startswith("hidden_tuples"):
+            action, rest = self._hidden_tuples, (int(one[-1]) if one[-1].isdigit() else 7,)
+        return act(self, one, action, *rest)
+
+    atomic_solver.AtomicSolver._act = alone
     try:
         with lg.solve_context(1):
             next(
