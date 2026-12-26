@@ -24,8 +24,7 @@ function filesOf(start) {
 }
 
 // The workflows that every pull request runs. The first job of those in GATED decides whether the others are needed.
-// extended.yml runs on some pull requests only, so nobody may require its checks.
-const GATED = ["ci.yml", "browser-pages.yml", "scan-input.yml", "forward-compatibility.yml"];
+const GATED = ["ci.yml", "browser-pages.yml", "scan-input.yml"];
 const ON_EVERY_PULL_REQUEST = [...GATED, "browser-tests.yml"];
 const isYaml = (name) => /\.ya?ml$/.test(name);
 const WORKFLOWS = fs.readdirSync(path.join(ROOT, ".github/workflows")).filter(isYaml);
@@ -169,10 +168,19 @@ test("these tests run on every pull request, whatever it changes, and in CI on L
   assert.deepEqual([...blood.matchAll(/^            os: (\w+)-/gm)].map(([, system]) => system).sort(), ["ubuntu", "windows"]);
   assert.doesNotMatch(step, CONDITION);
   assert.ok(step.includes("\n        working-directory: .\n"));
-  // A change of them alone needs no browser and no other Python, unlike one of a Python test.
-  const started = (file) => GATED.filter((name) => selects(changesPaths(name), file));
-  assert.deepEqual(started("tests/workflows.test.mjs"), ["ci.yml"]);
-  assert.deepEqual(started("tests/test_basic.py"), ["ci.yml", "forward-compatibility.yml"]);
+  // A change of them alone needs no browser.
+  assert.deepEqual(GATED.filter((name) => selects(changesPaths(name), "tests/workflows.test.mjs")), ["ci.yml"]);
+});
+
+test("CI checks, lints and tests the whole solver on Linux and Windows, and builds the app's file again on Linux", () => {
+  const { blood } = jobsOf("ci.yml"), steps = stepsOf(blood);
+  // Each a step of its own: nothing leaves a test out, and nothing keeps one of them from running.
+  for (const command of ["check", "lint", "test"]) assert.ok(steps.includes(`run: blood ${command}\n`), command);
+  const again = stepOf(blood, "cmp out/solver.wasm solver.wasm\n");
+  assert.ok(again.includes("\n        if: matrix.platform == 'Linux'\n"));
+  // With the command by which web.blood says that the file is made.
+  const [, command] = /^\/\/\/ {5}BLOOD_CPU=-mno-simd128 (blood build .+) -o solver\.wasm$/m.exec(read("blood/web.blood"));
+  assert.ok(again.includes("\n          BLOOD_CPU: -mno-simd128\n") && again.includes(`\n          ${command} -o out/solver.wasm\n`));
 });
 
 // Paths on both sides of what the patterns select: documents at any depth, a nested LICENSE, suites beside other
@@ -182,12 +190,11 @@ const SAMPLES = [...DOCUMENTS,
   "LICENSE", "Examples/LatinSquares/LICENSE", "Examples/README.txt", "Examples/Sudoku/a.clp", "Examples/BrowserScanner/Newspaper/README.md",
   "Examples/BrowserScanner/Newspaper/ground-truth.json", "Examples/BrowserScanner/External/ground-truth.json",
   "web/app.js", "web/tests/model.test.js", "scripts/harness.cjs", "scripts/live_camera_regressions.cjs", "scripts/nested/deep.cjs",
-  "scripts/build_web.cjs", "scripts/fetch_live_fixtures.cjs", "scripts/smoke_wheel.py", "package.json", "package-lock.json",
+  "scripts/build_web.cjs", "scripts/fetch_live_fixtures.cjs", "package.json", "package-lock.json",
   "corpus/score.cjs", "corpus/benchmark-runner.cjs", "corpus/detect_benchmark.cjs", "corpus/benchmark.cjs", "corpus/build_corpus.py",
-  "gridsolver/solver/solver.py", "blood/sums.blood", "blood/solver.wasm", "tests/test_basic.py", "tests/test_data/sudoku2x2.pzl",
-  "tests/static-server.test.mjs", "pyproject.toml", "run.py", "benchmarks/record.json",
+  "blood/sums.blood", "blood/solver.wasm", "blood/known/puzzles.txt", "tests/static-server.test.mjs", "benchmarks/record.json",
   ".github/workflows/ci.yml", ".github/workflows/browser-pages.yml", ".github/workflows/scan-input.yml",
-  ".github/workflows/forward-compatibility.yml", ".github/actions/setup-scanner/action.yml", ".github/actions/setup-project/action.yml",
+  ".github/actions/setup-scanner/action.yml", ".github/actions/setup-blood/action.yml",
 ];
 
 test("the changed-paths action selects what a paths filter would", (t) => {
@@ -248,12 +255,14 @@ test("the check that every module parses fails when node or find fails", () => {
   assert.match(checks[0], /^ +run: set -o pipefail; find .* -print0 \| xargs -0 -n1 node --check$/);
 });
 
-test("Scanner quality runs once a week as well, at a time of its own", () => {
-  // No push runs its suites, and two pull requests that each passed can be merged into something that neither ran.
-  const at = (name) => settingsOf(name, "schedule") ?? [], [cron, ...more] = at("scan-input.yml");
-  assert.match(cron, /^- cron: "\d+ \d+ \* \* \d"$/);
-  assert.deepEqual(more, []);
-  assert.ok(!WORKFLOWS.filter((name) => name !== "scan-input.yml").flatMap(at).includes(cron));
+test("CI and Scanner quality run once a week as well, at different times", () => {
+  // CI because GitHub changes its images. Of Scanner quality no push runs the suites, and two pull requests that each passed
+  // can be merged into something that neither ran.
+  const weekly = WORKFLOWS.filter((name) => settingsOf(name, "schedule")).sort();
+  assert.deepEqual(weekly, ["ci.yml", "scan-input.yml"]);
+  const [ci, quality] = weekly.map((name) => settingsOf(name, "schedule").join("\n"));
+  for (const cron of [ci, quality]) assert.match(cron, /^- cron: "\d+ \d+ \* \* \d"$/);
+  assert.notEqual(ci, quality);
 });
 
 const SCANNER_ACTION = ".github/actions/setup-scanner";
@@ -292,7 +301,7 @@ test("the deployment gate starts on what it reads and on nothing else, on a pull
   // Run 35640528376 published the app again, so that every installed one asked for an update, after a push of documents
   // and two README.txt files in Examples.
   const others = ["Examples/README.txt", "Examples/LatinSquares/README.txt", "Examples/BrowserScanner/Newspaper/README.md", "README.md",
-    "web/TESTING.md", "pyproject.toml", "tests/test_basic.py", "scripts/smoke_wheel.py", "corpus/benchmark.cjs"];
+    "web/TESTING.md", "blood/sums.blood", "tests/workflows.test.mjs", "corpus/build_corpus.py", "corpus/benchmark.cjs"];
   assert.deepEqual(others.filter((file) => selects(paths, file)), []);
 });
 
@@ -396,7 +405,6 @@ test("every action is pinned by its commit, with its version, and in a folder wh
 });
 
 test("CI tests the corpus tools with the exact versions in their folder, which Dependabot raises", () => {
-  // They share nothing with the Python solver, so their job takes nothing from its project either.
   const { corpus } = jobsOf("ci.yml"), commands = [...corpus.matchAll(/^      - run: (.*)$/gm)].map(([, command]) => command);
   assert.deepEqual(commands, ["python -m pip install --no-deps -r corpus/requirements.txt", "python -m pip check", "python -m ruff check corpus",
     "python -X dev -m pytest -q corpus"]);
@@ -404,7 +412,7 @@ test("CI tests the corpus tools with the exact versions in their folder, which D
   const pins = read("corpus/requirements.txt").split("\n").filter((line) => line && !line.startsWith("#"));
   assert.ok(pins.length);
   for (const pin of pins) assert.match(pin, /^[\w.-]+==\d+(\.\d+)*(; .+)?$/);
-  assert.ok(watched("pip").includes("/corpus"));
+  assert.deepEqual(watched("pip"), ["/corpus"]);
 });
 
 test("setup-blood installs the version of Blood that the solver's package names", () => {

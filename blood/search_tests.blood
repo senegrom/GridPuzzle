@@ -49,7 +49,7 @@ fn arithmetic(n: u64, size: u64) -> Vec<u64> { [(place / n % size * size + place
 
 /// Sudokus both of whose diagonals are open.
 test "large boards" {
-    for size in 4..=6u64 {
+    for size in [4u64, 5, 6, 10] {
         let n = size * size
         let whole = arithmetic(n, size)
         let p = gridsolver.sudoku(.Sudoku, size, size)
@@ -75,6 +75,8 @@ test "a thousand guesses within each other" {
     let p = gridsolver.rules_tests.open_cells(1024, 2)
     p.profile = .RulesOnly
     assert all(p, gridsolver.Options { most: .Some(2) })?.len() == 2
+    // On a board without clues a loop takes as many.
+    assert all(gridsolver.slitherlink(32, 32, Vec.filled(1024, .None)), gridsolver.Options { most: .Some(1) })?.len() == 1
 }
 
 test "a limit gives some of the solutions, always the same ones" {

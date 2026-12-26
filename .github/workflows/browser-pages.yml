@@ -94,10 +94,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-scanner
-      # The bounded Python suite runs in CI on every push and pull request, and
-      # the browser unit tests run in "Browser branch tests" on every pull
-      # request; on a master push or a manual run this is the only place the
-      # latter run.
+      # On a pull request "Browser branch tests" runs the browser unit tests. On
+      # a master push or a manual run nothing else does.
       - name: Geometry and model tests
         if: github.event_name != 'pull_request'
         run: node --test --test-timeout=60000 web/tests/*.test.js
