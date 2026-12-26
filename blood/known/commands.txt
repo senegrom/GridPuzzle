@@ -9,8 +9,8 @@ Options:
   -f, --file <FILE>              Puzzle file
   -e, --example <NAME>           Built-in puzzle: a, b, c, d (Killer Sudokus), f (Futoshiki), m
                                  (Miracle Sudoku), s, t (Sudokus)
-      --json <FILE>              Puzzle in the web app's JSON, answered in JSON; the other options
-                                 do not matter
+      --json <FILE>              Puzzle in the web app's JSON, answered in JSON with up to two
+                                 solutions
   -c, --class, --class_ <CLASS>  What bare values are: sudoku, killersudoku, futoshiki, kenken,
                                  latinsquare, diagonallatinsquare or pandiagonallatinsquare
       --space-separated          White space separates the values
@@ -26,7 +26,7 @@ Options:
   -h, --help                     Print help
   -V, --version                  Print version
 
-Exit status: 0 when the puzzle has a solution, 1 when it has none, 2 when the input is wrong, 3 when the solver itself fails.
+Exit status: 0 when the puzzle has a solution, 1 when it has none, 2 when the input is wrong, 3 when a solution breaks a rule or the output cannot be written, and 101 when the solver breaks off, as when the memory is full.
 exit status 0
 === ["-h"]
 Solves a grid puzzle
@@ -39,8 +39,8 @@ Options:
   -f, --file <FILE>              Puzzle file
   -e, --example <NAME>           Built-in puzzle: a, b, c, d (Killer Sudokus), f (Futoshiki), m
                                  (Miracle Sudoku), s, t (Sudokus)
-      --json <FILE>              Puzzle in the web app's JSON, answered in JSON; the other options
-                                 do not matter
+      --json <FILE>              Puzzle in the web app's JSON, answered in JSON with up to two
+                                 solutions
   -c, --class, --class_ <CLASS>  What bare values are: sudoku, killersudoku, futoshiki, kenken,
                                  latinsquare, diagonallatinsquare or pandiagonallatinsquare
       --space-separated          White space separates the values
@@ -56,7 +56,7 @@ Options:
   -h, --help                     Print help
   -V, --version                  Print version
 
-Exit status: 0 when the puzzle has a solution, 1 when it has none, 2 when the input is wrong, 3 when the solver itself fails.
+Exit status: 0 when the puzzle has a solution, 1 when it has none, 2 when the input is wrong, 3 when a solution breaks a rule or the output cannot be written, and 101 when the solver breaks off, as when the memory is full.
 exit status 0
 === []
 2> gridpuzzle: error: give one puzzle: --str, --file, --example or --json
@@ -966,7 +966,7 @@ LatinSquare(3,3)
 Took a while.
 exit status 0
 === ["--str", "LatinSquare::123......", "--plain", "-p", "2"]
-Parallel: 2 top-level branches on 2 processes
+Parallel: 2 top-level branches on 2 threads
 Solution 0
 LatinSquare(3,3)
 ┏━━━┓
@@ -986,7 +986,7 @@ LatinSquare(3,3)
 Took a while.
 exit status 0
 === ["--str", "LatinSquare::123......", "--plain", "-p", "3"]
-Parallel: 2 top-level branches on 2 processes
+Parallel: 2 top-level branches on 2 threads
 Solution 0
 LatinSquare(3,3)
 ┏━━━┓
@@ -1006,7 +1006,7 @@ LatinSquare(3,3)
 Took a while.
 exit status 0
 === ["--str", "LatinSquare::123......", "--plain", "-p", "500"]
-Parallel: 2 top-level branches on 2 processes
+Parallel: 2 top-level branches on 2 threads
 Solution 0
 LatinSquare(3,3)
 ┏━━━┓
@@ -1026,7 +1026,7 @@ LatinSquare(3,3)
 Took a while.
 exit status 0
 === ["--str", "LatinSquare::.........", "--plain", "-p2", "--max-solutions", "2", "-d", "1"]
-Parallel: 3 top-level branches on 2 processes
+Parallel: 3 top-level branches on 2 threads
 Solution 0
 LatinSquare(3,3)
 ┏━━━┓
@@ -1687,7 +1687,7 @@ Sudoku(4,4)
 Took a while.
 exit status 0
 === ["--str", "Futoshiki::....<-->", "--column-wise"]
-2> gridpuzzle: error: Cannot parse puzzle input with class Futoshiki: row_wise=False is only supported for payloads without inequality symbols; transposing the inequality sections is not implemented
+2> gridpuzzle: error: Cannot parse puzzle input with class Futoshiki: A Futoshiki with inequality signs cannot be read column by column
 exit status 2
 === ["--str", "Futoshiki::....----", "--column-wise", "--max-solutions", "1"]
 Step [1] - Reached max_sols == 1
@@ -1711,7 +1711,7 @@ exit status 2
 2> gridpuzzle: error: Puzzle string contains no :: class separator (pass --class to parse bare value strings)
 exit status 2
 === ["--str", "", "-c", "sudoku"]
-2> gridpuzzle: error: Cannot parse puzzle input with class Sudoku: rows_in_box must be positive
+2> gridpuzzle: error: Cannot parse puzzle input with class Sudoku: rows must be positive
 exit status 2
 === ["--str", "Sudoku::...."]
 2> gridpuzzle: error: Cannot parse puzzle input with class Sudoku: Cannot infer equal square Sudoku boxes from grid side 2

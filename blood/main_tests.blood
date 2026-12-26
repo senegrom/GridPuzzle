@@ -86,7 +86,7 @@ test "how much is told" {
 
 test "several branches at once" {
     provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.tasks.PoolTasks } {
-        assert told("--plain --processes 2") == "Parallel: 2 top-level branches on 2 processes\n${told("--plain")}"
+        assert told("--plain --processes 2") == "Parallel: 2 top-level branches on 2 threads\n${told("--plain")}"
         assert told("--plain --processes 1") == told("--plain")
         assert told("--plain --processes 2 --max-solutions 0") == ""
     }

@@ -42,7 +42,7 @@ pub fn search_in_parallel(p: Puzzle, most: Option<u64>, workers: u64, mut run: R
     if status != .Open { return if status == .Solved { [g.known.clone()] } else { [] } }
     let (trials, _) = branches(p, g, most is .None)
     let width = std.num.clamp(workers, 1, trials.len())
-    run.report.say(0, "Parallel: ${trials.len()} top-level branches on $width processes")
+    run.report.say(0, "Parallel: ${trials.len()} top-level branches on $width threads")
     let found: Vec<Vec<u64>> = []
     scope {
         let running = Vec.new_linear<std.tasks.Task<(Vec<Vec<u64>>, Stats), std.tasks.NoError>>()

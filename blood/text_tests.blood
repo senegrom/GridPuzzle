@@ -173,7 +173,7 @@ test "refused texts say why, the first fault first" {
         ("1234", "Puzzle string contains no :: class separator"),
         ("Soduku::1", "Puzzle class 'soduku' is not supported; choose one of diagonallatinsquare, futoshiki, kenken, killersudoku, latinsquare, pandiagonallatinsquare, sudoku"),
         ("Rated\nSudoku::1", "Puzzle class 'rated\\nsudoku' is not supported; choose one of diagonallatinsquare, futoshiki, kenken, killersudoku, latinsquare, pandiagonallatinsquare, sudoku"),
-        ("Sudoku::", "Cannot parse puzzle input with class Sudoku: rows_in_box must be positive"),
+        ("Sudoku::", "Cannot parse puzzle input with class Sudoku: rows must be positive"),
         ("LatinSquare::", "Cannot parse puzzle input with class LatinSquare: rows must be positive"),
         ("Sudoku::12.", "Cannot parse puzzle input with class Sudoku: Cannot infer Sudoku side length from non-square length 3"),
         ("Sudoku::12.4", "Cannot parse puzzle input with class Sudoku: Cannot infer equal square Sudoku boxes from grid side 2"),
@@ -182,7 +182,7 @@ test "refused texts say why, the first fault first" {
         ("Futoshiki::1...<>", "Cannot parse puzzle input with class Futoshiki: Cannot infer Futoshiki size from length 6; expected 3n²-2n"),
         ("Futoshiki::9...<=--", "Cannot parse puzzle input with class Futoshiki: Cannot parse inequality symbol '='"),
         ("Futoshiki::9..\u{a0}<>--", "Cannot parse puzzle input with class Futoshiki: Expected 4 values, got 3"),
-        ("Kenken::aabb", "Cannot parse puzzle input with class Kenken: Puzzle string contains no : cage dictionary separator"),
+        ("Kenken::aabb", "Cannot parse puzzle input with class Kenken: Puzzle string contains no : after the cage labels"),
         ("Kenken::aabb:a+3", "Cannot parse puzzle input with class Kenken: Missing KenKen cage definition for 'b'"),
         ("Kenken::aabb:a+3b3", "Cannot parse puzzle input with class Kenken: Not supported operator '3'"),
         ("Kenken::aabb:a+3b+5", "Cannot parse puzzle input with class Kenken: KenKen string format invalid"),
@@ -234,10 +234,10 @@ test "refused texts say why, the first fault first" {
             "Every Kakuro white cell must belong to exactly one horizontal and one vertical run; invalid coverage: (1, 1):H1/V0, (2, 1):H1/V0"),
     ]
     for (text, message) in cases { assert values(text, ROWS) == message }
-    assert values("Kenken::aa aa aa aa:aa+6", SPACED).ends_with("KenKen compact dictionaries require single-character labels")
+    assert values("Kenken::aa aa aa aa:aa+6", SPACED).ends_with("KenKen cage labels must be single characters")
     assert values("LatinSquare::1.2 . . .", SPACED).ends_with("Cannot parse grid value '1.2'")
     assert values("LatinSquare::18446744073709551616 . . .", SPACED).ends_with("Grid value 18446744073709551616 is outside 0..2")
-    assert values("Futoshiki::....<---", COLUMNS).ends_with("row_wise=False is only supported for payloads without inequality symbols; transposing the inequality sections is not implemented")
+    assert values("Futoshiki::....<---", COLUMNS).ends_with("A Futoshiki with inequality signs cannot be read column by column")
     // Characters that would not show are written as escapes, a backslash is doubled, and a quote chooses the other kind of quotes.
     for (character, shown) in [("\u{ad}", "\\xad"), ("\u{200b}", "\\u200b"), ("\u{202e}", "\\u202e"), ("\u{2060}", "\\u2060"), ("\\", "\\\\")] {
         assert values("LatinSquare::$character", ROWS).ends_with("Cannot parse grid value '$shown'")
@@ -284,7 +284,7 @@ test "entries that nothing separates" (seed: u64) {
         assert message == match found {
             0 => "KillerSudoku string format invalid"
             1 => ""
-            _ => "KillerSudoku dictionary is ambiguous; use load_with_dic() or non-numeric cage labels"
+            _ => "KillerSudoku cages can be read in several ways; use labels that are not digits"
         }
     }
     assert seen.all { count => count > 0 }
