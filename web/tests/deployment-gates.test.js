@@ -42,7 +42,7 @@ const RECOGNITION=['ocr_quality_regressions','recognition_fragments_regressions'
 test('master deployment waits for moving-camera acceptance of the exact built artifact',()=>{
  const source=workflow('browser-pages.yml');
  const all=jobs(source);
- assert.match(all.changes,/^ +engine\/\*\*$/m,'solver changes also run pre-merge acceptance');
+ assert.match(all.changes,/^ +blood\/solver\.wasm$/m,'solver changes also run pre-merge acceptance');
  assert.match(all.build,/needs: changes\n    if: needs\.changes\.outputs\.relevant == 'true'/);
  // Two fresh-runner jobs test the exact built artifact: the moving-feed and
  // cross-feature suites, and beside them the long live-camera suite.

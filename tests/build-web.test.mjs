@@ -205,7 +205,7 @@ test("the site brings the licence texts of every part, and its notices name each
   for (const file of [...published, ...["tesseract", "worker"].map((name) => `vendor/${ID}/tesseract/${name}.min.js.LICENSE.txt`)])
     assert.ok(paths.includes(file) && notices.includes(`\n  ${file}\n`), file);
   for (const [name, { license }] of Object.entries(PACKAGES)) assert.match(notices, new RegExp(`^${name} \\d+\\.\\d+\\.\\d+: ${license}(;|$)`, "m"));
-  const { blood } = JSON.parse(read(INPUTS.find((file) => file.endsWith("/solver.json"))));
+  const [, blood] = /toolchain: "(.+)"/.exec(read("blood/package.blood"));
   assert.ok(notices.includes(`\nblood ${blood}: MIT; `), blood);
   assert.equal(read("LICENSE.txt", out), read("LICENSE"));
   // libjpeg's licence wants this sentence wherever only the compiled code is given on.

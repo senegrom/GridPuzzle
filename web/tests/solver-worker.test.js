@@ -9,7 +9,7 @@ import { wrong } from "../solution-check.js";
 
 const source = fs.readFileSync(new URL("../solver-worker.js", import.meta.url), "utf8")
   .replace('import { wrong } from "./solution-check.js";', "");
-const wasm = fs.readFileSync(new URL("../../engine/solver.wasm", import.meta.url));
+const wasm = fs.readFileSync(new URL("../../blood/solver.wasm", import.meta.url));
 const SQUARE = { version: 1, type: "sudoku", rows: 4, cols: 4, boxRows: 2, boxCols: 2,
   cells: [1, 2, 3, 4, 3, 4, null, 2, 2, 1, 4, 3, 4, 3, 2, 1] };
 
@@ -38,6 +38,20 @@ test("solves with the shipped solver and reports the time it took", async () => 
   assert.equal((await h.solve(2, { ...SQUARE, cells: Array(16).fill(null) })).status, "multiple");
   assert.equal((await h.solve(3, { ...SQUARE, rows: 5 })).message, "Expected exactly 20 row-major cells");
   assert.equal(h.loads, 1, "one loaded solver serves every puzzle");
+});
+
+test("the largest boards are answered, also with hardly a clue", async () => {
+  // They take hundreds of guesses one within the other, and a web page has little stack for that. And their answers are the
+  // longest there are.
+  const blank = (type, size, more = {}) => ({ version: 1, type, rows: size, cols: size, cells: Array(size * size).fill(null), ...more });
+  const boxes = { boxRows: 5, boxCols: 5 }, lines = Array.from({ length: 25 }, (_, r) => ({ cells: Array.from({ length: 25 }, (_, c) => r * 25 + c), op: "+", target: 325 }));
+  const h = workerHarness();
+  for (const puzzle of [blank("sudoku", 25, boxes), blank("killersudoku", 25, { ...boxes, cages: lines }), blank("kenken", 25, { cages: lines }),
+    blank("latinsquare", 25), blank("diagonallatinsquare", 25), blank("pandiagonallatinsquare", 11), blank("futoshiki", 25), blank("slitherlink", 25),
+    blank("hidato", 16), blank("numbrix", 20), blank("str8ts", 9)]) {
+    const { status, message } = await h.solve(puzzle.type, puzzle);
+    assert.equal(status, "multiple", `${puzzle.type}: ${message}`);
+  }
 });
 
 test("a fault is reported and the next puzzle gets a fresh solver", async () => {

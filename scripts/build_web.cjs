@@ -14,15 +14,15 @@ const { parseArgs } = require("node:util");
 
 const ROOT = path.dirname(__dirname);
 
-// Where the app's solver is: solver.wasm, and solver.json, which names the
-// version of Blood it was built with.
-const SOLVER = "engine";
+// The app's solver, built from the sources beside it, which also say with
+// which version of Blood.
+const SOLVER = "blood/solver.wasm", SOLVER_PACKAGE = "blood/package.blood";
 const LICENCES = "third_party/licenses";
 
 /* The files and folders of the repository that the site is made of, beside
    this script. The workflows that test and publish it start on a change of
    any of them, which a test checks. */
-const INPUTS = ["package.json", "package-lock.json", "web", `${SOLVER}/solver.wasm`, `${SOLVER}/solver.json`, "LICENSE", LICENCES];
+const INPUTS = ["package.json", "package-lock.json", "web", SOLVER, SOLVER_PACKAGE, "LICENSE", LICENCES];
 
 // What of the site comes from npm, in the order of the notices file.
 const PACKAGES = ["tesseract.js", "tesseract.js-core", "@tesseract.js-data/eng"];
@@ -128,7 +128,7 @@ function build(out, commit) {
   writeWebSources(out, id);
   write(inSite(".nojekyll"), "");
   for (const icon of fs.readdirSync(path.join(ROOT, "web/icons"))) copy(path.join(ROOT, "web/icons", icon), `icons/${icon}`);
-  copy(path.join(ROOT, SOLVER, "solver.wasm"), `solver.${id}.wasm`);
+  copy(path.join(ROOT, SOLVER), `solver.${id}.wasm`);
   // Each bundle's header names the notice beside it, which has the licences of
   // the code in the bundle.
   const bundles = ["tesseract.min.js", "worker.min.js"], bundleNotices = bundles.map((file) => `${file}.LICENSE.txt`);
@@ -168,7 +168,7 @@ function build(out, commit) {
       lines.push(`  ${target}`);
     }
   };
-  addNotice("blood", { version: json(path.join(ROOT, SOLVER, "solver.json")).blood, license: "MIT" });
+  addNotice("blood", { version: /toolchain: "(.+)"/.exec(text(path.join(ROOT, SOLVER_PACKAGE)))[1], license: "MIT" });
   for (const name of PACKAGES) {
     const own = fs.readdirSync(inPackage(name)).filter((file) => file.includes("LICENSE")).sort();
     addNotice(name, json(inPackage(name, "package.json")), own);

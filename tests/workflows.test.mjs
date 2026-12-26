@@ -184,7 +184,7 @@ const SAMPLES = [...DOCUMENTS,
   "web/app.js", "web/tests/model.test.js", "scripts/harness.cjs", "scripts/live_camera_regressions.cjs", "scripts/nested/deep.cjs",
   "scripts/build_web.cjs", "scripts/fetch_live_fixtures.cjs", "scripts/smoke_wheel.py", "package.json", "package-lock.json",
   "corpus/score.cjs", "corpus/benchmark-runner.cjs", "corpus/detect_benchmark.cjs", "corpus/benchmark.cjs", "corpus/build_corpus.py",
-  "gridsolver/solver/solver.py", "engine/sat.blood", "engine/solver.wasm", "tests/test_basic.py", "tests/test_data/sudoku2x2.pzl",
+  "gridsolver/solver/solver.py", "blood/sums.blood", "blood/solver.wasm", "tests/test_basic.py", "tests/test_data/sudoku2x2.pzl",
   "tests/static-server.test.mjs", "pyproject.toml", "run.py", "benchmarks/record.json",
   ".github/workflows/ci.yml", ".github/workflows/browser-pages.yml", ".github/workflows/scan-input.yml",
   ".github/workflows/forward-compatibility.yml", ".github/actions/setup-scanner/action.yml", ".github/actions/setup-project/action.yml",
@@ -304,7 +304,7 @@ test("Scanner quality runs on what its suites read, and the deployment gate on e
   // The site has the solver and the licences too, but these suites read clues and solve nothing. The gate starts on both.
   const others = inputs.filter((file) => !selects(paths, file));
   assert.ok(others.length, "nothing needs this exemption any more");
-  assert.deepEqual(others.filter((file) => !selects(["engine/**", "LICENSE", "third_party/licenses/**"], file)), []);
+  assert.deepEqual(others.filter((file) => !selects(["blood/solver.wasm", "blood/package.blood", "LICENSE", "third_party/licenses/**"], file)), []);
   assert.deepEqual(others.filter((file) => !selects(gate, file)), []);
   const files = [...SAMPLES, ...["web", "scripts", "Examples/BrowserScanner"].flatMap(filesOf)].filter((file) => selects(paths, file));
   assert.deepEqual(files.filter((file) => !selects(gate, file)), [".github/workflows/scan-input.yml"]);

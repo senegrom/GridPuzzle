@@ -4,7 +4,7 @@ The `master` branch provides an installable, camera-first static web app at:
 
 https://senegrom.github.io/GridPuzzle/
 
-Recognition and the solver ([engine/](../engine/README.md)) run on-device. Photographs are not uploaded to a recognition service or remote solver. The scanner is integrated into `master`; only `master` publishes the tested Pages app.
+Recognition and the solver ([blood/](../blood/README.md)) run on-device. Photographs are not uploaded to a recognition service or remote solver. The scanner is integrated into `master`; only `master` publishes the tested Pages app.
 
 ## Build and deploy
 
@@ -21,7 +21,7 @@ python -m http.server 8000 --directory _site
 
 Camera permissions require localhost or HTTPS. The existing `Build and deploy phone scanner` workflow is the single expensive deployment gate: it builds `_site`, runs the browser unit tests (on pushes and manual runs; on pull requests `Browser branch tests` runs them), packs that build as the Pages artifact, executes the real Chromium/mobile-WebKit solver and OCR acceptance suites on it (including the real-newspaper fixtures), and, on master, deploys the packed artifact once every suite has passed, through the repository's `github-pages` environment. It publishes only a changed app, since every publication asks each installed app to update: a build whose content digest is the one online is tested and not published, unless the run was started by hand. And it never publishes an older commit: re-running an old run stops there once a newer commit has reached master. The Python test suite runs in the separate `CI` workflow, which the deployment does not wait for.
 
-The app is a multi-file static site, not a Python server. The solver, OCR, English training data and icons are self-hosted. The build ships `engine/solver.wasm` as it is in the repository; `scripts/build_engine.py` builds that file from its source. The npm packages come from `npm ci`, which checks each against its SHA-512 in `package-lock.json`, and the build ships only the LSTM Tesseract cores the bundled model uses. `build-info.json` records the exact source commit, the content digest (of the build script and every shipped file but this one and `assets.json`, which that script writes last, with the build id taken out) and package integrity metadata; `assets.json` records SHA-256 digests.
+The app is a multi-file static site, not a Python server. The solver, OCR, English training data and icons are self-hosted. The build ships `blood/solver.wasm` as it is in the repository; `blood/web.blood` says how that file is built, and CI builds it again and compares. The npm packages come from `npm ci`, which checks each against its SHA-512 in `package-lock.json`, and the build ships only the LSTM Tesseract cores the bundled model uses. `build-info.json` records the exact source commit, the content digest (of the build script and every shipped file but this one and `assets.json`, which that script writes last, with the build id taken out) and package integrity metadata; `assets.json` records SHA-256 digests.
 
 ## Features
 
@@ -313,7 +313,7 @@ read-back, hash-verified stored assets authorize offline readiness.
 ## Testing
 
 Every browser suite, what it proves and which workflow job runs it, and the
-unit tests by area, are in [TESTING.md](TESTING.md). `tests/test_engine.py`
+unit tests by area, are in [TESTING.md](TESTING.md). `tests/test_app_solver.py`
 holds the solver to the Python one's answers and messages, whose data contract
 `tests/test_web_api.py` verifies, and `tests/test_str8ts.py` Str8ts
 street semantics and the uniquely solved newspaper puzzle. The newspaper images

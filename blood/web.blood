@@ -1,0 +1,16 @@
+/// The solver as a web page calls it: a puzzle as JSON in, the answer as JSON out. The app's file, solver.wasm, is built
+/// from this folder by
+///
+///     BLOOD_CPU=-mno-simd128 blood build gridsolver --target wasm32-unknown-unknown --emit cdylib --opt 2 -o solver.wasm
+///
+/// with BLOOD_QUERY_V2_COLD=1, and without SIMD, which iOS before 16.4 lacks. CI builds it again on Linux and compares.
+namespace gridsolver
+
+/// Writes the answer to the puzzle in `text` to `out` and returns its length in bytes. When that is more than `out` can
+/// hold, nothing is written.
+@export("solve_json")
+pub fn solve_json(text: [u8], mut out: [u8]) -> u32 {
+    let reply = answer(text)
+    if reply.len() <= out.len() { let _ = std.slice.copy_bytes(mut out, reply) }
+    reply.len().to_u32()
+}
