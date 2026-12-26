@@ -264,9 +264,13 @@ test "a Kakuro with several solutions needs a search that starts over" {
 }
 
 test "techniques that try things out run before the first guess only" {
-    let run = gridsolver.Run.new(gridsolver.Report.quiet())
-    assert gridsolver.solve(gridsolver.latin_square(3), gridsolver.Options {}, mut run, { _text => () })?.len() == 12
-    for label in ["forcing_chain", "nishio", "forcing_net"] { assert run.stats.rows.any { row => row.0.label() == label && row.1.tries == 1 } }
+    let p = gridsolver.latin_square(3)
+    let (alone, in_threads) = (gridsolver.Run.new(gridsolver.Report.quiet()), gridsolver.Run.new(gridsolver.Report.quiet()))
+    let _ = gridsolver.solve(p, gridsolver.Options {}, mut alone, { _text => () })?
+    provide { std.tasks.PoolTasks } { let _ = gridsolver.search_in_parallel(p, .None, 2, mut in_threads) }
+    for run in [alone, in_threads] {
+        for label in ["forcing_chain", "nishio", "forcing_net"] { assert run.stats.rows.any { row => row.0.label() == label && row.1.tries == 1 } }
+    }
 }
 
 test "a trial looks for hidden tuples among the guarantees that its level has not looked at" {

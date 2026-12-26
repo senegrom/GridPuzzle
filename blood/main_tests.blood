@@ -37,6 +37,7 @@ test "the exit status says how it went" {
             ("--example s --column-wise", 2, "--column-wise does not apply to --example input"),
             ("--file loop.txt --space-separated", 2, "--space-separated does not apply to CSP-Rules input"),
             ("--str (solve\t1\t1\t4) --column-wise", 2, "--column-wise does not apply to CSP-Rules input"),
+            ("--json p.json --column-wise", 2, "--column-wise does not apply to --json input"),
             ("--file binary", 2, "binary is not text in UTF-8"),
             ("--file ", 2, "cannot read"),
             ("--str LatinSquare::1... --processes -1", 2, "--processes"),
@@ -87,6 +88,7 @@ test "several branches at once" {
     provide { std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.tasks.PoolTasks } {
         assert told("--plain --processes 2") == "Parallel: 2 top-level branches on 2 processes\n${told("--plain")}"
         assert told("--plain --processes 1") == told("--plain")
+        assert told("--plain --processes 2 --max-solutions 0") == ""
     }
 }
 

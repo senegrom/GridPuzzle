@@ -135,9 +135,9 @@ test "refused data says why, the first fault first" {
         ("{'type':'kenken','rows':2,'cols':2,'cells':[_,_,_,_],'cages':[{'cells':[0,1],'target':3}]}", "Cages must cover every cell; 2 cells need a cage"),
     ]
     for c in cases { assert ask(c.0) == "{\"status\":\"invalid\",\"message\":\"${c.1}\"}" }
-    // Of two fields with one name the last counts, and a name with a quote in it is still legible.
+    // Of two fields with one name the last counts. One that no puzzle has is named once, and legible even with a quote in it.
     assert status("{'type':'sudoku','type':'latinsquare','rows':1,'cols':1,'cells':[1]}") == "unique"
-    assert gridsolver.answer("{\"it's\":1}") == "{\"status\":\"invalid\",\"message\":\"Unsupported puzzle fields: [\\\"it's\\\"]\"}"
+    assert gridsolver.answer("{\"it's\":1,\"it's\":2}") == "{\"status\":\"invalid\",\"message\":\"Unsupported puzzle fields: [\\\"it's\\\"]\"}"
     assert ask("{'type':'sudoku'") == "{\"status\":\"invalid\",\"message\":\"Puzzle data is not valid JSON\"}"
     assert ask(std.text.repeat(" ", 200_001)) == "{\"status\":\"invalid\",\"message\":\"Puzzle data is too large\"}"
     // However deep it is nested.
