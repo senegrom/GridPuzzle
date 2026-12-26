@@ -313,12 +313,13 @@ read-back, hash-verified stored assets authorize offline readiness.
 ## Testing
 
 Every browser suite, what it proves and which workflow job runs it, and the
-unit tests by area, are in [TESTING.md](TESTING.md). `tests/test_app_solver.py`
-holds the solver to the Python one's answers and messages, whose data contract
-`tests/test_web_api.py` verifies, and `tests/test_str8ts.py` Str8ts
-street semantics and the uniquely solved newspaper puzzle. The newspaper images
-and hand-checked ground truth live in `Examples/BrowserScanner/Newspaper/`,
-outside `web/`, so they do not inflate the deployed or offline bundle.
+unit tests by area, are in [TESTING.md](TESTING.md). `tests/app-solver.test.mjs`
+holds the solver to the answers and messages in `blood/known/puzzles.txt`, which
+the Python solver gives as well. `tests/test_web_api.py` verifies the data
+contract there, and `tests/test_str8ts.py` Str8ts street semantics and the
+uniquely solved newspaper puzzle. The newspaper images and hand-checked ground
+truth live in `Examples/BrowserScanner/Newspaper/`, outside `web/`, so they do
+not inflate the deployed or offline bundle.
 
 ## Input, build and lifecycle hardening
 
