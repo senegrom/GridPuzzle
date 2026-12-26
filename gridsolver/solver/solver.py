@@ -319,10 +319,9 @@ def _solve_full(
     fail, and all others depend on them. So a search for a few solutions in
     which many guesses fail starts over, each time with more patience. It does
     not forget where guesses failed, nor what it has struck out at the start.
-    In puzzles that have techniques, squares above all, that costs more than
-    it saves.
+    That is only for puzzles that learn (``Grid.learns``).
     """
-    may_start_over = max_sols > 0 and grid.technique_profile is TechniqueProfile.RULES_ONLY
+    may_start_over = max_sols > 0 and grid.learns
     progress = _Progress(
         max_sols,
         steps_left=inf if max_steps is None else max_steps,

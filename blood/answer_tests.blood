@@ -16,8 +16,8 @@ fn only(text: str) -> str {
 
 fn status(text: str) -> str { ask(text).split("\"")[3].clone() }
 
-test "a page's large square is searched by the rules alone" {
-    // With so many of its numbers it takes more steps than smaller squares get, and the techniques would take minutes.
+test "a large square with part of its numbers is searched by the rules alone" {
+    // That takes over a thousand steps, and with the techniques minutes.
     let p = gridsolver.sudoku(.Sudoku, 5, 5)
     let cells: Vec<u64> = []
     for r in 0..25u64 { for c in 0..25u64 {
@@ -25,7 +25,7 @@ test "a page's large square is searched by the rules alone" {
     } }
     p.fill(cells)
     let run = gridsolver.Run.new(gridsolver.Report.quiet())
-    let found = gridsolver.solve(p, gridsolver.Options { most: .Some(2), quick_steps: gridsolver.quick_steps(p) }, mut run) { _text => () }?
+    let found = gridsolver.solve(p, gridsolver.Options { most: .Some(2), quick_steps: gridsolver.QUICK_STEPS }, mut run) { _text => () }?
     assert found.len() == 2 && run.stats.rows.all { row => row.0 == .NakedTuples }
 }
 

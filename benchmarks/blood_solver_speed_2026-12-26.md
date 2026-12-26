@@ -68,11 +68,13 @@ one within the other, and the file built for the app broke on that.
 
 - Futoshikis with few numbers: the slowest takes 42 ms instead of 2.
 - Sudokus of 25 x 25 with clues missed. Of 60 such boards 16 need more than the
-  1,000 steps that the quick search has on smaller ones, which is why it may take
-  10,000 there. For 7 that is not enough, and then the techniques take longer
+  1,000 steps that the quick search had at first, which is why it may take
+  10,000 now. For 7 that is not enough, and then the techniques take longer
   than the app waits. The first solver needed 1.2 seconds at most. The six real
   boards of this size take 0.1 seconds at most when they are read well.
-- An empty 25 x 25 Hidato, 16 seconds instead of 0.01.
+- Empty Hidatos and Numbrixes of 25 x 25, 4 to 13 seconds instead of 0.02.
+- Large Kakuros with several solutions
+  ([large_kakuros_2026-12-26.md](large_kakuros_2026-12-26.md)).
 
 ## Tried and left out
 

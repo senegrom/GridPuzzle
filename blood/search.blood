@@ -113,11 +113,10 @@ const FAILURES: u64 = 100
 /// The solutions from the state `g`, or nothing if `left` steps did not suffice or nobody waits for them any more.
 ///
 /// The first guesses are made when nothing is known yet about where guesses fail, and all others depend on them. So a search
-/// for a few solutions in which many guesses fail starts over, each time with more patience. It does not forget where guesses
-/// failed, nor what it has struck out at the start. In puzzles that have techniques, squares above all, that costs more than
-/// it saves.
+/// for a few solutions in which many guesses fail starts over, each time with more patience, if the puzzle [[Puzzle.learns]].
+/// It does not forget where guesses failed, nor what it has struck out at the start.
 fn search(p: Puzzle, mut g: Grid, steps: [u64], most: Option<u64>, left: u64, mut run: Run, tell: |str| -> () fails E) -> Option<Vec<Vec<u64>>> fails E {
-    let limit = if most is .Some(_) && p.profile == .RulesOnly { FAILURES } else { std.u64.MAX }
+    let limit = if most is .Some(_) && p.learns() { FAILURES } else { std.u64.MAX }
     let s = Progress { found: Set.new(), most: most ?? std.u64.MAX, left, failures: 0, limit }
     let way = steps.to_vec()
     way.push(0)
@@ -202,9 +201,9 @@ fn explore(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, mut s: Progress, mut run
 const HALF: u64 = 16
 
 /// How good it is to choose from so many values, or places: the fewer the better, and the more often guesses failed there.
-/// In puzzles that have techniques failures only decide between equally many.
+/// Unless the puzzle [[Puzzle.learns]], failures only decide between equally many.
 fn Puzzle.rank(p: Puzzle, options: u64, failures: u64) -> f64 {
-    options.to_f64() / ((if p.profile == .RulesOnly { HALF } else { 1u64 << 40 }) + failures).to_f64()
+    options.to_f64() / ((if p.learns() { HALF } else { 1u64 << 40 }) + failures).to_f64()
 }
 
 /// What to try: the values of the best cell, or the places of a value if they are better yet. A solution may have the

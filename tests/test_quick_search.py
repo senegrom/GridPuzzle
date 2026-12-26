@@ -4,6 +4,7 @@ import json
 import pytest
 
 from gridsolver import web_api
+from gridsolver.abstract_grids.csp_rules_loading import create_from_csp_rules
 from gridsolver.abstract_grids.grid import Grid, TechniqueProfile
 from gridsolver.abstract_grids.immutable_grid import ImmutableGrid
 from gridsolver.rules.unique import ElementsAtMostOnce
@@ -188,6 +189,30 @@ def test_the_app_says_at_once_that_a_board_has_several_solutions(searches, kind)
     assert (result["status"], result["countIsLowerBound"], len(result["solutions"])) == ("multiple", True, 2)
     assert result["solutions"][0] != result["solutions"][1]
     assert searches == [("_solve_quickly", 2)]
+
+
+def test_a_kakuro_with_several_solutions_needs_a_search_that_starts_over():
+    # Without that this one, made by a program, took 5,883 steps instead of 248.
+    grid = create_from_csp_rules("""(solve 10
+16 . . . . 20 . . . . /
+21 . . . . 16 . . . . /
+b b 7 . . b 18 . . . /
+b b 23 . . . 11 . . . /
+b b 19 . . . b b b b /
+b b b b 20 . . . . . /
+10 . . 29 . . . . . . /
+14 . . 16 . . . . b b /
+b b b b b b b b b b //
+10 . . b b b 15 . . b /
+11 . . b b b 9 . . b /
+22 . . . . . b b b b /
+26 . . . . . 3 . . b /
+b b b 30 . . . . . b /
+7 . . b b 16 . . . b /
+13 . . . . 16 . . . b /
+25 . . . . 13 . . b b /
+20 . . . . 4 . . b b //)""")
+    assert len(solver._solve_quickly(grid, 2, 1000) or ()) == 2
 
 
 def test_the_app_says_at_once_that_a_misread_digit_leaves_no_solution(searches):

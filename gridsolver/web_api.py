@@ -36,10 +36,10 @@ _ALLOWED = {'version', 'type', 'rows', 'cols', 'boxRows', 'boxCols',
 # start. A reading that missed one clue usually leaves several solutions. The
 # techniques cannot choose between them, and tried it for half a minute and
 # more, where the rules find two within a few steps (DEVELOPMENT.md, "The
-# quick search"). Of 3,801 boards, read well or badly, the hardest took 525.
-# Squares of more than 16 x 16 get ten times as many: they take more steps, and
-# there the other techniques take far longer than a page waits.
-QUICK_STEPS = 1000
+# quick search"). Of 3,801 boards, read well or badly, the hardest took 525
+# steps, but large ones can take thousands, and the techniques take far longer
+# there than a page waits.
+QUICK_STEPS = 10_000
 
 
 class InvalidPuzzleError(ValueError):
@@ -245,8 +245,7 @@ def solve_payload(payload):
             grid = build_grid(payload)
         except (TypeError, ValueError) as exc:
             raise InvalidPuzzleError(str(exc)) from exc
-        quick_steps = QUICK_STEPS * (10 if grid.max_elem > 16 else 1)
-        solutions = solve(grid, processes=0, max_sols=2, log_level=QUIET, quick_steps=quick_steps)
+        solutions = solve(grid, processes=0, max_sols=2, log_level=QUIET, quick_steps=QUICK_STEPS)
     finally:
         # One interpreter serves every browser solve: return the cached
         # partitions now, also when building or solving the grid raised.
