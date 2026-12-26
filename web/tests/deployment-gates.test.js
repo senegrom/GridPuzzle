@@ -13,7 +13,7 @@ const workflow=name=>read(`.github/workflows/${name}`);
 
 // A workflow's jobs by id.
 function jobs(source){
- const parts=source.slice(source.indexOf('\njobs:\n')).split(/^  ([\w-]+):$/m), out={};
+ const parts=source.slice(source.indexOf('\njobs:\n')).split(/^  ([\w-]+): *(?:#.*)?$/m), out={};
  for (let i=1;i<parts.length;i+=2) out[parts[i]]=parts[i+1];
  return out;
 }
@@ -55,6 +55,7 @@ test('master deployment waits for moving-camera acceptance of the exact built ar
   assert.match(gate,/GITHUB_SHA\.slice\(0,12\)/,id);
   for (const name of names) assert.ok(gate.includes(`node scripts/${name}_regressions.cjs`),`${id}: ${name}`);
   assert.doesNotMatch(gate,/build_web/,'test the artifact rather than a separate rebuild');
+  assert.match(gate,/^          build: "false"$/m,'setup-scanner must not build the site again');
  }
  // live-camera is one job per engine: each leg installs and tests only its
  // engine, one failing leg does not cancel the other, and each leg uploads

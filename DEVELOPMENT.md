@@ -215,8 +215,9 @@ The default workflow:
   compiler that `blood/package.blood` names, solves puzzles with its command
   line outside the checkout, and builds the app's solver again on Linux: the
   file in the repository must be the one its sources make.
-- runs the repository's own tests in Node, `tests/*.test.mjs`, on Windows. On
-  Linux "Browser branch tests" runs them, on every pull request.
+- runs the repository's own tests in Node, `tests/*.test.mjs`, on Linux and
+  Windows. "Browser branch tests" runs them too, on every pull request, because
+  some of them test what decides whether the jobs of this workflow run.
 
 Corpus modules that are intentionally excluded from every push carry the
 `slow` marker at module scope and are selected explicitly by extended CI. A
@@ -245,7 +246,7 @@ scripts. Dependabot proposes newer releases every week, apart from those that
 `npm install --ignore-scripts --save-exact NAME@VERSION` changes both files. A
 change of either runs every browser suite. A new Playwright needs its image in
 the five scanner jobs too, which Dependabot does not raise:
-`tests/test_workflows.py` fails until they agree.
+`tests/workflows.test.mjs` fails until they agree.
 
 The weekly "Runtime pins" workflow holds the forward-compatibility legs against
 the releases of CPython, with `scripts/check_runtime_pins.py` (which runs

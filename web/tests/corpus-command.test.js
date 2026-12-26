@@ -13,7 +13,7 @@ const { INTERRUPTED_CLOSE_LIMIT, LATE_SIGNAL_CLOSE_LIMIT } = require("../../corp
 // that closes or one that will not. corpus/detect_benchmark.cjs runs in a tree
 // of its own, on a stand-in for Playwright and the HTTP server
 // (corpus-command-stand-in.cjs); detect_benchmark_regressions.cjs does the same
-// on real browsers, and tests/test_corpus_benchmark_cli.py for corpus/benchmark.cjs.
+// on real browsers, and tests/corpus-benchmark-cli.test.mjs for corpus/benchmark.cjs.
 const COMMAND = "corpus/detect_benchmark.cjs";
 const FILES = [COMMAND, "corpus/benchmark-runner.cjs", "corpus/score.cjs", "scripts/watch.cjs"];
 const NOT_RUN = [{ family: "latinsquare", set: "fixture", name: "2.png" }];

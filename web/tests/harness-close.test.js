@@ -1044,7 +1044,7 @@ module.exports = { chromium: engine("chromium"), webkit: engine("webkit") };
 // live_camera's, which reads the page for its report after a failure: the
 // stand-in's pages do not play those reads, which harness-reads.test.js runs
 // live_camera on. It names the tree's modules by paths it builds, so that
-// tests/test_workflows.py does not take them for modules of this file.
+// tests/workflows.test.mjs does not take them for modules of this file.
 const LIVE_CAMERA = `const inTree = (name) => require("node:path").join(__dirname, name);
 const { engines, main } = require(inTree("scripts/harness.cjs"));
 main(module, () => engines("live-camera.json", async (page, report) => {
@@ -1384,7 +1384,7 @@ function tree(directory, files, playwright) {
 // has one of those above. Its server's start, which HELD or EXITS stands in
 // for, comes once the check has written its corpus. The process says how the
 // check ended and which gridpuzzle- folders the system temp holds by then. It
-// loads the tree's copies by paths it builds, since tests/test_workflows.py
+// loads the tree's copies by paths it builds, since tests/workflows.test.mjs
 // takes a literal relative require() here for one of this file's own.
 const DETECTION = ['scripts/detect_benchmark_regressions.cjs', 'scripts/harness.cjs', 'scripts/watch.cjs',
   'corpus/detect_benchmark.cjs', 'corpus/benchmark-runner.cjs', 'corpus/score.cjs'];

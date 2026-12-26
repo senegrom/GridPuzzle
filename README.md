@@ -198,7 +198,10 @@ Install the package and development dependencies from the repository metadata, t
 ```bash
 python -m pip install -e ".[dev,corpus]"
 python -X dev -m pytest -q tests -m "not slow"
+node --test --test-timeout=60000 tests/*.test.mjs
 ```
+
+The last line needs Node.js 22 or newer and tests what is not Python: the GitHub workflows, the build of the phone app and the tools of its browser suites.
 
 The `slow` marker holds the long example-corpus checks and the longest deterministic tests (blank-grid enumerations, the 100x100 Sudoku), which only extended CI runs (`python -X dev -m pytest -m slow`). [DEVELOPMENT.md](DEVELOPMENT.md) describes the CI workflows, the isolated corpus runner and its timeout policy.
 
