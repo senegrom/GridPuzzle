@@ -1,25 +1,5 @@
-/// Describes the puzzles that are read from texts, to compare with the Python solver: see compare/readings.py.
+/// Says in one line what has been read, so that the tests and known.blood can compare puzzles.
 namespace gridsolver.readings
-
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
-    let args = std.os.args()
-    if args.is_empty() { std.sys.Stdio.eprintln("usage: readings TEXTS.json"); return 2 }
-    try { describe_all(args[0])?; 0 } catch {
-        std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("cannot read or write $path"); 2 },
-        std.json.Bad { .. } | std.Malformed { .. } => { std.sys.Stdio.eprintln("${args[0]} is not JSON"); 2 },
-    }
-}
-
-fn describe_all(file: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.json.Bad, std.Malformed } {
-    let cases = std.json.Value.parse(std.sys.Fs.read_text(file)?)?
-    for i in 0..cases.len() {
-        let case = cases.at(i) ?? .Null
-        let name = (case.get("name") ?? .Null).as_str() ?? ""
-        let text = (case.get("text") ?? .Null).as_str() ?? ""
-        let form = if gridsolver.is_csp_rules(text) { "form" } else { "values" }
-        std.sys.Stdio.write_out("$name\t$form\t${outcome(case, text)}\n")?
-    }
-}
 
 /// What is read from the `text` of a case, or why it is refused.
 fn outcome(case: std.json.Value, text: str) -> str {

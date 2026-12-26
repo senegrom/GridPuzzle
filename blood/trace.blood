@@ -1,17 +1,24 @@
-/// Logs how the solver works on puzzles, to compare with the Python solver: see compare/trace.py,
-/// which takes the same arguments but for the copy of the Python solver.
+/// Says in a line for every puzzle of a file how the solver gets to two solutions: the name, a checksum of the log, how many
+/// lines that has, and how many solutions there are. To see on many puzzles what a change of the solver does, build this
+/// program before and after it, and compare what the two print about the same file:
+///
+///     trace PUZZLES.json [--name TEXT] [--only LABEL,...] [--root] [--quick N] [--lines N] [--grids] [--full]
+///
+/// The file is a list of `{"name": ..., "payload": ...}`, each payload a puzzle in the web app's JSON.
 namespace gridsolver.trace
 
 struct Options {
-    /// Trace only puzzles whose name contains this.
+    /// Only puzzles whose name contains this.
     name: str = ""
+    /// Only the techniques with these labels. With "none", which no technique has, the rules work alone.
     only: Vec<str> = []
     /// Go no further than deduction leads.
     root: bool = false
     /// Print the logs themselves instead of their checksums.
     full: bool = false
-    /// Every deduction and trial, but no grids.
+    /// Every deduction and trial. With --grids also the grid after every step, which is some fifty times as much.
     level: u64 = 999
+    /// The search ends with the log, after so many lines.
     lines: u64 = 2000
     /// Search by the rules and naked tuples alone first, for so many steps.
     quick: u64 = 0
