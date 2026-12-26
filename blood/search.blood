@@ -154,7 +154,10 @@ fn explore(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, mut s: Progress, mut run
             s.left -= 1
             let status = settle(p, mut g, steps, checked, mut run)
             tell(run.report.take())?
-            if status == .Solved { let _ = s.found.insert(g.known.clone()) }
+            if status == .Solved {
+                let _ = s.found.insert(g.known.clone())
+                if s.found.len() >= s.most && !waiting.is_empty() { run.report.say(0, "Reached the limit of solutions: ${s.most}") }
+            }
             if status == .Open {
                 checked = g.checked()
                 let (trials, guaranteed) = branches(p, g, true)
@@ -185,10 +188,7 @@ fn explore(p: Puzzle, mut g: Grid, mut steps: Vec<u64>, mut s: Progress, mut run
                 g.note_failure(cell, value)
                 s.failures += 1
             }
-            if s.found.len() >= s.most {
-                run.report.say(0, "Step ${numbers(steps)} - Reached max_sols == ${s.most}")
-                continue
-            }
+            if s.found.len() >= s.most { continue }
             if run.report.tells(depth) { run.report.step(depth, steps, "Struck out [${cell % p.rows},${cell / p.rows}] == $value") }
             g.restrict(cell, g.candidates[cell].difference(Bits.of([value])))
             checked = seen

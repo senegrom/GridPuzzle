@@ -78,7 +78,7 @@ test "how much is told" {
         assert told("--plain --detail -1000") == trials
         let everything = told("--plain --verbose")
         assert everything.len() > trials.len() && told("--plain --detail -1") == everything && told("--plain --detail 1000") == everything
-        assert told("--plain --max-solutions 1").starts_with("Step [1] - Reached max_sols == 1\nSolution 0\n") && told("--max-solutions 0") == ""
+        assert told("--plain --max-solutions 1").starts_with("Reached the limit of solutions: 1\nSolution 0\n") && told("--max-solutions 0") == ""
         // Only colours set the rest apart.
         assert !everything.contains("\x1b") && told("--verbose").contains("\x1b[34mSolution 0\x1b[0m")
     }

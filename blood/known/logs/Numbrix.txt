@@ -11,7 +11,7 @@ Solution 0
 39 42 77 76 75 74 71 58 57
 40 41 78 67 68 69 70 59 60
 81 80 79 66 65 64 63 62 61
-With every grid: 362 lines, checksum eef9d8fc
+With every grid: 362 lines, checksum 5c9d08d3
 === Examples/Numbrix/Parade/2012-10-21-Expert-S2.clp
 Solution 0
 69 68 67 66 65 62 61 58 57
@@ -23,7 +23,7 @@ Solution 0
  3  2 15 14 13 28 37 38 39
  4  1  8  9 12 29 36 35 34
  5  6  7 10 11 30 31 32 33
-With every grid: 150 lines, checksum 0654ad1d
+With every grid: 150 lines, checksum a56a3926
 === Examples/Numbrix/Puzzlesandbrains/10x10-VH01-W1.clp
 Solution 0
   1   2  15  16  19  20  21  22  25  26
@@ -36,7 +36,7 @@ Solution 0
  98  97  92  91  78  79  80  63  62  57
  99  96  93  90  87  86  81  82  61  58
 100  95  94  89  88  85  84  83  60  59
-With every grid: 146 lines, checksum b02bf46c
+With every grid: 146 lines, checksum f9bc8b80
 === Examples/Numbrix/Puzzlesandbrains/10x10-VH02-BC3.clp
 Step [0] - Trial [0,50] == 1 with 0 previous solutions
 Step [1] - Struck out [0,50] == 1
@@ -51,7 +51,7 @@ Solution 0
   3  12  17  18  67  80  85  86  89  90
   4  11  10   9  68  79  78  77  76  75
   5   6   7   8  69  70  71  72  73  74
-With every grid: 283 lines, checksum 03be62b8
+With every grid: 283 lines, checksum 6cdc04fd
 === Examples/Numbrix/Puzzlesandbrains/10x10-VH04-W3.clp
 Step [0] - Trial [0,0] == 92 with 0 previous solutions
 Step [1] - Struck out [0,0] == 92
@@ -66,7 +66,7 @@ Solution 0
   3  10  11  12  19  20  21  30  31  32
   4   9   8  13  18  17  22  29  28  27
   5   6   7  14  15  16  23  24  25  26
-With every grid: 253 lines, checksum 9453a74d
+With every grid: 253 lines, checksum a0bc39bc
 === Examples/Numbrix/Puzzlesandbrains/10x10-VH08-W4.clp
 Step [0] - Trial [0,30] == 71 with 0 previous solutions
 Step [1] - Struck out [0,30] == 71
@@ -81,4 +81,4 @@ Solution 0
  69  70  59  60  55  46  45  44  25  20
  68  65  64  61  54  47  48  49  24  21
  67  66  63  62  53  52  51  50  23  22
-With every grid: 403 lines, checksum 018d3dcf
+With every grid: 403 lines, checksum 460f7042
