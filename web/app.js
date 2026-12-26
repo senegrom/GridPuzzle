@@ -6,6 +6,8 @@ import { setupPhotoFlow } from "./photo-flow.js";
 import { setupOffline } from "./offline.js";
 import { setupCaptureGallery } from "./capture-store.js";
 import { downloadBlob } from "./download.js";
+import { intoView } from "./into-view.js";
+import { ignoreDoubleTaps } from "./double-tap.js";
 import {
   TYPES,
   makePuzzle,
@@ -178,12 +180,13 @@ function status(text, detail = "", kind = "info", progress = null) {
   else $("progress").value = progress;
 }
 function fail(error) {
-  if (error?.name !== "AbortError")
-    status(
-      error?.message || String(error),
-      "Nothing was uploaded or sent to a remote solver.",
-      "error",
-    );
+  if (error?.name === "AbortError") return;
+  status(
+    error?.message || String(error),
+    "Nothing was uploaded or sent to a remote solver.",
+    "error",
+  );
+  intoView($("status"), "nearest");
 }
 function remember() {
   rememberEdit(state);
@@ -277,6 +280,7 @@ export function loadPuzzle(payload, session = null) {
       ? `${TYPES[p.type]} · Tap a cell to edit its printed clue, or choose Play under Editing to solve it yourself.`
       : `${TYPES[p.type]} · Tap any cell to edit its printed clue.`,
   );
+  intoView($("board-title"));
   warmSolver();
 }
 export function getState() {
@@ -697,6 +701,7 @@ applyType.onclick = () => {
         ? `Printed clues are preserved. ${dropped} black-cell reading${dropped === 1 ? "" : "s"} did not fit this board and ${dropped === 1 ? "stays" : "stay"} highlighted. Check the rules before solving.`
         : "Printed clues and retained black-cell readings are preserved. Check the rules before solving.",
     );
+    intoView($("board-title"));
   } catch (error) {
     fail(error);
   }
@@ -937,6 +942,7 @@ function playSolution() {
           resolve(state.playSolution);
           return;
         }
+        intoView($("status"), "nearest");
         if (r.status === "multiple") {
           state.playFeedback = null;
           render();
@@ -996,6 +1002,7 @@ async function hintPlay() {
   const hint = nextHint(state.puzzle, state.play, solution);
   if (!hint) {
     status("Every cell is already right.", "Nothing left to fill in.");
+    intoView($("status"), "nearest");
     return;
   }
   setPlay(hint.cell, hint.value);
@@ -1158,7 +1165,10 @@ $("undo").onclick = () => {
   render();
   status("Last edit undone.", stopped ? TASK_STOPPED : "");
 };
-$("stop").onclick = () => stopTask("Stopped.");
+$("stop").onclick = () => {
+  stopTask("Stopped.");
+  intoView($("status"), "nearest");
+};
 function ensureWorker() {
   if (!worker)
     ownWorker(new Worker(new URL("./solver-worker.js", import.meta.url), {
@@ -1263,6 +1273,9 @@ function requestSolve(action = "solve") {
   // imports before a modal can hide a replacement board from the user.
   stopTask();
   confirmationJob = null;
+  // The buttons stand below the board, and what they answer above it. (A hint
+  // is the digit in its cell, and its button is tapped again.)
+  if (action !== "hint") intoView($("status"), "nearest");
   try {
     checkSolveReady(state.puzzle);
     if (action !== "solve" && !playMode()) return;
@@ -1452,6 +1465,13 @@ $("apply-layout").onclick = () => {
       next.boxCols = Number($("box-cols").value);
     } else [next.boxRows, next.boxCols] = boxShape(rows);
     checkShape(next);
+    // While the crop editor is open these fields speak of its photograph, which
+    // Read puzzle reads at this size: another board would close it.
+    if (!$("photo-panel").hidden) {
+      if (!tasks.busy) status(`The puzzle will be read as ${rows}\u00a0×\u00a0${cols}.`, "Check the corners, then read the puzzle.");
+      intoView($("status-place"));
+      return;
+    }
     if (
       type === state.puzzle.type &&
       rows === state.puzzle.rows &&
@@ -1461,6 +1481,7 @@ $("apply-layout").onclick = () => {
         draft.puzzle.boxRows = next.boxRows;
         draft.puzzle.boxCols = next.boxCols;
       });
+      intoView($("board-title"));
     } else if (
       confirm(
         "Changing the board type or dimensions here clears existing clues. To keep clues while changing only the rules, use the button below the puzzle-type selector. Clear this board?",
@@ -1586,6 +1607,7 @@ const { stopCamera, taskStopped, boardLoaded } = setupPhotoFlow({
   setDeadline: (callback, ms) => tasks.setDeadline(callback, ms),
   keepDetail: (detail) => tasks.keep(detail),
 });
+ignoreDoubleTaps(document);
 window.addEventListener("pagehide", () => {
   stopCamera();
   stopTask();

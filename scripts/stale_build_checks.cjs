@@ -118,7 +118,7 @@ async function choosePhoto(page) {
   const shown = await (await page.waitForFunction(() => {
     const node = document.getElementById("status-text"), text = node.textContent;
     if (node.firstChild === window.__staleChosen) return false;
-    if (/Grid found|Set the four crop corners/.test(text)) return { text };
+    if (/grid found|may be the grid/i.test(text)) return { text };
     return document.getElementById("status").classList.contains("error") && { text, refused: true };
   }, null, { timeout: 120000 })).jsonValue();
   assert.ok(!shown.refused, `the app refused the photo: ${shown.text}`);

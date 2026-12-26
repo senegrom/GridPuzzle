@@ -188,6 +188,13 @@ h1 em {
 .section-heading p {
   margin: 6px 0 0;
 }
+/* Where the page goes (into-view.js): to the title, to the empty place before
+   the message, which does not stick as the message can, or to the message. */
+#board-title,
+#status-place,
+#status {
+  scroll-margin: 12px 0;
+}
 .step {
   font-size: 0.7rem;
   color: var(--teal);
@@ -569,10 +576,54 @@ progress {
   display: block;
   border-radius: 10px;
 }
-#crop-canvas {
-  touch-action: none;
-  max-height: 75vh;
-  object-fit: contain;
+/* The crop editor is as tall as the screen at least, and its own bar keeps Read
+   puzzle at the foot of it, under a picture of any height. The board's buttons
+   act on the puzzle from before the photograph and are away meanwhile, but for
+   Stop: while a task runs it stands on the same line, at the bar's right end. */
+#photo-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  /* The message above it can grow: a browser that keeps the photograph in its
+     place meanwhile would lay the message over the first lines here. */
+  overflow-anchor: none;
+}
+/* On a tablet held upright that would leave a hole under the photograph. */
+@media (min-width: 500px) and (min-height: 900px) {
+  #photo-panel {
+    min-height: 0;
+  }
+}
+#photo-panel > p {
+  margin: 0 0 10px;
+}
+#photo-panel > .inline-buttons > button {
+  padding-inline: 8px;
+}
+#photo-panel > .solve-actions,
+#photo-panel:not([hidden]) ~ .solve-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+  background: #ffffffed;
+  backdrop-filter: blur(8px);
+  z-index: 2;
+}
+#photo-panel > .solve-actions {
+  margin-top: auto;
+}
+#photo-panel:not([hidden]) ~ .solve-actions {
+  width: max-content;
+  margin-left: auto;
+}
+#photo-panel:not([hidden]) ~ .solve-actions > :not(#stop) {
+  display: none;
+}
+#photo-panel:not([hidden]) ~ .solve-actions > #stop {
+  width: 76px;
+}
+#photo-panel:has(~ .solve-actions > #stop:not([hidden])) > .solve-actions {
+  padding-right: 84px;
 }
 dialog {
   border: 1px solid var(--line);
@@ -702,6 +753,11 @@ summary:focus-visible {
     backdrop-filter: blur(8px);
     z-index: 2;
   }
+  /* From above, the page moves until the message is clear of the bar at the
+     foot, which can have three lines. */
+  #status {
+    scroll-margin-bottom: calc(190px + env(safe-area-inset-bottom));
+  }
   .board-toolbar {
     gap: 5px;
   }
@@ -720,6 +776,49 @@ summary:focus-visible {
   }
   footer {
     padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+}
+/* The message stays at the head of a phone's screen as long as its card is
+   there. Not in a window lower or narrower than any phone's, such as a page
+   zoomed in a lot: with the bar at the foot it would leave nothing of the
+   board. */
+@media (min-width: 300px) and (max-width: 760px) and (min-height: 300px) {
+  #status {
+    position: sticky;
+    top: calc(6px + env(safe-area-inset-top));
+    z-index: 2; /* The bar at the foot, which comes later, lies over it where they meet. */
+    box-shadow: 0 0 0 6px #fff;
+    /* With very large letters it scrolls, and leaves room for the board. */
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+  /* What the keyboard reaches comes out from under it. The three places above
+     go to the top all the same: they are the message, or stand before it. */
+  html {
+    scroll-padding-top: calc(104px + env(safe-area-inset-top));
+  }
+  #board-title,
+  #status-place,
+  #status {
+    scroll-margin-top: -98px;
+  }
+}
+/* The Cages tool has its fields above the board: a small phone needs the room. */
+@media (max-height: 600px) {
+  #status:has(~ #cage-editor:not([hidden])) {
+    position: static;
+  }
+}
+/* A phone on its side has few lines to spare: the message runs on in one
+   paragraph. */
+@media (max-height: 480px) {
+  .status {
+    display: block;
+    padding: 8px 14px;
+    margin-bottom: 10px;
+  }
+  .status strong {
+    margin-right: 6px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

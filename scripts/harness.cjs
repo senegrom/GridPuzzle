@@ -198,8 +198,12 @@ function baselineSite(commit, files) {
    { browser, version, errors, ended, cleanupErrors } (the first two lists as
    watch() records them, for the browser and every context and page the suite
    opens on it); the suite adds what it measures, and the suite's page how
-   often a test camera's player was started again (`playersRevived`, below). */
-async function engines(file, suite, { context = PHONE, timeout = 20000, screenshot = path.basename(file, ".json"), closeLimit } = {}) {
+   often a test camera's player was started again (`playersRevived`, below).
+   A suite taps faster than a person, so two of its taps at one place would
+   pass for a double tap, whose second one the app ignores on another control
+   (web/double-tap.js). Its clicks therefore come without a count, as a key's
+   do, unless it tries double taps itself (`doubleTaps`). */
+async function engines(file, suite, { context = PHONE, timeout = 20000, screenshot = path.basename(file, ".json"), closeLimit, doubleTaps = false } = {}) {
   const selected = selectedEngines();
   // Loaded here, not at the top, so the engine selection can be tested
   // without Playwright installed.
@@ -215,6 +219,9 @@ async function engines(file, suite, { context = PHONE, timeout = 20000, screensh
       cleanupErrors: watched.cleanupErrors };
     reports.push(report);
     console.log(`${name} ${report.version}`);
+    const uncounted = () => Object.defineProperty(UIEvent.prototype, "detail", { configurable: true, get: () => 0 });
+    // (The stand-in browsers of the unit tests have no init scripts.)
+    if (!doubleTaps) browser.on("context", (made) => made.addInitScript?.(uncounted).catch(() => {}));
     let page;
     try {
       page = await (await browser.newContext(context)).newPage();

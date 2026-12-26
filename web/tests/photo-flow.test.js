@@ -21,7 +21,7 @@ function deferred() {
 function photoImports(t) {
   const nodes = new Map(), queue = [], errors = [];
   const $ = (id) => {
-    if (!nodes.has(id)) nodes.set(id, { style: {}, hidden: false });
+    if (!nodes.has(id)) nodes.set(id, { style: {}, hidden: false, scrollIntoView() {} });
     return nodes.get(id);
   };
   const originals = ["document", "Image"].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
@@ -107,7 +107,7 @@ async function cameraHarness(t, { capture = null, play = async () => {}, freshSt
         setAttribute(name, value) { this.attributes[name] = value; },
         removeAttribute(name) { delete this.attributes[name]; },
         getAttributeNames() { return Object.keys(this.attributes); },
-        focus() { this.focused = (this.focused || 0) + 1; }, getContext: () => context });
+        focus() { this.focused = (this.focused || 0) + 1; }, scrollIntoView() {}, getContext: () => context });
     }
     return nodes.get(id);
   };
@@ -1511,7 +1511,7 @@ const adjustments = {
     crop.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 600 });
     crop.setPointerCapture = () => {};
     crop.onpointerdown({ clientX: 12, clientY: 12, pointerId: 1, preventDefault() {} });
-    crop.onpointermove({ clientX: 30, clientY: 25 }); crop.onpointerup();
+    crop.onpointermove({ clientX: 30, clientY: 25 }); crop.onpointerup({ pointerId: 1 });
   },
   keyboard(crop) {
     crop.onkeydown({ key: '3', preventDefault() {} });
@@ -2116,11 +2116,12 @@ test("the grid is looked for with the size that the controls hold", async (t) =>
   assert.deepEqual(asked, [[true, { rows: 3, cols: 3 }], [true, { rows: 6, cols: 4 }]]); assert.deepEqual(h.errors, []);
 });
 test("a grid seen along one axis alone is not called detected, and a proposed one is", async (t) => {
-  const lines = [], h = harness(t, { status: (...line) => lines.push(line) }), manual = "Drag the numbered handles. Set rows and columns in Grid size & settings.";
-  for (const [rows, cols, confidence, detail] of [[9, 0, 0.45, manual], [0, 9, 0.45, manual], [0, 0, 0.45, manual], [6, 4, 0.7, "Detected 6 × 4. Check the corners, then read the puzzle."]]) {
+  const lines = [], h = harness(t, { status: (...line) => lines.push(line) }), none = ["No grid found. Set the four corners.", "Drag them onto the corners of the grid, without titles or margins, then read the puzzle."];
+  for (const [rows, cols, confidence, line] of [[9, 0, 0.45, none], [0, 9, 0.45, none], [0, 0, 0.45, none],
+    [6, 4, 0.7, ["This may be the grid.", "Detected 6 × 4. Check the corners, then read the puzzle."]]]) {
     h.scanner.detect = async () => ({ rows, cols, confidence, corners: h.state.corners });
     await h.$("detect-photo").onclick();
-    assert.deepEqual(lines.at(-1), ["Set the four crop corners.", detail], `${rows} x ${cols}`);
+    assert.deepEqual(lines.at(-1), line, `${rows} x ${cols}`);
   }
 });
 

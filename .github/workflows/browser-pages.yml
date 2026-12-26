@@ -127,6 +127,8 @@ jobs:
         run: node scripts/scanner_repair_regressions.cjs
       - name: Photo Read transaction regressions
         run: node scripts/photo_read_regressions.cjs
+      - name: Answers in sight, the crop editor and touch on phone screens
+        run: node scripts/phone_screen_regressions.cjs
       - name: Play mode and solver warm-up regressions
         run: node scripts/play_regressions.cjs
       - name: Play confirmation, uniqueness and cancellation regressions

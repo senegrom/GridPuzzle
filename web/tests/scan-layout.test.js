@@ -360,6 +360,13 @@ function photographs(t, layout) {
         boxes: [state.puzzle.boxRows, state.puzzle.boxCols] };
     },
     async scan(n) { await flow.photograph(n); return flow.read(); },
+    // A size typed by hand, as app.js and then the photo flow hear of it.
+    type(id, key, text) {
+      for (let end = 1; end <= text.length; end++) {
+        $(id).value = state.layout[key] = text.slice(0, end);
+        $(id).oninput?.();
+      }
+    },
     // Undo as app.js does it: the board, then the controls from its layout.
     undo() { restoreEdit(state, state.history.pop()); setLayout(state.layout || state.puzzle); },
   };
@@ -383,6 +390,31 @@ for (const [n, boxes] of [[6, [2, 3]], [16, [4, 4]]])
     assert.deepEqual(outcome(read), gated);
     assert.deepEqual(read.boxes, boxes);
   });
+// Where no grid is found, the size is typed. Boxes that the number of rows does
+// not fit give way to its usual ones, a suggestion as after a find.
+const boxFields = (flow) => ["box-rows", "box-cols"].map((id) => flow.$(id).value);
+for (const [n, boxes, reads] of [[6, [2, 3], gated], [16, [4, 4], gated], [4, [2, 2], clear], [9, [3, 3], clear]])
+  test(`${n} typed for the rows sets the boxes to ${boxes.join(" × ")}, ${reads === gated ? "to confirm" : "the only ones"}, in the fields and in the reading`, async (t) => {
+    const flow = photographs(t, { rows: 25, cols: 25, boxRows: 5, boxCols: 5 });
+    await flow.photograph(0);
+    flow.type("rows", "rows", String(n));
+    assert.deepEqual(boxFields(flow), boxes.map(String));
+    flow.type("cols", "cols", String(n));
+    const read = await flow.read();
+    assert.deepEqual(read.boxes, boxes); assert.deepEqual(outcome(read), reads);
+  });
+test("boxes that a typed number of rows fits stay, and so do boxes typed after it: the user's own, with nothing to confirm", async (t) => {
+  const flow = photographs(t, { rows: 9, cols: 6, boxRows: 3, boxCols: 2 });
+  await flow.photograph(0);
+  flow.type("rows", "rows", "6");
+  assert.deepEqual(boxFields(flow), ["3", "2"]);
+  assert.deepEqual(outcome(await flow.read()), clear);
+  flow.type("rows", "rows", "8"); flow.type("cols", "cols", "8");
+  assert.deepEqual(boxFields(flow), ["2", "4"]);
+  flow.type("box-rows", "boxRows", "4"); flow.type("box-cols", "boxCols", "2");
+  const read = await flow.read();
+  assert.deepEqual(read.boxes, [4, 2]); assert.deepEqual(outcome(read), clear);
+});
 test("confirming the reading a suggestion came with retires it: the next photographs at that size solve", async (t) => {
   const flow = photographs(t, { rows: 9, cols: 9, boxRows: 3, boxCols: 3 });
   assert.deepEqual(outcome(await flow.scan(6)), gated);
