@@ -149,16 +149,25 @@ jobs:
           expect 0 --str "Sudoku::123434122143432."
           expect 1 --str "Sudoku::12343412214343.3"
           expect 2 --str "Sudoku::1234"
+      # The command of web.blood. If the file is out of date, take the one that
+      # the next step uploads.
       - name: Build the app's solver again and compare
         if: matrix.platform == 'Linux'
-        working-directory: engine
         env:
           BLOOD_CC: /usr/bin/clang-21
           BLOOD_WASM_LD: /usr/bin/wasm-ld-21
           BLOOD_CPU: -mno-simd128
+          BLOOD_QUERY_V2_COLD: "1"
         run: |
-          blood build gridpuzzle --target wasm32-unknown-unknown --emit cdylib --opt s -o "$RUNNER_TEMP/solver.wasm"
-          cmp "$RUNNER_TEMP/solver.wasm" solver.wasm
+          mkdir out
+          blood build gridsolver --target wasm32-unknown-unknown --emit cdylib --opt 2 -o out/solver.wasm
+          cmp out/solver.wasm solver.wasm
+      - if: failure() && matrix.platform == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: solver-${{ matrix.platform }}
+          path: blood/out/solver.wasm
+          if-no-files-found: ignore
 
   # The check to require. A job skipped by `if:` reports success, but a
   # matrix job skipped before it expands never reports its entries' names,

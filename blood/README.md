@@ -1,8 +1,8 @@
 # The solver in Blood
 
 The complete Python solver of [`gridsolver/`](../gridsolver), written in [Blood](https://blood-lang.org) (0.0.21): the same
-rules and techniques, tried in the same order and logged in the same words, about 40 times as fast. The phone app has a solver
-of its own, in [`engine/`](../engine/README.md): smaller, and without the techniques.
+rules and techniques, tried in the same order and logged in the same words, about 40 times as fast. The phone app runs it as
+WebAssembly (`web.blood` says how its file, `solver.wasm`, is built).
 
 ## Use
 

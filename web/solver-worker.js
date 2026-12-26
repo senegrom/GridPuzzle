@@ -1,4 +1,4 @@
-// Runs the solver (engine/solver.wasm) off the page's thread. { type: "warm" } loads it and gets
+// Runs the solver (blood/solver.wasm) off the page's thread. { type: "warm" } loads it and gets
 // "ready" or "warm-error"; { id, puzzle } gets "status" messages and one "result".
 import { wrong } from "./solution-check.js";
 
