@@ -174,7 +174,7 @@ a puzzle with `sum_only` changes no random draw, only the clue text.
 ## Rebuilding
 
 ```bash
-python -m pip install -e ".[dev,corpus]" # renderer dependencies and tooling tests; Node.js as well
+python -m pip install -r corpus/requirements.txt  # Python 3.14 or newer; Node.js as well
 python corpus/build_corpus.py          # fetch and normalise the downloaded sets
 python corpus/fetch_janko.py           # cache puzzle data, ~15 minutes, polite
 python corpus/fetch_janko.py --only kenken --count 80  # janko-kenken's 80 pages
@@ -315,10 +315,10 @@ record this contract in `recognition`, and each reading records `geometrySource`
 the detection-only and automatic live-camera gates.
 
 The pure scorer runs in the normal Node gate through
-`web/tests/corpus-score.test.js`. The bounded Python suite includes 150 seeded
-Killer witnesses at sizes 4, 6 and 9, plus validation of dense and compact target
-mappings, in `tests/test_corpus_targets.py`. The external image collection is not
-needed for these regressions and is not vendored.
+`web/tests/corpus-score.test.js`. `corpus/tests/test_corpus_targets.py` has 150
+seeded Killer witnesses at sizes 4, 6 and 9, and solutions that must be refused.
+The external image collection is not needed for these regressions and is not
+vendored.
 
 
 ## Reliable partial rebuilds and portable tooling
@@ -361,7 +361,7 @@ python corpus/render_puzzles.py --font /path/to/font.ttf --only sudoku --per-fam
 python corpus/render_puzzles.py --font-dir /path/to/fonts --only kenken
 ```
 
-Use `.[corpus]` to install Pillow with FreeType and NumPy. Cage labels use ASCII
+`corpus/requirements.txt` has Pillow with FreeType and NumPy. Cage labels use ASCII
 `-`, `x` and `/`, so missing mathematical-symbol glyphs cannot turn operators
 into replacement boxes (since September 14, 2026; `janko-kenken` on disk
 predates this and prints −, × and ÷). Fonts change regenerated pixels, and a fixed seed alone
@@ -369,11 +369,11 @@ does not make outputs portable: supply the same font files when comparing
 renderer output between machines.
 
 The benchmarks' checkpointing and report format are described in
-`web/TESTING.md`. CI installs the optional renderer dependencies on Linux and
-Windows, so the corpus tests run with the bounded suite on temporary fixtures,
-without fetching public datasets or touching the external corpus: full, partial
-and skipped rebuilds, cache overrides, a real three-variant render with the
-bundled font, bad-font preflight, benchmark failure and interrupt paths, and
-(`tests/test_corpus_source_layout.py`) the registered collectors with
-byte-for-byte output and index preservation, late failures in combined sources
-and the valid-empty control.
+`web/TESTING.md`. The tests of these tools are in `corpus/tests`, and
+`python -X dev -m pytest -q corpus` runs them, as the job "Corpus tools" of CI
+does on Linux. They work on temporary fixtures, without fetching public datasets
+or touching the external corpus: full, partial and skipped rebuilds, a check
+that fails, cache overrides, a real three-variant render with the bundled font,
+bad-font preflight, and (`test_corpus_source_layout.py`) the registered
+collectors with byte-for-byte output and index preservation, late failures in
+combined sources and the valid-empty control.

@@ -373,9 +373,15 @@ test("the external pictures come from the cache when it holds them", () => {
   }
 });
 
+/* The folders where Dependabot looks for packages of a kind. */
+function watched(kind) {
+  const entries = read(".github/dependabot.yml").split(/^  - /m).filter((text) => text.startsWith(`package-ecosystem: ${kind}\n`));
+  assert.equal(entries.length, 1, kind);
+  return [...entries[0].matchAll(/^      - "([^"]+)"$/gm)].map(([, folder]) => folder);
+}
+
 test("every action is pinned by its commit, with its version, and in a folder where Dependabot looks", () => {
-  const [entry] = read(".github/dependabot.yml").split(/^  - /m).filter((text) => text.startsWith("package-ecosystem: github-actions\n"));
-  const looksIn = [...entry.matchAll(/^      - "([^"]+)"$/gm)].map(([, pattern]) => pattern);
+  const looksIn = watched("github-actions");
   // "/" is .github/workflows to it.
   const sources = [...WORKFLOWS.map((name) => ["/", workflow(name)]),
     ...filesOf(".github/actions").filter(isYaml).map((file) => [`/${path.posix.dirname(file)}`, read(file)])];
@@ -387,6 +393,18 @@ test("every action is pinned by its commit, with its version, and in a folder wh
     }
   assert.ok(pinning.has("/") && pinning.size > 1);
   assert.deepEqual([...pinning].filter((where) => !selects(looksIn, where)), []);
+});
+
+test("CI tests the corpus tools with the exact versions in their folder, which Dependabot raises", () => {
+  // They share nothing with the Python solver, so their job takes nothing from its project either.
+  const { corpus } = jobsOf("ci.yml"), commands = [...corpus.matchAll(/^      - run: (.*)$/gm)].map(([, command]) => command);
+  assert.deepEqual(commands, ["python -m pip install --no-deps -r corpus/requirements.txt", "python -m pip check", "python -m ruff check corpus",
+    "python -X dev -m pytest -q corpus"]);
+  assert.ok(stepOf(corpus, "uses: actions/setup-python@").includes("\n          python-version-file: corpus/.python-version\n"));
+  const pins = read("corpus/requirements.txt").split("\n").filter((line) => line && !line.startsWith("#"));
+  assert.ok(pins.length);
+  for (const pin of pins) assert.match(pin, /^[\w.-]+==\d+(\.\d+)*(; .+)?$/);
+  assert.ok(watched("pip").includes("/corpus"));
 });
 
 test("setup-blood installs the version of Blood that the solver's package names", () => {

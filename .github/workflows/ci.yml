@@ -64,10 +64,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up Python 3.14 and install the project with its corpus tooling
+      - name: Set up Python 3.14 and install the project
         uses: ./.github/actions/setup-project
-        with:
-          extras: dev,corpus
 
       - name: Validate the wheel outside the source checkout
         run: |
@@ -97,10 +95,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Install the lowest versions the dependencies and the dev and corpus extras allow
+      - name: Install the lowest versions the dependencies and the dev extra allow
         uses: ./.github/actions/setup-project
         with:
-          extras: dev,corpus
+          extras: dev
           lower-bounds: "true"
       - name: Lint with the oldest ruff allowed
         run: python -m ruff check .
@@ -169,6 +167,28 @@ jobs:
           path: blood/out/solver.wasm
           if-no-files-found: ignore
 
+  # The tools in corpus/, which made the pictures that the scanner is measured
+  # on. They need nothing of the Python solver: the app's own files check their
+  # puzzles, in the runner's Node.
+  corpus:
+    name: Corpus tools
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version-file: corpus/.python-version
+          cache: pip
+          cache-dependency-path: corpus/requirements.txt
+      # Nothing but what the file names; pip check tells what it leaves out.
+      - run: python -m pip install --no-deps -r corpus/requirements.txt
+      - run: python -m pip check
+      - run: python -m ruff check corpus
+      - run: python -X dev -m pytest -q corpus
+
   # The check to require. A job skipped by `if:` reports success, but a
   # matrix job skipped before it expands never reports its entries' names,
   # and a failed changes job would skip everything after it. This job always
@@ -176,7 +196,7 @@ jobs:
   result:
     name: CI result
     if: always()
-    needs: [changes, core, lower-bounds, blood]
+    needs: [changes, core, lower-bounds, blood, corpus]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -184,7 +204,7 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           RELEVANT: ${{ needs.changes.outputs.relevant }}
-          RESULTS: ${{ needs.core.result }} ${{ needs.lower-bounds.result }} ${{ needs.blood.result }}
+          RESULTS: ${{ needs.core.result }} ${{ needs.lower-bounds.result }} ${{ needs.blood.result }} ${{ needs.corpus.result }}
         run: |
           echo "changes: $CHANGES, relevant: $RELEVANT, jobs: $RESULTS"
           [ "$CHANGES" = success ]

@@ -41,15 +41,18 @@ updates:
         versions: ["7.0.0"]
       - dependency-name: "tesseract.js-core"
         versions: ["6.1.0", "6.1.1", "6.1.2", "7.0.0"]
-  # The exact versions CI tests, in .github/actions/setup-project/constraints.txt
-  # (Dependabot reads any requirements-format .txt file in the directory, and
-  # .python-version there makes it resolve for Python 3.14). pyproject.toml's
+  # The exact versions CI tests: corpus/requirements.txt for the corpus tools,
+  # .github/actions/setup-project/constraints.txt for the solver. Dependabot
+  # reads any requirements-format .txt file in these directories, and the
+  # .python-version beside it makes it resolve for Python 3.14. pyproject.toml's
   # dependencies are deliberately open lower bounds, which CI's lower-bounds
   # job tests. They rise only past releases with a published advisory
   # (tests/test_workflows.py lists them); otherwise raising them would only
   # drop versions that still work.
   - package-ecosystem: pip
-    directory: "/.github/actions/setup-project"
+    directories:
+      - "/corpus"
+      - "/.github/actions/setup-project"
     versioning-strategy: increase
     schedule:
       interval: weekly

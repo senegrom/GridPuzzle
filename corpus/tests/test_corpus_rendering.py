@@ -1,4 +1,4 @@
-"""Real rendering and CLI resource tests, run with the optional corpus extra."""
+"""Real rendering and CLI resource tests."""
 import json
 import os
 from pathlib import Path
@@ -7,15 +7,13 @@ import subprocess
 import sys
 
 import pytest
+from PIL import Image, ImageFont
 
-pytest.importorskip("PIL")
-pytest.importorskip("numpy")
-from PIL import Image, ImageFont  # noqa: E402
-from corpus import build_corpus as builder, fonts, render_puzzles as renderer  # noqa: E402
-from corpus.generate_puzzles import gen_sudoku  # noqa: E402
-from corpus.validate_target import validate_target  # noqa: E402
+from corpus import build_corpus as builder, fonts, render_puzzles as renderer
+from corpus.generate_puzzles import gen_sudoku
+from corpus.validate_target import validate_target
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def test_bundled_scalable_font_renders_without_system_fonts(monkeypatch):

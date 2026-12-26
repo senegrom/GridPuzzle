@@ -11,7 +11,7 @@ def font(name: str | None, size: int):
     # Pillow >=10.1 includes a scalable Aileron default; it needs no OS fonts.
     face = ImageFont.load_default(size=size) if name is None else ImageFont.truetype(name, size)
     if not isinstance(face, ImageFont.FreeTypeFont):
-        raise RuntimeError("Scalable fonts require Pillow with FreeType; install the corpus extra")
+        raise RuntimeError("Scalable fonts require Pillow with FreeType; install corpus/requirements.txt")
     return face
 
 

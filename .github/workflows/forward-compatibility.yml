@@ -134,7 +134,6 @@ jobs:
       - name: Compile Python sources with warnings as errors
         run: python -m compileall -q gridsolver tests scripts corpus Examples run.py
 
-      # Those that need the corpus extra skip themselves here.
       - name: Discover and run every bounded test
         run: >-
           python -X dev -m pytest -q

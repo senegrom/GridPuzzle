@@ -222,6 +222,10 @@ The default workflow:
   compiler that `blood/package.blood` names, solves puzzles with its command
   line outside the checkout, and builds the app's solver again on Linux: the
   file in the repository must be the one its sources make.
+- lints and tests the corpus tools in `corpus/` on Linux, with exactly the
+  packages of `corpus/requirements.txt`, which Dependabot raises. They share
+  nothing with the Python solver: the app's own files check their puzzles, in
+  Node.
 - runs the repository's own tests in Node, `tests/*.test.mjs`, on Linux and
   Windows. "Browser branch tests" runs them too, on every pull request, because
   some of them test what decides whether the jobs of this workflow run.
@@ -232,9 +236,7 @@ forward-compatibility workflow, weekly, on demand and on pull requests that
 change Python code, additionally runs the bounded suite on free-threaded
 Python 3.14, with the GIL required off, on Python 3.15 and on the Python 3.16
 prerelease, with warnings treated as errors. That begins after the installation,
-since pip's own deprecated calls are not this project's. The tests of the corpus
-tools that need NumPy or Pillow skip on those legs, which install the `dev` extra
-alone.
+since pip's own deprecated calls are not this project's.
 
 A forward-compatibility leg tests a CPython before its final release by
 allowing prereleases, and says so in its label ("Python 3.16 prerelease").
