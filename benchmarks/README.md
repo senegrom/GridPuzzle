@@ -9,6 +9,7 @@ sources, and the scripts, raw numbers and older records that these name, are at 
 
 | Record | What it says |
 |---|---|
+| [review3_browser](review3_browser.md) | the phone app in September 2026: faults of its imports, its offline copy and its scans that were repaired, and what was tried in both browser engines (raw results beside it, also of generated scans in `review3_recognition.json`) |
 | [stack_safe_search_2026-09-10](stack_safe_search_2026-09-10.md) | why the search keeps its open states in a list |
 | [solver_memory_pruning_2026-09-23](solver_memory_pruning_2026-09-23.md) | Kakuro totals and dead ends of paths, seen without a search; the Killer Sudoku of 25 x 25 that is still open |
 | [quick_search_2026-12-22](quick_search_2026-12-22.md) | why the app first searches by the rules alone |
