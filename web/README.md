@@ -91,11 +91,13 @@ Newsprint handling now uses solid-cell statistics to distinguish true black sepa
 
 The measured results on those crops and on the generated fixtures are in [TESTING.md](TESTING.md); current measurements are retained in the workflow reports.
 
-Cage boundaries/targets, inequalities, Kakuro directions and path-puzzle identification remain experimental and require review. A digit read in a cell of a KenKen or Killer Sudoku puzzle is always highlighted for digit review, however clearly it was read: such puzzles rarely print digits in their cells, and part of a cage's clue can read as one. Handwriting, alphabetic large-grid clues, arbitrary publisher layouts and invisible variant rules are not promised.
+Cage boundaries/targets, inequalities, Kakuro directions and path-puzzle identification remain experimental and require review. A digit read in a cell of a KenKen or Killer Sudoku puzzle is always highlighted for digit review, however clearly it was read: such puzzles rarely print digits in their cells, and part of a cage's clue can read as one. Handwriting, alphabetic large-grid clues, arbitrary publisher layouts and invisible variant rules are not promised. Digits filled in by hand, where they are read, count as printed clues: the note says so where a reading fills more than 45 % of the cells, as few printed puzzles do, and so does the line after a photographed puzzle turned out to have no solution.
+
+On the board a cell in doubt is yellow and a cell in a clash pink; a black cell is gold or red instead, and black again once it is checked and its sum fits. A plain black cell, with nothing read or missing in it, is not on the list; a note asks to compare the pattern. The note below the board names the first three sums or cage numbers that do not fit their cells, and counts those that are missing. A Kakuro typed by hand shows no clash before every run has its sum. Empty cells beside a sum that does not fit show the clash, but it does not put them on the list of clues to check: nothing is printed in them.
 
 No automated suite is a physical-device test. VoiceOver and physical usability, autofocus and exposure, installed-mode camera behaviour, storage eviction, airplane-mode use, decoder memory and phone speed still require hardware testing, and generated fixtures are regression baselines, not substitutes for it.
 
-Digit cleanup retains neighbouring glyphs in multi-digit numbers and preserves ink in pure black-and-white scans. Invalid Str8ts values and Kakuro targets become highlighted blanks for correction. An incompatible cage reading leaves its cells uncovered; missing or ambiguous targets remain unset. These incomplete structures are editable, and Solve requires their correction rather than accepting an invented operator or target.
+Digit cleanup retains neighbouring glyphs in multi-digit numbers and preserves ink in pure black-and-white scans. Invalid Str8ts values become highlighted blanks for correction, and an unread or invalid Kakuro sum shows `?` in its corner. An incompatible cage reading leaves its cells uncovered; missing or ambiguous targets remain unset and show `?` too. These incomplete structures are editable, and Solve requires their correction rather than accepting an invented operator or target.
 
 The documents beside this one:
 
@@ -162,9 +164,9 @@ Hidato/Kakuro type remains highlighted and is retained in editor/session
 metadata, separately from puzzle JSON. Choosing Str8ts restores compatible
 numbered clues. Saving that cell explicitly or confirming the transcription
 clears the pending evidence; Undo restores it with the prior edit. Where a
-transcription that was confirmed has no solution, everything the confirmation
-cleared comes back, the highlighted clues and the notes: one of those clues is
-probably the wrong one.
+transcription that was confirmed has no solution, or more than one, everything
+the confirmation cleared comes back, the highlighted clues and the notes: one
+of those clues is probably wrong or missing.
 Find grid preserves puzzle edit history and does not discard the old crop
 or mapping on failure or cancellation. A new photograph and Rotate preserve that
 history too. While a photograph is in the crop editor, or a capture, Undo changes

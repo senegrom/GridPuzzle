@@ -56,6 +56,34 @@ async function arithmeticChecks(page, report) {
   }
   report.checks.push('Kakuro Play immediately highlights duplicate/impossible sum and clears it after a valid edit');
 }
+// The marks on black cells as the browser draws them: a class says that a cell is
+// in doubt, but a later rule may paint it black again. Every Kakuro clue stands on
+// a black cell. A cell that was checked is black again.
+async function markChecks(page, report) {
+  await page.evaluate(async()=>{
+    const {demo}=await import('./model.js'),puzzle=demo('kakuro');
+    puzzle.clues.find(clue=>clue.cell===6).across=20; // two white cells make at most 17
+    localStorage.setItem('gridpuzzle-session-v1',JSON.stringify({puzzle,cellUncertain:[1,3],cageUncertain:[],needsReview:true,notes:[]}));
+  });
+  await page.reload();await ready(page);await page.selectOption('#edit-tool','value');
+  const look=cell=>page.evaluate(cell=>{
+    const g=document.querySelector(`#board [data-cell="${cell}"]`),square=getComputedStyle(g.querySelector('.cell-hit'));
+    return {ground:square.fill,stroke:square.stroke,text:getComputedStyle(g.querySelector('text')).fill,name:g.getAttribute('aria-label')};
+  },cell);
+  const [doubt,clash,checked]=[await look(1),await look(6),await look(2)];
+  assert.equal(new Set([doubt.ground,clash.ground,checked.ground]).size,3,JSON.stringify({doubt,clash,checked}));
+  assert.notEqual(doubt.text,checked.text,'dark print on the gold ground');assert.equal(clash.text,checked.text);
+  assert.match(doubt.name,/check reading/);assert.match(clash.name,/, clash$/);assert.doesNotMatch(checked.name,/check reading|clash/);
+  for(const [cell,before] of [[1,doubt],[6,clash]]){
+    await page.focus(`#board [data-cell="${cell}"]`);
+    assert.notEqual((await look(cell)).stroke,before.stroke,`focus shows on cell ${cell}`);
+  }
+  await page.click('[data-cell="1"]');await page.waitForSelector('#cell-dialog[open]');await page.click('#save-cell');
+  await page.waitForFunction(()=>!document.getElementById('cell-dialog').open);await page.evaluate(()=>document.activeElement.blur());
+  assert.deepEqual(await look(1),{...checked,name:'Row 1, column 2: blocked, down 4'},'a checked cell is black again');
+  report.marks={doubt,clash,checked};
+  report.checks.push('a black cell in doubt, one in a clash and a checked one look different, focus shows on the first two, and saving a clue makes its cell black again');
+}
 // Keyboard focus on the board (WCAG 2.4.7). In the Cages and Inequalities
 // tools Enter and Space select the focused cell, so focus sits on a selected
 // cell after every selection: its square, as the browser draws it, must differ
@@ -165,7 +193,7 @@ async function run() {
     await engines('app-review.json', async (page, report) => {
       report.checks = [];
       try {
-        await backupChecks(page, report, server.base); await arithmeticChecks(page, report); await focusChecks(page, report);
+        await backupChecks(page, report, server.base); await arithmeticChecks(page, report); await markChecks(page, report); await focusChecks(page, report);
         await preferenceChecks(page, report);
       } catch (error) {
         report.statusText = await page.textContent('#status-text').catch(() => null);

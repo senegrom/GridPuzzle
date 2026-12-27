@@ -32,7 +32,7 @@ function harness(t) {
     ...model, $, Worker, URL, console, performance,
     captureEdit, restoreEdit, prepareEdit, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {}, intoView() {},
     render() {}, persist() {}, setLayout() {}, savePrefs() {}, remember: () => rememberEdit(context.api.state),
-    setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
+    drawBoard() {}, setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
   });
   const code = [
     fs.readFileSync(new URL("../task-controller.js", import.meta.url), "utf8").replace(/^export /gm, ""),
@@ -44,11 +44,12 @@ function harness(t) {
     section("function openCell(", "function numberInput("),
     section("function numberInput(", '$("close-cell").onclick ='),
     section('$("save-cage").onclick =', '$("stop").onclick ='),
-    section('$("edit-tool").onchange =', '$("clear-selection").onclick ='),
+    section("function cellAction(", '$("board").onkeydown ='),
+    section('$("edit-tool").onchange =', '$("save-cage").onclick ='),
     'const applyType = $("apply-type");',
     section("applyType.onclick =", "function openCell("),
     section("function ensureWorker()", '$("next-solution").onclick ='),
-    "globalThis.api = { state, tasks, loadPuzzle, openCell, openPlayCell };",
+    "globalThis.api = { state, tasks, loadPuzzle, openCell, openPlayCell, cellAction };",
   ].join("\n").replaceAll("import.meta.url", '"http://localhost/app.js"');
   vm.runInContext(code, context);
   t.after(() => context.api.tasks.stop());
@@ -122,4 +123,75 @@ test("Save cage clears its cells' cage review and keeps their digit review", (t)
   assert.equal(JSON.stringify([...h.state.cageUncertain].sort()), "[2,3]");
   assert.equal(JSON.stringify([...h.state.uncertain]), "[0]");
   assert.equal(h.state.puzzle.cells[0], 1);
+});
+
+// The round through the doubtful clues ends with what is left to put right: a
+// sum that does not fit its cells is on no list of printed digits.
+test("the end of the review names a sum that does not fit, and the next step where all fit", (t) => {
+  const h = harness(t), puzzle = model.demo("kakuro"), rest = "Confirm the puzzle type and any structural clues, then solve.";
+  const round = (across) => {
+    puzzle.clues.find((clue) => clue.cell === 6).across = across;
+    h.loadPuzzle(puzzle, { uncertain: [5], cageUncertain: [], needsReview: true, notes: [], editing: "value" });
+    h.openCell(5); h.$("save-next").onclick(); assert.equal(h.state.uncertain.size, 0);
+    return [h.$("status-text").textContent, h.$("status-detail").textContent];
+  };
+  assert.deepEqual(round(7), ["Highlighted readings checked.", rest]);
+  assert.deepEqual(round(20), ["Highlighted readings checked.", "This sum does not fit its cells: 20 across in row 3, column 1. Check it, and that the puzzle has 3 rows and 3 columns."]);
+});
+
+// The Cages tool shows what the cage under the first cell holds, so that a
+// right cage is confirmed, and a wrong target corrected, without typing the
+// rest of it again: the operator went back to a sum unnoticed.
+function caged(t, type = "kenken") {
+  const h = harness(t), puzzle = model.makePuzzle(type, 4), op = type === "kenken" ? "*" : "+";
+  puzzle.cages = [{ cells: [0, 1], target: 24, op }, { cells: [2, 3, 7], target: null, op: "+" }];
+  h.loadPuzzle(puzzle, { uncertain: [], cageUncertain: [0, 1, 2, 3, 7], needsReview: true, notes: [], editing: "cage" });
+  h.$("cage-op").value = "+";
+  // A field holds text, whatever is put into it.
+  let text = ""; Object.defineProperty(h.$("cage-target"), "value", { get: () => text, set(value) { text = String(value); } });
+  const typed = (id, value, event) => { h.$(id).value = value; h.$(id)[event](); };
+  return { ...h, tap: (...cells) => cells.forEach((i) => h.cellAction(i)), save: () => h.$("save-cage").onclick(),
+    type: (value) => typed("cage-target", value, "oninput"), choose: (value) => typed("cage-op", value, "onchange"),
+    fields: () => [h.$("cage-target").value, h.$("cage-op").value], cages: () => JSON.parse(JSON.stringify(h.state.puzzle.cages)),
+    line: () => [h.$("status-text").textContent, h.$("status-detail").textContent] };
+}
+test("the first cell selected with the Cages tool shows its cage's target and operator, and Save cage confirms them", (t) => {
+  const h = caged(t); h.tap(0);
+  assert.deepEqual(h.fields(), ["24", "*"]); assert.deepEqual([...h.state.selected], [0], "one tap selects one cell");
+  // Saving one cell of a cage takes the cage from the others: said before it happens.
+  assert.deepEqual(h.line(), ["1 cell selected.", "Saving now leaves 1 cell without a cage: select it too if it belongs here."]);
+  h.tap(1); assert.deepEqual(h.line(), ["2 cells selected.", "Check the target and operator, then save the cage."]);
+  h.save(); assert.deepEqual(h.cages().find((cage) => cage.cells.includes(0)), { cells: [0, 1], target: 24, op: "*" });
+  assert.deepEqual([...h.state.cageUncertain].sort(), [2, 3, 7]);
+  // The next cage has no number, and the cell after it no cage.
+  h.tap(7); assert.deepEqual(h.fields(), ["", "+"]); assert.match(h.line()[1], /^Saving now leaves 2 cells without a cage: select them too if they belong here\.$/);
+  h.$("clear-selection").onclick(); h.tap(12); assert.equal(h.fields()[0], ""); assert.deepEqual(h.line()[1], "Enter the target and save the cage.");
+});
+test("correcting only the target of a cage keeps its operator, in the cage families alike", (t) => {
+  for (const [type, op] of [["kenken", "*"], ["killersudoku", "+"]]) {
+    const h = caged(t, type); h.tap(0, 1); h.type("8"); h.save();
+    assert.deepEqual(h.cages().find((cage) => cage.cells.includes(0)), { cells: [0, 1], target: 8, op });
+  }
+});
+test("a target typed, or an operator chosen, before the cells are tapped stays, and the other field shows the cage's own", (t) => {
+  // The cage 24×, really 8×: it became 8+ unnoticed.
+  const h = caged(t); h.type("8"); h.tap(0); assert.deepEqual(h.fields(), ["8", "*"]); h.tap(1); h.save();
+  assert.deepEqual(h.cages().find((cage) => cage.cells.includes(0)), { cells: [0, 1], target: 8, op: "*" });
+  // The next one's operator first: its number, not that of the cage saved before.
+  h.choose("/"); h.tap(0, 1); assert.deepEqual(h.fields(), ["8", "/"]); h.save();
+  assert.deepEqual(h.cages().find((cage) => cage.cells.includes(0)), { cells: [0, 1], target: 8, op: "/" });
+});
+test("two whole cages under one selection are named before they become one", (t) => {
+  const h = caged(t); h.tap(0, 1, 2, 3, 7);
+  assert.deepEqual(h.line(), ["5 cells selected.", "Saving now makes one cage of these 2."]);
+});
+test("a target or an operator just typed is not written over by the cell selected after it", (t) => {
+  const h = caged(t); h.type("6"); h.choose("+"); h.tap(0); assert.deepEqual(h.fields(), ["6", "+"]);
+  h.tap(0); h.tap(2); assert.deepEqual(h.fields(), ["6", "+"], "nor by another first cell");
+  h.tap(3, 7); h.save(); assert.deepEqual(h.cages().find((cage) => cage.cells.includes(2)), { cells: [2, 3, 7], target: 6, op: "+" });
+  // It was typed for that cage: the next one shows its own again. So it does after Clear selection and another tool.
+  h.tap(0); assert.deepEqual(h.fields(), ["24", "*"]);
+  for (const over of [() => h.$("clear-selection").onclick(), () => h.$("edit-tool").onchange(), () => h.$("undo").onclick()]) {
+    h.type("9"); h.choose("-"); over(); h.tap(1); assert.deepEqual(h.fields(), ["24", "*"]); h.tap(1);
+  }
 });

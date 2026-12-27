@@ -7,7 +7,9 @@ import {
   nextReviewCell,
   changePuzzleType,
   checkSolveReady,
+  conflicts,
   fitBlackReadings,
+  sumsToMend,
 } from "../model.js";
 import { isGridStroke } from "../ocr-map.js";
 import { digitCrop, puzzleFromReadings } from "../scanner.js";
@@ -223,11 +225,45 @@ test("a bad Kakuro direction preserves other targets and can be corrected before
   assert.equal(result.puzzle.clues.length, 3);
   assert.ok(result.uncertain.includes(3));
   assert.equal(result.needsReview, true);
-  assert.throws(() => checkSolveReady(result.puzzle), /incomplete/);
+  assert.throws(() => checkSolveReady(result.puzzle), /^Error: Row 2, column 1 has no across sum\.$/);
   result.puzzle.clues.push({ cell: 3, across: 3 });
   assert.doesNotThrow(() => checkSolveReady(result.puzzle));
 });
 
+// An empty cell is no clue to compare with the photograph: where a sum does not
+// fit its cells, the sum is in doubt, and it stands elsewhere.
+test("a sum that does not fit puts no empty cell on the list of clues to check", () => {
+  const kakuro = proposal("kakuro", [
+    { kind: "down", cell: 1, text: "4" }, { kind: "down", cell: 2, text: "6" },
+    { kind: "across", cell: 3, text: "1" }, { kind: "across", cell: 6, text: "7" },
+  ], [0, 1, 2, 3, 6]);
+  assert.ok(conflicts(kakuro.puzzle).has(4), "the board shows the clash");
+  assert.deepEqual(kakuro.cellUncertain, [1, 2, 3, 6], "the black cells that print a sum");
+  const cages = (entries) => puzzleFromReadings({ width: 300, height: 300, mask: new Uint8Array(90000), meta: { rows: 3, cols: 3 }, black: Array(9).fill(false),
+    cageAreas: [[0, 1], [2, 5, 8], [3, 4, 6, 7]], entries: entries.map((e) => ({ confidence: 95, ...e })) }, "kenken", 3, 3);
+  const labels = [{ kind: "label", cell: 0, text: "1+" }, { kind: "label", cell: 2, text: "6+" }, { kind: "label", cell: 3, text: "8+" }];
+  assert.ok(conflicts(cages(labels).puzzle).has(0)); assert.deepEqual(cages(labels).cellUncertain, [], "nor the cell that prints the number");
+  assert.equal(cages(labels).cageUncertain.length, 9, "its cages are reviewed as before");
+  // A mark that could not be read and a digit that clashes stay on the list.
+  assert.deepEqual(cages([...labels, { kind: "value", cell: 1, text: "3" }, { kind: "value", cell: 4, text: "" }]).cellUncertain, [4, 1]);
+});
+
+test("cages without a number are counted by the note below the board, not named one by one by the reading", () => {
+  const found = puzzleFromReadings({ width: 300, height: 300, mask: new Uint8Array(90000), meta: { rows: 3, cols: 3 }, black: Array(9).fill(false),
+    cageAreas: [[0], [1, 2], [3, 4, 5, 6, 7, 8]], entries: [{ kind: "label", cell: 0, text: "3", confidence: 95 }] }, "killersudoku", 3, 3);
+  assert.deepEqual(found.notes, ["Cage recognition is experimental. Check the entire partition: missing boundaries can merge cages."]);
+  assert.equal(sumsToMend(found.puzzle), "2 cage numbers are missing: enter them with Cages under Editing.");
+});
+test("a black cell is on the list where something was read, marked or is missing in it; a plain one is not", () => {
+  const ink = (kind, cell, text = "") => ({ kind, cell, text });
+  // Black: the first row and column. The first cell of the fourth row's mark was not read, the corner is plain.
+  const kakuro = puzzleFromReadings({ width: 400, height: 400, mask: new Uint8Array(160000), meta: { rows: 4, cols: 4 }, black: Array.from({ length: 16 }, (_, i) => i < 4 || i % 4 === 0),
+    entries: [ink("down", 1, "9"), ink("down", 2, "9"), ink("across", 4, "6"), ink("across", 8, "6"), ink("across", 12)].map((e) => ({ confidence: 95, ...e })) }, "kakuro", 4, 4);
+  assert.deepEqual([...kakuro.cellUncertain].sort((a, b) => a - b), [1, 2, 3, 4, 8, 12], "cell 3 lacks its sum");
+  const str8ts = proposal("str8ts", [ink("blackvalue", 0, "2"), ink("blackvalue", 4)], [0, 4, 8]);
+  assert.deepEqual([...str8ts.cellUncertain].sort(), [0, 4]);
+  for (const found of [kakuro, str8ts]) assert.ok(found.notes.includes("Compare the pattern of black cells with the photograph: a plain one is not marked for checking."));
+});
 test("incompatible cage OCR stays reviewable without inventing an operator or allowing Solve", () => {
   for (const text of ["2-", "2/", "2÷", "2="]) {
     const result = proposal("kenken", [{ kind: "label", cell: 0, text }]);
@@ -250,7 +286,7 @@ test("zero and ambiguous cage targets remain incomplete until corrected", () => 
     const result = proposal("kenken", entries);
     assert.doesNotThrow(() => checkShape(result.puzzle));
     assert.equal(result.puzzle.cages[0].target, null);
-    assert.throws(() => checkSolveReady(result.puzzle), /target/);
+    assert.throws(() => checkSolveReady(result.puzzle), /this cage has no number/);
   }
 });
 

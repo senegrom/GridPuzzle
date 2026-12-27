@@ -12,7 +12,7 @@ async function seed(page, { review = true, play = [null, 1, null, null], blank =
     // A 1 read as a 2, in doubt: it clashes with no clue, and leaves no solution.
     if (misread) puzzle.cells[3] = 2;
     localStorage.setItem("gridpuzzle-session-v1", JSON.stringify({
-      puzzle, play, needsReview: review, cellUncertain: review ? [misread ? 3 : 1] : [], cageUncertain: [], notes: misread ? ["Read from a photograph."] : [],
+      puzzle, play, needsReview: review, cellUncertain: review ? [misread ? 3 : 1] : [], cageUncertain: [], notes: misread || blank ? ["Read from a photograph."] : [],
     }));
     localStorage.setItem("gridpuzzle-settings-v2", JSON.stringify({ editing: "play", type: "auto", limit: "30" }));
   }, { review, play, blank, misread });
@@ -80,20 +80,24 @@ async function exercise(page, report, base) {
   assert.equal((await state(page)).result, null);
   report.checks.push("automatic final-cell checking cannot bypass scan confirmation");
 
-  for (const [button, says] of [["check-play", "^These clues have no solution"], ["solve", "^No solution to these clues"]]) {
-    await seed(page, { misread: true, play: [null, 1, null, null] });
+  // A clue read wrong leaves no solution, one not read several.
+  const wrong = /^The highlighted clues were read with doubt: check those first/, missed = /A clue may be missing: check the highlighted cells first, then the puzzle type\.$/;
+  for (const [button, says, how, line] of [["check-play", "^These clues have no solution", { misread: true }, wrong], ["solve", "^No solution to these clues", { misread: true }, wrong],
+    ["check-play", "^Multiple solutions:", { blank: true }, missed], ["solve", "^More than one solution", { blank: true }, missed]]) {
+    await seed(page, { ...how, play: [null, 1, null, null] });
+    // The note's first line names the way that works in the editing tool, which Solve changes; the reading's own notes follow it.
     const doubts = () => page.evaluate(() => ({ cells: playApp.getState().cellUncertain, review: playApp.getState().needsReview,
       drawn: [...document.querySelectorAll("#board g.board-cell.uncertain")].map((cell) => Number(cell.dataset.cell)),
-      note: document.getElementById("review-note").textContent, saved: JSON.parse(localStorage.getItem("gridpuzzle-session-v1")).cellUncertain }));
-    const read = await doubts(); assert.deepEqual([read.cells, read.drawn], [[3], [3]]); assert.match(read.note, /Read from a photograph\./);
+      notes: document.getElementById("review-note").textContent.split("\n").slice(1), saved: JSON.parse(localStorage.getItem("gridpuzzle-session-v1")).cellUncertain }));
+    const read = await doubts(), doubt = how.misread ? 3 : 1; assert.deepEqual([read.cells, read.drawn, read.notes], [[doubt], [doubt], ["Read from a photograph."]]);
     await page.click(`#${button}`); await page.click("#confirm-solve"); await done(page, says);
     assert.deepEqual(await doubts(), read, "the clue confirmed in doubt is highlighted again, with its note");
-    assert.match(await page.textContent("#status-detail"), /^The highlighted clues were read with doubt: check those first/);
+    assert.match(await page.textContent("#status-detail"), line);
     await page.reload(); await ready(page); assert.deepEqual(await doubts(), read, "also after a reload");
     await page.click(`#${button}`); assert.equal(await page.locator("#confirm-dialog").isVisible(), true, "and asked about again");
     await page.click("#confirm-back");
   }
-  report.checks.push("a board without a solution highlights the clues confirmed in doubt again, after Check and after Solve, also over a reload");
+  report.checks.push("a board without a solution, and one with several, highlights the clues confirmed in doubt again, after Check and after Solve, also over a reload");
 
   await seed(page); await page.click("#hint-play");
   await page.evaluate(async () => playApp.loadPuzzle((await import("./model.js")).makePuzzle("latinsquare", 3)));

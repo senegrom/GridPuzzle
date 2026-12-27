@@ -202,7 +202,7 @@ export const REASON_LABELS = Object.freeze({ 'no-grid': 'No convincing grid foun
   'no-solution': 'These transcribed clues have no solution. Check the readings and puzzle rules.',
   multiple: 'These clues allow more than one solution. Check for a missing clue or rule.',
   unfinished: 'Search ended before a definitive result.',
-  'out-of-time': 'The search ran out of the time the live view has. Check for a missed or wrong clue, or solve in the editor, which has longer.', 'review-required': 'Check highlighted clues and confirm the rules.',
+  'out-of-time': 'The search ran out of the time the live view has. Check for a missed or wrong clue, or solve in the editor, which has longer.', 'review-required': 'Check the clues and confirm the rules.',
   'auto-solve-off': 'Clues can be read without revealing a solution.',
   'retry-skipped': 'No new crop evidence was read. The OCR retry allowance is unchanged; waiting for a clearer frame.',
   'retry-exhausted': 'Automatic retries finished. Capture to review the remaining clues manually.',
