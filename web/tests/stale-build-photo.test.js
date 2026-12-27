@@ -82,7 +82,7 @@ test("the stale-build check hands the page the photo's bytes, never its path", a
 });
 
 test("the photo is taken when the app finds its grid or asks for the corners", async () => {
-  for (const text of ["Grid found.", "Set the four crop corners."]) {
+  for (const text of ["Grid found.", "This may be the grid.", "No grid found. Set the four corners."]) {
     await choosePhoto(page(app(READY), { text }));
     // Only an error refuses the photo: the check waits on through the app's
     // progress and any other notice until the app answers.

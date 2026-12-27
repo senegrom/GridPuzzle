@@ -18,6 +18,7 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 function harness(t, failure = "") {
   const nodes = new Map(), workers = [], timers = new Map(), events = [];
   let timerId = 0;
+  const seen = []; // how far the page was asked to move to its message
   const $ = (id) => {
     if (!nodes.has(id)) nodes.set(id, {
       value: id === "edit-tool" ? "play" : id === "time-limit" ? "30" : "",
@@ -45,7 +46,7 @@ function harness(t, failure = "") {
   }
   const context = vm.createContext({
     ...model, $, Worker, URL, console, performance, clueReread: { cancel() {}, open() {} },
-    captureEdit, restoreEdit, prepareEdit, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {},
+    captureEdit, restoreEdit, prepareEdit, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {}, intoView: (_, block = "start") => seen.push(block),
     render() { events.push("render"); }, persist() { events.push("persist"); }, setLayout() {}, savePrefs() {}, remember: () => rememberEdit(context.api.state),
     setInterval: () => 0, clearInterval() {},
     setTimeout: (fn) => { timers.set(++timerId, fn); return timerId; },
@@ -74,10 +75,20 @@ function harness(t, failure = "") {
   state.play = [null, 1, null, null];
   const unique = { status: "unique", complete: true, elapsed: 0.1, solutions: [{ cells: [1, 2, 2, 1], edges: [] }] };
   t.after(() => tasks.stop());
-  return { ...context.api, $, workers, timers, unique, events,
+  return { ...context.api, $, workers, timers, unique, events, seen,
     worker: () => workers.at(-1), text: () => $("status-text").textContent };
 }
 
+test("a hint leaves the page where its button is, and what it says in words is brought into view", async (t) => {
+  for (const [button, status, moves] of [["hint-play", "unique", 0], ["hint-play", "no-solution", 1], ["hint-play", "multiple", 1], ["check-play", "unique", 1]]) {
+    const h = harness(t); h.$(button).onclick(); await new Promise(setImmediate);
+    h.worker().result(status === "unique" ? h.unique : { status, complete: true, solutions: [] }); await new Promise(setImmediate);
+    assert.deepEqual(h.seen, Array(moves).fill("nearest"), `${button}, ${status}: ${h.text()}`);
+  }
+  const done = harness(t); done.state.play = [null, 2, 2, 1]; done.$("hint-play").onclick(); await new Promise(setImmediate);
+  done.worker().result(done.unique); await new Promise(setImmediate);
+  assert.match(done.text(), /already right/); assert.deepEqual(done.seen, ["nearest"]);
+});
 for (const next of [null, "Another line."])
   test(`a check ended by another editing tool ${next ? "leaves the line that came next" : "says that it stopped, not that it runs"}`, (t) => {
     const h = harness(t); h.$("check-play").onclick();

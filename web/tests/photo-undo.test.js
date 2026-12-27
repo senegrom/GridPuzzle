@@ -124,7 +124,7 @@ for(const change of ['keyboard','pointer','detect'])test(`${change} crop changes
  if(change==='pointer'){
   const c=h.$('crop-canvas');c.getBoundingClientRect=()=>({left:0,top:0,width:600,height:600});c.setPointerCapture=()=>{};
   c.onpointerdown({clientX:599,clientY:0,pointerId:1,preventDefault(){}});
-  c.onpointermove({clientX:590,clientY:10});c.onpointerup();
+  c.onpointermove({clientX:590,clientY:10});c.onpointerup({ pointerId: 1 });
  }
  if(change==='detect'){
   h.setDetection({rows:6,cols:6,confidence:.99,corners:h.state.corners.map(p=>({x:p.x*.9+5,y:p.y*.9+5}))});
