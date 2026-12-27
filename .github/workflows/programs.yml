@@ -50,8 +50,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-blood
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -qy musl-dev
+      # By itself this Ubuntu takes the one for processors with AVX2 (amd64v3).
+      - name: Take the C library for every PC
+        if: runner.os == 'Linux'
+        run: |
+          sudo sed -i '/Architecture-Variants/d' /etc/apt/apt.conf.d/*
+          sudo apt-get update -q && sudo apt-get install -qy musl-dev
       # CI does this on Linux and Windows.
       - if: matrix.system == 'macos-arm64'
         working-directory: blood
@@ -128,6 +132,20 @@ jobs:
             [ "$(grep -c '^Solution ' answer.txt)" = 1 ]
             echo "$file"; grep -v '^Took ' answer.txt
           done < examples.txt > "answers-$SYSTEM.txt"
+      # These machines all have AVX2, so an emulated one stands in for an older PC.
+      - name: Use it on a processor without AVX2
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy qemu-user
+          old() { qemu-x86_64 -cpu Nehalem gridpuzzle-linux-x86_64/gridpuzzle --plain "$@"; }
+          old --version
+          old --example m --processes 2
+          old --json puzzle.json | grep '"unique"'
+          # One puzzle of each folder has its one solution there too.
+          sort -t / -k 2,2 -u examples.txt | while IFS= read -r file; do
+            echo "$file"
+            { old --file "$file" 2> /dev/null || old --space-separated --file "$file"; } | grep -c '^Solution ' | grep -x 1
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: answers-${{ matrix.system }}
