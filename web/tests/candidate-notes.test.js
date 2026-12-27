@@ -87,16 +87,31 @@ test("a read digit about half the grid's clue height is highlighted and kept, an
   assert.deepEqual(two.notes, ["2 highlighted digits are much smaller than the grid's other clues, so they may be pencil or app notes. Clear them if they are not printed clues."]);
 });
 test("the size note is kept when a cage puzzle's other notes reach the eight-note limit", () => {
-  // Eight unlabelled cages of different sizes give eight different cage notes,
-  // and the experimental-cage note makes nine: rows 0-6 open with runs of 1-7
-  // cells, and the rest joins up through the right-hand columns.
+  // Seven cages of different sizes with a difference that only two cells could
+  // have give seven notes, and those on cages and on digits in them make nine:
+  // rows 0-6 open with runs of 1-7 cells, and the rest joins up through the
+  // right-hand columns.
   const runs = [0, 1, 2, 3, 4, 5, 6].map((r) => Array.from({ length: r + 1 }, (_, c) => r * 9 + c)),
     taken = new Set(runs.flat()),
     cageAreas = [...runs, Array.from({ length: 81 }, (_, cell) => cell).filter((cell) => !taken.has(cell))];
-  const found = puzzleFromReadings({ entries: [...clues(8), read(80, 25)], black: Array(81).fill(false),
-    meta: { boxes: false, rows: 9, cols: 9 }, mask: null, width: 900, height: 900, cageAreas }, "killersudoku", 9, 9);
-  assert.equal(found.notes.length, 8);
+  const labels = cageAreas.map(([cell], i) => ({ ...glyph(cell, { h: 20, kind: "label" }), text: `${i + 1}-`, confidence: 95 }));
+  const found = puzzleFromReadings({ entries: [...clues(8), read(80, 25), ...labels], black: Array(81).fill(false),
+    meta: { boxes: false, rows: 9, cols: 9 }, mask: null, width: 900, height: 900, cageAreas }, "kenken", 9, 9);
+  assert.equal(found.notes.length, 8); assert.ok(found.notes.filter((note) => /incompatible/.test(note)).length >= 5, found.notes.join(" | "));
   assert.ok(found.notes.some((note) => /much smaller than the grid's other clues/.test(note)), found.notes.join(" | "));
+});
+// What a person wrote into the puzzle is read like print. A printed puzzle
+// seldom fills almost half of its cells, so only such a reading gets the word
+// about it. In a Slitherlink nobody writes digits.
+test("a reading that fills more than 45 % of the cells says that digits filled in by hand count as printed clues", () => {
+  const says = "Digits written on the paper count as printed clues: clear them, or photograph an empty copy.";
+  const notes = (type, n, black = []) => puzzleFromReadings({ entries: Array.from({ length: n }, (_, k) => ({ ...read(k, 50), text: "1" })), black: Array.from({ length: 81 }, (_, i) => black.includes(i)),
+    meta: { rows: 9, cols: 9 }, mask: new Uint8Array(100), width: 10, height: 10 }, type, 9, 9).notes;
+  assert.ok(!notes("latinsquare", 36).includes(says)); assert.ok(notes("latinsquare", 37).includes(says));
+  // Black cells take no digit: of 41 white ones 18 are few, 19 many.
+  const black = Array.from({ length: 40 }, (_, i) => 41 + i);
+  assert.ok(!notes("hidato", 18, black).includes(says)); assert.ok(notes("hidato", 19, black).includes(says));
+  assert.ok(!notes("slitherlink", 60).includes(says));
 });
 test("a read digit 0.6 of the grid's clue height is not highlighted", () => {
   for (const ratio of [0.545, 0.6]) {
