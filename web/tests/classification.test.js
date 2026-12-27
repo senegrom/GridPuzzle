@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkShape, classify, makePuzzle } from "../model.js";
+import { checkShape, classify, clueless, makePuzzle, misfit } from "../model.js";
 import { puzzleFromReadings } from "../scanner.js";
 import { prepareScan } from "../scan-analysis.js";
 test("Clear box geometry wins over an out-of-range OCR transcription", () => {
@@ -75,6 +75,86 @@ test("the families are still named by what their pages hold", () => {
   assert.equal(board(9, { values: digits(26, 14) }), "numbrix", "over half of its numbers are beyond nine");
   assert.equal(board(9, { values: digits(15, 12), signs: 3 }), "numbrix", "with three stray marks too");
   assert.equal(board(9, { values: digits(0) }), "sudoku", "nothing read says nothing");
+});
+// A Hidato and a Numbrix as printed (janko-hidato-372, numbrix-004): cell and number.
+const HIDATO = { 7: 36, 8: 30, 10: 9, 13: 17, 14: 29, 17: 10, 22: 3, 30: 20, 33: 1 },
+  NUMBRIX = { 0: 25, 4: 21, 5: 6, 6: 7, 7: 10, 14: 19, 16: 1, 17: 14, 19: 18, 24: 17 };
+test("a Hidato without black cells is told from a Numbrix by its numbers", () => {
+  const path = (clues, side, changed = {}) => { const values = Array(side * side).fill(null); for (const [cell, n] of Object.entries({ ...clues, ...changed })) values[cell] = n; return classify({ rows: side, cols: side, values }).type; };
+  // Without diagonal steps row + column + number is even at every clue, or odd at every one.
+  assert.equal(path(HIDATO, 6), "hidato"); assert.equal(path(NUMBRIX, 5), "numbrix");
+  // A number misread as its neighbour stands on the other side: two of ten do not make a Hidato, three do.
+  assert.equal(path(NUMBRIX, 5, { 4: 22, 14: 18 }), "numbrix");
+  assert.equal(path(NUMBRIX, 5, { 4: 22, 14: 18, 24: 16 }), "hidato");
+  // Two of six are more than a quarter, but no more than two misread numbers.
+  assert.equal(classify({ rows: 5, cols: 5, values: [25, null, null, null, 22, 6, null, 10, null, null, null, null, null, null, 18, null, null, null, null, null, null, null, null, null, 17] }).type, "numbrix");
+  // Three on the other side are too few among more than twelve clues.
+  const many = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [i, 40 + 2 * (i % 9) + (Math.floor(i / 9) + i % 9) % 2 + (i < 3 ? 1 : 0)]));
+  assert.equal(path(many, 9), "numbrix"); delete many[12]; assert.equal(path(many, 9), "hidato");
+  assert.equal(classify({ rows: 6, cols: 6, values: [7, 9, 12], black: 4 }).type, "hidato", "black cells are a Hidato's");
+});
+// The page under a type set by hand (what is read in its cells, and what classify makes of it).
+const page = (rows, evidence) => ({ ...evidence, suggested: classify({ rows, cols: rows, ...evidence }).type });
+const doubted = (type, { suggested, ...evidence }) => misfit(type, suggested, evidence);
+const boxed = page(9, { values: digits(28), boxes: true }), plain = page(9, { values: digits(28) }), path = page(9, { values: digits(20, 15) }), blocked = page(9, { values: digits(20), black: 20, blackNumbers: 5 });
+test("a page that does not fit the type set by hand is doubted", () => {
+  // A plain Sudoku with yesterday's type still in the list.
+  for (const type of ["killersudoku", "kenken", "hidato", "numbrix", "kakuro", "slitherlink", "str8ts", "futoshiki"]) for (const found of [boxed, plain]) assert.equal(doubted(type, found), true, type);
+  for (const type of ["latinsquare", "diagonallatinsquare", "pandiagonallatinsquare"]) assert.equal(doubted(type, boxed), true, `a page with boxes as ${type}`);
+  assert.equal(doubted("sudoku", page(9, { values: digits(20), black: 20 })), true, "black cells in a Sudoku");
+  assert.equal(doubted("sudoku", path), true); assert.equal(doubted("slitherlink", path), true); assert.equal(doubted("kakuro", blocked), true, "digits and no sums");
+});
+test("black cells are none of a Numbrix's, and a path whose numbers come twice is none", () => {
+  assert.equal(doubted("numbrix", page(9, { values: digits(20, 15), black: 12 })), true);
+  assert.equal(doubted("hidato", page(9, { values: digits(20, 15), black: 12 })), false);
+});
+test("a Futoshiki is told by three signs, whatever else was missed, but not beside a Sudoku's box lines", () => {
+  const signs = (n, boxes = false) => page(5, { values: digits(8).slice(0, 25), signs: n, signMarks: n + 4, boxes });
+  assert.equal(doubted("futoshiki", signs(14)), false); assert.equal(doubted("futoshiki", signs(3)), false);
+  assert.equal(doubted("futoshiki", signs(2)), true); assert.equal(doubted("futoshiki", signs(3, true)), true);
+});
+test("a page under its own type, or under one printed alike, is not doubted", () => {
+  for (const [type, found] of [["sudoku", boxed], ["sudoku", plain], ["latinsquare", plain], ["diagonallatinsquare", plain], ["hidato", path], ["numbrix", path], ["str8ts", blocked],
+    ["futoshiki", page(5, { values: digits(6).slice(0, 25), signs: 9, signMarks: 9 })], ["slitherlink", page(8, { values: [0, 1, 2, 3, 3, 2, 2, 1, 1, 0], dots: true })], ["kakuro", page(9, { black: 40, triangles: 30 })],
+    ["killersudoku", page(6, { labels: 14 })], ["kenken", page(6, { labels: 14, operators: 9 })], ["auto", boxed], ["auto", path]]) assert.equal(doubted(type, found), false, type);
+});
+test("a type is doubted only where at least three digits were read in the cells", () => {
+  // A KenKen a little out of focus: its cages are found, no clue is read, its thick borders pass for boxes.
+  // Automatic detection, which the line would send to, hardly ever names it.
+  for (const type of ["kenken", "killersudoku"]) assert.equal(doubted(type, page(6, { boxes: true })), false, type);
+  for (const type of ["kenken", "killersudoku", "hidato", "kakuro", "futoshiki", "slitherlink", "str8ts", "latinsquare"]) {
+    assert.equal(doubted(type, page(9, { values: [], boxes: true })), false, `${type}: nothing read says nothing`);
+    assert.equal(doubted(type, page(9, { values: [7, 7], boxes: true })), false, `${type}: two digits`);
+    assert.equal(doubted(type, page(9, { values: [7, 7, 6], boxes: true })), true, `${type}: three`);
+  }
+});
+test("a cage type is not doubted for a few digits, nor where three cages have their number", () => {
+  // Another one (janko-kenken-168) of whose borders none was found: three of its numbers in 49 cells.
+  const sparse = (count) => page(7, { values: digits(count).slice(0, 49) });
+  for (const type of ["kenken", "killersudoku"]) { assert.equal(doubted(type, sparse(3)), false, type); assert.equal(doubted(type, sparse(4)), false, type); assert.equal(doubted(type, sparse(5)), true, type); }
+  assert.equal(doubted("futoshiki", sparse(3)), true, "three are enough for the others");
+  // A soft KenKen (janko-kenken-130): cages lost to their neighbours put eight clues into cells, beside the numbers of nine cages.
+  const mixed = (labels, count = 9) => page(8, { values: digits(count).slice(0, 64), labels, boxes: true });
+  for (const type of ["kenken", "killersudoku"]) {
+    assert.equal(doubted(type, mixed(9)), false, type); assert.equal(doubted(type, mixed(3)), false, type);
+    // A plain Sudoku shows one at most: the top of a digit where a cage's number would stand.
+    assert.equal(doubted(type, mixed(1, 28)), true, type); assert.equal(doubted(type, mixed(2, 28)), true, type);
+  }
+});
+test("a small path and a Slitherlink printed with lines are read under their type without doubt", () => {
+  // Most numbers of a 4 x 4 path can be small, but none comes twice, as a Sudoku's do.
+  assert.equal(doubted("hidato", page(4, { values: [1, 4, 3, 16, 2] })), false);
+  assert.equal(doubted("numbrix", page(4, { values: [1, 4, 3, 4, 2] })), true);
+  assert.equal(doubted("slitherlink", page(8, { values: [0, 1, 2, 3, 3, 2, 2, 1] })), false, "lines, but no digit above four");
+  assert.equal(doubted("slitherlink", page(8, { values: [0, 1, 2, 3, 3, 2, 2, 7] })), false, "one digit misread");
+});
+test("a board holds no clue when it has no digit, sum, sign or cage number", () => {
+  const board = (type, change = {}) => clueless({ ...makePuzzle(type, 4), ...change }), cells = Array(16).fill(null);
+  assert.equal(board("sudoku"), true); assert.equal(board("kakuro", { cells: ["#", ...cells.slice(1)] }), true, "black cells alone");
+  assert.equal(board("kenken", { cages: [{ cells: [0, 1], target: null, op: "+" }] }), true, "a cage without its number");
+  assert.equal(board("kenken", { cages: [{ cells: [0], target: null }, { cells: [1], target: 3, op: "=" }] }), false);
+  assert.equal(board("sudoku", { cells: [4, ...cells.slice(1)] }), false); assert.equal(board("slitherlink", { cells: [0, ...cells.slice(1)] }), false, "a zero is a clue");
+  assert.equal(board("kakuro", { cells: ["#", ...cells.slice(1)], clues: [{ cell: 0, across: 9 }] }), false); assert.equal(board("futoshiki", { inequalities: [{ less: 0, greater: 1 }] }), false);
 });
 test("a sign counts by its shape, not by what the OCR read between two cells", () => {
   const value = (cell) => ({ kind: "value", cell, text: String((cell % 4) + 1), confidence: 95, x: 0, y: 0, w: 20, h: 40 }),

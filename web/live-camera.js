@@ -2,13 +2,13 @@ import { createTrackingRecovery, MAX_VERIFIED_TRACK_AGE } from "./tracking-recov
 import { createFrameScheduler } from "./live-frame-scheduler.js";
 import { qualityMessage } from './scan-quality.js';
 import { Scanner } from "./scanner.js";
-import { makePuzzle, boxShape, checkShape, TYPES } from "./model.js";
+import { makePuzzle, boxShape, checkShape, sizeNeeded, TYPES } from "./model.js";
 import { validQuad } from "./geometry.js";
 import { createLiveTracker, isLostFrame, lostFrame, REFUSAL_LIMIT } from "./live-tracker.js";
 import { pictureless } from "./live-tracking-pixels.js";
 import { createLiveSession, releaseImage, boxGuess, SET_BOXES } from "./live-session.js";
 import { createLiveSolver } from "./live-solver.js";
-import { drawLiveOverlay, overlayCells, drawGuide, drawPreviewBar } from "./live-overlay.js";
+import { drawLiveOverlay, readingCounts, drawGuide, drawPreviewBar } from "./live-overlay.js";
 
 // The size of a snapshot of the video, scaled uniformly to a long side of at
 // most `maxSide`: the snapshot's own and the one the settings are keyed on.
@@ -342,8 +342,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
   // The counts of a reading, in the canvas's data attributes (the suites wait
   // on them), with the solution's only when a result is given.
   function countCells(found, result) {
-    const counts = { recognised: 0, uncertain: 0, unknown: 0, solution: 0 };
-    for (const cell of found ? overlayCells(found, result) : []) counts[cell.kind]++;
+    const counts = readingCounts(found, result);
     for (const key of COUNTED) canvas.dataset[key] = String(counts[key]);
     return counts;
   }
@@ -580,8 +579,9 @@ export function createLiveCamera({ $, video, canvas, getSettings,
       // Boxes guessed from the grid's size, the settings being for another
       // size or type, that are not square: a 6 × 6 Sudoku's boxes are 2 rows ×
       // 3 columns or 3 × 2, and the guess can be the wrong one. A reading of
-      // the frame then says so wherever it shows a result (boxGuess).
-      const guessedBoxes = !selected && br !== bc;
+      // the frame then says so wherever it shows a result (boxGuess). (A size
+      // like 7 has no boxes but its rows, which is no guess.)
+      const guessedBoxes = !selected && br !== bc && br > 1;
       const puzzle = makePuzzle(settings.type === "auto" ? "hidato" : settings.type, rows, cols);
       // Auto validates the boxes only after recognition chooses a boxed type.
       // Other families must never inherit hidden, possibly incomplete inputs.
@@ -596,7 +596,8 @@ export function createLiveCamera({ $, video, canvas, getSettings,
         // progress, outlasts it as it outlasts a moment without a grid: a
         // 9 × 9 grid whose outer column is out of the picture is found as
         // 9 × 8, which is why the line asks for the whole grid too.
-        lost(`Detected ${rows} × ${cols}, which does not fit ${TYPES[puzzle.type]}: ${error.message} Keep the whole grid in view, or change the puzzle type or the grid settings.`);
+        const needed = sizeNeeded(puzzle.type, rows, cols);
+        lost(`Detected ${rows} × ${cols}, which does not fit ${TYPES[puzzle.type]}: ${needed ? `it needs ${needed}.` : error.message} Keep the whole grid in view, or change the puzzle type or the grid settings.`);
         return;
       }
       // Anchoring is bounded by the tracker's own, longer anchor deadline; this

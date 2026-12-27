@@ -23,7 +23,8 @@ can trail the video by a verification. The outline is 2.5 CSS pixels wide with
 a thin dark edge, so it shows on white paper whatever the frame's size (at the
 frame's own scale it was under a CSS pixel on a phone). The clue numbers are
 not drawn over the moving video, and a solution never is: the legend below the viewfinder counts
-the reading instead (recognised, uncertain and unread clues), each count in
+the reading instead (recognised, uncertain and unread clues, the clues of a
+KenKen's or Killer Sudoku's cages among them), each count in
 place of its colour's name ("14 · recognised"), so the legend and the
 viewfinder above it keep their size whether counts show or not; the help line
 says what the camera is doing, naming unread or uncertain clues by their
@@ -131,9 +132,24 @@ selected, a 12 × 12 Str8ts), the help line gives the reason and asks to keep
 the whole grid in view or to change the puzzle type or the grid settings; such
 a grid is neither outlined nor read.
 
+The list of puzzle types is behind the panel, so its small line names the one
+that is set. A reading of a page that does not fit a type set by hand (what
+counts as that: [README.md](README.md)) is not solved, and the help line says
+so and to close the camera and choose Automatic detection, before anything that
+speaks of the picture. Only the line about a turned page (below) goes first,
+since such a page's marks are read poorly too. Under Automatic detection the
+type is itself a guess, and a reading without a solution names it: "No solution
+as a Numbrix. Close the camera to set the puzzle type, or move closer." A
+KenKen or Killer Sudoku is told how many of its cages' clues could not be read,
+and to move closer or to save the picture and fill them in. Where a grid was
+read without a single clue, the line says that and to check the puzzle type,
+not to move closer, since only a sharp enough picture is read; thick and thin
+borders without one mark in a cell are called a cage puzzle's.
+
 A Sudoku whose size the grid settings are not for (they are 9 × 9 by default)
 gets its boxes from its size: 3 × 3 for 9 × 9, 2 rows × 3 columns for 6 × 6,
-3 × 4 for 12 × 12. A square guess is the usual layout. One that is not can be
+3 × 4 for 12 × 12. A square guess is the usual layout, and a size like 7 has no
+boxes but its rows, which is no guess. One that is not square can be
 the wrong one, since a 6 × 6 Sudoku's boxes are 2 × 3 or 3 × 2 alike, and the
 solver is given the guess: with tall boxes the reading mostly has no solution
 or conflicts in the guessed boxes, and now and then a wrong unique solution
@@ -202,9 +218,9 @@ is not square, and the crop editor of one without a reading whose help line
 named the turn says that Read puzzle checks it; a Read that keeps that
 picture the way it lies by its sums says the turn in a first note, as on any
 square grid. Only a grid detected at, or left by the controls at, a size
-that is not square, which a cage type cannot be read at ("This type needs a
-square grid."), gets the Rotate hint there, and Read puzzle refuses that
-size without a note.
+that is not square, which a cage type cannot be read at ("A KenKen needs a
+square grid, not 6 × 7."), gets the Rotate hint there, and Read puzzle refuses
+that size without a note.
 
 The camera waits for stable detections and reads the sharper sampled frame.
 One recognition job and one preview solve run at a time, and a sampled frame is
@@ -1410,8 +1426,11 @@ Unit tests (`node --test web/tests/*.test.js`):
   changes a clue (the solution withdrawn, the changed puzzle solved, and no
   solution kept when it has none; a clue read as before keeps the solution), a
   finished retry that waits for its own frame and is dropped five seconds
-  after it finished, the messages for boxes guessed from the grid's size, and
-  the turn cue (`turnedPage`: sideways and upside down in place of "Move
+  after it finished, the messages for boxes guessed from the grid's size, a
+  page that does not fit the type set by hand (not solved, and its line before
+  a conflict's, an unread mark's, the counts' and the wait's, after a turned
+  page's), the type named where Automatic detection's reading has no solution,
+  the missing clues of cages, and the turn cue (`turnedPage`: sideways and upside down in place of "Move
   closer" and the wait for a clearer frame, and after a retry that found
   nothing new, a merged retry and the last one, for no solution or several,
   and with solving off, also switched off with the answer on screen; nothing
@@ -1426,7 +1445,7 @@ Unit tests (`node --test web/tests/*.test.js`):
   `live-guessed-boxes.test.js` runs the production camera on a 6 × 6 grid
   under the 9 × 9 settings (the solver given 2 × 3 boxes, the frozen help, the
   no- and multiple-solution lines and the editor's note) and checks that boxes
-  from the settings and a square guess are not flagged; and
+  from the settings, a square guess and a 7 × 7 grid's are not flagged; and
   `photo-flow.test.js` the shutter drawing a live capture's stored picture on
   the panel, with that picture's label and counts, and the camera reading the
   freeze's wait from its checkbox at every call, which the diagnostics record

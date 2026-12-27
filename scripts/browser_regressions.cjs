@@ -262,6 +262,21 @@ async function scan(page, report, name, options) {
   }
   return result;
 }
+// The Sudoku just read, with Killer Sudoku in the list: the real reader sees
+// that it is none, and one tap reads it with Automatic detection.
+async function wrongTypeRegressions(page, report) {
+  const clues = (await page.evaluate(() => window.testState())).puzzle.cells,
+    read = () => page.waitForFunction(() => !window.testState().busy, null, { timeout: 120000 });
+  await page.selectOption("#puzzle-type", "killersudoku");
+  assert.equal(await page.textContent("#use-type"), "Read the photo again as Killer Sudoku");
+  await page.click("#use-type"); await read();
+  assert.equal(await page.textContent("#status-text"), "This does not look like a Killer Sudoku, the puzzle type that is set.");
+  await page.click("#read-automatic"); await read();
+  const s = await page.evaluate(() => window.testState());
+  assert.deepEqual([s.puzzle.type, await page.inputValue("#puzzle-type")], ["sudoku", "auto"]);
+  assert.deepEqual(s.puzzle.cells, clues);
+  report.checks.push("a page that does not fit the type set by hand says so and is read again in one tap");
+}
 async function layoutAndKeyboardRegressions(page, report) {
   await page.selectOption("#puzzle-type", "futoshiki");
   await page.click("#example");
@@ -791,8 +806,10 @@ async function run() {
         ["transparent-fallback", { small: true, transparent: true, fallback: true }],
         ["binary", { small: true, binary: true }],
         ["multi-digit", { path: true }],
-      ])
+      ]) {
         report.scans.push(await scan(page, report, label, options));
+        if (label === "four-by-four") await wrongTypeRegressions(page, report);
+      }
       await page.screenshot({
         path: `browser-artifacts/${name}-scanner-improved.png`,
         fullPage: true,

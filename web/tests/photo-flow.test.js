@@ -1779,7 +1779,125 @@ for (const [what, reading] of Object.entries(waiting)) test(`in Play a Read with
   h.setFound(reading());
   h.$('read-photo').onclick(); await tick(); assert.deepEqual(h.errors, []);
   assert.equal(h.solves(), 0);
-  assert.deepEqual(h.statuses.at(-1), ['Puzzle read.', READ]);
+  // A board without one clue was not read.
+  assert.deepEqual(h.statuses.at(-1), what === 'no given at all' ? ['No clue could be read.', EMPTY.set, 'warning'] : ['Puzzle read.', READ]);
+});
+
+// What a reading says that is no use as it is, and the way out beside it: a
+// tap that reads the photograph again with Automatic detection.
+const EMPTY = { auto: 'Set the puzzle type and read the photo again, or enter the clues by hand.', set: 'If the type is right, enter the clues by hand.' },
+  FOUND_EMPTY = 'The grid was found, but no clue could be read.';
+const blank = (type = 'latinsquare') => ({ ...cleanReading(), puzzle: makePuzzle(type, 2) });
+async function readFound(h, found, { type = 'latinsquare', confidence = .99 } = {}) {
+  h.$('puzzle-type').value = type; h.setDetection(detected(confidence)); await h.$('detect-photo').onclick();
+  h.$('rows').value = h.$('cols').value = '2'; h.setFound(found); h.$('read-automatic').hidden = true;
+  h.$('read-photo').onclick(); await tick();
+  return { status: h.statuses.at(-1), offered: !h.$('read-automatic').hidden };
+}
+test('a page that does not fit the type set by hand says so, offers Automatic detection and is not solved at once', async t => {
+  const h = photoHarness(t); h.$('auto-solve').checked = true;
+  assert.deepEqual(await readFound(h, { ...cleanReading(), misfit: true }), { offered: true,
+    status: ['This does not look like a Latin square, the puzzle type that is set.', 'If it is one after all, check the clues and solve it.', 'warning'] });
+  assert.equal(h.state.needsReview, true); assert.equal(h.solves(), 0); assert.deepEqual(h.errors, []);
+  // Also in Play, and also a reading that its type leaves without a clue.
+  h.$('edit-tool').value = 'play';
+  assert.match((await readFound(h, { ...cleanReading(), misfit: true })).status[0], /^This does not look like/);
+  assert.match((await readFound(h, { ...blank(), misfit: true })).status[0], /^This does not look like/);
+  h.$('edit-tool').value = 'value';
+  assert.deepEqual(await readFound(h, cleanReading()), { offered: false, status: ['Puzzle read.', READ] });
+  assert.equal(h.solves(), 1);
+});
+test('the way out goes as soon as the photograph is read again', async t => {
+  const h = photoHarness(t); await readFound(h, { ...cleanReading(), misfit: true });
+  h.setFound(new Promise(() => {})); h.$('read-photo').onclick();
+  assert.equal(h.$('read-automatic').hidden, true);
+});
+for (const [what, confidence, rows] of [['a crop nobody confirmed', 0, 2], ['another size than the grid that was found', .99, 3]])
+  test(`a reading through ${what} says nothing of the type`, async t => {
+    const h = photoHarness(t); h.$('puzzle-type').value = 'latinsquare'; h.setDetection(detected(confidence)); await h.$('detect-photo').onclick();
+    h.$('rows').value = h.$('cols').value = String(rows); h.$('read-automatic').hidden = true;
+    h.setFound({ ...cleanReading(), misfit: true }); h.$('read-photo').onclick(); await tick();
+    assert.deepEqual(h.statuses.at(-1), ['Puzzle read.', READ]); assert.equal(h.$('read-automatic').hidden, true); assert.equal(h.state.needsReview, true);
+    h.setFound(blank()); h.$('read-photo').onclick(); await tick();
+    assert.deepEqual(h.statuses.at(-1), ['No clue could be read.', 'Adjust scan: set the corners on the grid, then read the puzzle again.', 'warning']);
+    assert.equal(h.$('read-automatic').hidden, true);
+  });
+test('a board without one clue is not called read', async t => {
+  const h = photoHarness(t);
+  assert.deepEqual(await readFound(h, blank(), { type: 'auto' }), { status: [FOUND_EMPTY, EMPTY.auto, 'warning'], offered: false });
+  assert.deepEqual(await readFound(h, blank()), { status: [FOUND_EMPTY, EMPTY.set, 'warning'], offered: true });
+  // Cages whose numbers are too small to read: Automatic detection would not name them.
+  assert.deepEqual(await readFound(h, blank('kenken'), { type: 'kenken' }), { status: [FOUND_EMPTY, 'Take the photo again from closer, or enter the clues by hand.', 'warning'], offered: false });
+  // Its borders speak of cages, which Automatic detection does not read.
+  assert.deepEqual(await readFound(h, { ...blank('sudoku'), cageLike: true }, { type: 'auto' }), { offered: false,
+    status: [FOUND_EMPTY, 'This looks like a cage puzzle. Set KenKen or Killer Sudoku as the puzzle type, then read the photo again.', 'warning'] });
+  // One clue is a reading.
+  assert.deepEqual((await readFound(h, cleanReading(), { type: 'auto' })).status, ['Puzzle read.', 'Latin square suggested. Check highlighted cells and the puzzle rules.']);
+});
+test('no clue at all under a type set by hand names it, beside the way out', async t => {
+  const h = photoHarness(t), none = message => ({ then: (_, no) => no(Error(message)) }), NONE = 'No printed clues found. Adjust the crop, dimensions or lighting.';
+  const failed = async (type, message = NONE) => { h.errors.length = 0; const { offered } = await readFound(h, none(message), { type }); return [h.errors, offered]; };
+  assert.deepEqual(await failed('hidato'), [['No Hidato clues found. Read again with Automatic detection, or adjust the crop, dimensions or lighting.'], true]);
+  assert.deepEqual(await failed('auto'), [[NONE], false]);
+  assert.deepEqual(await failed('hidato', 'The OCR engine stopped.'), [['The OCR engine stopped.'], false]);
+  // Through a crop nobody confirmed (a blank page, say) the crop is what to look at first.
+  h.errors.length = 0; assert.equal((await readFound(h, none(NONE), { type: 'hidato', confidence: 0 })).offered, false); assert.deepEqual(h.errors, [NONE]);
+  assert.equal(h.state.puzzle.cells[0], 1, 'the board from before stays');
+});
+test('a grid of a size that the type cannot have is refused by name, beside the way out', async t => {
+  const h = photoHarness(t), size = (rows, cols) => { h.$('rows').value = String(rows); h.$('cols').value = String(cols); };
+  h.$('puzzle-type').value = 'killersudoku'; h.setDetection({ ...detected(.99), rows: 10, cols: 12 }); await h.$('detect-photo').onclick();
+  const refused = () => { h.errors.length = 0; h.$('read-automatic').hidden = true; h.$('read-photo').onclick(); return [h.errors[0], !h.$('read-automatic').hidden]; };
+  assert.deepEqual(refused(), ['A Killer Sudoku needs a square grid, not 10\u00a0×\u00a012.', true]);
+  // Sizes typed over the grid's own, and box fields that do not fit, are no wrong type.
+  size(9, 12); assert.deepEqual(refused(), ['A Killer Sudoku needs a square grid, not 9\u00a0×\u00a012.', false]);
+  h.setDetection({ ...detected(.99), rows: 9, cols: 9 }); await h.$('detect-photo').onclick(); h.$('box-rows').value = '2';
+  assert.deepEqual(refused(), ['Box dimensions must tile the board and contain one of each value.', false]);
+  // Nor is the size of the puzzle before, where no grid was found.
+  h.setDetection(detected(0)); await h.$('detect-photo').onclick(); size(10, 12);
+  assert.deepEqual(refused(), ['A Killer Sudoku needs a square grid, not 10\u00a0×\u00a012.', false]);
+});
+test('the photograph knows its own readings and the type each was asked as; a new one starts without any', async t => {
+  const h = photoHarness(t); await readFound(h, cleanReading()); const first = h.state.puzzleSource;
+  await readFound(h, cleanReading(), { type: 'auto' });
+  assert.deepEqual([...h.state.photoReads], [[first, { asked: 'latinsquare', empty: false }], [h.state.puzzleSource, { asked: 'auto', empty: false }]]);
+  await readFound(h, blank()); assert.deepEqual([...h.state.photoReads.values()].at(-1), { asked: 'latinsquare', empty: true });
+  h.setCapture({ photo: canvas(), annotated: canvas(), corners: h.state.corners, createdAt: 1, found: { ...cleanReading(), asked: 'kenken' } });
+  await h.$('camera').onclick(); h.$('take-photo').onclick(); await tick(); h.$('use-live-capture').onclick();
+  assert.deepEqual([...h.state.photoReads], [[h.state.puzzleSource, { asked: 'kenken', empty: false }]]);
+  h.setCapture({ photo: canvas(), annotated: canvas(), corners: null, createdAt: 1, found: null });
+  await h.$('camera').onclick(); h.$('take-photo').onclick(); await tick(); h.$('use-live-capture').onclick(); await tick();
+  assert.deepEqual([...h.state.photoReads], []);
+});
+test('a capture of a page that does not fit the type, or without a clue, says so on the board too', async t => {
+  const h = photoHarness(t), capture = async found => {
+    h.setCapture({ photo: canvas(), annotated: canvas(), corners: h.state.corners, createdAt: 1, found }); h.$('read-automatic').hidden = true;
+    await h.$('camera').onclick(); h.$('take-photo').onclick(); await tick(); h.$('use-live-capture').onclick();
+    return [h.statuses.at(-1)[0], !h.$('read-automatic').hidden];
+  };
+  assert.deepEqual(await capture({ ...cleanReading(), asked: 'killersudoku', misfit: true }), ['This does not look like a Killer Sudoku, the puzzle type that is set.', true]);
+  assert.deepEqual(await capture({ ...blank(), asked: 'auto', misfit: false }), [FOUND_EMPTY, false]);
+  assert.deepEqual(await capture({ ...cleanReading(), asked: 'latinsquare', misfit: false }), ['Captured clues ready for review.', false]);
+  assert.deepEqual(h.errors, []);
+});
+test('the camera panel names the type that is set', async t => {
+  const h = photoHarness(t);
+  for (const [type, name] of [['auto', 'Automatic detection'], ['killersudoku', 'Killer Sudoku'], ['auto', 'Automatic detection']]) {
+    h.$('puzzle-type').value = type; await h.$('camera').onclick();
+    assert.equal(h.$('camera-type').textContent, `Puzzle type: ${name}.`);
+  }
+});
+test('boxes are suggested only where the size allows several', async t => {
+  const h = photoHarness(t), read = async (n) => {
+    h.setLayout({ rows: 9, cols: 9, boxRows: 3, boxCols: 3 }); h.$('puzzle-type').value = 'sudoku';
+    h.setDetection({ ...detected(.99), rows: n, cols: n }); await h.$('detect-photo').onclick();
+    const puzzle = makePuzzle('sudoku', n); puzzle.cells[0] = 1; h.setFound({ ...cleanReading(), puzzle });
+    h.$('read-photo').onclick(); await tick(); assert.deepEqual(h.errors, []);
+    return h.state.notes.some(note => /was suggested from the grid size/.test(note));
+  };
+  for (const [n, suggested] of [[2, false], [4, false], [5, false], [6, true], [7, false], [8, true], [9, false], [11, false], [12, true], [16, true], [25, false]]) {
+    assert.equal(await read(n), suggested, `${n} × ${n}`); assert.equal(h.state.needsReview, suggested, `${n} × ${n}`);
+  }
 });
 
 test('notes have one bounded session/backup contract without losing flags, pending evidence or Play', t => {

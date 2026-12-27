@@ -797,7 +797,7 @@ const KEEPS_TURN = [
     const reply = h.answer();
     h.$("read-photo").onclick(); await settle();
     reply.reject(Error("No printed clues found. Adjust the crop, dimensions or lighting.")); await settle();
-    assert.deepEqual(h.errors, ["No printed clues found. Adjust the crop, dimensions or lighting."]);
+    assert.deepEqual(h.errors, ["No Sudoku clues found. Read again with Automatic detection, or adjust the crop, dimensions or lighting."]);
     h.errors.length = 0;
   }],
   ["a Read that is stopped", 3, async (h) => {
@@ -1010,7 +1010,7 @@ for (const type of ["killersudoku", "kenken"]) {
     const notes = h.state.notes;
     h.answer();
     h.$("read-photo").onclick(); await settle();
-    assert.deepEqual(h.errors, ["This type needs a square grid."]);
+    assert.deepEqual(h.errors, [`A ${type === "kenken" ? "KenKen" : "Killer Sudoku"} needs a square grid, not 6\u00a0×\u00a07.`]);
     assert.deepEqual(h.reads, []);
     assert.equal(h.state.notes, notes);
   });
