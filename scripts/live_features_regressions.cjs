@@ -124,7 +124,7 @@ async function diagnosticCheck(page, report) {
   const data=await page.evaluate(()=>featureFixture.canvas.toDataURL('image/png').split(',')[1]);
   await page.evaluate(()=>{document.getElementById('auto-solve').checked=false;});
   await page.locator('#photo-file').setInputFiles({name:'PRIVATE-FILENAME.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
-  await page.waitForFunction(()=>/Grid found|Set the four crop/.test(document.getElementById('status-text').textContent));
+  await page.waitForFunction(()=>/grid found|may be the grid/i.test(document.getElementById('status-text').textContent));
   await page.click('#read-photo');await page.waitForFunction(()=>document.getElementById('status-text').textContent==='Puzzle read.');
   const panel=page.locator('#scan-diagnostics');await panel.locator('summary').click();
   await panel.locator('[data-diagnostic="prepare"]').click();

@@ -172,7 +172,7 @@ async function scan(page, report, name, options) {
     });
     await page.waitForFunction(
       () =>
-        /^(Grid found\.|Set the four crop corners\.)$/.test(
+        /^(Grid found\.|This may be the grid\.|No grid found\. Set the four corners\.)$/.test(
           document.querySelector("#status-text").textContent,
         ),
       null,
@@ -771,7 +771,7 @@ async function run() {
       await page.waitForFunction(
         () =>
           document.querySelector("#status-text").textContent ===
-          "Set the four crop corners.",
+          "No grid found. Set the four corners.",
       );
       await page.click("#read-photo");
       await page.waitForFunction(() => !window.testState().busy);

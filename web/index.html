@@ -63,6 +63,7 @@
         </section>
         <section class="solve card" aria-labelledby="board-title">
           <div class="section-heading"><span class="step">02</span><div><h2 id="board-title">Your puzzle</h2><p id="board-meta" class="muted"></p></div><button id="undo" class="compact" disabled>Undo</button></div>
+          <div id="status-place"></div>
           <div id="status" class="status" role="status" aria-live="polite"><strong id="status-text">Ready when you are.</strong><span id="status-detail">Scan a puzzle, load an example, or tap a cell to enter clues.</span><progress id="progress" max="1" aria-labelledby="status-text" hidden></progress></div>
           <section id="camera-panel" role="dialog" aria-label="Live puzzle scanner" tabindex="-1" hidden>
             <div class="camera-heading"><h2>Live scan & solve</h2><span id="view-state" class="view-state" aria-hidden="true" hidden>Frozen</span><button id="close-camera" type="button" aria-label="Close camera">✕</button></div>
@@ -82,6 +83,7 @@
           </details>
             <div class="camera-actions"><button id="start-camera" type="button" hidden>Start preview</button><button id="restart-live" type="button" hidden>Restart live scanning</button><button id="take-photo" class="shutter" type="button"><span aria-hidden="true">▣</span> <span>Save picture</span></button><button id="clear-freeze" type="button" hidden aria-label="Clear the solution and return to the live camera">↺ <span>Clear</span></button><button id="retake-photo" type="button" hidden>Scan another</button><button id="download-live-capture" type="button" hidden>Download PNG</button><button id="use-live-capture" type="button" hidden>Review captured clues</button></div>
           </section>
+          <section id="photo-panel" hidden><p class="muted">Drag a numbered corner to move it. <span id="read-size"></span></p><canvas id="crop-canvas" role="img" aria-label="Puzzle crop: drag the numbered corner handles"></canvas><div class="inline-buttons"><button id="rotate-photo">Rotate ↻</button><button id="detect-photo">Find grid</button><button id="hide-photo">Hide photo</button></div><div class="solve-actions"><button id="read-photo" class="primary">Read puzzle <span aria-hidden="true">→</span></button></div></section>
           <details id="scan-diagnostics" class="scan-diagnostics"><summary>Why isn’t this working?</summary>
             <strong data-diagnostic="summary">Ready</strong><p data-diagnostic="reason" class="muted"></p>
             <button type="button" data-diagnostic="prepare">Preview diagnostic report</button>
@@ -92,13 +94,6 @@
             <p data-diagnostic="error" role="alert"></p>
             <div class="inline-buttons"><button type="button" data-diagnostic="download" disabled>Download diagnostic JSON</button><button type="button" data-diagnostic="clear">Clear preview</button></div>
           </details>
-          <section id="photo-panel" hidden><p class="muted">Drag the four corners onto the grid’s outside corners. Exclude titles and margins. Set the row/column count before reading.</p><canvas id="crop-canvas" role="img" aria-label="Puzzle crop: drag the numbered corner handles"></canvas><div class="inline-buttons"><button id="read-photo" class="primary">Read puzzle</button><button id="rotate-photo">Rotate ↻</button><button id="detect-photo">Find grid</button><button id="hide-photo">Hide photo</button></div></section>
-          <section id="saved-capture" class="saved-capture" aria-labelledby="saved-capture-title" hidden>
-            <h3 id="saved-capture-title">Last saved picture</h3><p id="saved-capture-time" class="muted"></p>
-            <img id="saved-capture-image" alt="Your captured puzzle with coloured readings and solution preview" />
-            <div class="inline-buttons"><button id="download-capture" type="button">Download PNG</button><button id="delete-capture" type="button">Delete saved picture</button></div>
-          </section>
-          <p id="capture-storage-status" class="muted" role="status"></p>
           <div class="board-toolbar"><label>Editing<select id="edit-tool"><option value="value">Clues</option><option value="cage">Cages</option><option value="inequality">Inequalities</option><option value="play">Play (enter answers)</option></select></label><div class="view-tabs"><button id="clean-view" aria-pressed="true">Board</button><button id="photo-view" aria-pressed="false" disabled>Photo</button></div></div>
           <div id="cage-editor" class="subeditor" hidden><p>Select the cells of a cage. Saving replaces any intersecting cages.</p><div class="fields"><label>Target<input id="cage-target" inputmode="numeric" type="number" min="1" /></label><label>Operator<select id="cage-op"><option value="+">Sum +</option><option value="*">Product ×</option><option value="-">Difference −</option><option value="/">Ratio ÷</option><option value="=">Single cell =</option></select></label></div><div class="inline-buttons"><button id="save-cage">Save cage</button><button id="remove-cage">Remove cage</button><button id="clear-selection">Clear selection</button></div></div>
           <div id="inequality-editor" class="subeditor" hidden><p>Tap the smaller cell, then its larger neighbour.</p><div class="inline-buttons"><button id="save-inequality">Add smaller &lt; larger</button><button id="remove-inequality">Remove between selected</button></div></div>
@@ -109,6 +104,12 @@
           <button id="review-clues" hidden>Review highlighted clues</button>
           <div class="solve-actions"><button id="solve" class="primary"><span id="solve-label">Solve puzzle</span> <span aria-hidden="true">→</span></button><button id="stop" class="danger" hidden>Stop</button><button id="check-play" hidden>Check answers</button><button id="hint-play" hidden>Hint</button><button id="next-solution" hidden>Other solution</button><button id="show-crop" hidden>Adjust scan</button><button id="save-photo" hidden>Save overlay</button></div>
           <p class="small-note">A unique solution verifies these clues—not the accuracy of the photograph’s transcription.</p>
+          <section id="saved-capture" class="saved-capture" aria-labelledby="saved-capture-title" hidden>
+            <h3 id="saved-capture-title">Last saved picture</h3><p id="saved-capture-time" class="muted"></p>
+            <img id="saved-capture-image" alt="Your captured puzzle with coloured readings and solution preview" />
+            <div class="inline-buttons"><button id="download-capture" type="button">Download PNG</button><button id="delete-capture" type="button">Delete saved picture</button></div>
+          </section>
+          <p id="capture-storage-status" class="muted" role="status"></p>
           <details id="data-editor"><summary>Advanced puzzle data</summary><p class="muted">A data-only format for all twelve families. Cells are zero-based row-major indexes; null is blank, # is blocked, and Slitherlink 0 is a clue.</p><textarea id="json-data" rows="12" spellcheck="false" aria-label="Puzzle JSON"></textarea><button id="apply-json">Apply puzzle data</button></details>
         </section>
       </div>

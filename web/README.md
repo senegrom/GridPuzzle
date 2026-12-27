@@ -102,6 +102,41 @@ The documents beside this one:
 - [SCAN_INPUT.md](SCAN_INPUT.md): original-detail crops of still photographs, the clue-focused frame quality score and local cell-boundary refinement.
 - [TESTING.md](TESTING.md): the test method, every suite and the corpus benchmarks.
 
+## On a phone's screen
+
+Every tap is answered where the user can read it. The message stays at the top
+of a screen up to 760 px wide while its card is there (not in a window lower or
+narrower than 300 px, such as a page zoomed in a lot, nor under the Cages tool on
+a screen lower than 600 px); on a wider one, such as a
+newer phone on its side, the page goes to it. A chosen or a turned photograph,
+the end of a Read, a reviewed capture, Hide photo and Adjust scan bring the
+message to the top; a new board (an example, a blank one, an import, a new
+layout) and **Use … for the current board** bring "Your puzzle", with Undo
+beside it. An error, a refused camera, the beginning of a Read, the end of Find
+grid, Solve, Check and Stop move the page only as far as the message needs; an
+answer entered in Play, a hint and the progress of a task move nothing. The
+page glides, and jumps where the system asks for less motion: `into-view.js` is
+the only module that scrolls. What the keyboard reaches comes out from under the
+message. On a screen up to 480 px high the message runs on in one paragraph,
+which saves lines.
+
+The second tap of a double tap does not press what the first one has put under
+the finger (`double-tap.js`): Read puzzle stands where Adjust scan was, and a
+Read replaces the clues corrected by hand.
+
+The crop editor is at least as tall as a phone's screen, and its own bar keeps **Read
+puzzle**, the one dark button, at the foot of it under a photograph of any
+height. The board's buttons act on the puzzle from before the photograph, so
+they are away while the crop editor is open; only Stop stands beside Read puzzle
+while a task runs. A finger on the photograph scrolls the page, and two zoom it;
+a single one that starts on a corner's handle, within 28 CSS pixels of its
+middle, moves that corner by its own way. A mouse takes the nearest corner
+within 15% of the photograph's
+width, which comes to it; the keys 1 to 4 choose a corner for the arrow keys.
+Where no grid is found the editor names the size that the puzzle will be read
+with, and follows what is typed into Rows and Columns; **Apply layout to board**
+then leads back to the photograph instead of closing it.
+
 ## Photo imports and retained readings
 
 JPEG, PNG, WebP and HEIC dimensions are checked before decoding. WebP lossy,
@@ -151,8 +186,10 @@ promising it: a stop or task with a status of its own shows that one; one
 without (a corner moved or touched, a Play cell, a change of editing tool, or
 a puzzle file chosen, while it is read) leaves "Stopped." over "Read puzzle
 reads the crop as it is.", since a Read then reads the crop as it stands, at
-once; and Hide photo puts back the detection's own "Finding the grid…". A
-second tap adds nothing. Find grid makes a Read wait the same way while the
+once; and Hide photo puts back the detection's own "Finding the grid…". Where
+nothing runs, Hide photo on a photograph that nobody has read says that the
+board is the one from before and that Adjust scan brings the photo back. A
+second tap on Read puzzle adds nothing. Find grid makes a Read wait the same way while the
 crop is still that untouched crop (no detection has answered for it and no
 corner has moved); on a crop that a detection, a capture or the user set, a
 Read during Find grid stops it and reads that crop.
@@ -191,12 +228,12 @@ incompatible mappings.
 
 Box height and Box width describe the printed Sudoku as it stands upright,
 whichever way the photograph lies (see [SCAN_INPUT.md](SCAN_INPUT.md)). When
-they do not fit the grid detection finds, they take the size's usual boxes;
-where the size allows other boxes too (any size but 4, 9 and 25), readings
-with these suggested boxes, a live capture's included, say so in a note and
-wait for review until the user confirms one (Solve, Check or Hint) or sets
-other boxes. A digit read twice inside one of the
-chosen boxes is always highlighted for review.
+they do not fit the grid detection finds, or the number of rows typed, they take
+the size's usual boxes (boxes typed after the rows stay); where the size allows
+other boxes too (any size but 4, 9 and 25), readings with these suggested boxes,
+a live capture's included, say so in a note and wait for review until the user
+confirms one (Solve, Check or Hint) or sets other boxes. A digit read twice
+inside one of the chosen boxes is always highlighted for review.
 
 ## Session backups and imported definitions
 

@@ -10,6 +10,7 @@ import { turnCue } from "./turn-cues.js";
 import { createLiveCamera, PREVIEW_NAME } from "./live-camera.js";
 import { overlayCells } from "./live-overlay.js";
 import { cameraModal } from "./camera-modal.js";
+import { intoView } from "./into-view.js";
 import { TASK_STOPPED, UNFINISHED } from "./task-controller.js";
 
 // The line the camera's panel starts every session with, until the camera
@@ -60,9 +61,12 @@ export function setupPhotoFlow({
     // a corner moves: a Read at another size reads cells that are not the
     // grid's, and comes back entirely under review too.
     detectedLayout = null,
-    // Boxes the controls took from the grid's size alone, which a reading
-    // with them asks the user to confirm, and that reading's source once one
-    // was taken (settleProposal).
+    // The size in the controls is this photograph's: a detection found it, or
+    // its capture was read at it. A corner that moves changes nothing here.
+    sized = false,
+    // Boxes the controls took from the grid's size alone, found or typed, which
+    // a reading with them asks the user to confirm, and that reading's source
+    // once one was taken (settleProposal).
     proposedBoxLayout = null,
     proposalSource = null,
     // The crop is still the fallback crop a new photograph starts on
@@ -245,7 +249,7 @@ export function setupPhotoFlow({
       track.addEventListener?.("ended", () => {
         if (epoch !== cameraEpoch || stream !== acquired) return;
         if (live?.view === "frozen") releaseStream("ended");
-        else { stopCamera(); status("Camera disconnected.", "Your saved pictures and puzzle are unchanged.", "warning"); }
+        else { stopCamera(); cameraFailed("Camera disconnected.", "Your saved pictures and puzzle are unchanged."); }
       }, { once: true });
   }
   // Set the properties as well as the HTML attributes before assigning a
@@ -423,6 +427,11 @@ export function setupPhotoFlow({
     modal.close();
     captured = null;
   }
+  // The panel is closed again: the page says why, where the user can read it.
+  function cameraFailed(text, detail) {
+    status(text, detail, "warning");
+    intoView($("status"), "nearest");
+  }
   async function openCamera() {
     stopTask();
     // A photograph still being opened went with the task: the camera, a newer
@@ -531,7 +540,7 @@ export function setupPhotoFlow({
             return;
           }
           stopCamera();
-          status("Camera preview could not start.", error.message || "Please retry the camera.", "warning");
+          cameraFailed("Camera preview could not start.", error.message || "Please retry the camera.");
         } finally {
           if (epoch === cameraEpoch) $("start-camera").disabled = false;
         }
@@ -542,10 +551,9 @@ export function setupPhotoFlow({
       if (epoch !== cameraEpoch) return;
       stopCamera();
       $("native-camera").hidden = false;
-      status(
+      cameraFailed(
         "Live camera could not open.",
         `${e.name === "NotAllowedError" ? "Camera permission was denied." : e.message} Choose a photo or use the phone’s camera app instead.`,
-        "warning",
       );
     }
   }
@@ -725,6 +733,7 @@ export function setupPhotoFlow({
       stopCamera();
       if (picture.turn) liveTurns.set(picture.photo, picture.turn);
       void acceptPhoto(picture.photo);
+      intoView($("status-place"));
       return;
     }
     try {
@@ -754,7 +763,7 @@ export function setupPhotoFlow({
         // confirming its reading decides the boxes (settleProposal). The live
         // view notes boxes it guessed from the grid size in the same words
         // (live-camera.js), so the note is added only once.
-        suggested = ["sudoku", "killersudoku"].includes(found.puzzle.type) && sameLayout(proposedBoxLayout, found.puzzle),
+        suggested = ["sudoku", "killersudoku"].includes(found.puzzle.type) && sameBoxes(proposedBoxLayout, found.puzzle),
         // The capture's own review: its flagged clues, and any digit repeated
         // under the boxes it was read with, which the captured picture shows
         // yellow and a photograph's Read flags too.
@@ -785,6 +794,8 @@ export function setupPhotoFlow({
       fallbackCrop = false;
       cropTurns = 0;
       detectedLayout = { rows: found.puzzle.rows, cols: found.puzzle.cols };
+      sized = true;
+      nameSize();
       // The crop editor may still show an earlier import; this capture is
       // reviewed on the board.
       $("photo-panel").hidden = true;
@@ -802,6 +813,7 @@ export function setupPhotoFlow({
       persist(); render({ replaceDraft: true });
       warmSolver?.();
       status(...(check ? CAPTURE_CHECK : CAPTURE_READY));
+      intoView($("status-place"));
       // Read the way it lies, the capture gets its own review back, after a
       // note that the page may still be turned (liesNote).
       if (check) void readPhoto({ capture: { ...review, notes: fitReviewNotes([liesNote(cue), ...review.notes]) } });
@@ -833,6 +845,7 @@ export function setupPhotoFlow({
       const epoch = begin();
       opening = { id: epoch, read: false };
       status(...OPENING);
+      intoView($("status-place"));
       try {
         const { image: canvas } = await importPhoto(file, { current: () => epoch === getJobId() });
         if (epoch === getJobId()) {
@@ -843,6 +856,9 @@ export function setupPhotoFlow({
           opening = null;
           finish();
           const accepted = acceptPhoto(canvas);
+          // Once more, now that the crop editor has opened: a browser keeps
+          // what was on the screen in its place, and the editor stood above it.
+          intoView($("status-place"));
           if (read) requestRead();
           await accepted;
         } else canvas.width = canvas.height = 0;
@@ -948,8 +964,10 @@ export function setupPhotoFlow({
       boxCols: Number($("box-cols").value),
     };
   }
-  function sameLayout(a, b) {
-    return a !== null && ["rows", "cols", "boxRows", "boxCols"].every(
+  // The columns do not count: a puzzle with boxes is square, and they may be
+  // typed after the rows.
+  function sameBoxes(a, b) {
+    return a !== null && ["rows", "boxRows", "boxCols"].every(
       (key) => a[key] === b[key],
     );
   }
@@ -963,6 +981,34 @@ export function setupPhotoFlow({
     for (let a = 2; a < boxRows; a++) if (n % a === 0) return false;
     return true;
   }
+  // The size with its usual boxes, which are a suggestion from here on.
+  function withUsualBoxes({ rows, cols }) {
+    const [boxRows, boxCols] = boxDefault(rows), layout = { rows, cols, boxRows, boxCols };
+    proposedBoxLayout = boxesSettled(rows) ? null : layout;
+    proposalSource = null;
+    return layout;
+  }
+  // Boxes that a typed number of rows does not fit give way to its usual ones,
+  // in view beside it, as for a size that a detection finds. Boxes typed after
+  // it stay. (app.js keeps what is typed in state.layout before this runs.)
+  $("rows").oninput = () => {
+    const layout = currentLayout(), { rows } = layout;
+    if (Number.isInteger(rows) && rows >= 1 && rows <= 25 && layout.boxRows * layout.boxCols !== rows) {
+      const { boxRows, boxCols } = withUsualBoxes(layout);
+      setLayout({ ...state.layout, boxRows, boxCols });
+    }
+    sizeTyped();
+  };
+  $("cols").oninput = sizeTyped;
+  function sizeTyped() {
+    if ($("read-size").textContent) nameSize();
+  }
+  // Where no grid was found, the crop editor names the size that a Read takes
+  // instead: the controls', which may still be the last puzzle's.
+  function nameSize() {
+    $("read-size").textContent = sized ? ""
+      : `The puzzle will be read as ${$("rows").value || "?"}\u00a0×\u00a0${$("cols").value || "?"}; change that in Grid size & settings.`;
+  }
   // A suggestion stands until the user decides the boxes: by setting others
   // (the controls no longer show it), or by confirming the reading it came
   // with. Solve, Check and Hint clear a board's review (app.js
@@ -973,7 +1019,7 @@ export function setupPhotoFlow({
   function settleProposal() {
     if (!proposedBoxLayout) return;
     const confirmed = proposalSource !== null && state.puzzleSource === proposalSource && !state.needsReview;
-    if (confirmed || !sameLayout(proposedBoxLayout, currentLayout()))
+    if (confirmed || !sameBoxes(proposedBoxLayout, currentLayout()))
       proposedBoxLayout = proposalSource = null;
   }
   // The box controls describe the printed puzzle, upright: its boxes as they
@@ -1011,6 +1057,8 @@ export function setupPhotoFlow({
     fallbackCrop = true;
     cropTurns = 0;
     detectedLayout = null;
+    sized = false;
+    $("read-size").textContent = "";
     state.result = null;
     $("photo-panel").hidden = false;
     render();
@@ -1032,7 +1080,10 @@ export function setupPhotoFlow({
     // moved corner, a Play cell, a change of editing tool) has dropped the
     // Read: no detection runs any more, so a Read reads the crop as it
     // stands, at once.
-    READ_DROPPED = ["Stopped.", "Read puzzle reads the crop as it is."];
+    READ_DROPPED = ["Stopped.", "Read puzzle reads the crop as it is."],
+    // Once Hide photo has closed the crop editor on a photograph that nobody
+    // read: the message still spoke of it, over the board from before it.
+    PHOTO_HIDDEN = ["The photo is hidden and not read yet.", "This is the board from before. Adjust scan brings the photo back."];
   // The answer is still the status on screen: nothing has set another since.
   const answerShown = () => $("status-text").textContent === STILL_FINDING[0];
   // Re-detection is not adoption of a new photograph or a puzzle edit. Keep
@@ -1069,6 +1120,7 @@ export function setupPhotoFlow({
       cropRevision = {};
       unconfirmedCorners = !(found.confidence > 0.8);
       detectedLayout = found.rows && found.cols ? { rows: found.rows, cols: found.cols } : null;
+      sized = Boolean(detectedLayout);
       diagnostics.geometry({ ...found, width: canvas.width, height: canvas.height, coordinateSpace: "source-preview" });
       diagnostics.event({stage:"detecting",reason:found.confidence > .8 ? "found" : "manual-corners"});
       finish();
@@ -1084,25 +1136,19 @@ export function setupPhotoFlow({
           found.rows % boxRows === 0 && found.cols % boxCols === 0
         )
           setLayout(layout);
-        else {
-          const [boxRows, boxCols] = boxDefault(found.rows),
-            layout = { rows: found.rows, cols: found.cols, boxRows, boxCols };
-          proposedBoxLayout = boxesSettled(found.rows) ? null : layout;
-          proposalSource = null;
-          setLayout(layout);
-        }
+        else setLayout(withUsualBoxes(found));
       }
       drawCrop();
       // A capture's photograph whose help line named a turn says how to
       // check it, for the size the controls now hold (withTurn): the size
       // detected, or with no grid found the controls' own.
       status(
-        found.confidence > 0.8 ? "Grid found." : "Set the four crop corners.",
-        withTurn(canvas, found.rows && found.cols
+        !sized ? "No grid found. Set the four corners."
+          : found.confidence > 0.8 ? "Grid found." : "This may be the grid.",
+        $("photo-panel").hidden && !state.puzzleSource ? PHOTO_HIDDEN[1] : withTurn(canvas, sized
           ? `Detected ${found.rows} × ${found.cols}. Check the corners, then read the puzzle.`
-          : "Drag the numbered handles. Set rows and columns in Grid size & settings."),
+          : "Drag them onto the corners of the grid, without titles or margins, then read the puzzle."),
       );
-      $("photo-panel").scrollIntoView({ block: "start", behavior: "smooth" });
     } catch (e) {
       if (id === getJobId()) {
         finish();
@@ -1131,10 +1177,21 @@ export function setupPhotoFlow({
           void readPhoto();
         } else if (read && answerShown()) status(...READ_DROPPED);
       }
+      // However it ended, and not under a finger that stopped it: the line
+      // would move the photograph away from it.
+      if (canvas === state.photo && drag < 0) nameSize();
     }
   }
+  // Find grid stands below the photograph, and in the wide layout what it
+  // answers may be above the screen. (The search on a photograph that is new or
+  // turned moves nothing: the page is on its way to the message.)
+  async function showAnswer(search) {
+    const photo = state.photo;
+    await search;
+    if (photo === state.photo) intoView($("status"), "nearest");
+  }
   $("detect-photo").onclick = () => {
-    if (state.photo && !whileOpening()) return detectPhoto(state.photo);
+    if (state.photo && !whileOpening()) return showAnswer(detectPhoto(state.photo));
   };
   $("rotate-photo").onclick = () => {
     if (!state.photo || whileOpening()) return;
@@ -1152,9 +1209,16 @@ export function setupPhotoFlow({
     if (proposedBoxLayout)
       proposedBoxLayout = swapAxes(proposedBoxLayout);
     void acceptPhoto(c);
+    // This button stood below the picture, which has another height now.
+    intoView($("status-place"));
   };
+  // A button that goes with its bar hands its keyboard focus on.
+  const passFocus = (from, to) => { if (document.activeElement === $(from)) $(to).focus({ preventScroll: true }); };
   $("hide-photo").onclick = () => {
     $("photo-panel").hidden = true;
+    passFocus("hide-photo", "show-crop");
+    if (!state.puzzleSource && $("stop").hidden) status(...PHOTO_HIDDEN);
+    intoView($("status-place"));
     // Closing the crop editor drops a Read waiting for its grid; the
     // detection itself goes on, as before, and its own line comes back in
     // place of the answer, which promised the Read. Once a stop has ended
@@ -1173,9 +1237,10 @@ export function setupPhotoFlow({
   $("show-crop").onclick = () => {
     $("photo-panel").hidden = false;
     drawCrop();
-    $("photo-panel").scrollIntoView({ block: "start", behavior: "smooth" });
+    passFocus("show-crop", "crop-canvas");
+    if ($("status-text").textContent === PHOTO_HIDDEN[0]) status("Check the corners, then read the puzzle.");
+    intoView($("status-place"));
   };
-  $("crop-canvas").style.maxHeight = "none";
   $("crop-canvas").tabIndex = 0;
   $("crop-canvas").title =
     "Drag corners, or press 1–4 to select a corner and use arrow keys.";
@@ -1186,15 +1251,45 @@ export function setupPhotoFlow({
       y: ((e.clientY - b.top) * $("crop-canvas").height) / b.height,
     };
   }
-  $("crop-canvas").onpointerdown = (e) => {
-    if (!state.corners) return;
+  // The corner nearest to a finger or a mouse, if it lies within `reach` pixels
+  // of the photograph, or -1.
+  function cornerAt(e, reach) {
     const pt = cropPoint(e),
-      dist = state.corners.map((p) => Math.hypot(p.x - pt.x, p.y - pt.y));
-    drag = dist.indexOf(Math.min(...dist));
-    if (dist[drag] > state.photo.width * 0.15 || whileOpening()) {
+      dist = state.corners.map((p) => Math.hypot(p.x - pt.x, p.y - pt.y)),
+      nearest = dist.indexOf(Math.min(...dist));
+    return dist[nearest] <= reach ? nearest : -1;
+  }
+  // A finger on the photograph scrolls the page, as everywhere, and two zoom it:
+  // only a single one that starts on a corner's handle, 28 CSS pixels around its
+  // middle, takes that corner. The browser must hear so before it scrolls
+  // (touchstart), since it ends a pointer it scrolls with. A thumb that rests
+  // elsewhere on the screen does not count.
+  const handleAt = (e) => cornerAt(e, 28 * $("crop-canvas").width / $("crop-canvas").getBoundingClientRect().width);
+  $("crop-canvas").ontouchstart = (e) => {
+    if (state.corners && e.targetTouches.length === 1 && handleAt(e.targetTouches[0]) >= 0) e.preventDefault();
+  };
+  // The fingers on the photograph. The first on the screen starts the count anew.
+  const fingers = new Set();
+  // From the finger to the corner it took, which moves by the finger's way. A
+  // mouse, which does not scroll, takes a corner from further away, and the
+  // corner comes to it.
+  let grip = { x: 0, y: 0 };
+  function letGo() {
+    if (drag >= 0) nameSize();
+    drag = -1;
+  }
+  $("crop-canvas").onpointerdown = (e) => {
+    if (e.isPrimary) fingers.clear();
+    fingers.add(e.pointerId);
+    if (fingers.size > 1) return letGo();
+    if (!state.corners) return;
+    const mouse = e.pointerType === "mouse", pt = cropPoint(e);
+    drag = mouse ? cornerAt(e, state.photo.width * 0.15) : handleAt(e);
+    if (drag < 0 || whileOpening()) {
       drag = -1;
       return;
     }
+    grip = mouse ? { x: 0, y: 0 } : { x: state.corners[drag].x - pt.x, y: state.corners[drag].y - pt.y };
     stopTask();
     $("crop-canvas").setPointerCapture(e.pointerId);
     e.preventDefault();
@@ -1203,19 +1298,27 @@ export function setupPhotoFlow({
     if (drag < 0) return;
     const pt = cropPoint(e);
     state.corners[drag] = {
-      x: Math.max(0, Math.min(state.photo.width - 1, pt.x)),
-      y: Math.max(0, Math.min(state.photo.height - 1, pt.y)),
+      x: Math.max(0, Math.min(state.photo.width - 1, pt.x + grip.x)),
+      y: Math.max(0, Math.min(state.photo.height - 1, pt.y + grip.y)),
     };
+    cornerMoved();
+  };
+  $("crop-canvas").onpointerup = $("crop-canvas").onpointercancel = (e) => {
+    fingers.delete(e.pointerId);
+    letGo();
+  };
+  function cornerMoved() {
     unconfirmedCorners = false;
     fallbackCrop = false;
     cropRevision = {};
     detectedLayout = null;
+    const read = state.photoSource;
     clearPhotoMapping();
+    // The board loses its photograph with the first move: its note and its
+    // buttons no longer speak of one.
+    if (read) render();
     drawCrop();
-  };
-  $("crop-canvas").onpointerup = $("crop-canvas").onpointercancel = () => {
-    drag = -1;
-  };
+  }
   let keyboardCorner = 0;
   $("crop-canvas").onkeydown = (e) => {
     if (!state.corners) return;
@@ -1240,12 +1343,7 @@ export function setupPhotoFlow({
         0,
         Math.min(state.photo.height - 1, p.y + delta[1] * step),
       );
-      unconfirmedCorners = false;
-      fallbackCrop = false;
-      cropRevision = {};
-      detectedLayout = null;
-      clearPhotoMapping();
-      drawCrop();
+      cornerMoved();
     }
   };
   // `capture`: the orientation check of a capture handed to the editor, with
@@ -1289,7 +1387,7 @@ export function setupPhotoFlow({
     const boxRows = Number($("box-rows").value),
       boxCols = Number($("box-cols").value),
       // Snapshot proposal ownership with the rules, before awaiting OCR.
-      reviewBoxes = sameLayout(proposedBoxLayout, { rows, cols, boxRows, boxCols }),
+      reviewBoxes = sameBoxes(proposedBoxLayout, { rows, cols, boxRows, boxCols }),
       // Likewise the crop's standing: a reading from corners nobody confirmed
       // (the grid was not found and the handles were never moved) can hold
       // wrong, invented or missing clues anywhere, so every cell is reviewed.
@@ -1441,6 +1539,7 @@ export function setupPhotoFlow({
       persist();
       render({ replaceDraft: true });
       $("photo-panel").hidden = true;
+      passFocus("read-photo", "solve");
       warmSolver?.();
       // A clear reading is solved at once when automatic solving is ticked,
       // but not while Editing is set to Play: the solve shows the solution
@@ -1467,7 +1566,7 @@ export function setupPhotoFlow({
         "Puzzle read.",
         `${type === "auto" ? `${TYPES[state.puzzle.type]} suggested` : TYPES[state.puzzle.type]}. Check highlighted cells and the puzzle rules.`,
       );
-      $("board-title").scrollIntoView({ behavior: "smooth", block: "start" });
+      intoView($("status-place"));
       if (solves && !playing) solveNow();
     } catch (e) {
       if (id === getJobId()) {
@@ -1508,7 +1607,10 @@ export function setupPhotoFlow({
     }
     void readPhoto();
   }
-  $("read-photo").onclick = () => requestRead();
+  $("read-photo").onclick = () => {
+    requestRead();
+    intoView($("status"), "nearest");
+  };
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) return;
     // A frozen solution stays on screen with its reading, and Save picture
