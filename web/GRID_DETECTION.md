@@ -82,8 +82,37 @@ is grid-sized. When nothing else finds a grid, small round blobs (nearly
 square, mostly filled) whose nearest neighbours sit at one common distance
 are taken as the dots; their extreme points are the quad, the dots re-found
 in the padded warp give the lattice on each axis, and the outer dots are the
-corners, mapped back through the homography. Digits sit at cell centres, off
-the common distance, and are not round.
+corners, mapped back through the homography. Small printed digits are such blobs
+too and spoil the common distance. So the blobs of the commonest size are tried
+first, since a page's dots are all of one, and all of them only where those show
+no lattice, or one whose next row is there in dots of another size, as on a page
+that lies half in the shade. And at least three quarters of the lattice's points
+must hold a dot, within a fifth of a cell: on whole pages 97 % or more do, on turned
+and tilted ones 89 %, while the pencil marks in some cells of another puzzle, which
+line up as well, held 31 % of theirs, and ten lattices fitted with too few rows or
+columns 15 to 72 %.
+
+### A grid that may go on outside the picture
+
+Held too close, a 9 × 9 grid with a column outside the picture is found as 9 × 8.
+A find says whether that may be so (`cut`): a grid of lines where its ink runs to
+the picture's edge and a further line would have had no room before it (one and a
+half cells); a lattice of dots, whose ink never runs there, where a further row
+would not have been in the picture on every side (a whole cell), or is there and
+could not be made out. What the callers make of it: before the live camera such a
+grid counts only at 9 × 9 or at the size in the controls
+([LIVE_CAMERA.md](LIVE_CAMERA.md)), and the photo page adds a sentence to the size
+it found.
+
+Measured on 2026-12-26 on views made of corpus pages, turned and tilted, that
+reach over the picture's edge by 0.1 to 1.3 cells. Where a grid is found, but
+smaller than it is, it says so in 44 of 45 views of photographed Sudokus, in all 99
+of drawn pages of the other families, and in 117 of 118 of Slitherlinks. (With three
+quarters of a cell for the dots it is 107.) Of the corpus's 1,099 whole pages of
+another size than 9 × 9 none says so by its ink. (A finger that touches the grid, or
+the sharp edge of a shadow across it, can make a whole one say so, in 11 of 76
+views: it joins the grid's ink to the edge.) Of 83 whole Slitherlinks that
+filled 70 to 96 % of the view 24 do, and the camera asks to move back a little.
 
 ## The line stage
 
@@ -246,14 +275,14 @@ the controls at 9 x 9):
 | rozet-newspaper, handwritten | 409 | 12 | 3 | 1 | 2 |
 | kuleuven-assistant | 83 | 44 | 4 | 4 |  |
 | lexski-mixed | 1,398 | 258 | 28 | 25 | 3 |
-| janko-slitherlink | 111 | 20 | 0 |  |  |
-| all | 2,455 | 392 | 78 | 72 | 6 |
+| janko-slitherlink (2026-12-26) | 111 | 8 | 0 |  |  |
+| all | 2,455 | 380 | 78 | 72 | 6 |
 
 Off is a corner by 5 % of the grid's side, half a cell, or more; most right ones
 are within 3 %. The true corners are on record for the lexski and newspaper
 pages, and the other 43 proposals were judged by eye. The worst is sudoku_0049,
 a column off where a dark strip runs beside a strongly bent grid. With its size
-in the controls, 9 of the 20 Slitherlink pages are proposed too.
+in the controls, 7 of the 8 Slitherlink pages are proposed too.
 
 Without a grid, the app has proposed the outline that full size shows, and still
 does where no copy finds one. On 49 of the 78 pages that outline already sat on
@@ -267,7 +296,7 @@ the three originals at full size, and proposes nothing on one lexski page.)
 
 A grid that full size finds is not looked for again, so no other page changes. A
 photograph without one takes about three times as long: 0.14 s became 0.44 s in
-the middle of the 392, 0.37 s became 1.02 s for the slowest tenth, and 0.84 s
+the middle of them, 0.37 s became 1.02 s for the slowest tenth, and 0.84 s
 became 2.5 s at the longest, on the machine used.
 
 Two copies that agree on the corners are stronger evidence: 43 of the 78 pages
@@ -301,11 +330,12 @@ A page that the quick way misses at 640 pixels is usually missed again on the
 next frames, however long the camera is held over it. So where the usual looks
 have found no grid for a second and a half, closer ones come in between
 (`web/live-camera.js` `locate()`): at most 960 pixels, and everything but the
-smaller copies (`copies: false`). They count only where they find the size that
-the controls hold, or 9 x 9. How the two take turns is in
-[LIVE_CAMERA.md](LIVE_CAMERA.md).
+smaller copies (`copies: false`). What they find by its lines counts only at the
+size that the controls hold, or 9 x 9; a lattice of dots counts at any size, if it
+is whole (above). How the two take turns is in [LIVE_CAMERA.md](LIVE_CAMERA.md).
 
-Measured on 2,456 images of ten sets (2026-12-25; both looks as the camera takes
+Measured on 2,456 images of ten sets (2026-12-25, the Slitherlinks again on
+2026-12-26 with their digits told from their dots; both looks as the camera takes
 them, in Node, on pictures made smaller by Pillow, bilinear; found means a
 confidence of 0.8, as the camera asks):
 
@@ -316,14 +346,16 @@ confidence of 0.8, as the camera asks):
 | wichtounet-solved, solved-extra, originals | 251 | 193 | 12 |
 | wichtounet-newspaper | 203 | 193 | 1 |
 | kuleuven-assistant | 83 | 38 | 1 |
-| janko-slitherlink, its size in the controls | 111 | 0 | 88 |
+| janko-slitherlink | 111 | 0 | 106 |
 | one Futoshiki from a newspaper | 1 | 0 | 0 |
-| all | 2,456 | 1,802 | 250 |
+| all | 2,456 | 1,802 | 268 |
 
-All 250 have the right size. Where the true corners are on record (204 of them),
+All 268 have the right size. (The Slitherlink pictures end close to their lattice,
+most within a cell. Were they camera frames, 66 of the 106 would have to be held a
+little farther off.) Where the true corners are on record (204 of them),
 the worst corner is off by 0.2 % of the grid's side in the middle, 1.1 % for the
-worst tenth and 3.6 % at most. 14 finds of another size, such as 3 x 3 or 8 x 9,
-were all wrong, hence the rule. On 512 pages that the usual look finds, the closer
+worst tenth and 3.6 % at most. 14 finds by lines and of another size, such as 3 x 3
+or 8 x 9, were all wrong, hence the rule. On 512 pages that the usual look finds, the closer
 one finds the grid too, on every one, with the right size and place on 493 (the
 usual look on 491). In 81 photographs of everyday scenes neither saw a grid.
 
@@ -361,11 +393,11 @@ size) through the still photograph's path, `findGrid`'s default
 (`thorough`), which `corpus/detect_benchmark.cjs` runs. The live camera's usual
 look has `thorough: false`, without the photograph's extra readings (see
 "A live frame and a photograph"), so it finds fewer grids; with no dot lattice
-it finds no Slitherlink render (none of the 111 at 640 pixels, where this path
-finds 85). The benchmark's `--live` measures both of the live camera's looks as
-well; on 2026-10-20 the usual one found none of the 111 (31 quads without a
-lattice, 80 nothing), where the photograph's path found 85 at 640 and 91 at 1600
-pixels.
+it finds no Slitherlink render. The benchmark's `--live` measures both of the live
+camera's looks as well. With their digits told from their dots (2026-12-26, not in
+the table) the photograph's path finds 106 of the 111 Slitherlink renders at 640
+pixels, where it found 85, and 103 at 1600, where it found 92; no other picture of
+the corpus changes, at any of the three looks.
 
 | Set | Original | Line stage | + outline stage | + black cells, skew, settling | + widening, edge map, phase | + polarity, candidates, runs, dots | + pitch refinement, three mechanisms removed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -422,7 +454,7 @@ map was a second full line stage on every failed estimate.
 
 - **Kakuro** (black cells everywhere) was not found until the widening and
   the lattice's phase and bands, and **Slitherlink** (dots, no lines) not
-  until the dot lattice (85 of 111 renders): the adaptive ink mask marks only pixels darker than their
+  until the dot lattice: the adaptive ink mask marks only pixels darker than their
   surroundings, so the inside of a black cell is never ink, and a white clue
   diagonal cuts a black corner cell off its own outline. Adding absolute
   black to the outline mask was tried first and rejected: it gained three

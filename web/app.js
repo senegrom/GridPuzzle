@@ -224,7 +224,7 @@ const tasks = createTaskController({
     stopCamera();
     // A photograph still being opened goes with the task (photo-flow.js).
     // Opening it used no solver, so a warm one stays.
-    const opened = taskStopped();
+    const opened = taskStopped(wasBusy);
     if (wasBusy && !opened && worker) {
       worker.terminate();
       worker = null;

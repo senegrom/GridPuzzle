@@ -239,7 +239,7 @@ export function setupPhotoFlow({
     // preview offered for the old stream's playback has nothing left to play.
     pendingPlayback = null; $("start-camera").hidden = true;
     $("camera-help").textContent = RELEASED[cause];
-    diagnostics.event({ stage: "tracking", reason: "camera-released" });
+    diagnostics.event({ stage: "complete", reason: "camera-released" });
   }
   // Listen before playback starts: a track can end while the browser is
   // still deciding whether to play, and a dead stream must not sit behind
@@ -261,6 +261,8 @@ export function setupPhotoFlow({
     video.srcObject = stream;
     return video;
   }
+  // The browser's own words for a failure, with one full stop at their end.
+  const ended = (error) => `${String(error.message || "unavailable").replace(/[.\s]+$/, "")}.`;
   // The camera again after it was turned off while frozen, asked for inside
   // the Clear tap so that a browser that prompts again can.
   async function attachStream(epoch) {
@@ -275,15 +277,17 @@ export function setupPhotoFlow({
     return true;
   }
   // A playback promise can remain pending when a browser has connected a
-  // stream but received no frame. Offer a recoverable explicit retry.
+  // stream but received no frame. Offer a recoverable explicit retry. The
+  // error carries the promise, since the first frame may come all the same.
   function playWithTimeout(video) {
     let timer = null;
+    const playing = video.play();
     return Promise.race([
-      video.play(),
+      playing,
       new Promise((_, reject) => {
         timer = playbackTimer = setTimeout(() => reject(Object.assign(
           Error("No camera frame arrived. Tap Start preview to retry."),
-          { name: "PreviewTimeout" },
+          { name: "PreviewTimeout", playing },
         )), 8000);
       }),
     ]).finally(() => {
@@ -395,7 +399,7 @@ export function setupPhotoFlow({
       } else {
         const denied = error.name === "NotAllowedError";
         $("camera-help").textContent = (denied ? "Camera permission was denied."
-          : `The camera could not turn on: ${String(error.message || "unavailable").replace(/[.\s]+$/, "")}.`)
+          : `The camera could not turn on: ${ended(error)}`)
           + (!clearing ? " Restart live scanning tries again."
             : denied ? " Save picture keeps this solution; Clear tries again." : " Save picture keeps this solution.");
       }
@@ -403,8 +407,11 @@ export function setupPhotoFlow({
       if (epoch === cameraEpoch) { $("start-camera").disabled = false; $("clear-freeze").disabled = false; }
     }
   }
+  // The live camera reports its own end; one that never ran has nobody else.
+  const cameraOff = () => diagnostics.event({ stage: "idle", reason: "stopped" });
   function stopCamera() {
     cameraEpoch++;
+    if (stream && !live) cameraOff();
     live?.stop();
     live = null;
     if (parkedSolver) {
@@ -468,7 +475,7 @@ export function setupPhotoFlow({
     for (const mark of previewCanvas.getAttributeNames?.() ?? [])
       if (mark.startsWith("data-")) previewCanvas.removeAttribute(mark);
     $("take-photo").hidden = false;
-    $("take-photo").disabled = saving;
+    setShutter();
     $("retake-photo").hidden = $("download-live-capture").hidden = $("use-live-capture").hidden = true;
     // The help line starts every session with the panel's own text (the
     // owner's choice, November 2026). The camera writes its first line only
@@ -478,6 +485,9 @@ export function setupPhotoFlow({
     // after Retake. Set here, in the tap and while the panel is still hidden,
     // so that the old line is never on screen.
     $("camera-help").textContent = CAMERA_START_HELP;
+    // "Why isn't this working?" starts closed: open, it could push these lines
+    // off a small phone's screen.
+    $("live-diagnostics").open = false;
     // The list of types is behind the panel: its small line names the one set.
     $("camera-type").textContent = `Puzzle type: ${TYPES[$("puzzle-type").value] ?? "Automatic detection"}.`;
     const epoch = cameraEpoch;
@@ -501,22 +511,30 @@ export function setupPhotoFlow({
       $("close-camera").focus?.();
       const video = attachVideo();
       document.body?.classList.add("camera-open");
-      const startPreview = async () => {
-        if (epoch !== cameraEpoch || live) return;
+      let starting = false;
+      // The report starts over with the camera; what was read before is past.
+      const beginReport = () => diagnostics.begin("live", { type: $("puzzle-type").value, rows: Number($("rows").value), cols: Number($("cols").value),
+        autoSolve: $("auto-solve").checked, playing: inPlay(), freezeWait: $("freeze-wait").checked === true });
+      beginReport();
+      const startPreview = async (playing = false) => {
+        // One live camera, though a tap and a late first frame both ask for it.
+        if (epoch !== cameraEpoch || live || starting) return;
+        starting = true;
         $("start-camera").disabled = true;
         try {
-          await playWithTimeout(video);
+          if (!playing) await playWithTimeout(video);
           if (epoch !== cameraEpoch) return;
           pendingPlayback = null;
           $("start-camera").hidden = true;
           status("Camera ready.", "Hold a clear grid steady; the shutter saves the view.");
-          diagnostics.begin("live", { type: $("puzzle-type").value, rows: Number($("rows").value), cols: Number($("cols").value),
-            autoSolve: $("auto-solve").checked, playing: inPlay(), freezeWait: $("freeze-wait").checked === true });
+          beginReport();
           live = liveFactory({ $, video, canvas: $("live-preview"), diagnostics,
             getSettings: () => ({
               type: $("puzzle-type").value,
               rows: Number($("rows").value), cols: Number($("cols").value),
               boxRows: Number($("box-rows").value), boxCols: Number($("box-cols").value),
+              // These boxes came with a typed or a found size: a guess here too.
+              suggestedBoxes: sameBoxes(proposedBoxLayout, currentLayout()),
               enabled: $("auto-capture").checked,
               autoSolve: $("auto-solve").checked,
               // Editing set to Play: the previews then solve nothing, as
@@ -531,6 +549,7 @@ export function setupPhotoFlow({
           });
           parkedSolver = null;
           live.start();
+          setShutter();
         } catch (error) {
           if (epoch !== cameraEpoch) return;
           if (["NotAllowedError", "PreviewTimeout"].includes(error.name)) {
@@ -539,11 +558,14 @@ export function setupPhotoFlow({
             $("start-camera").hidden = false;
             $("camera-help").textContent = error.name === "PreviewTimeout"
               ? error.message : "Camera connected. Tap Start preview to allow video playback.";
+            // A camera that was slow to start, or held by a call, needs no tap.
+            if (error.name === "PreviewTimeout") error.playing.then(() => startPreview(true), () => {});
             return;
           }
           stopCamera();
           cameraFailed("Camera preview could not start.", error.message || "Please retry the camera.");
         } finally {
+          starting = false;
           if (epoch === cameraEpoch) $("start-camera").disabled = false;
         }
       };
@@ -552,14 +574,19 @@ export function setupPhotoFlow({
     } catch (e) {
       if (epoch !== cameraEpoch) return;
       stopCamera();
+      cameraOff();
       $("native-camera").hidden = false;
       cameraFailed(
         "Live camera could not open.",
-        `${e.name === "NotAllowedError" ? "Camera permission was denied." : e.message} Choose a photo or use the phone’s camera app instead.`,
+        `${e.name === "NotAllowedError" ? "Camera permission was denied." : ended(e)} Choose a photo or use the phone’s camera app instead.`,
       );
     }
   }
   $("camera").onclick = openCamera;
+  // Before Safari 16.4 no picture can be read: the recognition runs in a worker
+  // that another worker starts, and there such a one could not load its script.
+  // Array.fromAsync came with the same version.
+  $("reading-needs").hidden = !/^Apple/.test(globalThis.navigator?.vendor) || "fromAsync" in Array;
   const closeCamera = () => {
     stopCamera();
     status("Camera closed.", "Your puzzle and saved pictures are unchanged.");
@@ -585,7 +612,7 @@ export function setupPhotoFlow({
   }
   $("clear-freeze").onclick = clearFrozen;
   $("start-camera").onclick = () => {
-    if (!pendingPlayback) return;
+    if (!pendingPlayback || $("start-camera").disabled) return;
     // Reset a stalled element on the user gesture, retaining the granted stream.
     const video = $("video");
     video.pause?.(); video.srcObject = stream; video.load?.();
@@ -606,6 +633,9 @@ export function setupPhotoFlow({
       ? `Saved picture: ${counts.recognised} recognised, ${counts.uncertain} uncertain, ${counts.unknown} unread clues. Live results are not confirmed.`
       : "Saved picture without a reading. Crop and read it in the editor.");
   }
+  // Save picture is off while there is nothing to save: until the live camera
+  // runs, and while the last picture is being stored.
+  function setShutter() { $("take-photo").disabled = saving || !live; }
   async function takePhoto() {
     if (!live || saving) return;
     let owner = cameraEpoch;
@@ -648,7 +678,7 @@ export function setupPhotoFlow({
       }
     } catch (error) {
       if (owner === cameraEpoch) $("camera-help").textContent = error.message || "Could not capture this frame. Please retry.";
-    } finally { saving = false; $("take-photo").disabled = false; }
+    } finally { saving = false; setShutter(); }
   }
   $("take-photo").onclick = () => void takePhoto();
   const CAPTURE_READY = ["Captured clues ready for review.",
@@ -916,7 +946,8 @@ export function setupPhotoFlow({
   // the camera (openCamera) and a new board (boardLoaded). Returns whether
   // the task stopped was such an opening, which used no solver: the page's
   // warm one stays (app.js).
-  function taskStopped() {
+  function taskStopped(running) {
+    if (running) diagnostics.event({ stage: "idle", reason: "cancelled" });
     if (!opening || opening.id === getJobId()) return false;
     opening = null;
     const drop = dropped = { text: $("status-text").textContent, detail: $("status-detail").textContent };
@@ -937,6 +968,7 @@ export function setupPhotoFlow({
   // board's own line is what the page says, as the camera's is.
   function boardLoaded() {
     dropped = null;
+    diagnostics.event({ stage: "idle", reason: "ready" });
   }
   // Find grid, Rotate and the corners act on the photograph the crop editor
   // shows, which, while a chosen photograph opens, is the one before it: the
@@ -1089,6 +1121,9 @@ export function setupPhotoFlow({
     render();
     await detectPhoto(canvas);
   }
+  // Of a grid that may go on outside the photograph (geometry.js `cut`), but
+  // for 9 × 9, the usual size, which is taken for whole. It can still be read.
+  const MAYBE_CUT = "If rows or columns are missing at the edge of the photo, take a new one with the whole grid in it.";
   // The answer to a Read tapped while the grid is still being found on the
   // fallback crop, and the line that leads into that Read once the detection
   // ends: through the corners found, or through a crop nobody confirmed.
@@ -1147,7 +1182,7 @@ export function setupPhotoFlow({
       detectedLayout = found.rows && found.cols ? { rows: found.rows, cols: found.cols } : null;
       sized = Boolean(detectedLayout);
       diagnostics.geometry({ ...found, width: canvas.width, height: canvas.height, coordinateSpace: "source-preview" });
-      diagnostics.event({stage:"detecting",reason:found.confidence > .8 ? "found" : "manual-corners"});
+      diagnostics.event({stage:"idle",reason:found.confidence > .8 ? "found" : "manual-corners"});
       finish();
       if (found.rows && found.cols) {
         const layout = currentLayout(),
@@ -1171,7 +1206,7 @@ export function setupPhotoFlow({
         !sized ? "No grid found. Set the four corners."
           : found.confidence > 0.8 ? "Grid found." : "This may be the grid.",
         $("photo-panel").hidden && !state.photoReads.size ? PHOTO_HIDDEN[1] : withTurn(canvas, sized
-          ? `Detected ${found.rows} × ${found.cols}. Check the corners, then read the puzzle.`
+          ? `Detected ${found.rows} × ${found.cols}. ${found.cut && !(found.rows === 9 && found.cols === 9) ? `${MAYBE_CUT} ` : ""}Check the corners, then read the puzzle.`
           : "Drag them onto the corners of the grid, without titles or margins, then read the puzzle."),
       );
     } catch (e) {
@@ -1606,6 +1641,7 @@ export function setupPhotoFlow({
       sayUseless(found, type, reviewAllCells);
       intoView($("status-place"));
       if (solves && !playing) solveNow();
+      else if (!found.unreadable) diagnostics.event({ stage: "checking", reason: state.uncertain.size || state.cageUncertain.size || state.needsReview ? "review-required" : "auto-solve-off" });
     } catch (e) {
       if (id === getJobId()) {
         finish();

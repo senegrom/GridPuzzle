@@ -1,11 +1,12 @@
 import { createMetricWindow } from "./scan-metrics.js";
 const STAGES = new Set(['idle','detecting','quality','tracking','preparing','reading','checking','solving','complete','error']);
-const REASONS = new Set(['ready','started','stopped','reset','settings-or-detection','grid-lost','content-changed',
+const REASONS = new Set(['ready','no-digits','started','stopped','reset','settings-or-detection','grid-lost','content-changed',
   'found','no-grid','small','blur','contrast','full-read','targeted','identical-crops','ocr-complete','read-complete',
   'retry-skipped','retry-exhausted','video-stalled','clearer-frame-needed','targeted-complete','retry-expired','retry-rejected','retry-failed','retry-timeout',
+  'full-retry-failed','full-retry-timeout',
   'worker-error','worker-paused','worker-backoff','worker-restarted','tracking-pending','unique','multiple','no-solution','invalid','unfinished','out-of-time','failed','cancelled',
   'manual-corners','review-required','auto-solve-off','alignment-rejected','frozen','cleared','camera-released','tracking-transport',
-  'tracking-late','grid-sideways','grid-upside-down']);
+  'tracking-late','grid-sideways','grid-upside-down','grid-cut']);
 const MISMATCHES = new Set(['cell-content','structural-content','invalid-content','geometry-mismatch','missing-anchor']);
 // The live camera's data-overlay modes over live video.
 const OVERLAYS = ['none','outline'];
@@ -84,7 +85,7 @@ export function createScanDiagnostics({ now = () => performance.now(), build = '
     return out;
   }
   function event(value) {
-    const next = STAGES.has(value.stage) ? value.stage : stage;
+    const next = STAGES.has(value.stage) ? value.stage : stage, again = next === stage;
     const why = REASONS.has(value.reason) ? value.reason : 'failed';
     if (value.background !== true && next !== stage) { timings[stage] = (timings[stage] ?? 0) + now() - stageAt; stageAt = now(); stage = next; }
     const entry = { milliseconds: number(now() - started), stage: next, reason: why, ...(value.background ? {background:true} : {}) };
@@ -102,7 +103,9 @@ export function createScanDiagnostics({ now = () => performance.now(), build = '
     if (value.found) reading = readingOf(value.found);
     if (firstReading === null && why === 'read-complete' && reading && !value.found?.refining)
       firstReading = number(now() - started);
-    if (!value.background) reason = value.found?.unreadable ? 'no-digits' : why;
+    // The camera's next look at the same stage does not take back what the last
+    // one said: the panel's answer would flicker.
+    if (!value.background && !(why === 'started' && again)) reason = value.found?.unreadable ? 'no-digits' : why;
     const previous = events.at(-1);
     if (!previous || previous.stage !== next || previous.reason !== why || previous.mismatch !== entry.mismatch || previous.region !== entry.region || JSON.stringify(previous.targets) !== JSON.stringify(entry.targets) || value.calls !== undefined) {
       events.push(entry); events = events.slice(-64); notify();
@@ -186,10 +189,14 @@ export function createScanDiagnostics({ now = () => performance.now(), build = '
 export const STAGE_LABELS = Object.freeze({ idle: 'Ready', detecting: 'Finding the grid', quality: 'Checking image quality',
   tracking: 'Aligning and checking the current grid', preparing: 'Preparing the clue crops', reading: 'Reading printed clues',
   checking: 'Checking the readings', solving: 'Solving', complete: 'Finished', error: 'Could not complete this scan' });
-export const REASON_LABELS = Object.freeze({ 'no-grid': 'No convincing grid found. Keep all four corners visible or adjust them manually.',
+export const REASON_LABELS = Object.freeze({ stopped: 'The camera is off.', cancelled: 'The last task was stopped before it was done.',
+  found: 'The grid was found.',
+  'manual-corners': 'The grid was not found for certain. Put the four corners on it, then read the puzzle.',
+  'no-grid': 'No convincing grid found. Keep all four corners in view, or save a picture and set them yourself.',
+  'grid-cut': 'The grid comes close to the edge of the picture, so rows or columns may be missing. Move back until there is paper around all of it, or set its size if that is all of it.',
   small: 'The numbers occupy too few pixels. Move closer.', blur: 'The printed clues are blurred. Hold still.',
   contrast: 'The clues have low contrast. Change the light or camera angle.',
-  'clearer-frame-needed': 'Some clues need a clearer view. Only those numeric cells will be retried; capture to check them manually.',
+  'clearer-frame-needed': 'Some clues need a clearer view. The camera goes on reading while you hold the grid in view; save the picture to check them yourself.',
   'worker-paused': 'Tracking paused after repeated failures. Restart live scanning or save a picture for manual review.',
   'worker-backoff': 'Tracking will retry after a short delay. You can still capture a picture.',
   'worker-restarted': 'Live tracking restarted. A fresh frame and puzzle verification are required.',
@@ -208,6 +215,8 @@ export const REASON_LABELS = Object.freeze({ 'no-grid': 'No convincing grid foun
   'retry-exhausted': 'Automatic retries finished. Capture to review the remaining clues manually.',
   'retry-timeout': 'The clue retry timed out. The previous reading is retained and only shown while verified.',
   'retry-failed': 'The clue retry failed. The previous reading is retained; capture to review.',
+  'full-retry-timeout': 'Reading the grid again took too long. The previous reading is retained; capture to review.',
+  'full-retry-failed': 'The grid could not be read again. The previous reading is retained; capture to review.',
   'video-stalled': 'The camera has stopped presenting new frames. Old overlays are hidden; resume the camera or capture for review.',
   'retry-rejected': 'The retry did not match the original puzzle; its readings were not applied.',
   'targeted-complete': 'The selected clue proposals were refreshed. They still require review.',

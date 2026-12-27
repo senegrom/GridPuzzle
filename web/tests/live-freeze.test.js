@@ -3,11 +3,13 @@
 // meanwhile, every late reply is fenced, and Clear scans again from nothing.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createLiveCamera } from "../live-camera.js";
 import { createLiveTracker } from "../live-tracker.js";
 import { createTrackingCore } from "../live-tracking-core.js";
 import { createScanDiagnostics } from "../scan-diagnostics.js";
-import { makePuzzle } from "../model.js";
+import { readingCounts } from "../live-overlay.js";
+import { demo, makePuzzle } from "../model.js";
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 function deferred() {
@@ -177,6 +179,33 @@ test("a verified unique solution freezes on its own frame and stops all frame wo
   assert.equal(h.counts.reads, 1); assert.equal(h.counts.solves, 1);
   assert.equal(h.camera.stats.retainedSources, 1, "only the frozen frame is retained");
   assert.ok(h.workers.length > 0 && h.workers.every((worker) => worker.dead), "the tracking worker is terminated");
+});
+
+test("a Kakuro counts its sums, which stand in black cells: those read, and those missing as unread", () => {
+  const puzzle = demo("kakuro"), sums = puzzle.clues.flatMap(({ across, down }) => [across, down]).filter((sum) => sum != null).length;
+  assert.deepEqual([readingCounts({ puzzle }).recognised, readingCounts({ puzzle }).unknown], [sums + puzzle.cells.filter(Number.isInteger).length, 0]);
+  puzzle.clues = puzzle.clues.slice(1); const less = readingCounts({ puzzle });
+  assert.equal(less.unknown, 1); assert.equal(readingCounts(null).recognised, 0);
+});
+test("a solved Slitherlink counts the edges of its loop, not 0 solution", async (t) => {
+  const puzzle = makePuzzle("slitherlink", 4, 4); puzzle.cells = [3, 2, 1, 0, ...Array(12).fill(null)];
+  const loop = [["H", 0, 0], ["H", 1, 0], ["V", 0, 0], ["V", 0, 1]];
+  const h = simulation(t, { read: async () => ({ puzzle, cellUncertain: [], markedCells: [0, 1, 2, 3] }),
+    solve: async () => ({ status: "unique", complete: true, solutions: [{ cells: puzzle.cells, edges: loop }] }) });
+  assert.ok(await h.until(() => frozenNow(h)));
+  assert.deepEqual([h.view.dataset.recognised, h.view.dataset.solution], ["4", "4"]);
+  assert.match(h.view.attributes["aria-label"], /^Frozen picture of the solved puzzle: 4 recognised, .* 4 solution entries/);
+});
+
+test("over a grid without clues the line is the camera's own, not the photograph's advice on its crop", async (t) => {
+  const line = readFileSync(new URL("../scanner.js", import.meta.url), "utf8").match(/"(No printed clues found\.[^"]*)"/)[1];
+  assert.match(line, /crop/, "what the reader says of a photograph");
+  const h = simulation(t, { read: async () => { throw Error(line); } });
+  assert.ok(await h.until(() => h.counts.reads > 0)); await h.advance(500);
+  assert.equal(h.help, "No printed clues found. Move closer, or hold the page in even light.");
+  const other = simulation(t, { read: async () => { throw Error("Out of memory"); } });
+  assert.ok(await other.until(() => other.counts.reads > 0)); await other.advance(500);
+  assert.equal(other.help, "Out of memory", "any other failure keeps its words");
 });
 
 test("the frozen view ignores scene changes, stalls, slow replies and the loss limit", async (t) => {
@@ -645,6 +674,17 @@ test("the first verified view after Clear is not marked as catching up for a lag
   assert.equal(h.view.dataset.overlay, "outline", "the verified outline is shown");
   assert.equal(h.view.dataset.delayed, "0", "and not marked as catching up");
   assert.doesNotMatch(h.view.attributes["aria-label"], /catching up/);
+});
+
+test("diagnostics: a solve that has ended and a camera that was closed are named as such, not as the step before", async (t) => {
+  const h = simulation(t, { solve: "deferred" }), now = () => { const { stage, reason } = h.diagnostics.snapshot(); return `${stage}:${reason}`; };
+  assert.ok(await h.until(() => h.solveJobs.length === 1)); assert.equal(now(), "solving:started");
+  h.solveJobs[0].resolve({ status: "multiple", complete: true, solutions: [] }); await h.advance(0);
+  assert.equal(now(), "checking:multiple");
+  h.camera.stop(); assert.equal(now(), "idle:stopped");
+  const read = simulation(t, { playing: true });
+  assert.ok(await read.until(() => read.view.dataset.recognised === "4")); const { reason, events } = read.diagnostics.snapshot();
+  assert.equal(events.filter((e) => e.stage === "checking").at(-1).reason, "auto-solve-off", `in Play it says why nothing is solved: ${reason}`);
 });
 
 test("diagnostics: the frozen frame is the verified source, and the freeze and Clear are reported", async (t) => {

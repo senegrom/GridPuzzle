@@ -34,6 +34,7 @@
         <section class="capture card" aria-labelledby="capture-title">
           <div class="section-heading"><span class="step">01</span><h2 id="capture-title">Bring a puzzle</h2></div>
           <div class="capture-actions"><button id="camera" class="primary"><span aria-hidden="true">▣</span> Scan with camera</button><button id="choose-photo">Choose a photo</button></div>
+          <p id="reading-needs" class="muted" hidden>Reading pictures needs iOS 16.4 or newer (on a Mac, Safari 16.4). You can still type a puzzle in and solve it.</p>
           <input id="photo-file" type="file" accept="image/*" hidden /><input id="native-file" type="file" accept="image/*" capture="environment" hidden />
           <button id="native-camera" class="text-button" hidden>Use the phone’s camera app instead</button>
           <label class="field">Puzzle type<select id="puzzle-type"><option value="auto">Automatic detection</option></select></label>
@@ -67,6 +68,7 @@
           <section id="camera-panel" role="dialog" aria-label="Live puzzle scanner" tabindex="-1" hidden>
             <div class="camera-heading"><h2>Live scan & solve</h2><span id="view-state" class="view-state" aria-hidden="true" hidden>Frozen</span><button id="close-camera" type="button" aria-label="Close camera">✕</button></div>
             <div class="viewfinder"><video id="video" muted playsinline aria-hidden="true"></video><canvas id="live-preview" role="img" aria-label="Live camera preview"></canvas></div>
+            <div class="camera-text">
             <div class="live-legend" role="group" aria-label="Scan colours"><span class="live-green"><span id="legend-recognised">Green</span> · recognised</span><span class="live-yellow"><span id="legend-uncertain">Yellow</span> · uncertain ?</span><span class="live-red"><span id="legend-unknown">Red</span> · unread clue ?</span><span class="live-blue"><span id="legend-solution">Blue</span> · solution</span></div>
             <p id="camera-help" role="status" aria-live="polite">Hold the whole grid steady. Recognition appears here.</p>
             <p class="live-warning"><span id="camera-type">Puzzle type: Automatic detection.</span> Preview only: a solution cannot verify the photograph or invisible variant rules.</p>
@@ -80,6 +82,7 @@
             <p data-diagnostic="error" role="alert"></p>
             <div class="inline-buttons"><button type="button" data-diagnostic="download" disabled>Download diagnostic JSON</button><button type="button" data-diagnostic="clear">Clear preview</button></div>
           </details>
+            </div>
             <div class="camera-actions"><button id="start-camera" type="button" hidden>Start preview</button><button id="restart-live" type="button" hidden>Restart live scanning</button><button id="take-photo" class="shutter" type="button"><span aria-hidden="true">▣</span> <span>Save picture</span></button><button id="clear-freeze" type="button" hidden aria-label="Clear the solution and return to the live camera">↺ <span>Clear</span></button><button id="retake-photo" type="button" hidden>Scan another</button><button id="download-live-capture" type="button" hidden>Download PNG</button><button id="use-live-capture" type="button" hidden>Review captured clues</button></div>
           </section>
           <section id="photo-panel" hidden><p class="muted">Drag a numbered corner to move it. <span id="read-size"></span></p><canvas id="crop-canvas" role="img" aria-label="Puzzle crop: drag the numbered corner handles"></canvas><div class="inline-buttons"><button id="rotate-photo">Rotate ↻</button><button id="detect-photo">Find grid</button><button id="hide-photo">Hide photo</button></div><div class="solve-actions"><button id="read-photo" class="primary">Read puzzle <span aria-hidden="true">→</span></button></div></section>
@@ -93,7 +96,7 @@
             <p data-diagnostic="error" role="alert"></p>
             <div class="inline-buttons"><button type="button" data-diagnostic="download" disabled>Download diagnostic JSON</button><button type="button" data-diagnostic="clear">Clear preview</button></div>
           </details>
-          <div class="board-toolbar"><label>Editing<select id="edit-tool"><option value="value">Clues</option><option value="cage">Cages</option><option value="inequality">Inequalities</option><option value="play">Play (enter answers)</option></select></label><div class="view-tabs"><button id="clean-view" aria-pressed="true">Board</button><button id="photo-view" aria-pressed="false" disabled>Photo</button></div></div>
+          <div class="board-toolbar"><label>Editing<select id="edit-tool"><option value="value">Clues</option><option value="cage">Cages</option><option value="inequality">Inequalities</option><option value="play">Play</option></select></label><div class="view-tabs"><button id="clean-view" aria-pressed="true">Board</button><button id="photo-view" aria-pressed="false" disabled>Photo</button></div></div>
           <div id="cage-editor" class="subeditor" hidden><p>Select the cells of a cage. Saving replaces any intersecting cages.</p><div class="fields"><label>Target<input id="cage-target" inputmode="numeric" type="number" min="1" /></label><label>Operator<select id="cage-op"><option value="+">Sum +</option><option value="*">Product ×</option><option value="-">Difference −</option><option value="/">Ratio ÷</option><option value="=">Single cell =</option></select></label></div><div class="inline-buttons"><button id="save-cage">Save cage</button><button id="remove-cage">Remove cage</button><button id="clear-selection">Clear selection</button></div></div>
           <div id="inequality-editor" class="subeditor" hidden><p>Tap the smaller cell, then its larger neighbour.</p><div class="inline-buttons"><button id="save-inequality">Add smaller &lt; larger</button><button id="remove-inequality">Remove between selected</button></div></div>
           <div id="board-scroll" class="board-scroll"><svg id="board" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Editable puzzle board"></svg></div>
