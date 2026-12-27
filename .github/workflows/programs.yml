@@ -50,8 +50,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-blood
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -qy musl-dev
+      # By itself this Ubuntu takes the one for processors with AVX2 (amd64v3).
+      - name: Take the C library for every PC
+        if: runner.os == 'Linux'
+        run: |
+          sudo sed -i '/Architecture-Variants/d' /etc/apt/apt.conf.d/*
+          sudo apt-get update -q && sudo apt-get install -qy musl-dev
       # CI does this on Linux and Windows.
       - if: matrix.system == 'macos-arm64'
         working-directory: blood
