@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createScanDiagnostics, REASON_LABELS } from '../scan-diagnostics.js';
 import { TRANSPORT_REASONS } from '../live-tracker.js';
-import { diagnosticImage } from '../diagnostics-ui.js';
+import { diagnosticImage, solverEvent } from '../diagnostics-ui.js';
 import { makePuzzle } from '../model.js';
+import { readFileSync } from 'node:fs';
 test('diagnostics export an allowlist, not arbitrary input, photos, notes, answers or stacks',()=>{
  let time=0;const d=createScanDiagnostics({now:()=>time,build:'test-build'});d.begin('photo',{type:'sudoku',rows:9,cols:9,file:'PRIVATE'});
  const puzzle=makePuzzle('sudoku',4);puzzle.cells[0]=1;
@@ -78,6 +79,30 @@ test('diagnostic geometry declares its pixel coordinate space and bounds metadat
  assert.deepEqual(g.corners[2],{x:599,y:799});assert.doesNotMatch(JSON.stringify(g),/PRIVATE/);
  d.geometry({width:NaN,height:Infinity,coordinateSpace:'PRIVATE'});
  assert.equal(d.snapshot().geometry.coordinateSpace,null);assert.equal(d.snapshot().geometry.width,null);
+});
+
+// The panel shows the last step reported and its reason in words: a reason that
+// the list does not know would be shown, and exported, as "failed".
+test('every reason that has a sentence, and those of a full re-read, are known to the report',()=>{
+ const d=createScanDiagnostics();d.begin('live',{});
+ for(const reason of [...Object.keys(REASON_LABELS),'full-retry-timeout','full-retry-failed']){
+  d.event({stage:'checking',reason});assert.equal(d.snapshot().reason,reason);assert.equal(typeof REASON_LABELS[reason],'string',reason);}
+ assert.doesNotMatch(REASON_LABELS['clearer-frame-needed'],/Only those/,'full re-reads come beside those of single clues');
+});
+
+// What the editor's status line says of the solver ends the step "Solving",
+// also for Check and Hint in Play. The lines are the page's own.
+test('the panel follows the editor through a solve, a check and a hint to their ends',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8'),worker=readFileSync(new URL('../solver-worker.js',import.meta.url),'utf8');
+ const ended={'Starting the on-device solver…':'solving:started','Checking your answers…':'solving:started','Solved · unique solution':'complete:unique',
+  ' right · ':'complete:unique','Puzzle complete. Every answer is right!':'complete:unique','Hint: row ':'complete:unique','Every cell is already right.':'complete:unique',
+  'No solution to these clues.':'checking:no-solution','These clues have no solution, so answers cannot be checked.':'checking:no-solution',
+  'More than one solution':'checking:multiple','Multiple solutions: Check and Hint need a unique puzzle.':'checking:multiple','Check the puzzle data.':'checking:invalid',
+  'Search limit reached. Increase the limit to continue from a fresh search.':'idle:unfinished','The solver could not finish.':'idle:unfinished','The solver stopped unexpectedly.':'idle:unfinished'};
+ for(const [line,event] of Object.entries(ended)){
+  assert.ok(app.includes(line),`the page says ${line}`);const {stage,reason}=solverEvent(line===' right · '?'3 right · 1 wrong · 40 to go':line)??{};assert.equal(`${stage}:${reason}`,event,line);}
+ assert.match(worker,/"Solving/);assert.equal(solverEvent('Solving…').stage,'solving');
+ for(const line of ['Puzzle read.','12 of 40 cells filled.','Nothing to check yet.','Stopped.','Clue saved.',''])assert.equal(solverEvent(line),null,line);
 });
 
 test('the frozen view, Clear and a released camera are reported, and tick times are a bounded window',()=>{

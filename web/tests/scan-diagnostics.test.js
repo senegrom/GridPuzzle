@@ -56,6 +56,13 @@ test("the report holds the counts and the version that the note leaves out", () 
   assert.equal(d.snapshot().reason, "read-complete");
 });
 
+test("the camera's next look does not take back what the last one said, and another stage does", () => {
+  const d = createScanDiagnostics(), now = (stage, reason) => { d.event({ stage, reason }); return d.snapshot().reason; };
+  d.begin("live", {}); now("detecting", "started"); assert.equal(now("detecting", "no-grid"), "no-grid");
+  assert.equal(now("detecting", "started"), "no-grid"); assert.equal(now("detecting", "grid-cut"), "grid-cut");
+  assert.equal(now("reading", "started"), "started"); assert.equal(now("detecting", "started"), "started");
+  assert.equal(d.snapshot().events.filter(({ reason }) => reason === "started").length, 4, "the report still lists every look");
+});
 test("a reading says which type it was asked as, and only a type set by hand is doubted", () => {
   const sudoku = Array.from({ length: 17 }, (_, i) => value(4 * i, String((i % 9) + 1)));
   for (const [type, misfit] of [["sudoku", false], ["killersudoku", true], ["kenken", true], ["diagonallatinsquare", true], ["auto", false]]) {

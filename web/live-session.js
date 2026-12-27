@@ -134,7 +134,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
   };
   const publish = value => { if (preview !== value) { preview = value; onChange(value); } };
   function reset(reason = "reset") {
-    onEvent({ stage: "tracking", reason, cancelledRead: pending && !solving, cancelledSolve: solving });
+    onEvent({ stage: reason === "stopped" ? "idle" : "tracking", reason, cancelledRead: pending && !solving, cancelledSolve: solving });
     generation++; solveGeneration++; solving = false; clearDeadline(); pending = false; stable = 0; attempts = 0;
     release(best); release(activeSample); release(pendingRecovery?.sample); best = reference = challenger = stored = activeSample = null;
     lastRead = -Infinity; lastSharpness = 0; lossStart = lossLine = null;
@@ -303,7 +303,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
         const tries = (known?.tries ?? 0) + 1;
         if (result?.status === "unique") answered = null;
         else if (result?.complete === true || over(result)) answered = { asked, result, tries };
-        onEvent({ stage: "solving", reason: result?.status || "unfinished" });
+        onEvent({ stage: "checking", reason: result?.status || "unfinished" });
         // The type that Automatic detection took the page for is a guess too.
         const guess = boxGuess(target.found), as = target.found.asked === "auto" ? ` as a ${TYPES[target.found.puzzle.type]}` : "";
         if (result?.status === "unique" && result.complete === true) {
@@ -437,6 +437,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
         if (turn) onEvent({ stage: 'checking', reason: `grid-${turn}` });
         const blocker = unsolvable(found);
         status = blocker ? explained(found, blocker) : autoSolve() ? "Clues read — checking the current grid…" : explained(found, solvingOff(found, playing()));
+        if (!blocker && !turn && !autoSolve()) onEvent({ stage: 'checking', reason: 'auto-solve-off' });
         validate();
       } catch (error) {
         if (base) failedRetry("full-retry-failed");

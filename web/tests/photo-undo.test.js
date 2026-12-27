@@ -207,10 +207,10 @@ test('a Read starts without the doubts confirmed on the board before it, and Und
 });
 
 test("Undo of an older photograph's reading leaves the newer one its scan report; Undo of its own begins it anew",async t=>{
- const h=photoHarness(t,6,1),stage=()=>h.$('scan-diagnostics/summary').textContent;
- await readPhoto(h);await nextPhoto(h);assert.equal(stage(),'Finding the grid');
- h.undo();assert.equal(stage(),'Finding the grid');
- await readPhoto(h);assert.equal(stage(),'Checking the readings');h.undo();assert.equal(stage(),'Ready');
+ const h=photoHarness(t,6,1),panel=()=>['summary','reason'].map(key=>h.$('scan-diagnostics/'+key).textContent.split('.')[0]).join(': ');
+ await readPhoto(h);await nextPhoto(h);assert.equal(panel(),'Ready: The grid was found');
+ h.undo();assert.equal(panel(),'Ready: The grid was found');
+ await readPhoto(h);assert.match(panel(),/^Checking the readings: /);h.undo();assert.match(panel(),/^Ready: The report below/);
 });
 test('Undo after the photograph is discarded does not bring back a photo or crop',async t=>{
  const h=photoHarness(t,6,3);await readPhoto(h);
