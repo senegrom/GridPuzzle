@@ -219,11 +219,40 @@ async function playPhotoRegressions(page) {
   assert.equal(await page.locator("#solution-photo").isVisible(), true);
   assert.deepEqual(await page.evaluate(() => repairApp.getState().result), solved.result);
 }
+// The largest target a cage can have, of 13 digits, goes through the page's
+// own number field: Save and Undo leave the rest of the board as it was.
+async function largestCage(page) {
+  const maximum = await page.evaluate(async () => {
+    const { makePuzzle } = await import("./model.js"), p = makePuzzle("kenken", 25);
+    p.cells = Array.from({ length: 625 }, (_, i) => (16 * (i % 25 - Math.floor(i / 25)) + 2509) % 25 + 1);
+    const cells = [];
+    for (let r = 0; r < 12; r++) { cells.push(r * 25 + r); if (r < 11) cells.push(r * 25 + r + 1); }
+    p.cages = [{ cells, target: 1e12, op: "*" }, ...p.cells.flatMap((target, cell) =>
+      cells.includes(cell) ? [] : [{ cells: [cell], target, op: "=" }])];
+    return p;
+  });
+  await page.setInputFiles("#json-file", { name: "maximum-kenken.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(maximum)) });
+  await page.waitForFunction(() => repairApp.getState().puzzle.rows === 25);
+  await page.selectOption("#edit-tool", "cage");
+  // Cage selection is multi-cell; DOM clicks avoid scrolling a 25-row board
+  // obscuring the target control, while exercising the actual board handler.
+  await page.evaluate((cells) => cells.forEach((cell) => document.querySelector(`#board [data-cell="${cell}"]`)
+    .dispatchEvent(new MouseEvent("click", { bubbles: true }))), maximum.cages[0].cells);
+  await page.fill("#cage-target", "1000000000000"); await page.selectOption("#cage-op", "*");
+  await page.click("#save-cage");
+  const saved = await page.evaluate(() => repairApp.getState().puzzle);
+  assert.deepEqual(saved.cells, maximum.cells);
+  assert.deepEqual(saved.cages.find((c) => c.target === 1e12), maximum.cages[0]);
+  assert.match(await page.textContent("#status-text"), /Cage saved/);
+  await page.click("#undo");
+  assert.deepEqual(await page.evaluate(() => repairApp.getState().puzzle.cages), maximum.cages);
+}
 async function run() {
   const server = await serve({ pages: true });
   try {
     await engines("scanner-repairs.json", async (page, report) => {
-      await exercise(page, server.base, report); await playPhotoRegressions(page); await importRegressions(page, report);
+      await exercise(page, server.base, report); await playPhotoRegressions(page); await importRegressions(page, report); await largestCage(page);
     });
   } finally {
     server.close();

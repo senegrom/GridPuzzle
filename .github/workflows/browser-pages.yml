@@ -207,8 +207,6 @@ jobs:
         run: node scripts/live_noise_regressions.cjs
       - name: Real degraded-to-clear live recovery and stalled-frame safety
         run: node scripts/live_recovery_regressions.cjs
-      - name: Clue editor re-read proposals and confirmation
-        run: node scripts/editor_reread_regressions.cjs
       - name: Repeated-session worker and image ownership soak
         run: node scripts/live_soak_regressions.cjs
 

@@ -27,7 +27,6 @@ The app is a multi-file static site, not a server. The solver, OCR, English trai
 - Photo-library import and a native camera-file fallback for denied/unavailable live camera access.
 - Four draggable crop corners, rotation, projective straightening, automatic continuous-grid size detection, explicit dimensions and puzzle-type selection.
 - Local printed-clue OCR with confidence/review flags and guided **Review highlighted clues → Save & next**.
-- **Re-read this clue** in the cell editor: a numeric OCR re-read of one unconfirmed clue against the retained photograph, shown as a proposal that only **Save** confirms.
 - **Restart live scanning** when grid tracking has failed three times in a row; the shutter keeps working meanwhile.
 - All twelve solver families: Sudoku, Killer Sudoku, Futoshiki, KenKen, Latin square, diagonal Latin square, pandiagonal Latin square, Hidato, Numbrix, Kakuro, Slitherlink and Str8ts.
 - Str8ts support includes solid black street separators and numbered black cells. Numbered black cells constrain row/column uniqueness but do not join a street.
