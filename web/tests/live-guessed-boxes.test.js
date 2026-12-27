@@ -138,6 +138,16 @@ test("no solution, or several, with guessed boxes that are not square names them
   }
 });
 
+test("a 7 × 7 grid has no boxes but its rows, so nothing is said to be guessed", async (t) => {
+  const h = live(t, { n: 7 });
+  assert.ok(await h.until(() => h.frozen()));
+  assert.deepEqual(h.solved, [[1, 7]]); assert.equal(h.help, FROZEN_HELP);
+  assert.deepEqual(h.camera.capture().found.notes, []);
+  const several = live(t, { n: 7, answer: "multiple" });
+  assert.ok(await several.until(() => several.help.startsWith("More than one")));
+  assert.equal(several.help, "More than one solution — check the readings and puzzle type.");
+});
+
 test("boxes from the settings, and a square guess, are not flagged", async (t) => {
   const chosen = live(t, { settings: { ...NINE, rows: 6, cols: 6, boxRows: 3, boxCols: 2 } });
   assert.ok(await chosen.until(() => chosen.frozen()));
