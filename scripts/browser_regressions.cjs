@@ -1,6 +1,6 @@
 /* Additional real-browser scanner and input-boundary regressions. */
 const assert = require("node:assert/strict");
-const { SMALL_PHONE, serve, engines, main, stubCamera } = require("./harness.cjs");
+const { SMALL_PHONE, serve, engines, main, sleep, stubCamera } = require("./harness.cjs");
 const { READ_LIMIT, readWithin } = require("./watch.cjs");
 
 // Runs `step`, then `putBack`, the page call that puts the page back for the
@@ -424,6 +424,7 @@ async function editorRegressions(page, report) {
   assert.deepEqual(review.cageUncertain, [0, 1, 2, 3], "undo restores cage warnings");
   await page.selectOption("#edit-tool", "value");
   await page.click("#review-clues");
+  await sleep(400); // The round's buttons wait 350 ms after it has opened a cell.
   await page.click("#save-next");
   assert.equal(await page.locator("#cell-title").innerText(), "Row 1 · Column 3");
   await page.click("#close-cell");
@@ -728,6 +729,7 @@ async function run() {
         await page.locator("#cell-title").innerText(),
         "Row 1 · Column 1",
       );
+      await sleep(400); // The round's buttons wait 350 ms after it has opened a cell.
       await page.click("#save-next");
       assert.equal(
         await page.locator("#cell-title").innerText(),
@@ -742,6 +744,7 @@ async function run() {
         (await page.evaluate(() => window.testState())).uncertain,
         [1],
       );
+      await sleep(400);
       await page.click("#save-next");
       assert.deepEqual(
         (await page.evaluate(() => window.testState())).uncertain,

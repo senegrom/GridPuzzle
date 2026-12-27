@@ -4,7 +4,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { setupPhotoFlow } from "../photo-flow.js";
 import { restoreSession, saveSession } from "../session.js";
-import { TYPES, boxShape, fitPlay, isPlayableCell, makePuzzle, maxValue, plural, normalizePuzzle, playable } from "../model.js";
+import { TYPES, boxShape, fitPlay, isPlayableCell, makePuzzle, maxValue, plural, isCage, normalizePuzzle, playable } from "../model.js";
 import { prepareEdit, rememberEdit, restoreEdit } from "../edit-history.js";
 import { TASK_STOPPED, createTaskController } from "../task-controller.js";
 
@@ -847,12 +847,12 @@ function appHandlers(h) {
   Object.assign(h.$("board"), { querySelector: () => null });
   Object.assign(h.$("cell-dialog"), { showModal() { this.open = true; } });
   Object.assign(h.$("cell-value"), { select: noop });
-  const context = vm.createContext({ $: h.$, state: h.state, status: h.say, tasks: h.tasks, TASK_STOPPED, isPlayableCell, maxValue, plural,
+  const context = vm.createContext({ $: h.$, state: h.state, status: h.say, tasks: h.tasks, TASK_STOPPED, isPlayableCell, maxValue, plural, isCage,
     TYPES, fitPlay, normalizePuzzle, playable, prepareEdit, restoreEdit,
     stopTask: (message) => h.tasks.stop(message), drawBoard: noop, render: noop,
     remember: () => rememberEdit(h.state), persist: noop, savePrefs: noop, setLayout: h.setLayout, warmSolver: noop,
     stopCamera: () => h.flow.stopCamera(), boardLoaded: () => h.flow.boardLoaded(), intoView: noop });
-  vm.runInContext(["let editing = null, focused = null, playEditing = false;",
+  vm.runInContext(["let editing = null, focused = null, playEditing = false, roundAt = null;",
     section("function invalidate()", "export function loadPuzzle("),
     section("export function loadPuzzle(", "export function getState()"),
     section("function openCell(", "function numberInput("),

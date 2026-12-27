@@ -46,7 +46,7 @@ test('master deployment waits for moving-camera acceptance of the exact built ar
  assert.match(all.build,/needs: changes\n    if: needs\.changes\.outputs\.relevant == 'true'/);
  // Two fresh-runner jobs test the exact built artifact: the moving-feed and
  // cross-feature suites, and beside them the long live-camera suite.
- const suites={'live-acceptance':['live_motion','app_review','live_features','live_noise','live_recovery','live_soak'],'live-camera':['live_camera']};
+ const suites={'live-acceptance':['live_motion','app_review','live_features','live_noise','live_recovery','cell_editor','live_soak'],'live-camera':['live_camera']};
  for (const [id,names] of Object.entries(suites)) {
   const gate=all[id];
   assert.match(gate,/needs: build/,id);
