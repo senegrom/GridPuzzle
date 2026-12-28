@@ -416,13 +416,12 @@ export function readChevron(g, width, kind, x, y, w, h) {
 // thin strips (2% of a cell, over the edge's middle 60%) parallel to it:
 // - inset style (Killer's dashed outlines, drawn 6-12% inside each cell): a
 //   border when both neighbours show ink in that band (at least 0.2);
-// - thick style (the usual KenKen print): a border when the edge's central 4%
-//   is at most 0.35 of the paper's gray, which a thin grid line never is.
+// - thick style (the usual KenKen print): a border when the edge's central 4%,
+//   against the paper beside it, is clearly darker than the thin lines (thickCut).
 // Killer boards always use the inset style, since their thick 3 x 3 box lines
-// are not cage borders; a KenKen board is thick style when at least two edges
-// pass the thick test. Measured on the corpus's cage renders (2026-09-28):
-// exact partitions on 359/360 dashed boards and 103/107 thick-bordered ones.
-// Cells joined across non-border edges form the cages.
+// are not cage borders; a KenKen board is thick style when it has thick edges.
+// Cells joined across non-border edges form the cages: exactly the printed ones
+// on all 480 dashed boards of the corpus and on 116 of its 120 thick-bordered ones.
 export function cagePartition(mask, g, w, h, rows, cols, type) {
   const cw = w / cols, ch = h / rows, band = Math.max(1, 0.02 * Math.min(cw, ch)), edges = [];
   const strip = (vertical, r, c, d) => {
@@ -447,13 +446,13 @@ export function cagePartition(mask, g, w, h, rows, cols, type) {
       paper = Math.max(...[-0.2, -0.15, 0.15, 0.2].map((d) => strip(e.vertical, e.r, e.c, d)[1]));
     return paper ? centre / paper : 0;
   };
-  let style = "inset", borders = null;
+  for (const e of edges) e.outlined = inset(e);
+  let style = "inset", borders = edges.map((e) => e.outlined);
   if (type !== "killersudoku") {
     for (const e of edges) e.weight = weight(e);
-    const heavy = edges.map((e) => e.weight <= THICK_EDGE);
-    if (heavy.filter(Boolean).length >= 2) { style = "thick"; borders = heavy; }
+    const cut = thickCut(edges);
+    if (cut !== null) { style = "thick"; borders = edges.map((e) => e.weight <= cut); }
   }
-  borders ??= edges.map(inset);
   const parent = Array.from({ length: rows * cols }, (_, i) => i),
     root = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
   edges.forEach((e, k) => { if (!borders[k]) parent[root(e.a)] = root(e.b); });
@@ -467,6 +466,30 @@ export function cagePartition(mask, g, w, h, rows, cols, type) {
 }
 // A thick cell edge's centre against the paper beside it, at most.
 const THICK_EDGE = 0.35;
+// The same for this page, or null where it has no thick edges. Two at or under
+// THICK_EDGE are enough; but finer borders, and any on a soft photograph, lie
+// above it, though still well under the thin lines. So where the edges fall into
+// two clear groups, the cut between them (Otsu's) goes first. Clear: the groups'
+// means are 0.1 apart or more, and a third of that is empty between them.
+// Not every dark edge is a cage's. A cage's border turns, so most of the grid's
+// lines are thick in one place and thin in another; those that are darker all
+// along are a Killer's boxes, or met the pixels of a small picture more squarely
+// than the others. And a shadow's sharp edge can darken one edge on every line of
+// a dashed board: where as many edges are outlined as there are thick ones, the
+// outlines are the cages'. Without any outline half of the lines are enough: a
+// 3 x 3 board has only four.
+function thickCut(edges) {
+  const histogram = new Uint32Array(256), average = (list) => list.reduce((sum, e) => sum + e.weight, 0) / list.length,
+    lines = (list) => new Set(list.map((e) => (e.vertical ? `v${e.c}` : `h${e.r}`)));
+  for (const e of edges) histogram[Math.min(255, Math.round(255 * e.weight))]++;
+  const cut = (otsuCut(histogram) + 0.5) / 255, thick = edges.filter((e) => e.weight <= cut), thin = edges.filter((e) => e.weight > cut), light = lines(thin);
+  const turning = 2 * [...lines(thick)].filter((line) => light.has(line)).length - lines(edges).size, outlined = edges.filter((e) => e.outlined).length;
+  if (outlined ? turning > 0 && outlined < thick.length : turning >= 0) {
+    const apart = average(thin) - average(thick), gap = Math.min(...thin.map((e) => e.weight)) - Math.max(...thick.map((e) => e.weight));
+    if (apart >= 0.1 && gap >= apart / 3) return cut;
+  }
+  return edges.filter((e) => e.weight <= THICK_EDGE).length >= 2 ? THICK_EDGE : null;
+}
 
 // Whether some cell edges are much thicker than others, as a cage puzzle's
 // borders are; with the next cage's clue beside it such a border looks like a

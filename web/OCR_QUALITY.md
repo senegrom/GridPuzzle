@@ -300,8 +300,7 @@ An explicit cage type is partitioned in the geometry worker
 (`cagePartition`). Every interior cell edge is measured by thin strips
 parallel to it. A Killer board, or a KenKen board printed in the Killer style,
 splits where both neighbours show dashed-outline ink 6-12% inside the cell; a
-KenKen board with at least two thick lines (the central 4% of the edge at most
-0.35 of the paper's gray) splits at the thick lines instead. Killer's thick
+KenKen board with thick lines splits at these instead. Killer's thick
 3 x 3 box lines are never cage borders. Each cage's clue is read from its head
 (top-left) cell: inside the dashed outline, or in the corner of a thick-bordered
 cell, from a crop binarized at the Otsu threshold of its clue box, in the
@@ -311,6 +310,27 @@ the cage's size still drops it with a note. A head cell's clue is not read as a
 digit of the cell, and every digit read on a cage board goes to digit review
 ("Digits on cage boards", below).
 
+How dark a thick line is, against the paper beside it, depends on its width and
+on the photograph: the borders of one publisher's KenKen have 0.28 to 0.46 of the
+paper's gray in three pictures of it, its thin lines 0.90 and more. So where a
+page's cell edges fall into two clear groups, the darker one is its borders
+(`thickCut`); a page without such groups has thick lines only if two or more
+edges are at 0.35 or less. Other things darken lines too. A Killer's box, or a
+thin line that the pixels of a small picture happen to meet squarely, is dark from
+one side of the board to the other, where a cage's border turns: so more than half
+of the grid's lines must hold edges of both kinds, or half of them on a page
+without a dashed outline (a 3 x 3 board has only four). And a sharp shadow across
+a dashed board darkens one edge on every line: so fewer edges may be outlined than
+there are thick ones.
+
+With the corpus's own corners the cages are exactly the printed ones on all 480
+dashed boards and on 116 of 120 thick-bordered ones (111 by the 0.35 alone), on
+119 of these when the picture is softened by 2% of a cell (76), and on all 20
+pictures of three publishers' sample pages, which are not in the repository (17).
+Small pictures of the 240 dashed KenKen boards (18 to 26 pixels a cell), and
+pictures with a sharp shadow across the page, keep every cage that the 0.35 alone
+finds.
+
 The corpus gained a thick-bordered KenKen set for this (`janko-kenken-thick`).
 Measured with `scoreVersion: 3` on the four cage sets (Chromium, 2026-09-28),
 cages right before → after: dashed KenKen 0 → 1,108 of 2,508, thick KenKen 4 →
@@ -319,10 +339,9 @@ cages right before → after: dashed KenKen 0 → 1,108 of 2,508, thick KenKen 4
 0 and every cell of a cage board is highlighted, as before. (Those 0s, and the
 later ones on these sets, counted the structural review as a flag on the
 digits it covers; scored as the app reviews digits they were not 0: "Digits on
-cage boards", below.) Partitions alone are
-exact on 359 of 360 dashed boards and 103 of 107 thick ones; the clue reading
-is what is left, with the dashed set's ÷ mostly read as "+". Nothing is claimed
-for real photographs, which the corpus does not have for these families.
+cage boards", below.) What is left is the clue reading, with the dashed set's ÷
+mostly read as "+". Nothing is claimed for real photographs, which the corpus
+does not have for these families.
 Reading a board costs between 80 ms less and 40 ms more than before (median per
 board, four sets), since one clue region per cage replaces one per cell.
 

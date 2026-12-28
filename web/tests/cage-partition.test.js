@@ -76,10 +76,12 @@ test("prepareScan reads one clue region per cage, at its head, placed by the pri
 
 // A rows x cols board of cw x ch px cells on `paper`: 2 px grid lines, then
 // cage borders after the given rows ("h") or columns ("v"), as 8 px lines
-// (thick) or as outlines dashed `dash` of a cell inside both cells (inset).
-// `heavy` strokes single interior edges [r, c, "h"|"v"] 8 px wide, `clues`
-// prints "10+" in the top-left corner of the given cells, and `mask` is
-// prepareScan's adaptive threshold, under which dim paper is not ink.
+// (thick) or as outlines dashed `dash` of a cell inside both cells (inset);
+// one with a width of its own, ["h", 1, 4], is a line that wide.
+// `heavy` strokes single interior edges [r, c, "h"|"v"], 8 px wide or as wide
+// as a fourth number says, `clues` prints "10+" in the top-left
+// corner of the given cells, and `mask` is prepareScan's adaptive threshold,
+// under which dim paper is not ink.
 function print({ rows = 4, cols = 4, cw = 100, ch = 100, paper = 240, style = "inset", dash = 0.08, borders = [["h", 1]], heavy = [], clues = [] } = {}) {
   const w = cols * cw, h = rows * ch, g = new Uint8Array(w * h).fill(paper);
   const ink = (x0, y0, x1, y1) => {
@@ -88,15 +90,15 @@ function print({ rows = 4, cols = 4, cw = 100, ch = 100, paper = 240, style = "i
   };
   for (let k = 0; k <= cols; k++) ink(k * cw - 1, 0, k * cw + 1, h);
   for (let k = 0; k <= rows; k++) ink(0, k * ch - 1, w, k * ch + 1);
-  for (const [axis, index] of borders) {
+  for (const [axis, index, wide = style === "thick" ? 8 : 0] of borders) {
     const horizontal = axis === "h", at = (index + 1) * (horizontal ? ch : cw), inside = dash * (horizontal ? ch : cw);
-    if (style === "thick") { if (horizontal) ink(0, at - 4, w, at + 4); else ink(at - 4, 0, at + 4, h); continue; }
+    if (wide) { if (horizontal) ink(0, at - wide / 2, w, at + wide / 2); else ink(at - wide / 2, 0, at + wide / 2, h); continue; }
     for (let s = 0; s < (horizontal ? w : h); s += 14) for (const d of [-inside, inside])
       if (horizontal) ink(s, at + d - 1, s + 7, at + d + 1); else ink(at + d - 1, s, at + d + 1, s + 7);
   }
-  for (const [r, c, axis] of heavy) // over the middle 80% of the edge
-    if (axis === "v") ink((c + 1) * cw - 4, (r + 0.1) * ch, (c + 1) * cw + 4, (r + 0.9) * ch);
-    else ink((c + 0.1) * cw, (r + 1) * ch - 4, (c + 0.9) * cw, (r + 1) * ch + 4);
+  for (const [r, c, axis, wide = 8] of heavy) // over the middle 80% of the edge
+    if (axis === "v") ink((c + 1) * cw - wide / 2, (r + 0.1) * ch, (c + 1) * cw + wide / 2, (r + 0.9) * ch);
+    else ink((c + 0.1) * cw, (r + 1) * ch - wide / 2, (c + 0.9) * cw, (r + 1) * ch + wide / 2);
   for (const cell of clues) {
     const x = (cell % cols) * cw + 0.14 * cw, y = Math.floor(cell / cols) * ch + 0.12 * ch, u = 0.1 * ch;
     ink(x, y, x + 2, y + u);                                                    // "1"
@@ -132,6 +134,64 @@ test("one heavy stroke on a dashed board does not make it thick style", () => {
   const { g, mask } = print({ heavy: [[1, 1, "v"]] });
   const { areas, style } = cagePartition(mask, g, 400, 400, 4, 4, "kenken");
   assert.equal(style, "inset"); assert.deepEqual(sorted(areas), halves);
+});
+const cages = (picture) => { const { areas, style } = cagePartition(picture.mask, picture.g, 400, 400, 4, 4, "kenken"); return [style, sorted(areas)]; };
+const whole = [[...Array(16).keys()]];
+// A board whose cages' borders turn, as printed ones do: four of the grid's six
+// lines are thick in one place and thin in another. Its borders are strokes `wide`
+// px wide or, in `shaded`, 2 px lines in greys of their own: each kind of edge gets
+// its list's levels in turn, and the last one for all that are left.
+const TURNING = "aabb" + "cadb" + "ccdd" + "eeff", turned = [[0, 1, 5], [2, 3, 7], [4, 8, 9], [6, 10, 11], [12, 13], [14, 15]],
+  EDGES = [...TURNING].flatMap((cage, i) => [...(i % 4 < 3 ? [[Math.floor(i / 4), i % 4, "v", TURNING[i + 1] !== cage]] : []), ...(i < 12 ? [[Math.floor(i / 4), i % 4, "h", TURNING[i + 4] !== cage]] : [])]),
+  strokes = (wide) => EDGES.filter(([, , , border]) => border).map(([r, c, axis]) => [r, c, axis, wide]);
+function shaded(border, thin) {
+  const { g, mask } = print({ borders: [] }), levels = { true: [...border], false: [...thin] };
+  for (const [r, c, axis, is] of EDGES) {
+    const level = levels[is].length > 1 ? levels[is].shift() : levels[is][0];
+    for (let k = 2; k < 98; k++) for (const across of [99, 100]) g[axis === "v" ? (r * 100 + k) * 400 + c * 100 + across : (r * 100 + across) * 400 + c * 100 + k] = level;
+  }
+  return { g, mask };
+}
+test("finer borders split the board too, where they are clearly darker than its thin lines", () => {
+  // Of 4 px instead of 8: 0.39 of the paper's grey, 0.45 on a dim photograph; the thin lines 0.7.
+  for (const paper of [240, 110])
+    assert.deepEqual(cages(print({ paper, borders: [], heavy: strokes(4) })), ["thick", turned], `${paper}`);
+  // Some that pass the fixed limit do not leave the finer ones behind.
+  assert.deepEqual(cages(print({ borders: [], heavy: strokes(4).map((edge, k) => (k % 3 ? edge : [...edge.slice(0, 3), 8])) })), ["thick", turned]);
+  // Nor do marks beside the thin lines, as pencil notes are, make it a dashed board.
+  assert.deepEqual(cages(print({ borders: [["h", 0]], heavy: strokes(4) })), ["thick", turned]);
+});
+test("lines that differ without two clear groups end no cage", () => {
+  // 0.11 of the paper's grey between borders and thin lines, and 0.05.
+  assert.deepEqual(cages(shaded([100], [180])), ["thick", turned]);
+  assert.deepEqual(cages(shaded([100], [136])), ["inset", whole]);
+  // One faint border and one dark thin line, which leave half of the way between the groups empty, or less than a quarter.
+  assert.deepEqual(cages(shaded([60, 20], [130, 164])), ["thick", turned]);
+  assert.deepEqual(cages(shaded([85, 20], [115, 164])), ["inset", whole]);
+});
+test("lines that are darker from one side of the board to the other are no cages' borders", () => {
+  // All those across, as where the cells are not square.
+  assert.deepEqual(cages(print({ borders: [["h", 0, 4], ["h", 1, 4], ["h", 2, 4]] })), ["inset", whole]);
+  // A dashed board in a small picture, whose pixels catch some of its thin lines whole and others half; and a little askew, so that three of them change on the way.
+  assert.deepEqual(cages(print({ borders: [["h", 0, 4], ["v", 0, 4], ["v", 2, 4], ["h", 1]] })), ["inset", halves]);
+  assert.deepEqual(cages(print({ borders: [["v", 0, 4], ["h", 1]], heavy: [[0, 0, "h", 4], [0, 1, "h", 4], [0, 2, "v", 4], [1, 2, "v", 4], [2, 2, "h", 4], [2, 3, "h", 4]] })), ["inset", halves]);
+  // The boxes of a Killer Sudoku read as a KenKen: its dashed outlines count.
+  assert.deepEqual(cages(print({ borders: [["h", 1, 4], ["v", 1, 4], ["h", 0], ["h", 2], ["v", 0], ["v", 2]] })),
+    ["inset", [[0], [1, 2], [3], [4, 8], [5, 6, 9, 10], [7, 11], [12], [13, 14], [15]]]);
+});
+test("a small board of few cages is split too, where only half of its lines have a border", () => {
+  const { g, mask } = print({ rows: 3, cols: 3, borders: [], heavy: [[0, 0, "v", 4], [0, 0, "h", 4]] });
+  const { areas, style } = cagePartition(mask, g, 300, 300, 3, 3, "kenken");
+  assert.equal(style, "thick"); assert.deepEqual(sorted(areas), [[0], [1, 2, 3, 4, 5, 6, 7, 8]]);
+});
+test("a sharp shadow across a dashed board, which darkens one edge on every line, gives it no thick borders", () => {
+  const { g } = print({ borders: [["h", 1], ["v", 1]] }), shade = g.map((level, i) => (i % 400 - Math.floor(i / 400) > 50 ? level : level / 2));
+  assert.deepEqual(cages({ g: shade, mask: thresholdGray(shade, 400, 400) }), ["inset", quarters]);
+});
+test("a board with as many outlined edges as dark ones goes by the outlines, wherever the dark ones are", () => {
+  // Eight outlined edges; seven and eight dark ones, three of them outlined, one or two on every line.
+  const dark = [[0, 0, "v", 4], [1, 2, "v", 4], [0, 1, "v", 4], [2, 1, "v", 4], [0, 0, "h", 4], [1, 1, "h", 4], [2, 3, "h", 4], [3, 2, "v", 4]], dashed = (n) => cages(print({ borders: [["h", 1], ["v", 1]], heavy: dark.slice(0, n) }));
+  assert.deepEqual([dashed(7), dashed(8)], [["inset", quarters], ["inset", quarters]]);
 });
 test("on a dim photograph's grey paper thin grid lines are no cage borders, and thick ones are", () => {
   const thin = print({ paper: 110, borders: [] });
