@@ -522,7 +522,7 @@ async function installControlledCamera(page) {
       if (ms === 800 || ms === 900 || (ms === 100 && fn.name === "tick")) { camera.queued.push(fn); return -1; }
       return timeout(fn, ms, ...args);
     };
-    // Count Python interpreters started from here on: the page already has
+    // Count the solvers started from here on: the page already has
     // one, and the camera and the following Solve must reuse it.
     const NativeWorker = window.Worker;
     camera.solverWorkers = 0;
@@ -611,7 +611,7 @@ async function cameraOwnershipRegressions(page, report) {
             throw new Error(`${error.message}; ${await shownAfterSolveWait(page, report)}`);
           });
         assert.equal(await page.evaluate(() => window.cameraTest.solverWorkers), 0,
-          "the camera's previews and the Solve after them reuse the page's interpreter");
+          "the camera's previews and the Solve after them reuse the page's solver");
       }
     }
   }, () => page.evaluate(() => window.cameraTest.restore()));

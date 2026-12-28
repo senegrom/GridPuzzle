@@ -1532,8 +1532,8 @@ Unit tests (`node --test web/tests/*.test.js`):
   tracking is paused (the video's current frame, unverified;
   `diagnostic-retirement.test.js` checks that the report releases such a frame
   once encoded).
-  `solver-handoff.test.js`: the interpreter handoff, none without automatic
-  solving or with Editing set to Play, and the page's interpreter released
+  `solver-handoff.test.js`: the solver's handoff, none without automatic
+  solving or with Editing set to Play, and the page's solver released
   without automatic solving and kept in Play, whatever the box says;
   `photo-flow.test.js`: in Play nothing later in a camera session asks for
   it either (the shutter, Retake, a hidden page, Close, Escape, a capture
@@ -1681,7 +1681,7 @@ Browser suites, in Chromium and WebKit (where each runs is in `TESTING.md`):
   Editing set to Play and automatic solving ticked (it only reads: no solver
   started from the tap that opens it, nothing frozen three seconds on, the
   help line and the export saying why, the reading kept by the shutter, Play
-  still on with the camera closed, and the page's own interpreter the page's
+  still on with the camera closed, and the page's own solver the page's
   and warm while the camera reads and once it has closed), the freeze's wait for
   clearer clues, off by default (a solved reading with a retryable yellow clue
   freezes without waiting for its retries) and ticked through its checkbox

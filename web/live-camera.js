@@ -330,7 +330,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
     autoSolve: solves, playing,
     // Realignment retires the pending read, not the warm OCR engine.
     cancelRead: () => reader.cancel({ keepEngine: true }),
-    // Realignment retires answers, not an idle interpreter; older/injected
+    // Realignment retires answers, not an idle solver; older/injected
     // solvers keep the cancel contract. Closing the camera goes to retireSolver.
     cancelSolve: () => !active ? retireSolver() : solver.invalidate ? solver.invalidate() : solver.cancel(),
     // A solved reading is never shown live: it freezes, or waits to. Its hold
@@ -514,7 +514,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
     view = "frozen"; frozen = { preview: displayed };
     epoch++; scheduler.stop(); abandonDetection(); discardCandidate(); tracker.reset();
     dropProofs(); guideFrame = null; lastPaint = null; solvedReading = null;
-    session.invalidate("frozen"); // The OCR engine and an idle interpreter are kept.
+    session.invalidate("frozen"); // The OCR engine and an idle solver are kept.
     canvas.setAttribute?.("data-view", "frozen");
     diagnostics?.overlay?.(null);
     diagnostics?.event({ stage: "complete", reason: "frozen" });
@@ -930,7 +930,7 @@ export function createLiveCamera({ $, video, canvas, getSettings,
     stop() { active = false; epoch++; view = "live"; frozen = null; seenFrame = awaitingFirstFrame = pausedPicture = false; startedAt = -Infinity; scheduler.stop(); cancelDetection(); session.stop(); reader.cancel(); tracker.reset(); discardCandidate(); recovery.reset(); release(contentCanvas); release(detectCanvas); release(closerCanvas); closerCanvas = null; release(raw); dropScanned(); diagnostics?.overlay?.(null); lastPaint = null; solverPrepared = false; unmatchedCandidates = 0; raw = guide = guideFrame = displayed = solvedReading = null; settingsKey = ""; setting = null; dropProofs(); sampledAt = adoptedAt = laggedAt = -Infinity; showLegend(null); updateRestartControl(); },
     get view() { return view; },
     // Clear: discard the frozen picture and its reading and scan again from
-    // nothing. The OCR engine, the geometry workers and an idle interpreter
+    // nothing. The OCR engine, the geometry workers and an idle solver
     // stay warm; the page has already resumed the video. A double tap or a
     // call while live is a no-op. The first frame the video reports after
     // its pause is discarded: WebKit can still draw the picture of the freeze.

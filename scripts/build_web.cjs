@@ -45,11 +45,17 @@ const TEXTS = {
 };
 const NOTES = {
   "blood": "the solver contains its runtime and standard library code",
+  "tesseract.js": "its worker contains the code of nine more packages, whose licences are at the end of this file",
   "tesseract.js-core": "its WebAssembly core contains Tesseract, Leptonica, libjpeg, libpng, libtiff, giflib, libwebp, "
     + "zlib, openlibm and the Emscripten runtime with musl libc; "
     + "this software is based in part on the work of the Independent JPEG Group",
   "@tesseract.js-data/eng": "the model data it redistributes (naptha/tessdata, from tesseract-ocr/tessdata_best) is Apache-2.0",
 };
+
+/* Those nine. Their licences end the notices, which every update brings with it:
+   as new files under licenses/ they would be missing from the offline download
+   of everybody who has made one. */
+const BUNDLED = `${LICENCES}/tesseract.js/bundled-packages.txt`;
 
 // In every site: the mark that this script made the folder and may replace it.
 const MARKER = ".gridpuzzle-output", MADE_HERE = "GridPuzzle static output v1\n";
@@ -129,8 +135,8 @@ function build(out, commit) {
   write(inSite(".nojekyll"), "");
   for (const icon of fs.readdirSync(path.join(ROOT, "web/icons"))) copy(path.join(ROOT, "web/icons", icon), `icons/${icon}`);
   copy(path.join(ROOT, SOLVER), `solver.${id}.wasm`);
-  // Each bundle's header names the notice beside it, which has the licences of
-  // the code in the bundle.
+  // Each bundle's header names the notice beside it, which names some of the
+  // code in the bundle, without the texts of its licences (BUNDLED has those).
   const bundles = ["tesseract.min.js", "worker.min.js"], bundleNotices = bundles.map((file) => `${file}.LICENSE.txt`);
   for (const file of [...bundles, ...bundleNotices]) copy(inPackage("tesseract.js", `dist/${file}`), `${vendor}/tesseract/${file}`);
   // The app reads with the neural network alone, so its worker asks for one of
@@ -174,7 +180,7 @@ function build(out, commit) {
     addNotice(name, json(inPackage(name, "package.json")), own);
     if (name === "tesseract.js") lines.push(...bundleNotices.map((file) => `  ${vendor}/tesseract/${file}`));
   }
-  write(inSite("THIRD_PARTY_NOTICES.txt"), `${lines.join("\n")}\n\n${JSON.stringify(packages, null, 2)}\n`);
+  write(inSite("THIRD_PARTY_NOTICES.txt"), `${lines.join("\n")}\n\n${JSON.stringify(packages, null, 2)}\n\n${text(path.join(ROOT, BUNDLED))}`);
 
   // Of every file above; the two below name the commit or list the files.
   const content = contentDigest(out, id);

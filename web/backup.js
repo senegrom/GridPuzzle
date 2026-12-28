@@ -1,4 +1,4 @@
-import { normalizePuzzle, fitPlay, fitBlackReadings, clone } from "./model.js";
+import { TYPES, normalizePuzzle, fitPlay, fitBlackReadings, clone } from "./model.js";
 import { saveSession, restoreSession, MAX_REVIEW_NOTES, MAX_REVIEW_NOTE_LENGTH } from "./session.js";
 
 const FORMAT = "gridpuzzle-backup";
@@ -50,6 +50,16 @@ export function parsePuzzleFile(payload) {
   const restored = restoreSession({ get: key => key === "gridpuzzle-session-v1" ? s : null });
   if (!restored) throw Error("Invalid backup session.");
   return { ...restored, puzzle, editing: payload.editing };
+}
+// What a chosen file holds, to be looked at closely by parsePuzzleFile. One that
+// was cut off, or is something else, is refused in the app's own words: the
+// browser's name a place in a text that the user never typed.
+export function readPuzzleFile(text) {
+  let found = null;
+  try { found = JSON.parse(text); } catch {}
+  if (found?.format !== FORMAT && !Object.hasOwn(TYPES, found?.type))
+    throw Error("This file is not a whole puzzle or backup.");
+  return found;
 }
 export function puzzleDefinition(state) {
   if (state.needsReview || state.uncertain?.size || state.cageUncertain?.size || state.blackReadings?.length)

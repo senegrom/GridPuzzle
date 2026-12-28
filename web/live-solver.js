@@ -9,9 +9,9 @@ export function createLiveSolver({ makeWorker = () => new Worker(new URL("./solv
     worker?.terminate(); worker = null; done?.(answer);
   }
   // A warm-up is a real request too: bound it, handle failure immediately,
-  // and ignore late notifications from an interpreter already retired. The
-  // worker shares one load between requests, so warming an interpreter that
-  // is already loaded or loading only asks it to report when it is ready.
+  // and ignore late notifications from a worker already retired. A worker
+  // shares one load between requests, so warming one that is already loaded
+  // or loading only asks it to report when it is ready.
   function warm(owned) {
     worker = owned;
     owned.onmessage = ({ data }) => {

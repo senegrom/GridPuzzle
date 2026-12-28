@@ -5,7 +5,7 @@ import { setupPhotoFlow } from "./photo-flow.js";
 import { setupOffline } from "./offline.js";
 import { setupCaptureGallery } from "./capture-store.js";
 import { downloadBlob } from "./download.js";
-import { intoView } from "./into-view.js";
+import { intoView, holdStill } from "./into-view.js";
 import { ignoreDoubleTaps } from "./double-tap.js";
 import { noWebAssembly, solverMissing } from "./not-loaded.js";
 import {
@@ -16,14 +16,15 @@ import {
   checkShape,
   normalizePuzzle,
   changePuzzleType,
-  fitBlackReadings,
   conflicts,
   sumsToMend,
   lacksSum,
   solveReady,
   cageLabel,
+  cageName,
   plural,
   reviewLabel,
+  toCheck,
   FILLED_IN,
   isCage,
   blackCells,
@@ -45,7 +46,7 @@ import {
 import { Scanner } from "./scanner.js";
 import { homography, project } from "./geometry.js";
 import { saveSession, restoreSession } from "./session.js";
-import { createBackup, parsePuzzleFile, puzzleDefinition } from "./backup.js";
+import { createBackup, parsePuzzleFile, readPuzzleFile, puzzleDefinition } from "./backup.js";
 
 const $ = (id) => document.getElementById(id),
   NS = "http://www.w3.org/2000/svg",
@@ -194,14 +195,15 @@ function status(text, detail = "", kind = "info", progress = null) {
   if (progress === null) $("progress").removeAttribute("value");
   else $("progress").value = progress;
 }
-function fail(error) {
+function fail(error, detail = error?.detail ?? "Nothing was uploaded or sent to a remote solver.") {
   if (error?.name === "AbortError") return;
-  status(
-    error?.message || String(error),
-    error?.detail ?? "Nothing was uploaded or sent to a remote solver.",
-    "error",
-  );
+  status(error?.message || String(error), detail, "error");
   intoView($("status"), "nearest");
+}
+// A board that cannot be solved yet: what it lacks, and where to put that in.
+function notReady(error) {
+  fail(error, isCage(state.puzzle.type) ? "Choose Cages under Editing to add what is missing."
+    : /has no \w+ sum/.test(error.message) ? "A black cell shows “?” where a sum is missing." : "");
 }
 function remember() {
   rememberEdit(state);
@@ -234,7 +236,7 @@ const tasks = createTaskController({
   },
 });
 const stopTask = (message) => tasks.stop(message);
-const begin = () => tasks.begin();
+const begin = (ifStopped) => tasks.begin(ifStopped);
 const finish = () => tasks.finish();
 function invalidate() {
   stopTask();
@@ -259,6 +261,22 @@ function mutate(fn) {
   persist();
   render();
 }
+// The line over a board that has just come, and what a tap on a cell of it does.
+// That follows Editing as long as the line stands there (edit-tool).
+let tapLine = null;
+function sayBoard(text) {
+  const p = state.puzzle, tool = $("edit-tool").value;
+  tapLine = `${TYPES[p.type]} · ${
+    playMode() ? "Tap a blank cell to enter your answer."
+      : ["cage", "inequality"].includes(tool) ? "Tap cells to select them."
+        : playable(p) ? "Tap a cell to edit its printed clue, or choose Play under Editing to solve it yourself."
+          : "Tap any cell to edit its printed clue."}`;
+  status(text, tapLine);
+}
+const lowScreen = (height) => globalThis.matchMedia?.(`(max-height: ${height}px)`).matches;
+// And the page at it: at its title, with Undo beside it, or on a low screen, as a
+// phone's on its side, at the message, so that the board can be seen below.
+const toBoard = () => intoView($(lowScreen(480) ? "status-place" : "board-title"));
 export function loadPuzzle(payload, session = null) {
   const p = normalizePuzzle(payload);
   remember();
@@ -289,16 +307,8 @@ export function loadPuzzle(payload, session = null) {
   // A photograph still being opened went with the task: this line says what
   // happened (photo-flow.js boardLoaded).
   boardLoaded();
-  status(
-    session ? "Backup or puzzle imported." : "Puzzle loaded.",
-    `${TYPES[p.type]} · ${
-      playMode()
-        ? "Tap a blank cell to enter your answer."
-        : playable(p)
-          ? "Tap a cell to edit its printed clue, or choose Play under Editing to solve it yourself."
-          : "Tap any cell to edit its printed clue."}`,
-  );
-  intoView($("board-title"));
+  sayBoard(session ? "Backup or puzzle imported." : "Puzzle loaded.");
+  toBoard();
   warmSolver();
 }
 export function getState() {
@@ -353,6 +363,8 @@ function drawBoard() {
     wrong = state.playFeedback?.wrong ?? new Set();
   focused = Math.min(focused, p.cells.length - 1);
   $("legend-clash").hidden = !bad.size;
+  // On a low screen the message is out of sight while the Cages tool is open.
+  $("cage-help").textContent = cageLine(lowScreen(600) ? state.selected : []);
   board.style.minWidth = `${Math.max(240, p.cols * 34)}px`;
   board.replaceChildren();
   board.setAttribute(
@@ -361,6 +373,9 @@ function drawBoard() {
   );
   const cages = new Map();
   p.cages.forEach((c, k) => c.cells.forEach((i) => cages.set(i, k)));
+  const loop = new Set((sol?.edges ?? []).map(String)),
+    where = (i, other) => Math.floor(i / p.cols) === Math.floor(other / p.cols)
+      ? `to the ${other > i ? "right" : "left"}` : other > i ? "below" : "above";
   for (let i = 0; i < p.cells.length; i++) {
     const r = Math.floor(i / p.cols),
       c = i % p.cols,
@@ -395,6 +410,16 @@ function drawBoard() {
         : value === null
           ? "blank"
           : `${isBlack ? "black clue " : given !== null ? "" : sol ? "solution " : state.hints.has(i) ? "hint " : "your answer "}${value}`;
+    // What is drawn around the cell as lines and signs, in words: its cage on
+    // the cell that prints the number, the signs, and the lines of a solved loop.
+    const cage = p.cages[cages.get(i)],
+      around = [
+        ...(cage && i === Math.min(...cage.cells) ? [cageName(p, cage)] : []),
+        ...p.inequalities.filter((q) => q.less === i || q.greater === i).map((q) =>
+          q.less === i ? `smaller than the cell ${where(i, q.greater)}` : `larger than the cell ${where(i, q.less)}`),
+        ...[["above", "H", r, c], ["on the right", "V", r, c + 1], ["below", "H", r + 1, c], ["on the left", "V", r, c]]
+          .filter(([, ...edge]) => loop.has(String(edge))).map(([side]) => `line ${side}`),
+      ];
     const review = [
       state.uncertain.has(i) ? "check reading" : "",
       state.cageUncertain.has(i) ? structuralReview(p.type, 0).label : "",
@@ -406,7 +431,7 @@ function drawBoard() {
       "data-cell": i,
       role: "button",
       tabindex: i === focused ? 0 : -1,
-      "aria-label": [`Row ${r + 1}, column ${c + 1}: ${description}`, ...review].join(", "),
+      "aria-label": [`Row ${r + 1}, column ${c + 1}: ${description}`, ...around, ...review].join(", "),
     });
     g.append(
       svg("rect", { x, y, width: size, height: size, class: "cell-hit" }),
@@ -488,6 +513,7 @@ function drawBoard() {
             "font-size": font,
             fill: "#45665e",
             "pointer-events": "none",
+            "aria-hidden": "true",
           },
           text,
         ),
@@ -513,7 +539,7 @@ function drawBoard() {
     board.append(
       svg(
         "text",
-        { x, y: y + 8, class: "inequality" },
+        { x, y: y + 8, class: "inequality", "aria-hidden": "true" },
         ar === br ? (ac < bc ? "<" : ">") : ar < br ? "⌃" : "⌄",
       ),
     );
@@ -571,9 +597,17 @@ function drawOverlay() {
   const out = $("solution-photo"),
     ctx = out.getContext("2d"),
     p = state.puzzle,
-    sol = state.result.solutions[state.solution];
-  out.width = state.photo.width;
-  out.height = state.photo.height;
+    sol = state.result.solutions[state.solution],
+    { width, height } = state.photo,
+    // The quarter turns by which the page lies turned in the photograph, told by
+    // the grid's top edge: it is drawn turned back, print and answers upright.
+    [from, to] = state.corners,
+    turns = Math.round(Math.atan2(to.y - from.y, to.x - from.x) / (Math.PI / 2));
+  out.width = turns % 2 ? height : width;
+  out.height = turns % 2 ? width : height;
+  ctx.translate(out.width / 2, out.height / 2);
+  ctx.rotate((-turns * Math.PI) / 2);
+  ctx.translate(-width / 2, -height / 2);
   ctx.drawImage(state.photo, 0, 0);
   const m = homography(state.corners),
     point = (r, c) => project(m, c / p.cols, r / p.rows);
@@ -609,9 +643,13 @@ function drawOverlay() {
         ctx.textBaseline = "middle";
         ctx.lineWidth = Math.max(2, font * 0.1);
         ctx.strokeStyle = "#ffffffee";
-        ctx.strokeText(String(sol.cells[i]), a.x, a.y);
         ctx.fillStyle = "#067c6b";
-        ctx.fillText(String(sol.cells[i]), a.x, a.y);
+        ctx.save();
+        ctx.translate(a.x, a.y);
+        ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x)); // as the printed row runs
+        ctx.strokeText(String(sol.cells[i]), 0, 0);
+        ctx.fillText(String(sol.cells[i]), 0, 0);
+        ctx.restore();
       }
 }
 function render({ replaceDraft = false } = {}) {
@@ -671,7 +709,7 @@ function render({ replaceDraft = false } = {}) {
           : sourceAvailable
             ? "Tap a highlighted cell to compare it with the photograph."
             : "Check the highlighted clues against the original puzzle."}`
-    : "Confirm the puzzle type and structural clues.";
+    : "Check the puzzle type.";
   const cageMessage = state.cageUncertain.size
     ? structuralReview(state.puzzle.type, state.cageUncertain.size).message
     : "";
@@ -727,7 +765,7 @@ applyType.onclick = () => {
         : lacking ? `${lacking}, or choose a photo of it to read it as ${TYPES[type]}.`
           : "Printed clues and retained black-cell readings are preserved. Check the rules before solving.",
     );
-    intoView($("board-title"));
+    toBoard();
   } catch (error) {
     fail(error);
   }
@@ -888,7 +926,7 @@ function saveCell(advance = false, done = "Clue saved.") {
       else {
         status(
           "Highlighted readings checked.",
-          sumsToMend(state.puzzle) || "Confirm the puzzle type and any structural clues, then solve.",
+          sumsToMend(state.puzzle) || (state.cageUncertain.size ? toCheck(state) : "Check the puzzle type, then solve."),
         );
         // The page has moved with the cells.
         intoView($("status"), "nearest");
@@ -1034,7 +1072,7 @@ function playSolution() {
     try {
       checkSolveReady(state.puzzle);
     } catch (e) {
-      fail(e);
+      notReady(e);
       resolve(null);
       return;
     }
@@ -1131,10 +1169,23 @@ $("cage-target").oninput = () => { cageTyped.target = state.puzzle; };
 $("cage-op").onchange = () => { cageTyped.op = state.puzzle; };
 // The cage's own number stands in the field: what is typed takes its place.
 $("cage-target").onclick = () => $("cage-target").select();
+// What Save cage does with the cells `selected`: the cages they meet become one,
+// and the cells of these that they leave out lose theirs.
+function cageLine(selected) {
+  if (!selected.length) return "Select the cells of a cage. Saving replaces any intersecting cages.";
+  const cages = state.puzzle.cages.filter((cage) => cage.cells.some((i) => selected.includes(i))),
+    out = cages.flatMap((cage) => cage.cells).filter((i) => !selected.includes(i)).length;
+  return out ? `Saving now leaves ${plural(out, "cell")} without a cage: select ${out === 1 ? "it too if it belongs" : "them too if they belong"} here.`
+    : cages.length > 1 ? `Saving now makes one cage of these ${cages.length}.`
+      : cages.length ? "Check the target and operator, then save the cage." : "Enter the target and save the cage.";
+}
 function cellAction(i) {
   const tool = $("edit-tool").value;
   if (tool === "play") return openPlayCell(i);
   if (tool === "value") return openCell(i);
+  // The next cell is tapped at once, where it stands now: neither the lines above
+  // the board, which can be more or fewer after this tap, nor the focus move it.
+  const letGo = holdStill($("board"));
   stopTask();
   focused = i;
   if (state.selected.includes(i))
@@ -1144,30 +1195,20 @@ function cellAction(i) {
       state.selected = [];
     state.selected.push(i);
   }
-  // The cages that the selection meets, and how many of their cells it leaves
-  // out: these lose their cage when it is saved.
-  const cages = state.puzzle.cages.filter((cage) => cage.cells.some((c) => state.selected.includes(c))),
-    out = cages.flatMap((cage) => cage.cells).filter((c) => !state.selected.includes(c)).length;
   if (tool === "cage" && state.selected.length === 1) {
-    if (cageTyped.target !== state.puzzle) $("cage-target").value = cages[0]?.target ?? "";
-    if (cages.length && cageTyped.op !== state.puzzle) $("cage-op").value = cages[0].op ?? "+";
+    const cage = state.puzzle.cages.find(({ cells }) => cells.includes(state.selected[0]));
+    if (cageTyped.target !== state.puzzle) $("cage-target").value = cage?.target ?? "";
+    if (cage && cageTyped.op !== state.puzzle) $("cage-op").value = cage.op ?? "+";
   }
   drawBoard();
   // Redrawing replaces the selected SVG node. Keep keyboard navigation on
   // that cell so arrows and Enter/Space can extend or change the selection.
-  $("board").querySelector(`[data-cell="${focused}"]`)?.focus();
+  $("board").querySelector(`[data-cell="${focused}"]`)?.focus({ preventScroll: true });
   status(
     `${plural(state.selected.length, "cell")} selected.`,
-    tool !== "cage"
-      ? "Select the smaller cell first, then the larger adjacent cell."
-      : out
-        ? `Saving now leaves ${plural(out, "cell")} without a cage: select ${out === 1 ? "it too if it belongs" : "them too if they belong"} here.`
-        : cages.length > 1
-          ? `Saving now makes one cage of these ${cages.length}.`
-        : cages.length
-          ? "Check the target and operator, then save the cage."
-          : "Enter the target and save the cage.",
+    tool === "cage" ? cageLine(state.selected) : "Select the smaller cell first, then the larger adjacent cell.",
   );
+  letGo();
 }
 $("board").onclick = (e) => {
   const cell = e.target.closest("[data-cell]");
@@ -1191,11 +1232,20 @@ $("board").onkeydown = (e) => {
     $("board").querySelector(`[data-cell="${focused}"]`)?.focus();
   }
 };
+// Nor do the buttons of the Cages and Inequalities tools move the board: the page
+// would creep with every cage that is saved.
+for (const tool of document.querySelectorAll(".subeditor")) {
+  let letGo;
+  // (Under its photograph the board has no place on the screen: the tool keeps its own.)
+  tool.addEventListener("click", () => { letGo = holdStill(state.view === "photo" ? tool : $("board")); }, true);
+  tool.addEventListener("click", () => letGo());
+}
 $("edit-tool").onchange = () => {
   stopTask();
   state.selected = [];
   cageTyped = {};
   render();
+  if ($("status-detail").textContent === tapLine) sayBoard($("status-text").textContent);
 };
 $("clear-selection").onclick = () => {
   state.selected = [];
@@ -1225,6 +1275,8 @@ $("save-cage").onclick = () => {
       "Cage saved.",
       "Every cell must belong to exactly one cage before solving.",
     );
+    const whole = solveReady(state.puzzle) && !state.cageUncertain.size;
+    if (lowScreen(600)) $("cage-help").textContent = `Cage saved.${whole ? "" : " Select the cells of the next one."}`;
   } catch (e) {
     fail(e);
   }
@@ -1315,7 +1367,7 @@ function ensureWorker() {
   }
   return worker;
 }
-// The page's interpreter, whether started here or handed back by the camera.
+// The page's solver, whether started here or handed back by the camera.
 function ownWorker(w) {
   worker = w;
   state.solverWarm = false;
@@ -1344,7 +1396,7 @@ function warmSolver() {
 }
 // One job at a time; the task controller owns cancellation and deadlines.
 function runSolver(onResult, { silent = false, onCancel = () => {} } = {}) {
-  const id = begin();
+  const id = begin(silent ? "Your answers are unchanged." : "The puzzle was not solved.");
   cancelSolver = onCancel;
   try {
     const w = ensureWorker();
@@ -1451,7 +1503,7 @@ function requestSolve(action = "solve") {
       $("confirm-dialog").showModal();
     } else return executeSolverAction(action);
   } catch (e) {
-    fail(e);
+    notReady(e);
   }
 }
 function confirmTranscription() {
@@ -1493,7 +1545,7 @@ function solveNow() {
   try {
     checkSolveReady(state.puzzle);
   } catch (e) {
-    fail(e);
+    notReady(e);
     return;
   }
   confirmTranscription();
@@ -1640,7 +1692,7 @@ $("apply-layout").onclick = () => {
         draft.puzzle.boxRows = next.boxRows;
         draft.puzzle.boxCols = next.boxCols;
       });
-      intoView($("board-title"));
+      toBoard();
     } else if (
       confirm(
         `Changing the board type or dimensions here clears existing clues.${applyType.hidden || rereads($("puzzle-type").value) ? "" : ` “${applyType.textContent}” keeps them.`} Clear this board?`,
@@ -1695,10 +1747,10 @@ $("json-file").onchange = async (e) => {
     id = tasks.id;
     if (file.size > 200000)
       throw Error("Puzzle files must be smaller than 200 KB.");
-    const parsed = JSON.parse(await file.text());
-    if (id === tasks.id) importPuzzleFile(parsed);
+    const text = await file.text();
+    if (id === tasks.id) importPuzzleFile(readPuzzleFile(text));
   } catch (error) {
-    if (id === tasks.id) fail(error);
+    if (id === tasks.id) fail(error, "Your board is unchanged.");
   } finally {
     e.target.value = "";
   }
@@ -1756,7 +1808,6 @@ const { stopCamera, taskStopped, boardLoaded } = setupPhotoFlow({
   status,
   remember,
   persist,
-  drawBoard,
   clearPhotoMapping,
   solveNow,
   boxDefault,
@@ -1794,6 +1845,8 @@ try {
   /* Ignore malformed/old autosaves. */
 }
 render();
+// Over the puzzle of the last visit nobody needs an example.
+if (!clueless(state.puzzle)) sayBoard("Your puzzle is still here.");
 $("build-label").textContent = "Browser scanner · __BUILD_ID__";
 // Not over a line that the start has already had to say.
 if ($("status-text").textContent === "Starting…")

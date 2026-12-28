@@ -410,14 +410,14 @@ async function captureWithoutAutoSolve(page,report) {
 // camera starts no solver, counted from the tap that opens it) and nothing
 // freezes, also three seconds on, the freeze's longest wait, when the help
 // line is none of those a solve writes either (SOLVE_LINES: a camera handed
-// an interpreter would start no solver of its own); and the export
+// the page's solver would start none of its own); and the export
 // records Play beside automatic solving. The shutter saves the picture and
 // keeps the reading, and Play is still on with the camera closed. The page's
-// own interpreter, which the step has it start and waits for before the
+// own solver, which the step has it start and waits for before the
 // camera opens (a board that is loaded starts one), is the page's and warm
 // while the camera reads, three seconds on, and once the camera has closed:
 // the camera neither took it (the page would have none meanwhile) nor had it
-// released, so Check and Hint after the camera do not wait for Python again
+// released, so Check and Hint after the camera do not wait for it to load
 // (no solver was started from the tap on, so it is that one). Then Editing is
 // set back to Clues, and Worker to what it was.
 // SOLVE_LINES: the help lines of a solve begun, answered, failed or frozen
@@ -440,7 +440,7 @@ async function readsOnlyInPlay(page,report) {
   await stepThenPutBack(report,"Editing after the camera in Play",async()=>{
     const before=await page.evaluate(()=>({editing:document.getElementById("edit-tool").value,autoSolve:document.getElementById("auto-solve").checked}));
     assert.deepEqual(before,{editing:"play",autoSolve:true},"the board on the page can be played, and automatic solving is ticked");
-    // The page's own interpreter, warm before the camera opens: the board on
+    // The page's own solver, warm before the camera opens: the board on
     // the page loaded again starts one, as any board that is loaded does.
     await page.evaluate(async()=>{window.liveApp=await import("./app.js");liveApp.loadPuzzle(liveApp.getState().puzzle);});
     await page.waitForFunction(()=>liveApp.getState().solverWarm===true,null,{timeout:150000});

@@ -112,7 +112,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
   // The clues last searched without a unique solution: `asked` (their text),
   // `result` (the finished answer, or "out-of-time" where the search ran out of
   // its budget) and `tries`. A re-read that gives the same clues has its
-  // answer. A search that failed (no interpreter) found out nothing.
+  // answer. A search that failed (no solver) found out nothing.
   let answered = null;
   let reference = null, best = null, challenger = null, stable = 0, attempts = 0;
   let lastRead = -Infinity, lastSharpness = 0, deadline = null;
@@ -295,7 +295,7 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
     void (async () => {
       try {
         // A search that ran out of its budget is tried once more, no oftener:
-        // each such try ends the interpreter, which then loads again.
+        // each such try ends the solver's worker, which then loads again.
         const asked = JSON.stringify(target.found.puzzle), known = answered?.asked === asked ? answered : null,
           over = (answer) => answer?.status === "out-of-time";
         const result = await (known && (!over(known.result) || known.tries > 1) ? known.result : solve(clone(target.found.puzzle)));

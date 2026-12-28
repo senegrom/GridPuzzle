@@ -6,12 +6,23 @@ compiled into them, and on Linux with musl's.
 `scripts/build_web.cjs` ships a licence text for every browser dependency it
 self-hosts, and refuses to build when a pinned package has none. Most packages
 bring their own licence file. The texts here fill the gaps for the ones that do
-not, and are copied into `_site/licenses/` next to the packages' own files.
+not, and are copied into `_site/licenses/` next to the packages' own files. Only
+`tesseract.js/bundled-packages.txt` is not: it ends `THIRD_PARTY_NOTICES.txt`.
 
 | File | Covers | Taken from |
 |---|---|---|
 | `blood/LICENSE`, `blood/THIRD-PARTY-NOTICES`, `blood/UNICODE-LICENSE.txt` | The runtime and standard library of Blood, the language of the solver, as far as they are compiled into `blood/solver.wasm`, MIT. The notices list the works its library derives from. | `LICENSE`, `THIRD-PARTY-NOTICES.md` and `UNICODE-LICENSE.txt` at the anomalyco/blood tag `v0.0.21`, the version `blood/package.blood` names; the notices stored without the `.md` extension so that CI's documentation-only path filters do not skip a change to them |
 | `tesseract.js-data-eng/LICENSE` | The English `best_int` model from `@tesseract.js-data/eng`, Apache-2.0. The package ships no licence file; its metadata says MIT, but its repository, naptha/tessdata, and the tesseract-ocr/tessdata_best model it redistributes are both Apache-2.0. | `LICENSE` on the `gh-pages` branch of naptha/tessdata |
+
+## Packages inside the OCR worker
+
+`worker.min.js` of tesseract.js contains the code of nine more packages, and the
+notice beside it names four of them without the texts of their licences.
+`tesseract.js/bundled-packages.txt` has all nine, in the versions of the
+`package-lock.json` at the naptha/tesseract.js tag `v6.0.1`. The texts of
+base64-js, buffer and ieee754 are from their repositories (beatgammit/base64-js,
+feross/buffer and feross/ieee754) at the tags of these versions, the others from
+the packages that npm installs beside tesseract.js.
 
 ## Libraries inside the WebAssembly runtimes
 

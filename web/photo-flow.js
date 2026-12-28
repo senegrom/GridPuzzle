@@ -12,7 +12,7 @@ import { createLiveCamera, PREVIEW_NAME } from "./live-camera.js";
 import { readingCounts } from "./live-overlay.js";
 import { cameraModal } from "./camera-modal.js";
 import { intoView } from "./into-view.js";
-import { TASK_STOPPED, UNFINISHED } from "./task-controller.js";
+import { TASK_STOPPED } from "./task-controller.js";
 
 // The line the camera's panel starts every session with, until the camera
 // writes its first (openCamera). index.html has the same text for the panel
@@ -35,7 +35,6 @@ export function setupPhotoFlow({
   status,
   remember,
   persist,
-  drawBoard,
   clearPhotoMapping,
   solveNow,
   boxDefault,
@@ -101,7 +100,7 @@ export function setupPhotoFlow({
     playbackTimer = null,
     captured = null,
     saving = false,
-    // The page's idle interpreter while the camera opens: the live previews
+    // The page's idle solver while the camera opens: the live previews
     // take it over once they start, and it goes back if they never do. None
     // is parked while Editing is set to Play: the page then keeps its own.
     parkedSolver = null,
@@ -446,14 +445,12 @@ export function setupPhotoFlow({
     // choice of picture, says what happens in its own words (taskStopped).
     dropped = null;
     stopCamera();
-    // Previews that solve take over the page's interpreter. Without automatic
-    // solving the camera only reads and needs none, and the interpreter is
-    // released as before. While Editing is set to Play the camera only reads
-    // too, but the interpreter stays where it is, with the page and alive,
-    // whatever the box says (the owner's choice, November 2026): Check and
-    // Hint are what a player asks for next, and they then do not wait for
-    // Python to start again. The price is its memory while the camera reads:
-    // one interpreter, as previews that solve hold one.
+    // Previews that solve take over the page's solver. Without automatic
+    // solving the camera only reads and needs none, and the solver is released.
+    // While Editing is set to Play the camera only reads too, but the solver
+    // stays with the page, and alive, whatever the box says (the owner's
+    // choice, November 2026): Check and Hint are what a player asks for next,
+    // and they then do not wait for it to load again.
     parkedSolver = inPlay() ? null : (releaseSolver?.($("auto-solve").checked === true) ?? null);
     captured = null;
     const previewCanvas = $("live-preview");
@@ -902,7 +899,7 @@ export function setupPhotoFlow({
       const file = e.target.files[0];
       if (!file) return;
       stopCamera();
-      const epoch = begin();
+      const epoch = begin(); // taskStopped says what a stop of it leaves
       opening = { id: epoch, read: false };
       status(...OPENING);
       intoView($("status-place"));
@@ -943,13 +940,12 @@ export function setupPhotoFlow({
   // under it). "Stopped." over "The new photo was not opened." replaces it.
   // A stop that set its own line (Stop, an edit, Undo, a cell opened for
   // editing or selected with the Cages or Inequalities tool) keeps it, and
-  // "The new photo was not opened." is its second line in place of a stop's
-  // "Search unfinished…" (no search ran), of Undo's that a task was stopped
-  // or of an empty one, or follows its own. A newer choice of picture or
-  // board says what happens in its own words: another photograph's opening,
-  // the camera (openCamera) and a new board (boardLoaded). Returns whether
-  // the task stopped was such an opening, which used no solver: the page's
-  // warm one stays (app.js).
+  // "The new photo was not opened." is its second line, also in place of
+  // Undo's that a task was stopped, or follows its own. A newer choice of
+  // picture or board says what happens in its own words: another photograph's
+  // opening, the camera (openCamera) and a new board (boardLoaded). Returns
+  // whether the task stopped was such an opening, which used no solver: the
+  // page's warm one stays (app.js).
   function taskStopped(running) {
     if (running) diagnostics.event({ stage: "idle", reason: "cancelled" });
     if (!opening || opening.id === getJobId()) return false;
@@ -963,7 +959,7 @@ export function setupPhotoFlow({
       if (text === drop.text && detail === drop.detail) status(...OPEN_DROPPED);
       // The line's own kind stays (a stop's is a warning).
       else $("status-detail").textContent =
-        ["", UNFINISHED, TASK_STOPPED].includes(detail) ? OPEN_DROPPED[1] : `${detail} ${OPEN_DROPPED[1]}`;
+        ["", TASK_STOPPED].includes(detail) ? OPEN_DROPPED[1] : `${detail} ${OPEN_DROPPED[1]}`;
     });
     return true;
   }
@@ -1153,7 +1149,7 @@ export function setupPhotoFlow({
   // Re-detection is not adoption of a new photograph or a puzzle edit. Keep
   // undo history and the old crop/mapping intact until a current result exists.
   async function detectPhoto(canvas) {
-    const id = begin(),
+    const id = begin(READ_DROPPED[1]),
       // A capture's photograph whose help line named a turn says it (withTurn):
       // with the check for the controls' size, which a Read tapped meanwhile
       // reads at, or alone where that Read waits for the size this detection
@@ -1498,7 +1494,7 @@ export function setupPhotoFlow({
     // that runs out loses its reading: a cage puzzle's check, the longest,
     // stops 90 s after the first reading began and keeps that reading
     // (CAGE_TURN_BUDGET in scanner.js).
-    const id = begin();
+    const id = begin(capture ? CAPTURE_UNCHECKED[1] : `The photo was not read${state.photoReads?.size ? " again" : ""}.`);
     setDeadline(() => {
       if (id === getJobId())
         stopTask(capture
