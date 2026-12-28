@@ -56,6 +56,8 @@ export function createOCRRuntime({
       ensure();
       active = queued; queued = null;
       const job = active;
+      // From here on the job's own time counts, not that of an early start.
+      deadlines.clearTimer(warmDeadline); warmDeadline = null;
       limit(job);
       worker.postMessage({ ...job.payload, id: job.id, keepAlive: true });
     } catch (error) { destroy(error); }

@@ -218,16 +218,17 @@ test("OCR loading stuck while the page is visible still times out after 90 s of 
   assert.equal(h.workers.length, 2, "the next warm-up loads a fresh engine");
 });
 
-// A job sent while the engine loads waits for it. The loading deadline, set
-// first, stops both, and its message names the load, not the picture.
+// A job sent while the engine loads waits for it as long as any other job: the
+// deadline of the early start no longer counts. The message names the load, not
+// the picture.
 test("a job waiting for OCR loading stuck while visible fails with the loading message", async (t) => {
   const p = page(), h = ocr(t, p);
   h.runtime.prepare(); h.c.tick(1500);
   let settled = null;
   h.runtime.recognize({ png: "crop" }).then((r) => { settled = r; }, (e) => { settled = e; });
   h.c.tick(1500); p.hide(); h.c.tick(150000); p.show();
-  h.c.tick(86999); await settle();
-  assert.equal(settled, null, "loading has had 89,999 ms of visible time");
+  h.c.tick(88499); await settle();
+  assert.equal(settled, null, "the job has had 89,999 ms of visible time");
   h.c.tick(1); await settle();
   assert.equal(settled?.message, "Recognition is still loading. Stay online and try again.");
   assert.ok(h.workers[0].messages.some((m) => m.cancel === true), "the stuck host is told to stop");

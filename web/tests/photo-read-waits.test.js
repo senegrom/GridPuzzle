@@ -1509,10 +1509,7 @@ test("another photograph chosen while the first opens drops the first: the secon
   assert.equal(h.solverEnds, 0, "the first opening used no solver: the page's warm one stays");
 });
 
-// A photograph that cannot be decoded ends its opening with the failure's own
-// line, and a Read that waited for it reads nothing: a Read then reads the
-// photograph before it.
-test("the scanner's workers end when a photograph is chosen, before it is decoded, and when the camera opens; the engine starts once the grid search has ended", async (t) => {
+test("the scanner's workers end when a photograph is chosen, before it is decoded, with a new board and when the camera opens; the engine starts once the grid search has ended", async (t) => {
   const h = harness(t), end = ["end", true], start = ["start the engine", false], taken = () => h.workers.splice(0), size = { width: 800, height: 600 };
   for (const answer of [found(), { rows: null, cols: null, confidence: 0, corners: fallback(800, 600) }]) {
     const chosen = await h.choose(size);
@@ -1534,9 +1531,18 @@ test("the scanner's workers end when a photograph is chosen, before it is decode
   const chosen = await h.choose(size); await h.tapRead(); await chosen.open();
   h.detections.at(-1).resolve(found()); await chosen.imported; await settle();
   assert.deepEqual(taken(), [end, start]); assert.equal(h.reads.length, 1);
+  // Nothing starts in the background, and a new board has no photograph.
+  h.$("rotate-photo").onclick(); await settle(); document.hidden = true;
+  h.detections.at(-1).resolve(found(TURNED)); await settle(); document.hidden = false;
+  assert.equal(h.status, "Grid found."); assert.deepEqual(taken(), []);
+  h.flow.boardLoaded();
+  assert.deepEqual(taken(), [["end", false]]);
   await h.$("camera").onclick();
   assert.deepEqual(taken(), [["end", false]]);
 });
+// A photograph that cannot be decoded ends its opening with the failure's own
+// line, and a Read that waited for it reads nothing: a Read then reads the
+// photograph before it.
 test("a chosen photograph that cannot be decoded ends its opening with the failure, and a Read that waited for it reads nothing", async (t) => {
   const h = harness(t, { failLine: true }), before = await inEditor(h), next = await h.choose();
   await h.tapRead();

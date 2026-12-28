@@ -269,6 +269,13 @@ const until = async (page, done, what) => {
     assert.ok(Date.now() - start < 10000, `${what}: ${helpers(page).map((worker) => worker.url())}`);
 };
 
+/* The app goes to the background, or comes back. Returns whether a task runs. */
+const away = (page, hidden) => page.evaluate((hidden) => {
+  Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+  document.dispatchEvent(new Event("visibilitychange"));
+  return window.getState().busy;
+}, hidden);
+
 /* One board from its print to the photograph with its solution. Returns what went wrong, in words. */
 async function wholeWay(page, name, result) {
   const puzzle = puzzleOf(name), solutions = solutionsOf(name),
@@ -286,6 +293,9 @@ async function wholeWay(page, name, result) {
   await until(page, (now) => now.length === 2 && !now.some((worker) => before.includes(worker)), "its two helpers after the grid was found");
   const own = helpers(page), start = Date.now();
   await page.click("#read-photo");
+  if (!before.length) { // the first boards' Reads go on through an app switch
+    assert.equal(await away(page, true), true, "the Read runs"); await away(page, false);
+  }
   await page.waitForFunction(() => !window.getState().busy, null, { timeout: 120000 });
   assert.deepEqual(helpers(page).map((worker) => own.indexOf(worker)), [0, 1], "the Read used and left the helpers that were there");
   const read = await state(page), flagged = new Set(read.uncertain), text = await page.textContent("#status-text");
@@ -332,12 +342,9 @@ async function run() {
         const result = { name }; report.boards.push(result);
         result.problems = await wholeWay(page, name, result);
         const { printed = 0, misread = [], milliseconds, photographSeen, problems } = result;
-        // An app switch ends the first board's helpers, a new photograph the others'.
-        if (report.boards.length === 1) for (const hidden of [true, false]) {
-          await page.evaluate((hidden) => {
-            Object.defineProperty(document, "hidden", { configurable: true, value: hidden }); document.dispatchEvent(new Event("visibilitychange"));
-          }, hidden);
-          await until(page, (now) => !now.length, "in the background the page has no helpers");
+        // An app switch with nothing running ends the first board's helpers, a new photograph the others'.
+        if (report.boards.length === 1) {
+          await away(page, true); await until(page, (now) => !now.length, "in the background the page has no helpers"); await away(page, false);
         }
         console.log(`${engine}/${name}: ${printed - misread.length}/${printed} marks, ${milliseconds}ms${photographSeen ? "" : ", photograph not looked at"}${problems.length ? `, ${problems.length} PROBLEMS` : ""}`);
       }
