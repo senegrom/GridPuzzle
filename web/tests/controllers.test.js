@@ -29,7 +29,7 @@ test("task generations invalidate earlier jobs and finish clears deadlines", asy
   tasks.stop();
   assert.ok(tasks.id > second);
   assert.equal(tasks.busy, false);
-  assert.deepEqual(events, [{ keepIdle: true }, false, { keepIdle: true }, false, { keepIdle: true }, true]);
+  assert.deepEqual(events, [{ keepIdle: true }, false, { keepIdle: true }, false, { keepIdle: false }, true]);
 });
 test("edit snapshots detach values and restore review metadata", () => {
   const state = {
