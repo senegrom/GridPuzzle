@@ -509,9 +509,9 @@ export const conflicts = (p) => clashes(p).bad;
 // that does not fit has nothing to compare with the paper, so the board shows
 // its clash but the review does not visit it.
 export const clashingDigits = (p) => [...conflicts(p)].filter((i) => Number.isInteger(p.cells[i]));
-// What a cage prints in its first cell.
+// What a cage prints in its first cell: one of a single cell its number alone.
 export const cageLabel = (p, cage) =>
-  `${cage.target ?? "?"}${p.type === "kenken" ? { "*": "×", "/": "÷" }[cage.op] || cage.op || "+" : ""}`;
+  `${cage.target ?? "?"}${p.type === "kenken" && cage.cells.length > 1 ? { "*": "×", "/": "÷" }[cage.op] || cage.op || "+" : ""}`;
 // The same for who hears the board, with the operator by its name; a single
 // cell's cage has its number alone, whatever sign was read with it.
 const OPERATORS = { "+": "sum", "*": "product", "-": "difference", "/": "ratio" };

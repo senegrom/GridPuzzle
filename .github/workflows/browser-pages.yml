@@ -139,6 +139,8 @@ jobs:
         run: |
           node scripts/browser_regressions.cjs
           node scripts/newspaper_regressions.cjs
+      - name: Twelve boards from the photograph to the drawn solution
+        run: node scripts/twelve_boards_regressions.cjs
       # Scanner quality runs this on pull requests, ahead of the two suites
       # that compare with its report; every deployment runs it here.
       - name: Newspaper, font and degraded-image quality checks
