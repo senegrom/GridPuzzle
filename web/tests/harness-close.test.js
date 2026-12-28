@@ -301,7 +301,7 @@ const engine = (name, close) => ({ async launch() {
 module.exports = { chromium: engine("chromium", async () => { if (!REFUSE) throw new Error("the pipe broke"); }), webkit: engine("webkit", async () => {}) };
 `;
 const SUITES = {
-  solver_update: { script: 'scripts/solver_update_regressions.cjs', report: 'browser-artifacts/solver-update-regressions.json', reads: ['web/sw.js', 'web/offline.js'] },
+  solver_update: { script: 'scripts/solver_update_regressions.cjs', report: 'browser-artifacts/solver-update-regressions.json', reads: ['web/sw.js', 'web/offline.js', 'web/into-view.js', 'web/visible-time.js'] },
   browser_smoke: { script: 'scripts/browser_smoke.cjs', report: 'browser-artifacts/results.json', reads: [] },
 };
 
@@ -457,6 +457,7 @@ const page = { setDefaultTimeout() {}, goto: async (url) => { base = url; }, rel
     if (source.includes("getRegistration")) return { waiting: true, installing: false, stored: true, banner: true };
     if (source.includes("build-label")) return build;
     if (source.includes("puzzle.cells")) return reads.shift();
+    if (source.includes("getClientRects")) return []; // No line that nobody can read.
     return source.includes("__staleTab === true") || undefined;
   } };
 const browser = { newContext: async () => {
@@ -612,7 +613,7 @@ describe('what a run started does not outlive its failure', { concurrency: true 
     test(`the offline-install check ends by itself when ${what}`, async (t) => {
       const directory = temporary(t), check = path.join(directory, 'check.cjs');
       fs.mkdirSync(path.join(directory, '_site'));
-      if (!env.NO_SITE) fs.writeFileSync(path.join(directory, '_site', 'offline.js'), '');
+      if (!env.NO_SITE) for (const file of ['offline.js', 'into-view.js', 'visible-time.js']) fs.writeFileSync(path.join(directory, '_site', file), '');
       fs.writeFileSync(check, OFFLINE_CHECK);
       const { code, killed, stdout, stderr } = await finish(check, { cwd: directory, env: { ...process.env, ...temporaryIn(directory), ...env } });
       assert.equal(killed, false, `it ended by itself: ${stdout}${stderr}`);
@@ -1521,7 +1522,7 @@ describe('the folders a suite makes itself go as its process exits, by itself or
     test(`${signal} in photo_read's offline-install check ends its process with ${expected}, and the folder the check serves goes`, async (t) => {
       const directory = temporary(t), temp = apart(directory), check = path.join(directory, 'check.cjs');
       fs.mkdirSync(path.join(directory, '_site'));
-      fs.writeFileSync(path.join(directory, '_site', 'offline.js'), '');
+      for (const file of ['offline.js', 'into-view.js', 'visible-time.js']) fs.writeFileSync(path.join(directory, '_site', file), '');
       fs.writeFileSync(check, OFFLINE_CHECK);
       const { code, killed, stdout, stderr } = await finish(check, { cwd: directory, env: { ...process.env, ...temporaryIn(temp), SIGNAL: signal } });
       assert.equal(killed, false, `it ended by itself: ${stdout}${stderr}`);

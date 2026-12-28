@@ -9,6 +9,7 @@ import { pictureless } from "./live-tracking-pixels.js";
 import { createLiveSession, releaseImage, boxGuess, SET_BOXES } from "./live-session.js";
 import { createLiveSolver } from "./live-solver.js";
 import { drawLiveOverlay, readingCounts, drawGuide, drawPreviewBar } from "./live-overlay.js";
+import { noWebAssembly } from "./not-loaded.js";
 
 // The size of a snapshot of the video, scaled uniformly to a long side of at
 // most `maxSide`: the snapshot's own and the one the settings are keyed on.
@@ -921,7 +922,11 @@ export function createLiveCamera({ $, video, canvas, getSettings,
     // until it did, the canvas still carried a frozen or captured picture's
     // state and label from the session before here (closed, or saved and
     // scanned again). The session's own are written all the same.
-    start() { if (active) return; active = true; epoch++; lastDetect = trackAfter = ownVerifiedAt = closerFrom = -Infinity; noCloser(CLOSER_AFTER); part = ""; seenFrame = awaitingFirstFrame = pausedPicture = false; startedAt = now(); canvas.setAttribute?.("data-view", "live"); canvas.setAttribute?.("aria-label", PREVIEW_NAME); countCells(null, null); canvas.dataset.overlay = "none"; canvas.dataset.delayed = "0"; session.start(); recovery.reset(); solverPrepared = false; reader.prepare?.(); prepareSolver(); say(aiming()); scheduler.start(); },
+    start() { if (active) return; active = true; epoch++; lastDetect = trackAfter = ownVerifiedAt = closerFrom = -Infinity; noCloser(CLOSER_AFTER); part = ""; seenFrame = awaitingFirstFrame = pausedPicture = false; startedAt = now(); canvas.setAttribute?.("data-view", "live"); canvas.setAttribute?.("aria-label", PREVIEW_NAME); countCells(null, null); canvas.dataset.overlay = "none"; canvas.dataset.delayed = "0"; session.start(); recovery.reset(); solverPrepared = false;
+      // Nothing can be read here: said once, and nothing is tried. Save picture works.
+      const impossible = noWebAssembly();
+      if (impossible) { say(`${impossible.message} ${impossible.detail}`); return; }
+      reader.prepare?.(); prepareSolver(); say(aiming()); scheduler.start(); },
     stop() { active = false; epoch++; view = "live"; frozen = null; seenFrame = awaitingFirstFrame = pausedPicture = false; startedAt = -Infinity; scheduler.stop(); cancelDetection(); session.stop(); reader.cancel(); tracker.reset(); discardCandidate(); recovery.reset(); release(contentCanvas); release(detectCanvas); release(closerCanvas); closerCanvas = null; release(raw); dropScanned(); diagnostics?.overlay?.(null); lastPaint = null; solverPrepared = false; unmatchedCandidates = 0; raw = guide = guideFrame = displayed = solvedReading = null; settingsKey = ""; setting = null; dropProofs(); sampledAt = adoptedAt = laggedAt = -Infinity; showLegend(null); updateRestartControl(); },
     get view() { return view; },
     // Clear: discard the frozen picture and its reading and scan again from

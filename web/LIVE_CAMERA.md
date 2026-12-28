@@ -1130,7 +1130,9 @@ complete reading that is not solved (without automatic solving, or while
 Editing is set to Play) is not read again until the picture or the settings
 change, or autofocus yields a substantially sharper frame. An unresolved scene
 retries with a doubling interval (3, 6, 12, then 24 seconds), so an unreadable
-page does not keep OCR busy. Where a solution is looked for, that holds with
+page does not keep OCR busy; where the OCR runtime did not come, the interval
+counts from that failure, whose line can then be read. Where a solution is
+looked for, that holds with
 yellow clues in the reading too: their targeted retries (below) look at those
 clues alone, and until December 2026 they took the place of the full re-reads,
 so a clue misread with confidence, or missed, stayed as it was for as long as

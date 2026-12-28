@@ -7,7 +7,8 @@ const assert = require("node:assert/strict");
 const { exitIfUnclosed, watch } = require("./harness.cjs");
 const { READ_LIMIT, readWithin } = require("./watch.cjs");
 const source = fs.readFileSync("web/sw.js", "utf8");
-const offlineSource = fs.readFileSync("web/offline.js", "utf8");
+// With the modules that it imports.
+const offlineSources = Object.fromEntries(["offline.js", "into-view.js", "visible-time.js"].map((name) => [name, fs.readFileSync(`web/${name}`, "utf8")]));
 const first = "111111111111", second = "222222222222";
 const reports = [];
 // After each engine, so that a hang in the next cannot lose what this one found.
@@ -39,7 +40,7 @@ function files() {
     };`;
   return {
     "index.html": `<!doctype html><title>Solver update ${build}</title>`,
-    "offline.js": offlineSource,
+    ...offlineSources,
     [`solver-worker.${build}.js`]: worker,
     [`solver.${build}.wasm`]: `verified solver ${build}`,
     // Its URL names no build, yet each worker must get its own build's copy.
@@ -120,7 +121,7 @@ async function stopServer() {
           }
           return post.call(this, message, ports);
         };
-        for (const id of ["prepare-offline", "offline-state", "update-app", "update-banner", "update-banner-button"]) {
+        for (const id of ["prepare-offline", "offline-state", "update-app", "update-banner", "update-text", "update-banner-button"]) {
           const node = document.createElement(id === "offline-state" || id === "update-banner" ? "div" : "button");
           node.id = id; node.textContent = id; document.body.append(node);
         }
@@ -204,6 +205,16 @@ async function stopServer() {
         return (await cache.match(new URL(".retained-solvers.json", location.href))).json();
       });
       assert.deepEqual(await page.evaluate(() => window.results[0]), expected(first));
+      // A worker that the old tab starts only now is a client the new service
+      // worker has not seen, and "solution-check.js" names no build.
+      await page.evaluate((script) => {
+        window.late = [];
+        const worker = new Worker(script, { type: "module" });
+        worker.onmessage = ({ data }) => { if (!data.debug) window.late.push(data); };
+        worker.postMessage("probe");
+      }, `./solver-worker.${first}.js`);
+      await page.waitForFunction(() => window.late.length === 1);
+      assert.deepEqual(await page.evaluate(() => window.late[0]), expected(first), "a worker the old tab starts after the update");
       await other.reload();
       await other.evaluate((script) => {
         window.results=[];
@@ -228,6 +239,7 @@ async function stopServer() {
       report.checks = [
         "another tab activates while an old solver initializes",
         "old and new workers keep their exact solver, check and runtime files online and offline",
+        "a worker that the old tab starts after the update gets its own build's modules",
         "a reused module response resolves relative dependencies against its requested versioned URL",
         "versioned outgoing worker migration",
         "late startup replies cannot override explicit offline verification failures",

@@ -30,9 +30,28 @@ test("core HTML owns the safe-area and security polish without patch files", () 
   const html = read("index.html"),
     css = read("style.css");
   assert.match(html, /http-equiv="Content-Security-Policy"/);
+  // WebAssembly runs in the workers alone, which this policy does not reach.
+  assert.doesNotMatch(html, /unsafe-/);
   assert.match(html, /name="referrer" content="no-referrer"/);
   assert.doesNotMatch(html, /accessibility\.js|polish\.css/);
   assert.match(css, /safe-area-inset-top/);
+});
+
+// On a slow line, or where one of the app's files does not come, the page is
+// there and looks finished, and no button answers.
+test("the page does not say that it is ready before the app runs, nor over a line that came first", () => {
+  const html = read("index.html"), css = read("style.css"), end = source.slice(source.lastIndexOf('$("build-label")'));
+  assert.deepEqual(html.match(/<strong id="status-text">([^<]*)<\/strong><span id="status-detail">([^<]*)<\/span>/)?.slice(1), ["Starting…", ""]);
+  // It lies over the logo, whose link was the only way to load the page again on the Home Screen: its last words are that link.
+  assert.match(html, /<\/header>\s*<p id="starting"><span>The app is still loading\. If this line stays, check the connection and <a href="\.\/">reload the page<\/a>\.<\/span><\/p>/);
+  assert.match(css, /#starting \{[^}]*animation: starting 0s 3s both;/);
+  assert.match(css, /body\[data-ready\] #starting \{\s*display: none;/);
+  for (const [first, then] of [["Starting…", "Ready when you are."], ["Your puzzle is still here.", "Your puzzle is still here."]]) {
+    const nodes = { "status-text": { textContent: first }, "build-label": {} }, document = { body: { dataset: {} } };
+    vm.runInNewContext(end, { $: (id) => nodes[id], document, status: (text) => { nodes["status-text"].textContent = text; } });
+    assert.equal(nodes["status-text"].textContent, then);
+    assert.equal(document.body.dataset.ready, "true");
+  }
 });
 
 // The page plays the camera's video itself whenever it starts or resumes it

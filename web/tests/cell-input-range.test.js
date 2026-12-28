@@ -37,6 +37,7 @@ function harness(t) {
     render() {}, persist() {}, setLayout() {}, savePrefs() {}, remember: () => rememberEdit(context.api.state),
     drawBoard() {}, setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
   });
+  context.noWebAssembly = () => null;
   const code = [
     fs.readFileSync(new URL("../task-controller.js", import.meta.url), "utf8").replace(/^export /gm, ""),
     section("const state =", "const storage ="),

@@ -114,6 +114,40 @@ main {
   margin: auto;
   padding: 0 max(32px, env(safe-area-inset-right)) 0 max(32px, env(safe-area-inset-left));
 }
+/* The page is there before the program that runs it: where that takes longer
+   than three seconds, or never comes, this line says so. It lies over the
+   page's head, so that nothing moves when it comes or goes; and it has a link
+   of its own, as it hides the logo's, which is all that loads the page again
+   on the Home Screen. */
+#starting {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  min-height: 76px; /* all of the head, so that nothing of it looks out below */
+  margin: 0;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
+  background: #fff3d1;
+  border-bottom: 1px solid #e8c56a;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+  animation: starting 0s 3s both;
+}
+#starting a {
+  color: inherit;
+  padding-block: 12px; /* as high as a finger wants it, and in one piece */
+  white-space: nowrap;
+}
+@keyframes starting {
+  from {
+    visibility: hidden;
+  }
+}
+body[data-ready] #starting {
+  display: none;
+}
 .update-banner {
   box-sizing: border-box;
   width: min(100% - 2 * max(32px, env(safe-area-inset-left), env(safe-area-inset-right)), 1156px);

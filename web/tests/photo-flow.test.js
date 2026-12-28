@@ -1571,20 +1571,29 @@ test('the camera opens with its report closed, and is told whether the boxes in 
   assert.deepEqual([h.$('box-rows').value, h.$('box-cols').value, suggested()], ['2', '3', true]);
   h.$('box-rows').value = '3'; h.$('box-cols').value = '2'; assert.equal(suggested(), false, 'chosen by the user');
 });
-test("only where Safari is too old to read pictures the page says so, under the scan buttons", async (t) => {
+test("only where Safari is too old to read pictures, or WebAssembly is switched off, the page says so, under the scan buttons", async (t) => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.match(html, /<button id="choose-photo">[^\n]*\r?\n\s*<p id="reading-needs" class="muted" hidden>Reading pictures needs iOS 16\.4 or newer/);
-  const own = Object.getOwnPropertyDescriptor(Array, "fromAsync"), navigators = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  t.after(() => { if (own) Object.defineProperty(Array, "fromAsync", own); else delete Array.fromAsync; Object.defineProperty(globalThis, "navigator", navigators); });
-  const hidden = (vendor, newer) => {
+  const own = Object.getOwnPropertyDescriptor(Array, "fromAsync"), navigators = Object.getOwnPropertyDescriptor(globalThis, "navigator"),
+    assembly = Object.getOwnPropertyDescriptor(globalThis, "WebAssembly");
+  t.after(() => { if (own) Object.defineProperty(Array, "fromAsync", own); else delete Array.fromAsync; Object.defineProperty(globalThis, "navigator", navigators);
+    Object.defineProperty(globalThis, "WebAssembly", assembly); });
+  const line = (vendor, newer) => {
     if (newer) Array.fromAsync = () => {}; else delete Array.fromAsync;
     Object.defineProperty(globalThis, "navigator", { configurable: true, value: { vendor } });
     const nodes = new Map(), $ = (id) => { if (!nodes.has(id)) nodes.set(id, { style: {}, hidden: true }); return nodes.get(id); };
-    setupPhotoFlow({ $, state: {}, scanner: {}, stopTask() {} }); return $("reading-needs").hidden;
-  };
+    setupPhotoFlow({ $, state: {}, scanner: {}, stopTask() {} }); return $("reading-needs");
+  }, hidden = (...browser) => line(...browser).hidden;
   globalThis.document = { addEventListener() {} }; t.after(() => { delete globalThis.document; });
   assert.equal(hidden("Apple Computer, Inc.", false), false);
   for (const [vendor, newer] of [["Apple Computer, Inc.", true], ["", false], ["Google Inc.", false], [undefined, false]]) assert.equal(hidden(vendor, newer), true, `${vendor}, ${newer}`);
+  // Nor could the puzzle be typed in and solved there.
+  delete globalThis.WebAssembly;
+  for (const browser of [["Apple Computer, Inc.", true], ["Google Inc.", false]]) {
+    const { hidden: away, textContent } = line(...browser);
+    assert.equal(away, false);
+    assert.match(textContent, /^This browser cannot read or solve puzzles\. It has WebAssembly switched off/);
+  }
 });
 test("a camera error ends with one full stop before the way out", async t => {
   const h = photoHarness(t);

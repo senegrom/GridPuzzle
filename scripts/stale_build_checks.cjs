@@ -16,6 +16,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const { PHONE, sleep } = require("./harness.cjs");
+const { unread } = require("./phone_screen_regressions.cjs");
 const { CLOSE_LIMIT, cleanUp } = require("./watch.cjs");
 
 const SITE = path.resolve("_site");
@@ -30,7 +31,7 @@ const ADVICE = "An updated version of the app is ready. Use “Update app & relo
 
 function origin() {
   const X = JSON.parse(fs.readFileSync(path.join(SITE, "build-info.json"), "utf8")).build;
-  let deployed = { build: X, changed: new Set() }, manifest = null, checks = 0;
+  let deployed = { build: X, changed: new Set() }, manifest = null, checks = 0, held = null;
   const file = (rel) => {
     const full = path.resolve(SITE, rel);
     return full.startsWith(SITE + path.sep) && fs.existsSync(full) && fs.statSync(full).isFile() ? fs.readFileSync(full) : null;
@@ -49,10 +50,11 @@ function origin() {
     // A vendored file of another version: the same file with other bytes.
     return changed.has(rel) ? Buffer.concat([data, Buffer.from(`\n/* as shipped by ${build} */\n`)]) : data;
   }
-  const server = http.createServer((request, response) => {
+  const server = http.createServer(async (request, response) => {
     const { pathname } = new URL(request.url, "http://localhost");
     const rel = pathname.startsWith("/GridPuzzle/") ? decodeURIComponent(pathname.slice("/GridPuzzle/".length)) || "index.html" : null;
     if (rel === "sw.js") checks++;
+    if (held?.file.test(rel)) await held.until;
     const body = rel === null ? null : bytes(rel);
     if (!body) { response.writeHead(404, { "content-type": "text/plain" }); response.end("Not found"); return; }
     // GitHub Pages lets browsers keep every file for ten minutes.
@@ -63,6 +65,12 @@ function origin() {
     X, server,
     // How often the browser has fetched sw.js: its update checks.
     get checks() { return checks; },
+    // Files whose path fits `file` do not come until the function this returns is called.
+    hold(file) {
+      let release;
+      held = { file, until: new Promise((resolve) => { release = resolve; }) };
+      return () => { held = null; release(); };
+    },
     // From now on the origin serves only `build`, whose files are X's but
     // for those in `changed` (paths under `build`).
     deploy(build, changed = []) {
@@ -230,6 +238,29 @@ async function staleBuild(browser, report) {
     const updated = await read(page);
     assert.equal(updated.text, "Puzzle read.", JSON.stringify(updated));
     result.updated = { clues: updated.clues };
+    // The next update, chosen while a file of the offline download does not
+    // come: the running worker lets go of it, so the new one can start at once,
+    // and the updated page goes on with the download, in sight.
+    const next = "feedbeef0003", release = site.hold(/traineddata/);
+    await page.evaluate(async () => {
+      const { assets } = await (await fetch("./assets.json")).json(), { sha256 } = assets.find(({ path }) => path.endsWith("traineddata.gz"));
+      const cache = await caches.open((await caches.keys()).find((name) => name.endsWith("content-v1")));
+      if (!await cache.delete(new URL(`.gridpuzzle-cache/${sha256}`, location.href))) throw Error("The language data was not stored");
+      document.getElementById("prepare-offline").closest("details").open = true;
+    });
+    await page.click("#prepare-offline");
+    await page.waitForFunction(() => /^Downloading/.test(document.getElementById("offline-state").textContent));
+    site.deploy(next);
+    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+    await updateFound(page, next);
+    const chosen = Date.now();
+    await page.click("#update-banner-button");
+    // Not for a navigation: what the page notes in its history entry counts as one.
+    await page.waitForFunction((build) => document.body.dataset.ready && document.getElementById("build-label").textContent.endsWith(build), next, { timeout: 30000 });
+    result.updateDuringDownload = { seconds: seconds(chosen) };
+    release();
+    await page.waitForFunction(() => /^Offline assets are ready/.test(document.getElementById("offline-state").textContent));
+    assert.deepEqual(await unread(page, "offline-state"), []);
     result.seconds = Math.round((Date.now() - started) / 1000);
     passed = true;
   } finally {
@@ -240,4 +271,4 @@ async function staleBuild(browser, report) {
     if (unclosed && passed) throw new Error(unclosed);
   }
 }
-module.exports = { staleBuild, choosePhoto };
+module.exports = { staleBuild, choosePhoto, TYPES };

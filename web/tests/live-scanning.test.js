@@ -4,6 +4,7 @@ import { makePuzzle } from "../model.js";
 import { overlayCells, previewBlocker, SCAN_COLOURS, drawLiveOverlay, drawPreviewBar } from "../live-overlay.js";
 import { createLiveSession } from "../live-session.js";
 import { createLiveSolver } from "../live-solver.js";
+import { recognitionLoading } from "../not-loaded.js";
 import { signatureIdentity } from "./frame-identity.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -238,6 +239,16 @@ test("an unresolved scene backs off between recognition attempts",async t=>{
  await attempt(11900,3);await attempt(200,4);
  await attempt(23900,4);await attempt(200,5);
  await attempt(23900,5);await attempt(200,6);
+});
+// The first download can take longer than any pause between two tries: the next
+// one came at once, and "Reading…" over the line that says what to do.
+test("a part that did not come is said for three seconds before the next try, whatever the try took",async t=>{
+ for(const [error,pause] of [[recognitionLoading(),3000],[Error("No printed clues found. Move closer."),0]]){
+  const h=session(t);h.s.observe(h.frame());h.s.observe(h.frame());
+  h.advance(90000);h.reads[0].reject(error);await tick();assert.equal(h.statuses.at(-1),error.message);
+  if(pause){h.advance(pause-1);h.s.observe(h.frame());assert.equal(h.reads.length,1);assert.equal(h.statuses.at(-1),error.message);h.advance(1);}
+  h.s.observe(h.frame());assert.equal(h.reads.length,2);
+ }
 });
 test("sampled frames release their pixels once recognition has used them",async t=>{
  const h=session(t);const a={...h.frame(),image:{pixels:true}},b={...h.frame(),image:{pixels:true},sharpness:500};

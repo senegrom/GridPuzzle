@@ -55,6 +55,9 @@ function engine() {
   })();
   return enginePromise;
 }
+// Tesseract rejects with an error or a text, and with nothing at all where the
+// script of its worker does not come.
+const words = (error) => error?.message || String(error ?? "worker.min.js did not load");
 async function recognize(data, check) {
   let calls = 1, cacheHits = 0;
   const worker = await engine();
@@ -245,7 +248,7 @@ self.onmessage = async ({ data }) => {
   }
   if (data.type === "warm") {
     try { await engine(); self.postMessage({ type: "ready" }); }
-    catch (error) { stopChildren(); enginePromise = null; self.postMessage({ error: error.message || String(error), fatal: true }); }
+    catch (error) { stopChildren(); enginePromise = null; self.postMessage({ error: words(error), fatal: true }); }
     return;
   }
   if (current) { self.postMessage({ id: data.id, error: "OCR is still finishing an earlier request." }); return; }
@@ -257,7 +260,7 @@ self.onmessage = async ({ data }) => {
     self.postMessage({ id: data.id, result });
   } catch (error) {
     self.postMessage(job.cancelled ? { id: data.id, cancelled: true }
-      : { id: data.id, error: error.message || String(error) });
+      : { id: data.id, error: words(error) });
     if (!job.cancelled) { stopChildren(); enginePromise = null; cache.clear(); cacheBytes = 0; }
   } finally {
     if (!data.keepAlive) {

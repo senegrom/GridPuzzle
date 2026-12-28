@@ -53,9 +53,15 @@ async function harness(t, stage = null, fault = 'stall', storage = memoryCaches(
     return enter('asset-fetch', () => {
       const response = new Response(fault === 'integrity' ? 'wrong bytes' : body);
       const clone = response.clone.bind(response);
+      // The first copy is read to be checked, piece by piece; the next is stored.
       response.clone = () => {
-        const copy = clone(), arrayBuffer = copy.arrayBuffer.bind(copy);
-        copy.arrayBuffer = () => enter('asset-body', arrayBuffer);
+        response.clone = clone;
+        const copy = clone(), getReader = copy.body.getReader.bind(copy.body);
+        copy.body.getReader = () => {
+          const reader = getReader(), read = reader.read.bind(reader);
+          reader.read = () => enter('asset-body', read);
+          return reader;
+        };
         return copy;
       };
       return response;

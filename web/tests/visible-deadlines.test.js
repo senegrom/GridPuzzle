@@ -159,12 +159,27 @@ for (const away of [60000, 120000, 150000])
 
 test("an OCR job stuck while the page is visible still times out after 90 s of visible time", async (t) => {
   const p = page(), h = ocr(t, p), result = h.runtime.recognize({ png: "crop" });
+  h.reply({ type: "ready" });
   const failed = assert.rejects(result, { message: "Printed-clue recognition timed out. Retry a clearer picture." });
   h.c.tick(30000); p.hide(); h.c.tick(600000); p.show();
   h.c.tick(59999); await settle();
   assert.equal(h.workers[0].messages.some((m) => m.cancel === true), false);
   h.c.tick(1); await failed;
   assert.ok(h.workers[0].messages.some((m) => m.cancel === true), "the stuck host is told to stop");
+});
+
+// The first download can take longer than a reading: 85 s of loading left 5 s
+// for the picture, which was then blamed.
+test("an OCR job's 90 s start again once the engine is ready, but not a cancelled job's 2 s", async (t) => {
+  const p = page(), h = ocr(t, p), result = h.runtime.recognize({ png: "crop" });
+  h.c.tick(85000); h.reply({ type: "ready" }); h.c.tick(89999); await settle();
+  h.reply({ id: h.job().id, result: { text: "5" } });
+  assert.deepEqual(await result, { text: "5" });
+  h.runtime.dispose();
+  const cancelled = assert.rejects(h.runtime.recognize({ png: "crop" }), { name: "AbortError" });
+  h.c.tick(1000); h.runtime.cancel(); await cancelled;
+  h.c.tick(1000); h.reply({ type: "ready" }); h.c.tick(1000);
+  assert.ok(h.workers[1].messages.some((m) => m.cancel === true), "the engine that does not answer is replaced");
 });
 
 // A cancelled job's recognition call gets 2 s to answer before the engine is
@@ -214,7 +229,7 @@ test("a job waiting for OCR loading stuck while visible fails with the loading m
   h.c.tick(86999); await settle();
   assert.equal(settled, null, "loading has had 89,999 ms of visible time");
   h.c.tick(1); await settle();
-  assert.equal(settled?.message, "OCR loading timed out. Go online and retry.");
+  assert.equal(settled?.message, "Recognition is still loading. Stay online and try again.");
   assert.ok(h.workers[0].messages.some((m) => m.cancel === true), "the stuck host is told to stop");
   h.runtime.recognize({ png: "crop" }).catch(() => {});
   assert.equal(h.workers.length, 2, "the next job loads a fresh engine");

@@ -10,8 +10,7 @@ async function start(status) {
   if (engine) return;
   status("Loading the solver on this device…");
   const response = await fetch("./solver.wasm");
-  if (!response.ok)
-    throw Error(`Solver download failed (${response.status}). Go online and retry.`);
+  if (!response.ok) throw Error(`HTTP ${response.status}`);
   const { instance } = await WebAssembly.instantiate(await response.arrayBuffer());
   instance.exports.__wasm_call_ctors?.();
   engine = instance.exports;
@@ -63,7 +62,8 @@ self.onmessage = async ({ data }) => {
   } catch (error) {
     // After a fault its memory cannot be trusted, so the next request starts a fresh solver.
     engine = null;
-    const message = error instanceof WebAssembly.RuntimeError
+    // (Asked by its name: where WebAssembly is switched off, its classes are gone too.)
+    const message = error?.name === "RuntimeError"
       ? "The solver failed or ran out of memory. Close other tabs and try again." : error.message || String(error);
     result = { status: "error", message };
   }

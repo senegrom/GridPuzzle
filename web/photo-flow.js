@@ -7,6 +7,7 @@ import { TYPES, MISFIT, CAGE_LIKE, CLUELESS, clueless, isCage, sizeNeeded, check
 import { fallbackCorners, turnCorners, validQuad } from "./geometry.js";
 import { importPhoto } from "./photo-import.js";
 import { turnCue } from "./turn-cues.js";
+import { noWebAssembly } from "./not-loaded.js";
 import { createLiveCamera, PREVIEW_NAME } from "./live-camera.js";
 import { readingCounts } from "./live-overlay.js";
 import { cameraModal } from "./camera-modal.js";
@@ -585,8 +586,11 @@ export function setupPhotoFlow({
   $("camera").onclick = openCamera;
   // Before Safari 16.4 no picture can be read: the recognition runs in a worker
   // that another worker starts, and there such a one could not load its script.
-  // Array.fromAsync came with the same version.
-  $("reading-needs").hidden = !/^Apple/.test(globalThis.navigator?.vendor) || "fromAsync" in Array;
+  // Array.fromAsync came with the same version. Without WebAssembly neither
+  // reading nor solving works, whatever the version.
+  const impossible = noWebAssembly();
+  if (impossible) $("reading-needs").textContent = `${impossible.message} ${impossible.detail}`;
+  $("reading-needs").hidden = !impossible && (!/^Apple/.test(globalThis.navigator?.vendor) || "fromAsync" in Array);
   const closeCamera = () => {
     stopCamera();
     status("Camera closed.", "Your puzzle and saved pictures are unchanged.");

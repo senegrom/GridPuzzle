@@ -48,27 +48,32 @@ export function memoryCaches() {
 /* Loads sw.js as `build` over `caches` and `fetch`, with `clients()` as the
    windows and workers it controls, runs install and activate (calling
    `beforeActivation(read)` between them) and returns read(path, clientId,
-   navigation): the response the fetch event gives. read.send(type, clientId)
-   posts { type } with a port, as offline.js does, and resolves with the
-   worker's replies once its task has settled. `update` answers the worker's
-   self.registration.update(), the browser's check for a newer worker. */
-export async function activateWorker({ build, caches, fetch, clients = () => [], beforeActivation, update = async () => {} }) {
+   navigation, startedId): the response the fetch event gives; `startedId` is
+   the id of the worker whose script this is (resultingClientId).
+   read.send(type, clientId) posts { type } with a port, as offline.js does,
+   and resolves with the worker's replies once its task has settled;
+   read.stop() posts STOP_DOWNLOADS, which has no answer. `update` answers the
+   worker's self.registration.update(), the browser's check for a newer
+   worker, and `registration` holds what else self.registration has: a newer
+   build that is being installed or waits. */
+export async function activateWorker({ build, caches, fetch, clients = () => [], beforeActivation, update = async () => {}, registration = {} }) {
   const listeners = {};
   vm.runInNewContext(source.replace("__BUILD_ID__", build), {
     URL, Request, Response, Uint8Array, AbortController, setTimeout, clearTimeout, crypto: webcrypto, caches, fetch,
     self: {
-      registration: { scope, update }, location: { origin: new URL(scope).origin },
+      registration: Object.assign(registration, { scope, update }), location: { origin: new URL(scope).origin },
       clients: { claim: async () => {}, matchAll: async () => clients() },
       skipWaiting() {}, addEventListener(type, listener) { listeners[type] = listener; },
     },
   });
-  const read = async (path, clientId = "", navigation = false) => {
+  const read = async (path, clientId = "", navigation = false, resultingClientId = "") => {
     let response;
     const request = new Request(scope + path);
     if (navigation) Object.defineProperty(request, "mode", { value: "navigate" });
-    listeners.fetch({ request, clientId, respondWith(promise) { response = promise; } });
+    listeners.fetch({ request, clientId, resultingClientId, respondWith(promise) { response = promise; } });
     return response;
   };
+  read.stop = () => listeners.message({ data: { type: "STOP_DOWNLOADS" }, ports: [] });
   read.send = async (type, clientId = "tab") => {
     const replies = [];
     let done;
