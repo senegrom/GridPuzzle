@@ -6,7 +6,8 @@ import fs from "node:fs";
 import vm from "node:vm";
 import * as missing from "../not-loaded.js";
 import * as model from "../model.js";
-import { captureEdit, restoreEdit, rememberEdit, prepareEdit } from "../edit-history.js";
+import { captureEdit, restoreEdit, rememberEdit, prepareEdit, undoEdit } from "../edit-history.js";
+import { createTabs, TAB_NEWS } from "../open-tabs.js";
 
 const source = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
 function section(first, last) {
@@ -16,7 +17,9 @@ function section(first, last) {
 }
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const flush = () => new Promise((resolve) => setImmediate(resolve));
-function harness(t, failure = "") {
+// `stores`: the browser's two stores, for a page that shares the first with another
+// tab (two(), at the end). Without them the page is alone.
+function harness(t, failure = "", stores = null) {
   const nodes = new Map(), workers = [], timers = new Map(), events = [];
   let timerId = 0;
   const seen = []; // how far the page was asked to move to its message
@@ -26,7 +29,8 @@ function harness(t, failure = "") {
       textContent: "", hidden: false, disabled: false, open: false, dataset: {},
       setAttribute() {}, removeAttribute() {}, focus() {}, select() {},
       showModal() { this.open = true; }, close() { this.open = false; },
-      querySelector: (selector) => $(`${id}/${selector}`),
+      querySelector: (selector) => $(`${id}/${selector}`), contains: () => false,
+      getBoundingClientRect: () => ({ top: 100, bottom: 500 }),
     });
     return nodes.get(id);
   };
@@ -47,16 +51,19 @@ function harness(t, failure = "") {
   }
   const context = vm.createContext({
     ...model, $, Worker, URL, console, performance,
-    captureEdit, restoreEdit, prepareEdit, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {}, intoView(node, block = "start") { seen.push(block); context.wentTo = node; },
+    captureEdit, restoreEdit, prepareEdit, undoEdit, TAB_NEWS, catchUp: () => null, arrived() {}, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {}, intoView(node, block = "start") { seen.push(block); context.wentTo = node; },
     render() { events.push("render"); }, persist() { events.push("persist"); }, setLayout() {}, savePrefs() { events.push(`savePrefs ${$("puzzle-type").value}`); }, remember: () => rememberEdit(context.api.state),
     setInterval: () => 0, clearInterval() {},
     setTimeout: (fn) => { timers.set(++timerId, fn); return timerId; },
     clearTimeout: (id) => timers.delete(id),
+    ...(stores && { createTabs, TAB_NEWS, rememberEdit, innerHeight: 343, storage: stores.shared, ownStorage: stores.own,
+      document: { activeElement: null, querySelector: () => [$("confirm-dialog"), $("cell-dialog")].find((dialog) => dialog.open) ?? stores.camera ?? null } }),
   });
   Object.assign(context, missing);
   const code = [
     fs.readFileSync(new URL("../task-controller.js", import.meta.url), "utf8").replace(/^export /gm, ""),
     section("const state =", "const storage ="),
+    stores ? section("function remember()", "const tasks =") : "",
     section("function typeControl()", '$("puzzle-type").addEventListener("change", typeControl);'),
     section("function status(", "function remember()"),
     section("const tasks =", "function svg("),
@@ -69,8 +76,9 @@ function harness(t, failure = "") {
     section("applyType.onclick =", "function openCell("),
     section("function ensureWorker()", '$("next-solution").onclick ='),
     section('$("apply-layout").onclick =', "function exportFile("),
-    `function start(saved) { const storage = null, restoreSession = () => saved, setupOffline = () => {}; ${section("setupOffline($);", '$("build-label").textContent')} }`,
-    "globalThis.api = { start, state, tasks, requestSolve, solveNow, playSolution, hintPlay, checkPlayAnswers, reportPlayProgress, loadPuzzle, drawBoard, mutate, typeControl };",
+    `function start(puzzle, told) { const tabs = { open() { if (puzzle) state.puzzle = puzzle; return told; } }, setupOffline = () => {}; ${section("setupOffline($);", '$("build-label").textContent')} }`,
+    `globalThis.api = { start, state, tasks, requestSolve, solveNow, playSolution, hintPlay, checkPlayAnswers, reportPlayProgress, loadPuzzle, drawBoard, mutate, typeControl, openPlayCell, savePlayCell,
+      persist, arrived${stores ? ", tabs" : ""} };`,
   ].join("\n").replaceAll("import.meta.url", '"http://localhost/app.js"');
   vm.runInContext(code, context);
   const { state, tasks } = context.api;
@@ -318,13 +326,14 @@ test("a new board brings its title into view, and on a low screen the message, w
   }
 });
 test("the puzzle of the last visit is named when the page opens again; a first visit and an empty board are not", (t) => {
-  const came = (puzzle, editing = "value", play = []) => {
+  const came = (puzzle, editing = "value", news = null) => {
     const h = harness(t); h.state.puzzle = model.makePuzzle(); h.$("edit-tool").value = editing; h.$("status-text").textContent = "Ready when you are.";
-    h.start(puzzle && { puzzle, uncertain: [], blackReadings: [], cageUncertain: [], needsReview: false, notes: [], play, hints: [] });
+    h.start(puzzle, news);
     return [h.text(), h.$("status-detail").textContent, h.state.puzzle.type];
   };
   assert.deepEqual(came(model.demo("futoshiki")), ["Your puzzle is still here.", "Futoshiki · Tap a cell to edit its printed clue, or choose Play under Editing to solve it yourself.", "futoshiki"]);
   assert.deepEqual(came(model.demo("sudoku"), "play"), ["Your puzzle is still here.", "Sudoku · Tap a blank cell to enter your answer.", "sudoku"]);
+  assert.deepEqual(came(model.demo("sudoku"), "value", "kept"), [...TAB_NEWS.kept, "sudoku"], "another tab's news comes first");
   assert.deepEqual(came(null), ["Ready when you are.", "", "sudoku"]);
   assert.deepEqual(came(model.makePuzzle("kakuro")), ["Ready when you are.", "", "kakuro"]);
 });
@@ -836,3 +845,86 @@ for (const text of ["1000000000001", "9007199254740992", "1.5", "1e12", "0", "-1
     assert.deepEqual(plain(h.state.puzzle), before); assert.equal(h.state.history.length, history);
     assert.doesNotMatch(h.text(), /Cage saved/);
   });
+
+/* Two tabs with the app's own handlers over one stored session (open-tabs.js). The
+   store tells nobody of a change: a tab learns of it as it looks by itself
+   (arrived), or as something is done in it. Tab `a` is the one used first. */
+function two(t) {
+  const store = () => { const map = new Map(); return { text: (key) => map.get(key) ?? null, get: (key) => JSON.parse(map.get(key) ?? null), set: (key, value) => Boolean(map.set(key, JSON.stringify(value))) }; };
+  const shared = store(), stores = [{ shared, own: store() }, { shared, own: store() }], [a, b] = stores.map((own) => harness(t, "", own));
+  a.persist(); b.tabs.open();
+  const answer = (h, cell, value) => { h.openPlayCell(cell); h.$("cell-value").value = value === null ? "" : String(value); h.savePlayCell(); };
+  const clue = (h, cell, value) => h.mutate((draft) => { draft.puzzle.cells[cell] = value; });
+  return { a, b, stores, answer, clue, stored: () => shared.get("gridpuzzle-session-v1"), play: (h) => plain(h.state.play) };
+}
+const TAKEN = "Your changes from another tab are shown.";
+test("an answer goes on top of the other tab's, also from a window that was open meanwhile, and one left as it is erases nothing", (t) => {
+  const { a, b, answer, play, stored } = two(t);
+  a.openPlayCell(2);
+  answer(b, 2, 2); answer(b, 3, 1);
+  a.arrived(); assert.deepEqual(play(a), [null, 1, null, null], "nothing changes behind an open window");
+  a.$("cell-value").value = ""; a.savePlayCell();
+  assert.deepEqual([play(a), stored().play], [[null, 1, null, null], [null, 1, 2, 1]], "the empty field was what the window showed");
+  assert.deepEqual(a.seen, [], "an answer moves nothing");
+  a.arrived(); assert.deepEqual([play(a), a.text(), a.seen], [[null, 1, 2, 1], TAKEN, ["nearest"]], "a board in view that changes brings its line into view");
+  answer(b, 1, null); answer(a, 2, 1);
+  assert.deepEqual([play(a), stored().play], [[null, null, 1, 1], [null, null, 1, 1]]);
+});
+test("another tab's change brings its line into view also where the solution is shown over the photograph", (t) => {
+  const { a, b, answer } = two(t);
+  a.state.view = "photo"; a.$("board").getBoundingClientRect = () => ({ top: 0, bottom: 0 }); // hidden there
+  answer(b, 2, 2); a.arrived(); assert.deepEqual([a.text(), a.seen], [TAKEN, ["nearest"]]);
+});
+test("Undo first shows what the other tab has done, then takes back what this tab had, and comes back", (t) => {
+  const { a, b, answer, play } = two(t);
+  answer(a, 2, 1); answer(b, 3, 1);
+  const undo = () => { a.$("undo").onclick(); return [play(a), a.text()]; };
+  assert.deepEqual(undo(), [[null, 1, 1, 1], TAKEN], "the tap was meant for the board before it");
+  assert.deepEqual(undo(), [[null, 1, 1, null], "This is what this tab had."]);
+  assert.deepEqual(undo(), [[null, 1, 1, 1], "Last edit undone."]);
+  assert.deepEqual(undo(), [[null, 1, null, null], "Last edit undone."], "and on through its own steps");
+});
+test("a tab changes nothing under a running task, a window or the camera, and looks when the task ends", (t) => {
+  const { a, b, stores, answer, play } = two(t), before = [null, 1, null, null];
+  a.state.needsReview = true; a.persist(); b.arrived();
+  a.tasks.begin(); answer(b, 2, 2); a.arrived(); assert.deepEqual(play(a), before, "a task");
+  a.tasks.finish(); stores[0].camera = {}; a.arrived(); assert.deepEqual(play(a), before, "the camera");
+  stores[0].camera = null; a.requestSolve(); assert.equal(a.$("confirm-dialog").open, true);
+  assert.deepEqual(play(a), [null, 1, 2, null], "what somebody does here looks in any case");
+  answer(b, 3, 1); a.arrived(); assert.deepEqual(play(a), [null, 1, 2, null], "the question before solving");
+  a.$("confirm-back").onclick(); a.arrived(); assert.deepEqual(play(a), [null, 1, 2, 1]);
+});
+for (const [how, elsewhere, line] of [["an answer given", ({ b, answer }) => answer(b, 2, 2), /^Solved/], ["a clue corrected", ({ b, clue }) => clue(b, 3, 1), /^Your changes from another tab are shown\.$/]])
+  test(`a solver's answer ${/^Solved/.test("Solved") && line.test("Solved") ? "stands" : "is dropped"} after ${how} in another tab meanwhile`, (t) => {
+    const w = two(t), { a } = w; a.solveNow(); elsewhere(w);
+    const kept = line.test("Solved");
+    a.worker().result(a.unique);
+    assert.match(a.text(), line); assert.equal(a.state.result === null, !kept);
+    assert.deepEqual([w.play(a)[2], a.state.puzzle.cells[3]], kept ? [2, null] : [null, 1], "and the other tab's change is there");
+    assert.deepEqual([w.stored().play[2], w.stored().puzzle.cells[3]], kept ? [2, null] : [null, 1], "and stays saved");
+  });
+test("a solution on the board stays with another tab's answers and goes with its corrected clues", (t) => {
+  const { a, b, answer, clue } = two(t); a.solveNow(); a.worker().result(a.unique); a.state.playSolution = [1, 2, 2, 1];
+  answer(b, 2, 2); a.arrived(); assert.deepEqual([a.state.result, plain(a.state.playSolution), a.text()], [a.unique, [1, 2, 2, 1], TAKEN]);
+  clue(b, 3, 1); a.arrived(); assert.deepEqual([a.state.result, a.state.playSolution, a.state.view], [null, null, "board"]);
+});
+test("Check and Hint do not hang when the clues were corrected in another tab meanwhile", async (t) => {
+  const { a, b, clue } = two(t), asked = a.playSolution(); clue(b, 3, 1);
+  a.worker().result(a.unique); assert.equal(await asked, null); assert.equal(a.state.playSolution, null);
+});
+test("a question before solving is void once another tab has changed the board", (t) => {
+  const { a, b, clue } = two(t); a.state.needsReview = true; a.persist(); b.arrived(); a.requestSolve();
+  assert.equal(a.$("confirm-dialog").open, true); clue(b, 3, 1);
+  a.$("confirm-solve").onclick();
+  assert.equal(a.text(), "Puzzle changed while confirmation was open."); assert.equal(a.workers.length, 0); assert.equal(a.state.puzzle.cells[3], 1);
+  // Another board in the other tab does not touch this one's question.
+  a.state.needsReview = true; a.requestSolve(); b.arrived(); b.loadPuzzle(model.demo("kakuro"));
+  a.$("confirm-solve").onclick(); assert.equal(a.workers.length, 1);
+});
+test("a new board leaves the other tab's last answers to Undo, and that tab its board", (t) => {
+  const { a, b, answer, play } = two(t); answer(b, 2, 2);
+  a.loadPuzzle(model.demo("futoshiki")); b.arrived();
+  assert.deepEqual([b.state.puzzle.type, play(b), b.text()], ["latinsquare", [null, 1, 2, null], "This tab shows its own board."]);
+  a.$("undo").onclick(); assert.deepEqual(play(a), [null, 1, 2, null]);
+  b.arrived(); answer(b, 3, 1); a.arrived(); assert.deepEqual(play(a), [null, 1, 2, 1], "the same board again");
+});

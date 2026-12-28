@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import * as model from "../model.js";
-import { captureEdit, restoreEdit, rememberEdit, prepareEdit } from "../edit-history.js";
+import { captureEdit, restoreEdit, rememberEdit, prepareEdit, undoEdit } from "../edit-history.js";
 
 const source = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
 function section(first, last) {
@@ -31,10 +31,13 @@ function harness(t) {
   };
   class Worker { postMessage() {} terminate() {} }
   const clock = { ms: 1000 };
+  // What another tab did with the board, which the page learns when it looks.
+  const elsewhere = { change: null };
   const context = vm.createContext({
     ...model, $, Worker, URL, console, performance: { now: () => clock.ms },
-    captureEdit, restoreEdit, prepareEdit, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {}, intoView() {},
+    captureEdit, restoreEdit, prepareEdit, undoEdit, arrived() {}, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {}, intoView() {},
     render() {}, persist() {}, setLayout() {}, savePrefs() {}, remember: () => rememberEdit(context.api.state),
+    catchUp() { const { change } = elsewhere; elsewhere.change = null; change?.(context.api.state); return change ? "taken" : null; },
     drawBoard() {}, setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
   });
   context.noWebAssembly = () => null;
@@ -65,7 +68,7 @@ function harness(t) {
   });
   vm.runInContext(code, context);
   t.after(() => context.api.tasks.stop());
-  return { ...context.api, $, clock, events, press, on: (height) => { context.matchMedia = (query) => ({ matches: query === "(max-height: 600px)" && height <= 600 }); }, submit: () => $("cell-form").onsubmit({ preventDefault() {} }),
+  return { ...context.api, $, clock, elsewhere, events, press, on: (height) => { context.matchMedia = (query) => ({ matches: query === "(max-height: 600px)" && height <= 600 }); }, submit: () => $("cell-form").onsubmit({ preventDefault() {} }),
     error: () => $("cell-error").textContent };
 }
 
@@ -410,4 +413,37 @@ test("a target or an operator just typed is not written over by the cell selecte
   for (const over of [() => h.$("clear-selection").onclick(), () => h.$("edit-tool").onchange(), () => h.$("undo").onclick()]) {
     h.type("9"); h.choose("-"); over(); h.tap(1); assert.deepEqual(h.fields(), ["24", "*"]); h.tap(1);
   }
+});
+
+test("a clue window left as it was writes nothing over what another tab has corrected meanwhile, and what was typed in it goes on top", (t) => {
+  // The clue in cell 5 (or none), the same in the other tab afterwards, what is done in the window, and what stands there then.
+  for (const [clue, elsewhere, press, now, said] of [[1, 3, "Save clue", 3], [null, 3, "Save clue", 3], [null, 3, "Clear", 3], [1, null, "Save clue", null],
+    [1, 3, "2", 2, "Clue saved."], [1, 3, "3", 3], [1, 3, "Clear", null, "Clue cleared."], [1, 1, "Save clue", 1]]) {
+    const h = harness(t), puzzle = model.makePuzzle("latinsquare", 4); puzzle.cells[5] = clue; h.loadPuzzle(puzzle);
+    h.openCell(5); h.$("status-text").textContent = ""; const steps = h.state.history.length;
+    h.elsewhere.change = (state) => { state.puzzle = model.clone(state.puzzle); state.puzzle.cells[5] = elsewhere; };
+    if (BUTTONS[press]) BUTTONS[press](h); else { h.$("cell-value").value = press; h.submit(); }
+    assert.deepEqual([h.state.puzzle.cells[5], h.$("cell-dialog").open, h.$("status-text").textContent, h.state.history.length - steps], [now, false, said ?? "", said ? 1 : 0], `${clue} here, ${elsewhere} there, ${press}`);
+  }
+});
+test("nor does a clue in doubt, or a sum; what is still in doubt is confirmed by saving it", (t) => {
+  for (const [settled, press, row, left] of [[true, "Save clue", [1, 4, 3, 4], [2]], [true, "Save & next", [1, 4, 3, 4], [2]], [false, "Save clue", [1, 2, 3, 4], [0, 2]]]) {
+    const h = round(t); h.$("cell-dialog").close(); h.openCell(1);
+    h.elsewhere.change = (state) => { state.puzzle = model.clone(state.puzzle); state.uncertain = new Set(settled ? [2] : [0, 1, 2]); if (settled) state.puzzle.cells[1] = 4; };
+    BUTTONS[press](h); assert.deepEqual([h.row(), h.left(), h.at()], [row, left, press === "Save & next" ? "Row 1 · Column 3" : "closed"], `${press}, ${settled}`);
+  }
+  const h = harness(t); h.loadPuzzle(model.demo("kakuro")); h.openCell(1);
+  h.elsewhere.change = (state) => { state.puzzle = model.clone(state.puzzle); state.puzzle.clues.find((clue) => clue.cell === 1).down = 9; };
+  h.submit(); assert.equal(h.state.puzzle.clues.find((clue) => clue.cell === 1).down, 9);
+});
+test("a clue saved, a rename and a cage go onto what another tab has corrected meanwhile", (t) => {
+  const correct = (state) => { state.puzzle = model.clone(state.puzzle); state.puzzle.cells[0] = 3; };
+  const h = harness(t); h.loadPuzzle(model.makePuzzle("latinsquare", 4));
+  h.openCell(5); h.elsewhere.change = correct; h.$("cell-value").value = "2"; h.submit();
+  assert.deepEqual([h.state.puzzle.cells[0], h.state.puzzle.cells[5]], [3, 2]);
+  h.state.puzzle.cells[0] = 1; h.elsewhere.change = correct; h.$("puzzle-type").value = "diagonallatinsquare"; h.$("apply-type").onclick();
+  assert.deepEqual([h.state.puzzle.type, h.state.puzzle.cells[0]], ["diagonallatinsquare", 3]);
+  h.loadPuzzle(model.makePuzzle("kenken", 4)); h.elsewhere.change = correct;
+  h.state.selected = [5]; h.$("cage-target").value = "2"; h.$("cage-op").value = "="; h.$("save-cage").onclick();
+  assert.deepEqual([h.state.puzzle.cells[0], h.state.puzzle.cages.length], [3, 1]);
 });

@@ -17,6 +17,7 @@ async function backupChecks(page, report, base) {
     const {makePuzzle}=await import('./model.js'); const puzzle=makePuzzle('latinsquare',2);puzzle.cells[0]=1;
     localStorage.setItem('gridpuzzle-session-v1',JSON.stringify({puzzle,cellUncertain:[0],cageUncertain:[],needsReview:true,
       notes:['Check printed 1'],play:[null,2,null,null],hints:[1]}));
+    sessionStorage.clear(); // the board this tab had would stay its own (open-tabs.js)
     localStorage.setItem('gridpuzzle-settings-v2',JSON.stringify({editing:'play',type:'auto','auto-solve':false}));
   });
   await page.reload();await ready(page);
@@ -64,6 +65,7 @@ async function markChecks(page, report) {
     const {demo}=await import('./model.js'),puzzle=demo('kakuro');
     puzzle.clues.find(clue=>clue.cell===6).across=20; // two white cells make at most 17
     localStorage.setItem('gridpuzzle-session-v1',JSON.stringify({puzzle,cellUncertain:[1,3],cageUncertain:[],needsReview:true,notes:[]}));
+    sessionStorage.clear();
   });
   await page.reload();await ready(page);await page.selectOption('#edit-tool','value');
   const look=cell=>page.evaluate(cell=>{

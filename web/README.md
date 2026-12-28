@@ -35,7 +35,7 @@ The app is a multi-file static site, not a server. The solver, OCR, English trai
 - The solver loads in the background whenever a puzzle comes onto the board (an example, a new blank or resized grid, an imported file or applied puzzle data, or a reading from a photograph or the camera), so Solve, Check and Hint then respond without a first-load wait. The board the page opens with (the one saved from last time, or the blank one of a first visit) does not start it. There it loads at the first Solve, Check or Hint, at the automatic check when the last blank cell is filled in Play, or when the live camera opens with automatic solving ticked and Editing not set to Play: the camera's previews load it, and closing the camera hands it to the page. It stays loaded while the camera is open with Editing set to Play, so the first Check or Hint after the camera does not wait for it again.
 - A strict data boundary and a solver for all twelve families in a cancellable worker: one WebAssembly file of 880 KB that imports nothing and needs neither SIMD nor threads. It stops at two solutions, which is enough to tell no, one and several apart. The worker checks every solution against the puzzle's rules (`solution-check.js`, which shares nothing with the solver) before the page shows it.
 - Clean-board and captured-photo overlays, including Slitherlink edges, plus PNG overlay export.
-- Local puzzle/settings persistence. Recognition uncertainty is persisted atomically. Only an explicit live-camera shutter press saves a photograph: one annotated PNG is retained locally, with download and delete controls. Imported photos, uncaptured frames and editor solver results are not stored.
+- Local puzzle/settings persistence, safe with several tabs open (see "Several open tabs"). Recognition uncertainty is persisted atomically. Only an explicit live-camera shutter press saves a photograph: one annotated PNG is retained locally, with download and delete controls. Imported photos, uncaptured frames and editor solver results are not stored.
 - Installable PWA icons, hash-verified offline preparation and a request for persistent browser storage. A banner at the top of the page announces a ready update; nothing reloads until the user chooses to.
 - The app on an iPhone's Home Screen has files and a puzzle of its own, apart from Safari's, so it needs its own **Download for offline use**. What it saves (pictures, backups, diagnostic reports) goes to the share sheet, where a download would put a page of iOS's in place of the app.
 
@@ -126,7 +126,8 @@ message to the top; a new board (an example, a blank one, an import, a new
 layout) and **Use … for the current board** bring "Your puzzle", with Undo
 beside it, or on a screen up to 480 px high the message, so that the board can be
 seen below it. An error, a refused camera, the beginning of a Read, the end of Find
-grid, Solve, Check and Stop move the page only as far as the message needs; an
+grid, Solve, Check and Stop move the page only as far as the message needs, and so
+does another open tab's change to a board that is in view; an
 answer entered in Play, a hint and the progress of a task move nothing. With the
 Cages and Inequalities tools the board keeps its place on the screen from tap to
 tap, though the lines above it become more or fewer. The
@@ -253,6 +254,35 @@ which has no boxes but its rows), readings with these suggested boxes, a live
 capture's included, say so in a note and wait for review until the user confirms
 one (Solve, Check or Hint) or sets other boxes. A digit read twice inside one of
 the chosen boxes is always highlighted for review.
+
+## Several open tabs
+
+All tabs of the app share the one saved session. Each writes it whole at every
+change, and a phone drops and reloads a tab out of sight when it likes. So a tab
+looks at it (`open-tabs.js`) before it changes its board, when another tab has
+saved something, when it comes into view, when a task of its own ends and after
+every tap, but not by itself under a running task, an open window or the camera.
+
+- The same board: the stored version is the newer one, and the tab shows it, with
+  its answers, hints, marks and corrected clues. A board has a number in the session
+  that it keeps while its clues are corrected; the same puzzle loaded or read once
+  more is another board.
+- Another board: the tab keeps its own, also when it is loaded anew, from a copy in
+  `sessionStorage`.
+
+The status says so, and Undo has the other version: the two change places, so that
+a tap too many loses neither. Back in place, Undo goes on with the tab's own steps;
+only the newest of several other boards comes before them. That one stays with the
+tab, also once thirty steps have pushed it out of Undo: loaded anew, the tab has it
+behind Undo again, and says so until somebody has looked at it and come back.
+
+A solver's answer to clues that another tab has corrected meanwhile is dropped. What
+the browser refuses to save for all tabs stays this tab's own.
+
+What can still be lost is what one tab alone had when that is closed, and what stands
+only behind Undo when a tab is loaded anew, except for the last other board. With
+three tabs and two boards, a tab that was behind can also save its older version of a
+board over the newer one of another tab, which then has that behind Undo.
 
 ## Session backups and imported definitions
 

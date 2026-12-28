@@ -1,5 +1,5 @@
-import { checkShape, clone, fitPlay, fitBlackReadings } from "./model.js";
-const KEY = "gridpuzzle-session-v1";
+import { checkShape, clone, fitPlay, fitBlackReadings, normalizePuzzle } from "./model.js";
+export const SESSION = "gridpuzzle-session-v1";
 
 // Recognition has its own eight-note budget. Photo detail and suggested rules
 // add context afterwards; all accepted/persisted/backup metadata uses this bound.
@@ -16,7 +16,9 @@ export function fitReviewNotes(notes) {
 // photographs/canvases, workers, solutions or history. An app reload must not
 // turn an unconfirmed OCR reading into a trusted clue.
 export function saveSession(storage, state) {
-  storage.set(KEY, {
+  return storage.set(SESSION, {
+    // Which board this is, also once its clues were corrected (open-tabs.js).
+    board: state.board,
     puzzle: clone(state.puzzle),
     // Keep the combined list for older installations. New sessions distinguish
     // cell readings from cage structure so either can be reviewed independently.
@@ -33,7 +35,7 @@ export function saveSession(storage, state) {
   });
 }
 export function restoreSession(storage) {
-  const saved = storage.get(KEY);
+  const saved = storage.get(SESSION);
   const puzzle = saved?.puzzle;
   if (!puzzle) return null;
   try {
@@ -61,7 +63,9 @@ export function restoreSession(storage) {
     if (!uncertain.includes(cell)) uncertain.push(cell);
   const notes = fitReviewNotes(saved?.notes);
   return {
-    puzzle: clone(puzzle),
+    // (The version until December 2026 does not say which one its sessions hold.)
+    board: saved.board ?? null,
+    puzzle: normalizePuzzle(puzzle),
     uncertain,
     blackReadings,
     cageUncertain,

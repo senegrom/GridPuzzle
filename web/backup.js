@@ -10,7 +10,8 @@ function object(value, keys, name) {
 // solutions and workers are deliberately excluded; no imported code executes.
 export function createBackup(state, editing = "value") {
   let session;
-  saveSession({ set: (_key, value) => { session = value; } }, state);
+  // Which board it is matters to the tabs of this browser alone.
+  saveSession({ set: (_key, { board, ...value }) => { session = value; } }, state);
   const backup = { format: FORMAT, version: 1, editing: editing === "play" ? "play" : "value", session };
   parsePuzzleFile(backup); // Never offer a backup that cannot be read back.
   return backup;

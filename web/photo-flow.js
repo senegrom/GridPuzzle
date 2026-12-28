@@ -836,7 +836,7 @@ export function setupPhotoFlow({
           notes: fitReviewNotes([...new Set([...found.notes, ...(suggested ? [boxNote(found.puzzle)] : [])])]),
         };
       const next = {
-        photo: picture.photo, corners: picture.corners,
+        photo: picture.photo, corners: picture.corners, board: null,
         puzzle: found.puzzle, play: fitPlay(found.puzzle, []), hints: new Set(),
         // Until the check ends, every digit is under review, and the first
         // note says why (turnNote).
@@ -1526,7 +1526,7 @@ export function setupPhotoFlow({
       } finally { detail.release(); }
       if (id !== getJobId()) return;
       if (capture && !found.turns) {
-        // Nothing changed the board meanwhile: every edit stops the check.
+        // Nobody changed the board here meanwhile: every edit stops the check.
         finish();
         state.uncertain = new Set(capture.uncertain);
         state.notes = [...capture.notes];
@@ -1566,6 +1566,7 @@ export function setupPhotoFlow({
       if (needsBoxReview) notes.push(boxNote({ boxRows, boxCols }));
       // Prepare every editable field before touching history or accepted state.
       const next = {
+        board: null,
         puzzle: found.puzzle,
         result: null,
         solution: 0,

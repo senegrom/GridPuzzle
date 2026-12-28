@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { setupPhotoFlow } from "../photo-flow.js";
 import { restoreSession, saveSession } from "../session.js";
 import { TYPES, boxShape, fitPlay, isPlayableCell, makePuzzle, maxValue, plural, isCage, normalizePuzzle, playable } from "../model.js";
-import { prepareEdit, rememberEdit, restoreEdit } from "../edit-history.js";
+import { prepareEdit, rememberEdit, restoreEdit, undoEdit } from "../edit-history.js";
 import { TASK_STOPPED, createTaskController } from "../task-controller.js";
 
 // A new photograph is shown on the fallback crop while its grid is found, and
@@ -847,7 +847,7 @@ function appHandlers(h) {
   Object.assign(h.$("cell-dialog"), { showModal() { this.open = true; } });
   Object.assign(h.$("cell-value"), { select: noop });
   const context = vm.createContext({ $: h.$, state: h.state, status: h.say, tasks: h.tasks, TASK_STOPPED, isPlayableCell, maxValue, plural, isCage,
-    TYPES, fitPlay, normalizePuzzle, playable, prepareEdit, restoreEdit,
+    TYPES, fitPlay, normalizePuzzle, playable, prepareEdit, restoreEdit, undoEdit, catchUp: noop,
     stopTask: (message) => h.tasks.stop(message), drawBoard: noop, render: noop,
     remember: () => rememberEdit(h.state), persist: noop, savePrefs: noop, setLayout: h.setLayout, warmSolver: noop,
     stopCamera: () => h.flow.stopCamera(), boardLoaded: () => h.flow.boardLoaded(), intoView: noop, holdStill: () => noop });
