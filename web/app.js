@@ -1,6 +1,6 @@
 import { nextReviewCell, structuralReview } from "./model.js";
 import { createTaskController, TASK_STOPPED } from "./task-controller.js";
-import { prepareEdit, restoreEdit, rememberEdit } from "./edit-history.js";
+import { prepareEdit, restoreEdit, rememberEdit, undoEdit } from "./edit-history.js";
 import { setupPhotoFlow } from "./photo-flow.js";
 import { setupOffline } from "./offline.js";
 import { setupCaptureGallery } from "./capture-store.js";
@@ -45,13 +45,16 @@ import {
 } from "./model.js";
 import { Scanner } from "./scanner.js";
 import { homography, project } from "./geometry.js";
-import { saveSession, restoreSession } from "./session.js";
+import { createTabs, TAB_NEWS } from "./open-tabs.js";
 import { createBackup, parsePuzzleFile, readPuzzleFile, puzzleDefinition } from "./backup.js";
 
 const $ = (id) => document.getElementById(id),
   NS = "http://www.w3.org/2000/svg",
   scanner = new Scanner();
 const state = {
+  // Which board this is, by a number that the other open tabs know it by
+  // (open-tabs.js), also once its clues are corrected; null until it is saved.
+  board: null,
   puzzle: makePuzzle(),
   layout: null,
   uncertain: new Set(),
@@ -101,13 +104,22 @@ const storage = {
       return null;
     }
   },
+  text: (key) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  // Says whether it was saved.
   set: (key, value) => {
     try {
       localStorage.setItem(key, JSON.stringify(value));
+      return true;
     } catch {
       // Private/storage-full mode must not break solving, but the promised
       // autosave is broken: say so once, after the current action's status.
-      if (storageWarned) return;
+      if (storageWarned) return false;
       storageWarned = true;
       // (After a timer of its own: a task that this action stops says
       // "Stopped." after one, unless another line has come.)
@@ -116,10 +128,28 @@ const storage = {
         "Private browsing or full storage blocks autosave. Export a session backup to keep your progress and review warnings.",
         "warning",
       ), 0);
+      return false;
     }
   },
 };
 let storageWarned = false;
+// What belongs to this tab alone: loaded anew it still has it.
+const ownStorage = {
+  get: (key) => {
+    try {
+      return JSON.parse(sessionStorage.getItem(key));
+    } catch {
+      return null;
+    }
+  },
+  set: (key, value) => {
+    try {
+      sessionStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      /* Then a tab loaded anew starts with what all tabs have. */
+    }
+  },
+};
 for (const [value, label] of Object.entries(TYPES)) {
   const option = document.createElement("option");
   option.value = value;
@@ -206,11 +236,34 @@ function notReady(error) {
     : /has no \w+ sum/.test(error.message) ? "A black cell shows “?” where a sum is missing." : "");
 }
 function remember() {
+  catchUp();
   rememberEdit(state);
 }
-
 function persist() {
-  saveSession(storage, state);
+  tabs.save();
+}
+const tabs = createTabs({ state, shared: storage, own: ownStorage });
+// Another tab may have gone on with this board, or have saved another one
+// (open-tabs.js): the page then shows or says so. Every change of the board asks
+// first, since its save would throw away what this tab has not seen.
+function catchUp() {
+  const { puzzle } = state, news = tabs.look();
+  if (!news) return null;
+  if (state.puzzle !== puzzle) dropResult();
+  const cell = $("board").contains(document.activeElement);
+  render();
+  if (cell) $("board").querySelector(`[data-cell="${focused}"]`)?.focus({ preventScroll: true });
+  status(...TAB_NEWS[news]);
+  return news;
+}
+// By itself a tab asks when something was saved, when it comes into view, when a
+// task ends and after every tap (it may have stopped a task or closed the camera),
+// but not under a running task, an open window or the camera, which are about the
+// board as it was. Who sees the board then sees the line too.
+function arrived() {
+  if (tasks.busy || document.querySelector("dialog[open], #camera-panel:not([hidden])") || !catchUp()) return;
+  const { top, bottom } = $(state.view === "photo" ? "solution-photo" : "board").getBoundingClientRect();
+  if (top < innerHeight && bottom > 0) intoView($("status"), "nearest");
 }
 const tasks = createTaskController({
   $,
@@ -237,20 +290,27 @@ const tasks = createTaskController({
 });
 const stopTask = (message) => tasks.stop(message);
 const begin = (ifStopped) => tasks.begin(ifStopped);
-const finish = () => tasks.finish();
+const finish = () => {
+  tasks.finish();
+  arrived();
+};
 function invalidate() {
   stopTask();
-  state.result = null;
-  state.playSolution = null;
-  state.playFeedback = null;
-  state.solution = 0;
-  state.view = "board";
+  dropResult();
   status(
     "Puzzle changed.",
     "Solve again to check the updated clues and rules.",
   );
 }
+function dropResult() {
+  state.result = null;
+  state.playSolution = null;
+  state.playFeedback = null;
+  state.solution = 0;
+  state.view = "board";
+}
 function mutate(fn) {
+  catchUp();
   const draft = prepareEdit(state, fn);
   remember();
   invalidate();
@@ -282,6 +342,7 @@ export function loadPuzzle(payload, session = null) {
   remember();
   invalidate();
   stopCamera();
+  state.board = null;
   state.puzzle = p;
   state.confirmed = null;
   setLayout(p);
@@ -726,6 +787,7 @@ function render({ replaceDraft = false } = {}) {
 const boxDefault = boxShape;
 applyType.onclick = () => {
   if (rereads($("puzzle-type").value)) return readAgain();
+  catchUp();
   try {
     const type = $("puzzle-type").value,
       previous = state.puzzle.type,
@@ -886,6 +948,8 @@ function closeCell(still = false) {
 function saveCell(advance = false, done = "Clue saved.") {
   if (playEditing) return savePlayCell();
   if (justOpened()) return;
+  const shown = contents(state.puzzle);
+  catchUp();
   try {
     const next = clone(state.puzzle),
       blocked = !$("block-option").hidden && $("blocked-cell").checked;
@@ -907,8 +971,9 @@ function saveCell(advance = false, done = "Clue saved.") {
     }
     checkShape(next);
     // Saved as it is, a clue in doubt is confirmed. Any other then stays as it
-    // was, and with it the solution and what Undo takes back.
-    const changed = state.uncertain.has(editing) || contents(next) !== contents(state.puzzle),
+    // was, and with it the solution and what Undo takes back, or as another tab
+    // has corrected it since the window was opened.
+    const changed = state.uncertain.has(editing) || ![shown, contents(state.puzzle)].includes(contents(next)),
       solved = state.result?.solutions?.length > 0;
     if (changed)
       mutate((draft) => {
@@ -1338,20 +1403,24 @@ $("remove-inequality").onclick = () => {
   });
 };
 $("undo").onclick = () => {
-  const previous = state.history.pop();
+  // Like any edit it stops a grid search, a Read or a solve, and says so.
+  const stopped = tasks.busy;
+  if (stopped) stopTask();
+  // The tap was meant for the board as it was on the screen.
+  if (catchUp()) return intoView($("status"), "nearest");
+  const previous = undoEdit(state);
   if (!previous) return;
   // Undo of an answer or a hint leaves the puzzle as it is, and with it the
   // solution that Check and Hint compare with: solving it again takes the time
   // of the first solve.
   const solution = JSON.stringify(previous.puzzle) === JSON.stringify(state.puzzle) ? state.playSolution : null;
-  // Like any edit it stops a grid search, a Read or a solve, and says so.
-  const stopped = tasks.busy;
   invalidate();
   restoreEdit(state, previous);
   state.playSolution = solution;
   persist();
   render();
-  status("Last edit undone.", stopped ? TASK_STOPPED : "");
+  status(...(previous.said ?? ["Last edit undone.", stopped ? TASK_STOPPED : ""]));
+  if (previous.said) intoView($("status"), "nearest");
 };
 $("stop").onclick = () => {
   stopTask("Stopped.");
@@ -1396,7 +1465,7 @@ function warmSolver() {
 }
 // One job at a time; the task controller owns cancellation and deadlines.
 function runSolver(onResult, { silent = false, onCancel = () => {} } = {}) {
-  const id = begin(silent ? "Your answers are unchanged." : "The puzzle was not solved.");
+  const id = begin(silent ? "Your answers are unchanged." : "The puzzle was not solved."), { puzzle } = state;
   cancelSolver = onCancel;
   try {
     const w = ensureWorker();
@@ -1437,6 +1506,8 @@ function runSolver(onResult, { silent = false, onCancel = () => {} } = {}) {
       }
       cancelSolver = null;
       finish();
+      // Another tab has corrected the clues meanwhile: this answers the old ones.
+      if (state.puzzle !== puzzle) return onCancel();
       onResult(m.result);
     };
     w.onerror = (e) => {
@@ -1471,6 +1542,7 @@ function requestSolve(action = "solve") {
   // Confirmation owns this transcription. Stop camera capture and pending
   // imports before a modal can hide a replacement board from the user.
   stopTask();
+  catchUp();
   confirmationJob = null;
   // The buttons stand below the board, and what they answer above it. (A hint
   // is the digit in its cell, and its button is tapped again.)
@@ -1601,7 +1673,7 @@ $("confirm-solve").onclick = () => {
   const confirmedJob = confirmationJob;
   confirmationJob = null;
   $("confirm-dialog").close();
-  if (confirmedJob === null || confirmedJob.id !== tasks.id) {
+  if (catchUp() === "taken" || confirmedJob === null || confirmedJob.id !== tasks.id) {
     status(
       "Puzzle changed while confirmation was open.",
       "Check the current clues and choose Solve, Check or Hint again.",
@@ -1820,7 +1892,7 @@ const { stopCamera, taskStopped, boardLoaded } = setupPhotoFlow({
 ignoreDoubleTaps(document);
 // The logo is a link to the page itself. Loading that anew takes the photograph,
 // the solution and Undo away, so a tap goes to the top instead. (The address
-// stays: without this module the link is the one way to load the page again.)
+// stays, for a page to which this module did not come.)
 document.querySelector(".brand").addEventListener("click", (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return; // a tab or window of its own
   e.preventDefault();
@@ -1835,26 +1907,16 @@ window.addEventListener("pagehide", () => {
     state.solverWarm = false;
   }
 });
+for (const moment of ["visibilitychange", "click", "change"]) document.addEventListener(moment, arrived);
+for (const moment of ["pageshow", "storage"]) window.addEventListener(moment, arrived);
+for (const id of ["cell-dialog", "confirm-dialog"]) $(id).addEventListener("close", arrived);
 
 setupOffline($);
-try {
-  const saved = restoreSession(storage);
-  if (saved) {
-    state.puzzle = normalizePuzzle(saved.puzzle);
-    state.uncertain = new Set(saved.uncertain);
-    state.blackReadings = saved.blackReadings;
-    state.cageUncertain = new Set(saved.cageUncertain);
-    state.needsReview = saved.needsReview;
-    state.notes = saved.notes;
-    state.play = fitPlay(state.puzzle, saved.play);
-    state.hints = new Set(saved.hints);
-  }
-} catch {
-  /* Ignore malformed/old autosaves. */
-}
+const news = tabs.open();
 render();
+if (news) status(...TAB_NEWS[news]);
 // Over the puzzle of the last visit nobody needs an example.
-if (!clueless(state.puzzle)) sayBoard("Your puzzle is still here.");
+else if (!clueless(state.puzzle)) sayBoard("Your puzzle is still here.");
 $("build-label").textContent = "Browser scanner · __BUILD_ID__";
 // Not over a line that the start has already had to say.
 if ($("status-text").textContent === "Starting…")

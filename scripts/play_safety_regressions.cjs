@@ -15,6 +15,7 @@ async function seed(page, { review = true, play = [null, 1, null, null], blank =
       puzzle, play, needsReview: review, cellUncertain: review ? [misread ? 3 : 1] : [], cageUncertain: [], notes: misread || blank ? ["Read from a photograph."] : [],
     }));
     localStorage.setItem("gridpuzzle-settings-v2", JSON.stringify({ editing: "play", type: "auto", limit: "30" }));
+    sessionStorage.clear(); // the board this tab had would stay its own (open-tabs.js)
   }, { review, play, blank, misread });
   await page.reload(); await ready(page);
 }
@@ -175,6 +176,7 @@ async function exercise(page, report, base) {
     ];
     localStorage.setItem("gridpuzzle-session-v1", JSON.stringify({ puzzle }));
     localStorage.setItem("gridpuzzle-settings-v2", JSON.stringify({ editing: "value", type: "auto", limit: "30" }));
+    sessionStorage.clear();
   });
   await page.reload(); await ready(page);
   await page.click("#solve"); await done(page, "Solved · unique");

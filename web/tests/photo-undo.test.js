@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { setupPhotoFlow } from '../photo-flow.js';
 import { makePuzzle, boxShape, fitPlay, conflicts } from '../model.js';
-import { rememberEdit, restoreEdit, prepareEdit } from '../edit-history.js';
+import { rememberEdit, restoreEdit, prepareEdit, undoEdit } from '../edit-history.js';
 import { saveSession, restoreSession } from '../session.js';
 import { TASK_STOPPED } from '../task-controller.js';
 
@@ -43,7 +43,7 @@ function photoHarness(t,size,turns){
  t.after(()=>{flow.stopCamera();for(const [k,desc]of originals){if(desc)Object.defineProperty(globalThis,k,desc);else delete globalThis[k];}});
  const invalidate=()=>{epoch++;state.result=null;state.playSolution=null;state.playFeedback=null;};
  const render=()=>setLayout(state.layout||state.puzzle);
- runInNewContext(undoHandler,{$,state,tasks:{busy:false},TASK_STOPPED,invalidate,restoreEdit,persist:()=>saveSession(storage,state),render,status(){}});
+ runInNewContext(undoHandler,{$,state,tasks:{busy:false},TASK_STOPPED,invalidate,restoreEdit,undoEdit,catchUp(){},persist:()=>saveSession(storage,state),render,status(){}});
  return {$,state,expected,errors,found,setLayout,corners,storage,undo:()=>$('undo').onclick(),
    setReader(fn){readImpl=fn;},setDetection(value){detection=value;}};
 }

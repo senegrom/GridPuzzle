@@ -7,6 +7,7 @@ export function onEditUndo(state, snapshot, restore) {
 }
 export function captureEdit(state) {
   return {
+    board: state.board,
     puzzle: clone(state.puzzle),
     layout: state.layout ? clone(state.layout) : null,
     uncertain: [...state.uncertain],
@@ -21,6 +22,7 @@ export function captureEdit(state) {
   };
 }
 export function restoreEdit(state, snapshot) {
+  state.board = snapshot.board;
   state.puzzle = snapshot.puzzle;
   // The size controls say how the photograph in the crop editor is read: while
   // there is one they stay, and Undo changes the board alone.
@@ -31,7 +33,7 @@ export function restoreEdit(state, snapshot) {
   state.needsReview = snapshot.needsReview;
   state.confirmed = snapshot.confirmed ?? null;
   state.notes = snapshot.notes;
-  state.puzzleSource = snapshot.source;
+  state.puzzleSource = snapshot.source ?? null;
   state.selected = [];
   state.play = fitPlay(state.puzzle, snapshot.play);
   state.hints = new Set(
@@ -44,9 +46,20 @@ export function restoreEdit(state, snapshot) {
     effect.restore();
   }
 }
-export function rememberEdit(state) {
-  state.history.push(captureEdit(state));
+export function rememberEdit(state, snapshot = captureEdit(state)) {
+  state.history.push(snapshot);
   if (state.history.length > 30) state.history.shift();
+}
+// The step that Undo takes back, off the history. A version that another tab has
+// brought into it (open-tabs.js) changes places with the board on the screen, so
+// that a tap too many loses neither. Once that is back, the version waits below this
+// tab's own steps, as it was left on the screen, and the tab need not tell of it
+// any more.
+export function undoEdit(state) {
+  const previous = state.history.pop();
+  if (previous?.said) rememberEdit(state, { ...captureEdit(state), waits: previous });
+  if (previous?.waits) state.history.unshift(Object.assign(previous.waits, captureEdit(state), { looked: true }));
+  return previous;
 }
 
 // Stage only editable data, not results, history, photo resources or tasks.

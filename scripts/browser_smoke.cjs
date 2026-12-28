@@ -485,6 +485,7 @@ async function checkStartupCancellation(browser, image, report) {
             notes: ["Check this reading"],
           }),
         );
+        sessionStorage.clear(); // the board this tab had would stay its own (open-tabs.js)
       });
       await reloadPage(page);
       assert.deepEqual(

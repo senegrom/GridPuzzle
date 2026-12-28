@@ -1878,6 +1878,16 @@ for (const way of ['Read puzzle', 'Review captured clues']) test(`${way} lists a
   assert.deepEqual([...h.state.uncertain].sort(), [8, 9]);
 });
 
+// The number by which other open tabs know a board (open-tabs.js) goes with it:
+// under the old one they would take the new puzzle for a later version of theirs.
+test('a reading and a reviewed capture are boards of their own for the other open tabs', async t => {
+  const h = photoHarness(t), found = () => { const puzzle = makePuzzle('latinsquare', 2); puzzle.cells[0] = 2; return { puzzle, cellUncertain: [], cageUncertain: [], blackReadings: [], needsReview: true, notes: [], rectified: canvas(200, 200) }; };
+  h.state.board = 5; h.setFound(found()); h.$('read-photo').onclick(); await tick();
+  assert.deepEqual([h.errors, h.state.puzzle.cells[0], h.state.board], [[], 2, null]);
+  h.state.board = 6; h.setCapture({ photo: canvas(), annotated: canvas(), corners: h.state.corners, createdAt: 1, found: found() });
+  await h.$('camera').onclick(); h.$('take-photo').onclick(); await tick(); h.$('use-live-capture').onclick(); await tick();
+  assert.deepEqual([h.errors, h.state.board], [[], null]);
+});
 for (const turns of [0, 1, 2, 3]) test(`a reading taken ${turns} quarter turns off turns the crop corners with it`, async t => {
   const h = photoHarness(t), puzzle = makePuzzle('latinsquare', 2); puzzle.cells[0] = 2;
   const before = h.state.corners.map(p => ({ ...p }));

@@ -407,6 +407,7 @@ async function editorRegressions(page, report) {
       puzzle, uncertain: [0, 1, 2, 3], cellUncertain: [0, 2],
       cageUncertain: [0, 1, 2, 3], needsReview: true, notes: [],
     }));
+    sessionStorage.clear(); // the board this tab had would stay its own (open-tabs.js)
   });
   await page.reload();
   await ready(page);
@@ -623,6 +624,7 @@ async function confirmationRegressions(page, report) {
     localStorage.setItem("gridpuzzle-session-v1", JSON.stringify({
       puzzle: demo(), cellUncertain: [0], needsReview: true, notes: [],
     }));
+    sessionStorage.clear();
   });
   await page.reload();
   await ready(page);
@@ -661,6 +663,7 @@ async function confirmationRegressions(page, report) {
     localStorage.setItem("gridpuzzle-session-v1", JSON.stringify({
       puzzle, cellUncertain: [0], needsReview: true, notes: [],
     }));
+    sessionStorage.clear();
   }, before.puzzle);
   await page.reload();
   await ready(page);
@@ -710,7 +713,7 @@ async function run() {
       );
       // Seed saved review metadata through the documented data-only local store.
       await page.evaluate(
-        (p) =>
+        (p) => {
           localStorage.setItem(
             "gridpuzzle-session-v1",
             JSON.stringify({
@@ -719,7 +722,9 @@ async function run() {
               needsReview: true,
               notes: [],
             }),
-          ),
+          );
+          sessionStorage.clear();
+        },
         before,
       );
       await page.reload();

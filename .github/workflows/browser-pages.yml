@@ -133,6 +133,8 @@ jobs:
         run: node scripts/play_regressions.cjs
       - name: Play confirmation, uniqueness and cancellation regressions
         run: node scripts/play_safety_regressions.cjs
+      - name: Two tabs of the app over one saved session
+        run: node scripts/open_tabs_regressions.cjs
       - name: Scanner variation, review and real-newspaper regressions
         run: |
           node scripts/browser_regressions.cjs
