@@ -235,12 +235,12 @@ test("a Slitherlink grid of dots with clue digits is found", () => {
   const truth = [[g0, g0], [g0 + 10 * cell, g0], [g0 + 10 * cell, g0 + 10 * cell], [g0, g0 + 10 * cell]];
   assert.ok(found.corners.every((c, i) => Math.abs(c.x - truth[i][0]) <= 6 && Math.abs(c.y - truth[i][1]) <= 6), JSON.stringify(found.corners));
 });
-// White paper to draw on: `ink` fills a rectangle.
+// White paper to draw on: `ink` fills a rectangle, in black or a grey.
 function paper(width, height) {
   const data = new Uint8ClampedArray(width * height * 4).fill(246);
   for (let i = 3; i < data.length; i += 4) data[i] = 255;
-  return { width, height, data, ink(x, y, w, h = w) {
-    for (let yy = Math.max(0, y); yy < Math.min(height, y + h); yy++) for (let xx = Math.max(0, x); xx < Math.min(width, x + w); xx++) data.fill(30, 4 * (yy * width + xx), 4 * (yy * width + xx) + 3);
+  return { width, height, data, ink(x, y, w, h = w, grey = 30) {
+    for (let yy = Math.max(0, y); yy < Math.min(height, y + h); yy++) for (let xx = Math.max(0, x); xx < Math.min(width, x + w); xx++) data.fill(grey, 4 * (yy * width + xx), 4 * (yy * width + xx) + 3);
   } };
 }
 // Cells of 44 px marked by dots of 5 px, the first `left` and `top` px from the
@@ -297,20 +297,45 @@ test("a lattice of dots says that it may go on outside the picture, unless a fur
   // A cell of its own, on a grid that is not square too.
   for (const [rows, cols] of [[5, 12], [12, 5]]) assert.equal(seen(findGrid(dotted({ rows, cols, left: 50, top: 50, right: 50, bottom: 50 }))), `${rows} x ${cols} of dots`);
 });
+// Cells of 50 px, the left border at `left`; `inner`: the grey of the lines inside the border; `rules`: so many lines run from the grid's foot down to the picture's edge.
+function lined(left, { cells = 9, top = 60, inner = 30, rules = 0 } = {}) {
+  const page = paper(640, 640);
+  // The border last, over the ends of the lines inside.
+  for (let i = 1; i <= cells + 1; i++) {
+    const k = i % (cells + 1), grey = k % cells ? inner : 30;
+    page.ink(left + k * 50, top, k % 3 ? 1 : 3, cells * 50 + 3, grey); page.ink(left, top + k * 50, cells * 50 + 3, k % 3 ? 1 : 3, grey);
+  }
+  for (let k = 0; k < rules; k++) page.ink(left + 25 * cells + 30 * k - 15 * (rules - 1), top + cells * 50, 2, 640);
+  return page;
+}
 test("a grid that runs over the picture's edge says so, quick and thorough", () => {
-  // 9 x 9 cells of 50 px, its left border at `left`; `rule`: a line from its foot down to the picture's edge.
-  const lined = (left, { cells = 9, top = 60, rule = false } = {}) => {
-    const page = paper(640, 640);
-    for (let k = 0; k <= cells; k++) { page.ink(left + k * 50, top, k % 3 ? 1 : 3, cells * 50 + 3); page.ink(left, top + k * 50, cells * 50 + 3, k % 3 ? 1 : 3); }
-    if (rule) page.ink(left + cells * 25, top + cells * 50, 2, 640);
-    return page;
-  };
   for (const thorough of [true, false]) {
-    for (const [left, says] of [[-75, "9 x 7, cut"], [-50, "9 x 8, cut"], [-30, "9 x 8, cut"], [-4, "9 x 9, cut"], [4, "9 x 9"], [60, "9 x 9"], [140, "9 x 9"], [215, "9 x 8, cut"]])
+    // (From -150 and -149 a box line lies on the picture's edge and hides that the others run over it.)
+    for (const [left, says] of [[-150, "9 x 6, cut"], [-149, "9 x 6, cut"], [-75, "9 x 7, cut"], [-50, "9 x 8, cut"], [-30, "9 x 8, cut"], [-4, "9 x 9, cut"], [4, "9 x 9"], [60, "9 x 9"], [140, "9 x 9"], [215, "9 x 8, cut"]])
       assert.equal(seen(findGrid(lined(left), { thorough })), says, `from ${left}`);
     assert.equal(seen(findGrid(lined(60, { top: -75 }), { thorough })), "7 x 9, cut"); assert.equal(seen(findGrid(lined(60, { top: 230 }), { thorough })), "8 x 9, cut");
-    // Joined to the edge by other ink, it is whole where a further line had room, and may not be where none had.
-    assert.equal(seen(findGrid(lined(140, { cells: 6, top: 240, rule: true }), { thorough })), "6 x 6"); assert.equal(seen(findGrid(lined(140, { cells: 6, top: 290, rule: true }), { thorough })), "6 x 6, cut");
+    // Most of its lines are broken before the edge, as on a photograph: they count all the same.
+    const broken = lined(-75); for (let y = 150; y < 600; y++) broken.data.fill(246, 4 * (640 * y + 8), 4 * (640 * y + 12));
+    assert.equal(seen(findGrid(broken, { thorough })), "9 x 7, cut");
+    // Light grey lines in a dark border, down to the palest that are found.
+    for (const inner of [222, 236]) assert.equal(seen(findGrid(lined(-50, { inner }), { thorough })), "9 x 8, cut", `lines of grey ${inner}`);
+    // Dashed ones, all with a gap where the picture ends.
+    const dashed = lined(-50); for (let y = 110; y < 500; y += 50) for (let x = 0; x < 390; x += 13) dashed.ink(x, y, 5, 3, 246);
+    assert.equal(seen(findGrid(dashed, { thorough })), "9 x 8, cut");
+    // Joined to the edge by three lines it may go on there, unless a further line had room.
+    for (const [top, says] of [[240, "6 x 6"], [290, "6 x 6, cut"]]) assert.equal(seen(findGrid(lined(140, { cells: 6, top, rules: 3 }), { thorough })), says);
+  }
+});
+test("a whole grid that a line, a shadow or a finger joins to the picture's edge does not look cut off", () => {
+  // The sharp edge of a shadow, and a finger as light as in a photograph, over print that runs off the page's foot and is none of the grid's.
+  const shaded = (page) => { for (let y = 0; y < 640; y++) for (let x = 300 + (y >> 3); x < 640; x++) for (let c = 0; c < 3; c++) page.data[4 * (640 * y + x) + c] *= 0.55; return page; };
+  const touched = (page) => { for (let y = 250; y < 320; y++) page.data.fill(165, 4 * 640 * y, 4 * (640 * y + 60)); for (let x = 40; x < 600; x += 20) page.ink(x, 610, 2, 30); return page; };
+  // The grain of a camera's picture, with a darker pixel here and there, is no line.
+  const grainy = (page) => { page.data.forEach((v, i) => { const n = i >> 2; if (i % 4 < 3) page.data[i] = v + (n % 97 ? (n * 7919) % 9 - 4 : -12); }); return page; };
+  for (const thorough of [true, false]) {
+    assert.equal(seen(findGrid(grainy(lined(140, { cells: 6, top: 290, rules: 1 })), { thorough })), "6 x 6", "a line");
+    assert.equal(seen(findGrid(grainy(shaded(lined(60, { top: 95 }))), { thorough })), "9 x 9", "a shadow");
+    assert.equal(seen(findGrid(grainy(touched(lined(15, { cells: 6, top: 150 }))), { thorough })), "6 x 6", "a finger");
   }
 });
 function blankWarp() {

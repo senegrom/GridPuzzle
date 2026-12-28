@@ -96,10 +96,16 @@ columns 15 to 72 %.
 
 Held too close, a 9 × 9 grid with a column outside the picture is found as 9 × 8.
 A find says whether that may be so (`cut`): a grid of lines where its ink runs to
-the picture's edge and a further line would have had no room before it (one and a
-half cells); a lattice of dots, whose ink never runs there, where a further row
-would not have been in the picture on every side (a whole cell), or is there and
-could not be made out. What the callers make of it: before the live camera such a
+the picture's edge, more than two places there have ink, and a further line would
+have had no room before it (one and a half cells); a lattice of dots, whose ink
+never runs there, where a further row would not have been in the picture on every
+side (a whole cell), or is there and could not be made out. (The sharp edge of a
+shadow, or a finger, that touches a whole grid joins it to the picture's edge in one
+or two places. A line of the grid that lies on that edge hides those that run over
+it, so it counts once for every cell it passes. Light grey lines inside a dark border
+are none in the ink mask, so the places are looked for in the line stage's; and as
+dashed lines have gaps and the picture has grain, a third of the outermost sixth of a
+cell must be dark there.) What the callers make of it: before the live camera such a
 grid counts only at 9 × 9 or at the size in the controls
 ([LIVE_CAMERA.md](LIVE_CAMERA.md)), and the photo page adds a sentence to the size
 it found.
@@ -108,11 +114,17 @@ Measured on 2026-12-26 on views made of corpus pages, turned and tilted, that
 reach over the picture's edge by 0.1 to 1.3 cells. Where a grid is found, but
 smaller than it is, it says so in 44 of 45 views of photographed Sudokus, in all 99
 of drawn pages of the other families, and in 117 of 118 of Slitherlinks. (With three
-quarters of a cell for the dots it is 107.) Of the corpus's 1,099 whole pages of
-another size than 9 × 9 none says so by its ink. (A finger that touches the grid, or
-the sharp edge of a shadow across it, can make a whole one say so, in 11 of 76
-views: it joins the grid's ink to the edge.) Of 83 whole Slitherlinks that
-filled 70 to 96 % of the view 24 do, and the camera asks to move back a little.
+quarters of a cell for the dots it is 107.) Of 855 grids drawn with grey or dashed
+lines inside a dark border, cut off, it says so in all; with the ink mask, looked at
+one pixel from the edge, 75 passed for whole. Of the corpus's 1,099 whole pages of
+another size than 9 × 9 none says so by its ink. Of 140 views of such grids, whole,
+with a sharp shadow across them or a thumb over their edge 4 or 5 do, also in strong
+grain, where the page's own edges run to the same side of the picture as the thumb;
+with text to the picture's edges it is 16, since its letters are places too. (Counting
+only the ink of the large components reads these, but in 4 of 264 finds it took a
+cut-off grid on a photograph, whose lines are broken before the edge, for whole.) Of
+83 whole Slitherlinks that filled 70 to 96 % of the view 24 do, and the camera asks to
+move back a little.
 
 ## The line stage
 
