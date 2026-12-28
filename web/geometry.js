@@ -718,6 +718,32 @@ function nearEdge(quad, rows, cols, width, height, cells) {
     down = (cells * (side(0, 3) + side(1, 2))) / (2 * rows);
   return quad.some((p) => Math.min(p.x, width - 1 - p.x) < across || Math.min(p.y, height - 1 - p.y) < down);
 }
+// In how many places ink meets the edges of the picture that a component runs
+// to. A run longer than a cell counts once for every cell: a line of the grid that
+// lies on the edge hides those that cross it. Lines inside a dark border can be too
+// pale for the ink mask: hence the line stage's mask. Dashed ones have gaps, and the
+// picture has grain: so ink is a third of a strip a sixth of a cell deep.
+function placesAtEdge(g, w, h, { minx, miny, maxx, maxy }, cell) {
+  if (minx > 2 && miny > 2 && maxx < w - 3 && maxy < h - 3) return 0;
+  const b = thresholdGray(g, w, h, 25, 6, 255),
+    deep = Math.max(2, Math.round(cell / 6));
+  // `at`: the pixel k along an edge and d inside it.
+  const along = (n, at) => {
+    let places = 0,
+      last = -Infinity,
+      began = 0;
+    for (let k = 0; k < n; k++) {
+      let ink = 0;
+      for (let d = 1; d <= deep; d++) ink += b[at(k, d)];
+      if (ink < deep / 3) continue;
+      if (k - last > 3 || k - began > cell) { places++; began = k; }
+      last = k;
+    }
+    return places;
+  };
+  return (minx <= 2 ? along(h, (y, d) => y * w + d) : 0) + (maxx >= w - 3 ? along(h, (y, d) => y * w + w - 1 - d) : 0) +
+    (miny <= 2 ? along(w, (x, d) => d * w + x) : 0) + (maxy >= h - 3 ? along(w, (x, d) => (h - 1 - d) * w + x) : 0);
+}
 // A confirmation found the lattice it was asked to confirm, whole.
 function sameLattice(found, expected) {
   return found.rows === expected.rows && found.cols === expected.cols && !found.partial;
@@ -917,7 +943,8 @@ function widened(b, w, h, start, gap, queue) {
   }
   return [tl, tr, br, bl];
 }
-function findIn(image, b, thorough = true) {
+// `g`: the grey picture that `b`, the ink mask, was made from.
+function findIn(image, g, b, thorough = true) {
   const w = image.width,
     h = image.height,
     seen = new Uint8Array(b.length),
@@ -1031,11 +1058,12 @@ function findIn(image, b, thorough = true) {
             wider.estimated.quality > plain.estimated.quality - 0.1)))
           outcome = wider;
       }
-      // Whether the grid may go on outside the picture: its ink runs to the
-      // edge, and a further line would have had no room before it.
+      // Whether the grid may go on outside the picture: a further line would
+      // have had no room before the edge, and its lines run there. A shadow or a
+      // finger that touches the grid joins it to the edge in two places at most.
       const { rows, cols } = outcome.estimated,
-        cut = (candidate.minx <= 2 || candidate.miny <= 2 || candidate.maxx >= w - 3 || candidate.maxy >= h - 3) &&
-          nearEdge(outcome.corners, rows, cols, w, h, 1.5);
+        cut = found(outcome) && nearEdge(outcome.corners, rows, cols, w, h, 1.5) &&
+          placesAtEdge(g, w, h, candidate, 10 * tenthOfCell(outcome.corners, rows, cols)) > 2;
       return (candidate.tried = { ...outcome, cut });
     };
   // A photograph of a page on a dark table makes the page's edge the largest
@@ -1285,10 +1313,11 @@ function shrunk({ width, height, data }, scale) {
 export function findGrid(image, { thorough = true, rows = 9, cols = 9, copies = true } = {}) {
   const g = gray(image),
     b = thresholdGray(g, image.width, image.height);
-  let best = findIn(image, b, thorough);
+  let best = findIn(image, g, b, thorough);
   if (best.confidence >= 0.9 || !thorough) return best;
   if (lightOnDark(g)) {
-    const second = findIn(image, thresholdGray(inverted(g), image.width, image.height), thorough);
+    const light = inverted(g),
+      second = findIn(image, light, thresholdGray(light, image.width, image.height), thorough);
     if (second.confidence >= 0.9) return second;
     if (second.confidence > best.confidence) best = second;
   }
