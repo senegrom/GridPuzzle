@@ -14,7 +14,7 @@ const { CLOSE_LIMIT, cleanUp } = require("./watch.cjs");
 
 const SITE = path.resolve("_site");
 const SOLVER = ["The solver could not be loaded. Check the connection and reload the app."],
-  PICTURES = ["Image processing could not be loaded. Check the connection and reload the app."],
+  PICTURES = ["Image processing could not be loaded. Go online and try again, or reload the app."],
   READER = ["Recognition could not load. Go online and try again.", "It needs one download of about 5 MB."];
 
 const solve = async (page) => { await page.tap("#example"); await page.tap("#solve"); };

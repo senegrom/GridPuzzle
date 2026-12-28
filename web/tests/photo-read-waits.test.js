@@ -7,6 +7,7 @@ import { restoreSession, saveSession } from "../session.js";
 import { TYPES, boxShape, fitPlay, isPlayableCell, makePuzzle, maxValue, plural, isCage, normalizePuzzle, playable } from "../model.js";
 import { prepareEdit, rememberEdit, restoreEdit, undoEdit } from "../edit-history.js";
 import { TASK_STOPPED, createTaskController } from "../task-controller.js";
+import { imagesMissing } from "../not-loaded.js";
 
 // A new photograph is shown on the fallback crop while its grid is found, and
 // a Read through that crop highlights every cell. Read puzzle tapped while the
@@ -370,6 +371,50 @@ for (const [how, end] of [["fails", (job) => job.reject(Error("Image processing 
     readThroughUnconfirmed(h, fallback(800, 600));
     assert.deepEqual(h.state.corners, fallback(800, 600));
   });
+
+// Without a connection in the first seconds of the first visit: the page has not
+// got the program that looks for the grid. Its photograph was read through the
+// fallback crop once the connection was back, 81 cells of nonsense.
+for (const early of [false, true])
+  test(`a photograph whose grid nobody could look for is looked at first by the next Read${early ? "; one that waited is dropped" : ""}`, async (t) => {
+    const h = harness(t), { imported, detection } = await h.photograph(), missing = () => imagesMissing("Load failed");
+    if (early) await waiting(h, detection);
+    detection.reject(missing()); await imported; await settle();
+    assert.deepEqual([h.errors, h.reads.length], [[missing().message], 0]);
+    assert.equal(h.$("read-size").textContent, "", "the next Read takes the size it finds");
+    // Still without a connection: the same answer, and no Read.
+    await h.tapRead(); await settle(); assert.equal(h.detections.length, 2);
+    h.detections[1].reject(missing()); await settle();
+    assert.deepEqual([h.errors.length, h.reads.length], [2, 0]);
+    // With one, the tap looks for the grid and reads it.
+    await h.tapRead(); await settle(); assert.deepEqual([h.detections.length, h.status], [3, STILL]);
+    h.detections[2].resolve(found()); await settle();
+    assert.equal(h.reads.length, 1); assert.deepEqual(h.state.corners, GRID);
+    // From then on a Read reads the crop as it is.
+    h.ended(); await h.tapRead(); await settle(); assert.deepEqual([h.detections.length, h.reads.length], [3, 2]);
+  });
+test("no size is named while the next Read looks for the grid first, and none is left standing", async (t) => {
+  const h = harness(t), { imported } = await h.photograph(), crop = h.$("crop-canvas"), [, second] = fallback(800, 600), size = () => h.$("read-size").textContent;
+  h.tasks.stop("Stopped."); await imported; await settle(); assert.match(size(), /^The puzzle will be read as 4.×.4;/);
+  void h.$("detect-photo").onclick(); await settle(); h.detections[1].reject(imagesMissing("Load failed")); await settle();
+  assert.equal(size(), "");
+  const press = () => crop.onpointerdown({ clientX: second.x, clientY: second.y, pointerId: 1, preventDefault() {} }), release = () => crop.onpointerup({ pointerId: 1 });
+  press(); release(); assert.equal(size(), "", "a tap on a corner moves nothing");
+  press(); crop.onpointermove({ clientX: second.x - 30, clientY: second.y + 5 }); release(); assert.match(size(), /^The puzzle will be read as 4.×.4;/);
+});
+test("a stop of that look leaves the crop to the next Read, as its line says", async (t) => {
+  const h = harness(t), { imported, detection } = await h.photograph();
+  detection.reject(imagesMissing("Load failed")); await imported; await settle();
+  await h.tapRead(); await settle(); h.tasks.stop("Stopped."); await settle();
+  await h.tapRead(); await settle(); assert.deepEqual([h.detections.length, h.reads.length], [2, 1]);
+});
+test("corners that the user has set are read at once, also where nobody could look for the grid", async (t) => {
+  const h = harness(t), { imported, detection } = await h.photograph(), crop = h.$("crop-canvas"), [, second] = fallback(800, 600);
+  detection.reject(imagesMissing("Load failed")); await imported; await settle();
+  crop.onpointerdown({ clientX: second.x, clientY: second.y, pointerId: 1, preventDefault() {} });
+  crop.onpointermove({ clientX: second.x - 30, clientY: second.y + 5 }); crop.onpointerup({ pointerId: 1 });
+  await h.tapRead(); await settle(); assert.deepEqual([h.detections.length, h.reads.length], [1, 1]);
+});
 
 test("a waiting Read goes through the corners of a detection that asks for them to be set, every cell highlighted", async (t) => {
   const h = harness(t), { imported, detection } = await h.photograph();

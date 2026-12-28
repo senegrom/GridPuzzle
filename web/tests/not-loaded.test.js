@@ -92,7 +92,7 @@ test("a picture worker that never answered did not load; one that had answered f
   globalThis.Worker = class { constructor() { workers.push(this); } postMessage() {} terminate() {} };
   t.after(() => { globalThis.Worker = Worker; });
   const scanner = new Scanner(), ask = () => scanner.geometry("detect", { image: { data: new Uint8ClampedArray(16), width: 2, height: 2 } });
-  const missing = "Image processing could not be loaded. Check the connection and reload the app.";
+  const missing = "Image processing could not be loaded. Go online and try again, or reload the app.";
   for (const [event, detail] of [[{}, ""], [{ message: "Importing binding name 'prepareScan' is not found." }, "(Importing binding name 'prepareScan' is not found.)"]]) {
     const lost = ask();
     workers.at(-1).onerror(event);

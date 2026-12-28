@@ -14,5 +14,5 @@ export const noWebAssembly = () => typeof WebAssembly !== "undefined" ? null
 const DOWNLOAD = "It needs one download of about 5 MB.";
 export const recognitionMissing = (raw) => notLoaded("Recognition could not load. Go online and try again.", DOWNLOAD, raw);
 export const recognitionLoading = () => notLoaded("Recognition is still loading. Stay online and try again.", DOWNLOAD);
-export const imagesMissing = (raw) => notLoaded("Image processing could not be loaded. Check the connection and reload the app.", "", raw);
+export const imagesMissing = (raw) => notLoaded("Image processing could not be loaded. Go online and try again, or reload the app.", "", raw);
 export const solverMissing = (raw) => notLoaded("The solver could not be loaded. Check the connection and reload the app.", "", raw);
