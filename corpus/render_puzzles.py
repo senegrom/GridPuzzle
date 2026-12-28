@@ -95,14 +95,18 @@ def cage_label(cage: dict, *, sum_only: bool = False) -> str:
 
 
 def draw_puzzle(puzzle: dict, rng: random.Random, *, faces=None, cage_style: str = "dashed",
-                sum_only: bool = False) -> tuple[Image.Image, list]:
+                sum_only: bool = False, light_grey: bool = False) -> tuple[Image.Image, list]:
     """Draw one puzzle; return the image and its grid corners in pixels.
 
     Cages are drawn as dashed outlines inset in their cells (``dashed``, the
     Killer Sudoku convention and this corpus's first KenKen style) or as thick
     lines on the cell edges between cages (``thick``, the usual KenKen print).
     ``sum_only`` prints a sum cage's target without its "+" (cage_label); it
-    changes no random draw, so a puzzle drawn both ways differs only there."""
+    changes no random draw, so a puzzle drawn both ways differs only there.
+
+    ``light_grey`` prints a Kakuro's clue cells light grey with a dark diagonal
+    and dark numbers, as some publishers do, and the blank blocked cells in the
+    same grey or nearly black. Its two draws come after all others."""
     rows, cols = puzzle["rows"], puzzle["cols"]
     kind = puzzle["type"]
     cell = rng.choice([52, 60, 68, 76])
@@ -124,12 +128,17 @@ def draw_puzzle(puzzle: dict, rng: random.Random, *, faces=None, cage_style: str
     cells = puzzle["cells"]
     black = set(puzzle.get("black", []))
     clues = {clue["cell"]: clue for clue in puzzle.get("clues", [])}
+    blocked = clue_ground = (205, 205, 200) if kind == "hidato" else INK
+    clue_print = PAPER
+    if light_grey:
+        clue_ground, clue_print = rng.choice([(228, 227, 224), (199, 198, 195)]), INK
+        blocked = rng.choice([clue_ground, (60, 60, 58)])
 
     # Solid cells first, so the grid lines stay on top of them.
     for index, value in enumerate(cells):
         if index in black or (value == "#" and kind in ("kakuro", "hidato")):
             x0, y0, x1, y1 = box(index)
-            draw.rectangle([x0, y0, x1, y1], fill=INK if kind != "hidato" else (205, 205, 200))
+            draw.rectangle([x0, y0, x1, y1], fill=clue_ground if index in clues else blocked)
 
     if kind != "slitherlink":
         for r in range(rows + 1):
@@ -163,13 +172,13 @@ def draw_puzzle(puzzle: dict, rng: random.Random, *, faces=None, cage_style: str
     if kind == "kakuro":
         for index, clue in clues.items():
             x0, y0, x1, y1 = box(index)
-            draw.line([(x0, y0), (x1, y1)], fill=PAPER, width=thin)
+            draw.line([(x0, y0), (x1, y1)], fill=clue_print, width=thin)
             if clue.get("across"):
                 centred(draw, (x0 + (x1 - x0) * 0.45, y0 + 2, x1 - 3, y0 + (y1 - y0) * 0.5),
-                        str(clue["across"]), small, fill=PAPER)
+                        str(clue["across"]), small, fill=clue_print)
             if clue.get("down"):
                 centred(draw, (x0 + 3, y0 + (y1 - y0) * 0.5, x0 + (x1 - x0) * 0.55, y1 - 2),
-                        str(clue["down"]), small, fill=PAPER)
+                        str(clue["down"]), small, fill=clue_print)
 
     if kind in ("killersudoku", "kenken") and cage_style == "thick":
         # Thick lines on the cell edges that separate two cages, as KenKen is
@@ -299,7 +308,7 @@ def variants(image: Image.Image, corners: list, rng: random.Random):
 # Building
 # --------------------------------------------------------------------------
 # How a styled set is drawn (draw_puzzle's keywords).
-STYLES = {"thick": {"cage_style": "thick"}, "sum-only": {"sum_only": True}}
+STYLES = {"thick": {"cage_style": "thick"}, "sum-only": {"sum_only": True}, "light-grey": {"light_grey": True}}
 SUM_ONLY_KILLER = "generated-render-sum-only"
 
 
@@ -337,6 +346,14 @@ def sources(per_family: int, rng: random.Random, seed: int = 20260913):
                "https://www.janko.at/Raetsel/", kenken,
                "The janko-kenken puzzles again, drawn the way KenKen is usually printed: thick lines "
                "between cages instead of dashed outlines inset in the cells.", "thick")
+    kakuro = janko.get(("kakuro", "kakuro"))
+    if kakuro:
+        yield ("janko-kakuro-light-grey", "kakuro",
+               "janko.at kakuro archive, rendered here with light grey clue cells",
+               "CC BY-NC-SA 3.0 (Otto Janko) - private research use, not republished",
+               "https://www.janko.at/Raetsel/", kakuro,
+               "The janko-kakuro puzzles again, drawn as some publishers print them: dark numbers and a dark "
+               "diagonal on light grey instead of white ones on black.", "light-grey")
     # Killer Sudoku as it is usually printed, the sum alone in each cage
     # ("15", not "15+"). Its puzzles come from its own stream, not from the
     # shared one the generated "+" set (the control) was carved from.

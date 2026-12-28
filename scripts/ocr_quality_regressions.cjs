@@ -124,21 +124,28 @@ async function measure({ fixture, variation }) {
 
 // A Kakuro board, whose black cells print the run across above a diagonal and
 // the run down below it. `photo`: small and grey, as a page of twenty columns
-// is on a photograph. Runs in the browser, as measure() does.
+// is on a photograph. `light`: with dark numbers on light grey cells, as some
+// publishers print it, and read with Automatic detection; there each number has a
+// run of two cells or more after it, as in every Kakuro, which such a page is known
+// by. Its two blank cells are as grey as the others. Runs in the browser, as
+// measure() does.
+const BLANK = [0, 63];
 const SUMS = [[1, { down: 16 }], [2, { down: 24 }], [3, { down: 7 }], [4, { down: 30 }], [5, { down: 11 }], [6, { down: 42 }], [7, { down: 23 }],
   [8, { across: 4 }], [16, { across: 17 }], [24, { across: 28 }], [32, { across: 35 }], [40, { across: 10 }], [48, { across: 21 }], [56, { across: 39 }],
   [22, { across: 3, down: 15 }], [27, { across: 13, down: 6 }], [42, { across: 29, down: 12 }], [53, { across: 9, down: 8 }]];
-async function measureSums({ font, photo, sums }) {
+const LIGHT = [...SUMS.slice(0, 14), [29, { across: 3, down: 15 }], [36, { across: 13, down: 6 }], [43, { across: 29, down: 12 }], [39, { down: 8 }], [60, { across: 9 }]];
+async function measureSums({ font, photo, light, sums, blank }) {
   const { Scanner } = await import("./scanner.js"), size = photo ? 36 : 60, canvas = document.createElement("canvas"), n = 8;
   canvas.width = canvas.height = n * size;
-  const ctx = canvas.getContext("2d"), ink = photo ? "#222" : "#1a1a1a", print = photo ? "#999" : "#fff";
+  const ctx = canvas.getContext("2d"), ink = photo ? "#222" : "#1a1a1a", ground = light ? "#d8d8d8" : ink, print = light ? (photo ? "#555" : ink) : photo ? "#999" : "#fff";
   ctx.fillStyle = "#f4f4f4"; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.strokeStyle = ink; ctx.lineWidth = 1.5;
   for (let i = 0; i <= n; i++) { ctx.beginPath(); ctx.moveTo(i * size, 0); ctx.lineTo(i * size, n * size); ctx.moveTo(0, i * size); ctx.lineTo(n * size, i * size); ctx.stroke(); }
   ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `${size * 0.27}px ${font}`;
-  for (const [cell, { across, down }] of [[0, {}], ...sums]) {
+  for (const [cell, { across, down }] of [...blank.map((i) => [i, {}]), ...sums]) {
     const x = (cell % n) * size, y = Math.floor(cell / n) * size;
-    ctx.fillStyle = ink; ctx.fillRect(x, y, size, size);
+    ctx.fillStyle = ground; ctx.fillRect(x, y, size, size);
+    if (light) { ctx.strokeStyle = ink; ctx.strokeRect(x, y, size, size); }
     if (!across && !down) continue;
     ctx.strokeStyle = ctx.fillStyle = print; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + size, y + size); ctx.stroke();
     if (across) ctx.fillText(String(across), x + size * 0.7, y + size * 0.25);
@@ -146,13 +153,13 @@ async function measureSums({ font, photo, sums }) {
   }
   const scanner = new Scanner(), side = canvas.width - 1, started = performance.now();
   try {
-    const { puzzle, uncertain } = await scanner.read(canvas, [{ x: 0, y: 0 }, { x: side, y: 0 }, { x: side, y: side }, { x: 0, y: side }], "kakuro", n, n);
+    const { puzzle, uncertain } = await scanner.read(canvas, [{ x: 0, y: 0 }, { x: side, y: 0 }, { x: side, y: side }, { x: 0, y: side }], light ? "auto" : "kakuro", n, n);
     const read = new Map(puzzle.clues.map((clue) => [clue.cell, clue])), wrong = [];
     for (const [cell, clue] of sums) for (const kind of ["across", "down"]) {
       const got = read.get(cell)?.[kind];
       if (got !== clue[kind]) wrong.push({ cell, kind, expected: clue[kind], actual: got });
     }
-    return { font, photo, printed: sums.reduce((count, [, clue]) => count + Object.keys(clue).length, 0), wrong,
+    return { font, photo, light, type: puzzle.type, printed: sums.reduce((count, [, clue]) => count + Object.keys(clue).length, 0), wrong,
       unsafe: wrong.filter(({ cell }) => !uncertain.includes(cell)), black: puzzle.cells.flatMap((value, i) => (value === "#" ? [i] : [])),
       milliseconds: Math.round(performance.now() - started) };
   } finally { scanner.cancel(); }
@@ -214,10 +221,11 @@ async function run() {
         console.log(`${label}: ${scan.correct}/${scan.printed}, ${scan.flagged.length} flagged, ${scan.milliseconds}ms`);
       }
       report.sums = [];
-      for (const font of ["DejaVu Sans", "DejaVu Serif"]) for (const photo of [false, true]) {
-        const scan = await page.evaluate(measureSums, { font, photo, sums: SUMS }), label = `${name}/kakuro-${font}/${photo ? "photo" : "original"}`;
+      for (const light of [false, true]) for (const font of ["DejaVu Sans", "DejaVu Serif"]) for (const photo of [false, true]) {
+        const sums = light ? LIGHT : SUMS, scan = await page.evaluate(measureSums, { font, photo, light, sums, blank: BLANK }), label = `${name}/kakuro-${light ? "light-grey-" : ""}${font}/${photo ? "photo" : "original"}`;
         report.sums.push(scan);
-        assert.deepEqual(scan.black, [0, ...SUMS.map(([cell]) => cell)].sort((a, b) => a - b), `${label}: black cells`);
+        assert.equal(scan.type, "kakuro", `${label}: puzzle type`);
+        assert.deepEqual(scan.black, [...BLANK, ...sums.map(([cell]) => cell)].sort((a, b) => a - b), `${label}: blocked cells`);
         assert.deepEqual(scan.unsafe, [], `${label}: every wrong or missed sum must be flagged`);
         assert.ok(scan.wrong.length <= (photo ? 2 : 0), `${label}: ${JSON.stringify(scan.wrong)}`);
         console.log(`${label}: ${scan.printed - scan.wrong.length}/${scan.printed} sums, ${scan.milliseconds}ms`);
@@ -227,5 +235,5 @@ async function run() {
     server.close();
   }
 }
-module.exports = { run, measure, measureSums, SUMS, qualityCases };
+module.exports = { run, measure, measureSums, SUMS, LIGHT, BLANK, qualityCases };
 main(module, run);

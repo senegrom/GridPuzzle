@@ -357,6 +357,20 @@ test("the first cell selected with the Cages tool shows its cage's target and op
   h.tap(7); assert.deepEqual(h.fields(), ["", "+"]); assert.match(h.line()[1], /^Saving now leaves 2 cells without a cage: select them too if they belong here\.$/);
   h.$("clear-selection").onclick(); h.tap(12); assert.equal(h.fields()[0], ""); assert.deepEqual(h.line()[1], "Enter the target and save the cage.");
 });
+test("a Kakuro's plain cell in doubt is shown between its neighbours, one with a number read or missing alone", (t) => {
+  const h = harness(t), drawn = [], frames = []; h.loadPuzzle(model.demo("kakuro"));
+  const { state } = h, { puzzle: p } = state, white = p.cells.indexOf(null), { cell: clue } = p.clues[0], all = [...p.cells.keys()];
+  Object.assign(state, { rectified: {}, photoSource: 1, puzzleSource: 1, photoRows: p.rows, photoCols: p.cols, uncertain: new Set(all) });
+  h.$("clue-crop").getContext = () => ({ fillRect() {}, drawImage: (_photograph, ...to) => drawn.push(to), strokeRect: (...at) => frames.push(at) });
+  // The whole photograph is drawn, so that the cell lies in the frame or fills the window.
+  const shown = (i) => { drawn.length = frames.length = 0; h.openCell(i); return [drawn[0], ...frames]; }, r = (i) => Math.floor(i / p.cols), c = (i) => i % p.cols,
+    between = (i) => [[45 - 90 * c(i), 45 - 90 * r(i), 90 * p.cols, 90 * p.rows], [45, 45, 90, 90]], alone = (i) => [[0 - 180 * c(i), 0 - 180 * r(i), 180 * p.cols, 180 * p.rows]];
+  assert.deepEqual([shown(white), shown(clue)], [between(white), alone(clue)]);
+  p.clues = p.clues.filter((q) => q.cell !== clue); assert.deepEqual(shown(clue), alone(clue), "its sum is missing");
+  p.cells[white] = 1; assert.deepEqual(shown(white), alone(white), "a digit was read"); p.cells[white] = null;
+  p.type = "hidato"; assert.deepEqual(shown(white), alone(white), "another puzzle"); p.type = "kakuro";
+  state.uncertain.delete(white); assert.deepEqual(shown(white), alone(white), "one that nobody doubts");
+});
 // Two cells are tapped one right after the other: the message would push the
 // board, and the focus would bring the cell out from under it.
 test("a cell that is selected leaves the board where it is on the screen", (t) => {

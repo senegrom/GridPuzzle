@@ -551,7 +551,81 @@ the median of 56 sums, 293 on the largest. Read in turn on four pages, master
 took 0.5 to 1.1 s and this 0.9 to 2.6 s. `web/tests/corner-targets.test.js`
 covers the finder and the crops, and `scripts/ocr_quality_regressions.cjs`
 reads a board of 22 sums in two fonts, clean and small and grey, where master
-read 9 and 10 of the 22.
+read 9 and 10 of the 22, and the same board in light grey.
+
+### Light grey clue cells
+
+Some publishers print the clue cells light grey, with a dark diagonal and dark
+numbers, and the blank blocked cells in the same grey or nearly black. Their level
+tells no such cell from paper: the lightest has 0.9 of its brightness, less of a
+step than a shadow makes. But every clue cell has its diagonal, a narrow line
+from corner to corner, and `greyCells` goes by that. A page has such cells if at
+least four, and 6 % of all, hold a line away from the grid's own diagonal and a
+number well off it: of 26,920 cells on 369 pages of other puzzles twelve hold a
+line, and none such a number.
+
+Digits written beside struck out ones do look like that, and so do notes on a
+Sudoku with many marked diagonals. So `clueCells` asks for what every Kakuro has:
+after each number room for its run, two cells or more without a line, and none
+along the first row or column; and sums of both kinds. Otherwise only the cells
+count that are darker than the cell after their number, as a clue cell is and a
+struck out one is not. Of 1,580 Sudokus with strokes, diagonals and notes, drawn
+for this, 5 are still taken for a Kakuro, all with four or five strokes and one
+clean digit beside each. 60 drawn black Kakuros with six to sixteen digits struck
+out read as without them, and of 80 light grey ones with one to twelve 73 have all
+their cells and sums; on the others a few blank cells can be wrong without a mark.
+
+The sums are found as in a black cell, on the inverted picture. The line's
+contrast is the measure there: printer's dots have less than half of it, and a
+column or row that has it throughout is the grid's own line. White numbers on a
+grey that is not black, as on a dim photograph, are found in the same way.
+
+A blank cell has only its shade. `addBlank` compares every cell with its
+neighbours on both sides of the line between them, where light and shadow hardly
+differ, starting from the two cells after each number, which are white. The first
+row and column are blocked in any case, since a run that began there would have no
+cell for its number. There the blank cells stand beside clue cells and show how
+dark they are printed: alike, lighter, darker, or grey beside white ones. The
+other cells are asked twice: with every answer rounded to white or grey, so that
+errors do not add up, and without, so that a doubt goes on to the cells behind it.
+A cell whose shade lies between the two either time is highlighted, and so is one
+of the first row or column that looks white: it may be paper outside the outline,
+or the grid is found a little off.
+
+The geometry, without the text recognition (December 2026). The sample pages are
+two publishers' and an encyclopedia's, not in the repository, and photographed by
+a program: sharp, soft, dim, from far away, turned, under a lamp, in soft
+shadows, printed in dots as fine as a magazine's and as coarse as a newspaper's,
+and half filled in.
+
+| pages | blocked cells found | too many | sums with a region |
+|---|---:|---:|---:|
+| 11 sample pages, 195 pictures | 7,583 / 7,583 | 0 | 5,922 / 5,922 |
+| the same, 19 pictures with a razor-sharp shadow | 735 / 735 | 2 | 560 / 578 |
+| `janko-kakuro-light-grey`, 111 drawings | 7,356 / 7,356 | 0 | 7,320 / 7,323 |
+| drawings with blank cells in a grey of their own, 72 pictures | 2,914 / 2,940 | 12 | 1,409 / 1,436 |
+
+On the sample pages' pictures 30 cells are highlighted for their shade, the two
+wrong ones among them. In the last row the clue cells are white or in a darker grey
+than the blank ones, as on no publisher's page that is known, and three of four
+pictures have shadows; of the 38 wrong cells two are not highlighted.
+
+Read in the app with Automatic detection (WebKit), all 11 sample pages in a sharp
+photograph were solved as read, and 11 of 15 scans and dim, soft, far, shaded or
+dotted pictures; the eight sums misread on the other four are each an 11 taken
+for a 1.
+Two pages held before the live camera froze on their solution after about three
+seconds.
+Of the drawn set's 1,848 clues each, 1,782 are read right on the clean variant,
+1,727 on print and 1,313 on photo (Chromium), where the same puzzles in white on
+black have 1,788, 1,775 and 1,498. No error on any of these pages is unmarked.
+
+The 111 pages of janko-kakuro, as Kakuro and with Automatic detection, and 3,884
+pictures of the nine other families with Automatic detection give the same cells
+and regions as without this. It takes 10 to 50 ms of processor time a page on a PC.
+
+Numbers in white circles or tags on black cells, as one syndicate prints them,
+are not read, nor is a grid that is no rectangle.
 
 ## Unread Futoshiki signs
 

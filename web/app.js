@@ -888,13 +888,22 @@ function openCell(i, round = false) {
     state.photoCols === p.cols
   );
   if (!$("clue-crop").hidden) {
-    const out = $("clue-crop"),
-      ctx = out.getContext("2d"),
-      cw = state.rectified.width / p.cols,
-      ch = state.rectified.height / p.rows;
+    const ctx = $("clue-crop").getContext("2d");
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, 180, 180);
-    ctx.drawImage(state.rectified, c * cw, r * ch, cw, ch, 0, 0, 180, 180);
+    // The shade of a Kakuro's plain cell says something only beside others: where
+    // it is in doubt, half of each neighbour stands around it.
+    const plain = p.type === "kakuro" && state.uncertain.has(i) && !clue && !Number.isInteger(p.cells[i]) &&
+        !(p.cells[i] === "#" && (lacksSum(p, i, "across") || lacksSum(p, i, "down"))),
+      size = plain ? 90 : 180, at = (180 - size) / 2;
+    // The whole photograph, moved: Safari can stretch a piece that reaches over its
+    // edge (WebKit bug 329650).
+    ctx.drawImage(state.rectified, at - c * size, at - r * size, p.cols * size, p.rows * size);
+    if (plain) {
+      ctx.strokeStyle = "#067c6b";
+      ctx.lineWidth = 5;
+      ctx.strokeRect(at, at, size, size);
+    }
   }
   $("save-next").hidden = !state.uncertain.size;
   $("save-cell").className = state.uncertain.size ? "" : "primary";
