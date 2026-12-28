@@ -78,6 +78,9 @@ export function setupPhotoFlow({
     // started with, and whether a Read waits for it.
     fallbackCrop = false,
     gridSearch = null,
+    // Nobody has looked for the photograph's grid yet, because the program for
+    // that did not come: the next Read looks first (requestRead).
+    unsearched = false,
     // A photograph chosen from a file while it is opened (read, checked and
     // decoded), before it replaces the one in the crop editor: the opening's
     // task, and whether a Read tapped meanwhile waits for it (Read puzzle).
@@ -1071,7 +1074,8 @@ export function setupPhotoFlow({
   // Where no grid was found, the crop editor names the size that a Read takes
   // instead: the controls', which may still be the last puzzle's.
   function nameSize() {
-    $("read-size").textContent = sized ? ""
+    // (Where nobody could look for the grid, the next Read takes the size it finds.)
+    $("read-size").textContent = sized || (unsearched && fallbackCrop) ? ""
       : `The puzzle will be read as ${$("rows").value || "?"}\u00a0×\u00a0${$("cols").value || "?"}; change that in Grid size & settings.`;
   }
   // A suggestion stands until the user decides the boxes: by setting others
@@ -1172,6 +1176,7 @@ export function setupPhotoFlow({
     // reads that crop, as before. Hide photo, which drops a waiting Read and
     // lets the detection go on, puts this detection's own line back.
     gridSearch = fallbackCrop ? { id, read: false, finding } : null;
+    unsearched = false;
     diagnostics.event({stage:"detecting",reason:"started"});
     status(...finding);
     try {
@@ -1223,6 +1228,9 @@ export function setupPhotoFlow({
         finish();
         diagnostics.event({stage:"error",reason:"failed"});
         fail(e);
+        // A Read that waited would need the same program, and read the whole
+        // page once it is there.
+        if (e.notLoaded && gridSearch) { unsearched = true; gridSearch = null; }
       }
     } finally {
       // A Read that waited for this detection starts now, as a Read tapped
@@ -1686,6 +1694,7 @@ export function setupPhotoFlow({
       keepDetail?.(STILL_OPENING[1]);
       return;
     }
+    if (unsearched && fallbackCrop) void detectPhoto(state.photo);
     if (gridSearch && gridSearch.id === getJobId()) {
       gridSearch.read = true;
       status(...STILL_FINDING);
