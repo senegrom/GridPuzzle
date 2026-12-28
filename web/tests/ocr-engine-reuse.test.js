@@ -137,6 +137,32 @@ test("a cancelled geometry request discards its busy worker instead of reusing i
   scanner.cancel();
   await assert.rejects(later, { name: "AbortError" });
 });
+test("the page's next task finds the workers that are idle, and none that is busy with the task before", async (t) => {
+  const previous = globalThis.Worker, workers = [];
+  globalThis.Worker = class {
+    constructor(url) { this.name = String(url).match(/[\w-]+(?=\.js)/)[0]; workers.push(this); }
+    postMessage(data) { this.last = data; } terminate() { this.terminated = true; }
+  };
+  t.after(() => { globalThis.Worker = previous; });
+  const scanner = new Scanner(), find = () => scanner.geometry("detect", { image: { data: new Uint8ClampedArray(16), width: 2, height: 2 } }),
+    alive = () => workers.filter((w) => !w.terminated && w.last.cancel !== true).map((w) => w.name);
+  const found = find(); workers[0].onmessage({ data: { result: {} } }); await found;
+  scanner.prepare();
+  assert.deepEqual(alive(), ["geometry-worker", "ocr-host-worker"]);
+  // Also an engine that is still loading: the Read it was started for comes next.
+  scanner.cancel({ keepIdle: true }); workers[1].onmessage({ data: { type: "ready" } }); scanner.cancel({ keepIdle: true });
+  const busy = [find(), scanner.ocr.recognize({ png: "a" })];
+  assert.deepEqual(alive(), ["geometry-worker", "ocr-host-worker"]); assert.equal(workers.length, 2);
+  scanner.cancel({ keepIdle: true });
+  for (const job of busy) await assert.rejects(job, { name: "AbortError" });
+  assert.deepEqual(alive(), []);
+  // Without it, idle ones end too.
+  const again = find(); workers[2].onmessage({ data: { result: {} } }); await again;
+  scanner.prepare(); workers[3].onmessage({ data: { type: "ready" } });
+  assert.deepEqual(alive(), ["geometry-worker", "ocr-host-worker"]);
+  scanner.cancel();
+  assert.deepEqual(alive(), []);
+});
 
 test("partial OCR displays readings but never launches the solver before refinement", async () => {
   const request = deferred(), reads = [], solves = [];

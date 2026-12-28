@@ -449,6 +449,8 @@ export function setupPhotoFlow({
   }
   async function openCamera() {
     stopTask();
+    // The live view has workers of its own: not two OCR engines at once.
+    scanner.cancel?.();
     // A photograph still being opened went with the task: the camera, a newer
     // choice of picture, says what happens in its own words (taskStopped).
     dropped = null;
@@ -912,6 +914,9 @@ export function setupPhotoFlow({
       if (!file) return;
       stopCamera();
       const epoch = begin(); // taskStopped says what a stop of it leaves
+      // Opening a large photograph takes the most memory. Its workers start anew:
+      // kept, the page needed 110 MB more with 48 megapixels (web/README.md).
+      scanner.cancel?.();
       opening = { id: epoch, read: false };
       status(...OPENING);
       intoView($("status-place"));
@@ -977,9 +982,11 @@ export function setupPhotoFlow({
   }
   // A new board (app.js loadPuzzle) closes the crop editor and stops the
   // running task: a photograph still being opened goes with it, and the
-  // board's own line is what the page says, as the camera's is.
+  // board's own line is what the page says, as the camera's is. The scanner's
+  // workers go with the photograph that the board replaces.
   function boardLoaded() {
     dropped = null;
+    scanner.cancel?.();
     diagnostics.event({ stage: "idle", reason: "ready" });
   }
   // Find grid, Rotate and the corners act on the photograph the crop editor
@@ -1198,6 +1205,8 @@ export function setupPhotoFlow({
       diagnostics.geometry({ ...found, width: canvas.width, height: canvas.height, coordinateSpace: "source-preview" });
       diagnostics.event({stage:"idle",reason:found.confidence > .8 ? "found" : "manual-corners"});
       finish();
+      // A Read comes next: its engine starts while the user looks at the corners.
+      if (!document.hidden) scanner.prepare?.();
       if (found.rows && found.cols) {
         const layout = currentLayout(),
           { boxRows, boxCols } = layout;

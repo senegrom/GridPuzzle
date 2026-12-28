@@ -2,7 +2,7 @@
    photograph, read, solved, and what the app then draws, on the board and over the photograph, read back and compared
    with what was printed. The detection, the recognizer and the solver are the real ones. */
 const assert = require("node:assert/strict");
-const { SMALL_PHONE, serve, engines, main } = require("./harness.cjs");
+const { SMALL_PHONE, serve, engines, main, sleep } = require("./harness.cjs");
 
 /* The boards as printed and as solved, two spaces between the rows; "." is a blank cell, "#" a black one. Each needs
    the rule of its own family (tests/app-solver.test.mjs), and has what its family draws: boxes that are not square,
@@ -262,6 +262,20 @@ async function solve(page) {
 /* A solver's answer in words, so that two can be compared. */
 const answer = ({ status, solutions = [] }) => [status, ...solutions.map(({ cells, edges }) => `${cells.join(" ")} ${edges.map(String).sort().join(" ")}`)];
 
+/* The page's workers for pictures: Playwright has one object for each that runs. */
+const helpers = (page) => page.workers().filter((worker) => /(geometry|ocr-host)-worker/.test(worker.url()));
+const until = async (page, done, what) => {
+  for (const start = Date.now(); !done(helpers(page)); await sleep(50))
+    assert.ok(Date.now() - start < 10000, `${what}: ${helpers(page).map((worker) => worker.url())}`);
+};
+
+/* The app goes to the background, or comes back. Returns whether a task runs. */
+const away = (page, hidden) => page.evaluate((hidden) => {
+  Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+  document.dispatchEvent(new Event("visibilitychange"));
+  return window.getState().busy;
+}, hidden);
+
 /* One board from its print to the photograph with its solution. Returns what went wrong, in words. */
 async function wholeWay(page, name, result) {
   const puzzle = puzzleOf(name), solutions = solutionsOf(name),
@@ -269,14 +283,21 @@ async function wholeWay(page, name, result) {
   await page.selectOption("#puzzle-type", puzzle.type);
   // The line of the board before must not pass for this one's.
   await page.evaluate(() => { document.getElementById("status-text").textContent = ""; });
+  const before = helpers(page);
   await page.setInputFiles("#photo-file", { name: "page.png", mimeType: "image/png", buffer: Buffer.from(photograph, "base64") });
   await page.waitForFunction(() => /^(Grid found|This may be the grid|No grid found)/.test(document.getElementById("status-text").textContent));
   const found = await page.textContent("#status-text"), size = `${await page.inputValue("#rows")} x ${await page.inputValue("#cols")}`;
   if (found !== "Grid found." || size !== `${puzzle.rows} x ${puzzle.cols}`) return [`the detection says "${found}", ${size}`];
 
-  const start = Date.now();
+  // Two helpers of this photograph's own are there for its Read, which leaves them running.
+  await until(page, (now) => now.length === 2 && !now.some((worker) => before.includes(worker)), "its two helpers after the grid was found");
+  const own = helpers(page), start = Date.now();
   await page.click("#read-photo");
+  if (!before.length) { // the first boards' Reads go on through an app switch
+    assert.equal(await away(page, true), true, "the Read runs"); await away(page, false);
+  }
   await page.waitForFunction(() => !window.getState().busy, null, { timeout: 120000 });
+  assert.deepEqual(helpers(page).map((worker) => own.indexOf(worker)), [0, 1], "the Read used and left the helpers that were there");
   const read = await state(page), flagged = new Set(read.uncertain), text = await page.textContent("#status-text");
   if (text !== "Puzzle read.") return [`not read: ${text}`];
   const printed = marksOf(puzzle), got = marksOf(read.puzzle),
@@ -321,8 +342,14 @@ async function run() {
         const result = { name }; report.boards.push(result);
         result.problems = await wholeWay(page, name, result);
         const { printed = 0, misread = [], milliseconds, photographSeen, problems } = result;
+        // An app switch with nothing running ends the first board's helpers, a new photograph the others'.
+        if (report.boards.length === 1) {
+          await away(page, true); await until(page, (now) => !now.length, "in the background the page has no helpers"); await away(page, false);
+        }
         console.log(`${engine}/${name}: ${printed - misread.length}/${printed} marks, ${milliseconds}ms${photographSeen ? "" : ", photograph not looked at"}${problems.length ? `, ${problems.length} PROBLEMS` : ""}`);
       }
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+      await until(page, (now) => !now.length, "leaving the page ends its helpers");
       assert.deepEqual(report.boards.flatMap(({ name, problems }) => problems.map((problem) => `${name}: ${problem}`)), [], `${engine}: what was printed and what is shown differ`);
     }, { context: SMALL_PHONE });
   } finally {

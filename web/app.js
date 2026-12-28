@@ -1910,6 +1910,7 @@ document.querySelector(".brand").addEventListener("click", (e) => {
 window.addEventListener("pagehide", () => {
   stopCamera();
   stopTask();
+  scanner.cancel();
   if (worker) {
     worker.terminate();
     worker = null;
@@ -1917,6 +1918,9 @@ window.addEventListener("pagehide", () => {
   }
 });
 for (const moment of ["visibilitychange", "click", "change"]) document.addEventListener(moment, arrived);
+// In the background the photograph's workers go, unless a task still runs: a
+// phone that needs memory ends a page the sooner, the more it holds.
+document.addEventListener("visibilitychange", () => { if (document.hidden && !tasks.busy) scanner.cancel(); });
 for (const moment of ["pageshow", "storage"]) window.addEventListener(moment, arrived);
 for (const id of ["cell-dialog", "confirm-dialog"]) $(id).addEventListener("close", arrived);
 

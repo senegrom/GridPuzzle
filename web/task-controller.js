@@ -44,7 +44,8 @@ export function createTaskController({ $, scanner, status, onStop,
     const line = () => [$("status-text").textContent, $("status-text").firstChild],
       shown = busy ? line() : null, left = undone;
     id++;
-    scanner.cancel();
+    // A task that is stopped while it runs takes the scanner's workers with it.
+    scanner.cancel({ keepIdle: !busy });
     onStop(busy);
     finish();
     if (message) status(message, left, "warning");
