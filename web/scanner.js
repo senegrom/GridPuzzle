@@ -275,7 +275,7 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
   const valueEntries = entries.filter((e) => ["value", "blackvalue"].includes(e.kind)),
     values = Array(rows * cols).fill(null),
     blackValueCells = new Set(),
-    uncertain = new Set(unreadCells),
+    uncertain = new Set([...unreadCells, ...(meta.unsure ?? [])]),
     cageUncertain = new Set();
   for (const e of valueEntries) {
     if (/^\d{1,3}$/.test(e.text)) values[e.cell] = +e.text;
@@ -469,7 +469,8 @@ export function puzzleFromReadings({ entries, black, meta, mask, width, height, 
   if (blackReadings.length)
     notes.unshift("Digits were read on black cells. They remain highlighted; choosing Str8ts restores compatible numbered clues. Check these readings against the photograph.");
   if (["str8ts", "kakuro"].includes(chosen))
-    notes.unshift("Compare the pattern of black cells with the photograph: a plain one is not marked for checking.");
+    notes.unshift(meta.unsure ? "The blocked cells look grey here: compare their pattern with the photograph. A plain one is marked only where its shade is not clear."
+      : "Compare the pattern of black cells with the photograph: a plain one is not marked for checking.");
   // Marks in the cells and not one digit, sum or cage number read is a print the
   // app does not know, or an engine that failed, rather than a review task. The
   // note says what the user can do; the counts and the app's version are in the

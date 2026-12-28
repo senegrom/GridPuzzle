@@ -171,6 +171,13 @@ earlier set byte-identical; `render_puzzles.py --set generated-render-sum-only`
 draws it. The generated `+` set and janko's Sumdoku are its control. Drawing
 a puzzle with `sum_only` changes no random draw, only the clue text.
 
+`janko-kakuro-light-grey` (2026-12-27) draws the janko Kakuros as some publishers
+print them: dark numbers and a dark diagonal on light grey clue cells, in one of
+two greys, and the blank blocked cells in the same grey or nearly black. It is
+drawn like the two sets above, last and from its own random stream, by
+`render_puzzles.py --set janko-kakuro-light-grey`; the contents above do not count
+it. The sample pages that show this print are the publishers' and in no set.
+
 ## Rebuilding
 
 ```bash

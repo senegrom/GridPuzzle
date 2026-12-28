@@ -1,5 +1,5 @@
 import { refineCellBounds } from './cell-boundaries.js';
-import { cornerTargets } from "./corner-targets.js";
+import { cornerTargets, greyCells } from "./corner-targets.js";
 import { isGridStroke } from "./ocr-map.js";
 import { isCage } from "./model.js";
 import { gray, thresholdGray, estimateGrid, fraction, otsuCut, clueHeight } from "./geometry.js";
@@ -530,7 +530,9 @@ export function prepareScan(image, type, rows, cols, known = null) {
     mask = thresholdGray(g, w, h),
     cellBounds = refineCellBounds(g, w, h, rows, cols),
     // For a type without black cells they are only what speaks against it (model.js misfit).
-    black = blackLayout(g, w, h, rows, cols, !["kakuro", "hidato", "str8ts"].includes(type), known),
+    solid = blackLayout(g, w, h, rows, cols, !["kakuro", "hidato", "str8ts"].includes(type), known),
+    grey = ["auto", "kakuro"].includes(type) ? greyCells(g, w, h, rows, cols, solid, cellBounds) : null,
+    black = grey ? solid.map((_, i) => grey.cells.has(i)) : solid,
     anyBlack = black.some(Boolean),
     entries = [], sums = [], unreadCells = [],
     // A dim photograph's paper sits well under the 150 that bright paper
@@ -720,11 +722,11 @@ export function prepareScan(image, type, rows, cols, known = null) {
       const i = r * cols + c;
       if (black[i] && ["auto", "kakuro", "hidato", "str8ts"].includes(type)) {
         // A black cell with sums has no numeral of its own.
-        const targets = type === "auto" || type === "kakuro"
+        const targets = grey ? grey.cells.get(i) : type === "auto" || type === "kakuro"
           ? cornerTargets(g, w, h, { x: c * cw, y: r * ch, w: cw, h: ch }, { unsure: type === "auto" }) : [];
         for (const target of targets)
           sums.push({ cell: i, other: null, invert: true, text: "", confidence: 0, ...target });
-        if ((type === "auto" && !targets.length) || type === "str8ts")
+        if ((type === "auto" && !grey && !targets.length) || type === "str8ts")
           region(
             "blackvalue",
             i,
@@ -809,7 +811,7 @@ export function prepareScan(image, type, rows, cols, known = null) {
   // Sums last: a stray one on another family's page then moves no other region
   // to another place in the atlas, whose readings depend on it.
   entries.push(...sums);
-  return { image, meta: { ...estimateGrid(image, mask), uneven }, mask, g, black, entries, unreadCells, cageAreas, contrastAdjusted: contrast.adjusted };
+  return { image, meta: { ...estimateGrid(image, mask), uneven, ...(grey ? { unsure: grey.unsure } : {}) }, mask, g, black, entries, unreadCells, cageAreas, contrastAdjusted: contrast.adjusted };
 }
 
 // Value glyphs that look like pencil candidate notes rather than printed

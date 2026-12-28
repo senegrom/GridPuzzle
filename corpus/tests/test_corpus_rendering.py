@@ -221,3 +221,77 @@ def test_the_sum_only_killer_set_renders_the_same_alone_as_in_a_full_run(tmp_pat
     assert len(rendered["alone"]) == 6 and rendered["alone"] == rendered["full"]
     target = json.loads(rendered["alone"]["killersudoku-000-clean.json"])
     validate_target(target["puzzle"], target["solution"])
+
+
+def kakuro_6x6():
+    """Every number of cells there is: 10 clue cells, 10 blank blocked ones, 16 white ones."""
+    clues = [{"cell": 2, "down": 24}, {"cell": 3, "down": 16}, {"cell": 7, "across": 17, "down": 16}, {"cell": 10, "down": 21},
+             {"cell": 11, "down": 3}, {"cell": 12, "across": 30}, {"cell": 18, "across": 16}, {"cell": 21, "across": 11, "down": 4},
+             {"cell": 25, "across": 6}, {"cell": 32, "across": 4}]
+    blocked = {clue["cell"] for clue in clues} | {0, 1, 4, 5, 6, 24, 29, 30, 31, 35}
+    solution = [None, None, None, None, None, None, None, None, 8, 9, None, None, None, 9, 5, 7, 8, 1,
+                None, 7, 9, None, 9, 2, None, None, 2, 1, 3, None, None, None, None, 3, 1, None]
+    return {"version": 1, "type": "kakuro", "rows": 6, "cols": 6, "cells": ["#" if i in blocked else None for i in range(36)],
+            "cages": [], "inequalities": [], "clues": clues}, ["#" if i in blocked else v for i, v in enumerate(solution)]
+
+
+def test_a_light_grey_kakuro_has_dark_print_on_light_cells_and_white_cells_as_before():
+    puzzle, solution = kakuro_6x6()
+    validate_target(puzzle, solution)
+    clues, looks = {clue["cell"] for clue in puzzle["clues"]}, set()
+    for seed in range(12):
+        (light, corners), (black, same) = (renderer.draw_puzzle(puzzle, random.Random(seed), faces=(None,), light_grey=grey) for grey in (True, False))
+        assert corners == same and light.size == black.size
+        cell = (corners[1][0] - corners[0][0]) // 6
+
+        def level(image, i, across, down):
+            """The grey of a cell so many sixteenths into it."""
+            return image.convert("L").getpixel((corners[0][0] + i % 6 * cell + across * cell // 16, corners[0][1] + i // 6 * cell + down * cell // 16))
+        # A place that neither the lines nor the numbers reach, and the middle, which the diagonal crosses.
+        ground = [level(light, i, 7, 3) for i in range(36)]
+        assert len({ground[i] for i in clues}) == 1 and all(190 < ground[i] < 235 and level(light, i, 8, 8) < 60 for i in clues)
+        blank = {ground[i] for i, value in enumerate(puzzle["cells"]) if value == "#" and i not in clues}
+        assert len(blank) == 1
+        looks.add((ground[2], ground[2] == blank.pop()))
+        assert all(ground[i] > 245 for i, value in enumerate(puzzle["cells"]) if value is None)
+        assert all(level(black, i, 7, 3) < 40 and level(black, i, 8, 8) > 245 for i in clues), "the usual style is white on black"
+    assert len(looks) == 4, "two greys, each with blank cells as grey as the clue cells or nearly black"
+
+
+def test_the_light_grey_kakuro_set_draws_the_same_puzzles_from_its_own_stream(monkeypatch):
+    puzzles = [("one", *kakuro_6x6())]
+    monkeypatch.setattr(renderer, "parse_janko", lambda *args, **kwargs: {("kakuro", "kakuro"): puzzles})
+    sets = {slug: (family, drawn, style) for slug, family, _, _, _, drawn, _, style in renderer.sources(0, random.Random(1))}
+    assert sets == {"janko-kakuro": ("kakuro", puzzles, None), "janko-kakuro-light-grey": ("kakuro", puzzles, "light-grey")}
+    assert renderer.STYLES["light-grey"] == {"light_grey": True}
+
+
+# What the phone app's own geometry finds on a picture, in Node: no text is read.
+FIND = """
+import fs from "node:fs";
+const [web, pixels, asked] = process.argv.slice(1), { width, height, corners, rows, cols } = JSON.parse(asked);
+const { warp } = await import(new URL("geometry.js", web)), { prepareScan } = await import(new URL("scan-analysis.js", web));
+const image = { width, height, data: new Uint8ClampedArray(fs.readFileSync(pixels)) };
+const flat = warp(image, corners.map(([x, y]) => ({ x, y })), cols * 100, rows * 100);
+for (const type of ["kakuro", "auto"]) {
+  const { black, entries, meta } = prepareScan(flat, type, rows, cols);
+  console.log(JSON.stringify([black.flatMap((is, i) => (is ? [i] : [])), entries.map((e) => [e.cell, e.kind]), meta.unsure ?? null]));
+}
+"""
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_the_app_finds_every_clue_cell_and_sum_of_a_light_grey_kakuro(tmp_path, seed):
+    puzzle, _ = kakuro_6x6()
+    stream = random.Random(seed)
+    image, corners = renderer.draw_puzzle(puzzle, stream, faces=(None,), light_grey=True)
+    blocked = [i for i, value in enumerate(puzzle["cells"]) if value == "#"]
+    sums = [[clue["cell"], kind] for clue in puzzle["clues"] for kind in ("across", "down") if kind in clue]
+    for variant, picture, placed, _, _ in renderer.variants(image, corners, stream):
+        pixels = tmp_path / variant
+        pixels.write_bytes(picture.convert("RGBA").tobytes())
+        asked = json.dumps({"width": picture.width, "height": picture.height, "corners": placed, "rows": 6, "cols": 6})
+        run = subprocess.run(["node", "--input-type=module", "-e", FIND, (ROOT / "web").as_uri() + "/", str(pixels), asked],
+                             capture_output=True, text=True, timeout=60)
+        assert run.returncode == 0, run.stderr
+        assert [json.loads(line) for line in run.stdout.splitlines()] == [[blocked, sums, []]] * 2, variant

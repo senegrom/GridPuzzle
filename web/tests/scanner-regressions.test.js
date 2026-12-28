@@ -262,7 +262,14 @@ test("a black cell is on the list where something was read, marked or is missing
   assert.deepEqual([...kakuro.cellUncertain].sort((a, b) => a - b), [1, 2, 3, 4, 8, 12], "cell 3 lacks its sum");
   const str8ts = proposal("str8ts", [ink("blackvalue", 0, "2"), ink("blackvalue", 4)], [0, 4, 8]);
   assert.deepEqual([...str8ts.cellUncertain].sort(), [0, 4]);
-  for (const found of [kakuro, str8ts]) assert.ok(found.notes.includes("Compare the pattern of black cells with the photograph: a plain one is not marked for checking."));
+  const pattern = "Compare the pattern of black cells with the photograph: a plain one is not marked for checking.";
+  for (const found of [kakuro, str8ts]) assert.ok(found.notes.includes(pattern));
+  // Light grey cells: the reader names the plain ones whose shade is not clear.
+  const greyPage = (unsure) => puzzleFromReadings({ width: 400, height: 400, mask: new Uint8Array(160000), meta: { rows: 4, cols: 4, unsure }, black: Array.from({ length: 16 }, (_, i) => i < 4 || i % 4 === 0),
+    entries: [ink("down", 1, "9"), ink("down", 2, "9"), ink("down", 3, "9"), ink("across", 4, "6"), ink("across", 8, "6"), ink("across", 12, "6")].map((e) => ({ confidence: 95, ...e })) }, "kakuro", 4, 4);
+  assert.deepEqual([...greyPage([0, 15]).cellUncertain].sort((a, b) => a - b), [0, 1, 2, 3, 4, 8, 12, 15]);
+  for (const { notes } of [greyPage([0, 15]), greyPage([])])
+    assert.ok(notes.includes("The blocked cells look grey here: compare their pattern with the photograph. A plain one is marked only where its shade is not clear.") && !notes.includes(pattern));
 });
 test("incompatible cage OCR stays reviewable without inventing an operator or allowing Solve", () => {
   for (const text of ["2-", "2/", "2÷", "2="]) {
