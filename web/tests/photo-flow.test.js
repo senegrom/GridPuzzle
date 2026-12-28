@@ -90,12 +90,13 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 // The page with a fake live camera: `h.live.freeze()` does what the camera
 // does when it freezes a solved view, and its resume() what Clear asks of it.
 // getUserMedia hands out the same stream again, or a new one per call with
-// `freshStreams`. `video` replaces the plain #video node with a model whose
+// `freshStreams`. `home`: what the browser says of itself in the app on an
+// iPhone's Home Screen. `video` replaces the plain #video node with a model whose
 // own play() and pause() run (counted all the same), and `makeLive(options)`
 // builds the live camera instead of the fake. `h.diagnostics` is the page's
 // own, as handed to the live camera.
 async function cameraHarness(t, { capture = null, play = async () => {}, freshStreams = false, video = null, makeLive = null,
-  releaseSolver, adoptSolver } = {}) {
+  releaseSolver, adoptSolver, home = {} } = {}) {
   const { setupPhotoFlow } = await import("../photo-flow.js");
   const nodes = new Map(), statuses = [], listeners = {}, tracks = [], lives = [], saved = [];
   let flow = null, diagnostics = null, liveOptions = null;
@@ -145,7 +146,7 @@ async function cameraHarness(t, { capture = null, play = async () => {}, freshSt
   };
   const stream = makeStream();
   let requests = 0, refusal = null, playback = play, plays = 0, pauses = 0, gate = null, storing = null;
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { mediaDevices: { getUserMedia: async () => {
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { ...home, mediaDevices: { getUserMedia: async () => {
     requests++;
     if (gate) await gate.promise;
     if (refusal) throw refusal;
@@ -1242,6 +1243,19 @@ test("a live shutter labels and counts the stored picture, with or without a rea
   assert.equal(view.attributes["data-recognised"], "0");
 });
 
+// The reading is not on the board yet, and closing the panel loses it: the line
+// names the button that goes on, by the words it shows.
+test("once the picture is stored the line names the button that goes on with it, with or without a reading", async (t) => {
+  const h = await cameraHarness(t, { capture: { ...stillPicture(), annotated: { width: 640, height: 480 } } });
+  for (const [found, button, line] of [[{ puzzle: makePuzzle("latinsquare", 4, 4), notes: [] }, "Review captured clues", "Picture saved in this browser. “Review captured clues” puts it on the board."],
+    [null, "Crop and read in the editor", "Picture saved in this browser. “Crop and read in the editor” goes on with it."]]) {
+    await h.$("camera").onclick();
+    h.live.capture = () => ({ ...stillPicture(), annotated: { width: 640, height: 480 }, found });
+    await h.$("take-photo").onclick(); await tick();
+    assert.deepEqual([h.$("use-live-capture").textContent, h.$("camera-help").textContent], [button, line]);
+  }
+});
+
 test("a frozen shutter draws nothing: the canvas already holds the stored picture", async (t) => {
   const picture = { photo: {}, annotated: { width: 640, height: 480 }, found: null, corners: null, createdAt: 3, frozen: true };
   const h = await cameraHarness(t, { capture: picture });
@@ -1313,6 +1327,32 @@ test("Restart live scanning says so when the camera is off and cannot be had aga
     await h.$("restart-live").onclick();
     assert.equal(h.$("camera-help").textContent, line); assert.equal(restarts, 0); assert.equal(h.live.view, "live");
   }
+});
+
+// iOS asks an app on the Home Screen for the camera at each of its starts, and
+// can refuse it without asking until the app is closed: "denied" is not true
+// there, and another try does not help.
+test("the app on an iPhone's Home Screen says of a refused camera what helps, at each place that says so", async (t) => {
+  const REFUSED = "The iPhone refused the camera. If it did not ask you, close the app completely and open it again.",
+    no = (name) => Object.assign(Error("The request is not allowed"), { name });
+  const h = await cameraHarness(t, { freshStreams: true, home: { standalone: true, maxTouchPoints: 5 } });
+  h.refuse(no("NotAllowedError"));
+  await h.$("camera").onclick();
+  assert.deepEqual(h.statuses.at(-1), ["Live camera could not open.", `${REFUSED} Or choose a photo.`, "warning"]);
+  h.refuse(no("NotFoundError"));
+  await h.$("camera").onclick();
+  assert.equal(h.statuses.at(-1)[1], "The request is not allowed. Choose a photo or use the phone’s camera app instead.", "another failure keeps its words");
+  h.refuse(null);
+  await h.$("camera").onclick(); h.live.freeze(); h.hide();
+  h.refuse(no("NotAllowedError"));
+  await h.$("clear-freeze").onclick();
+  assert.equal(h.$("camera-help").textContent, `${REFUSED} Save picture keeps this solution.`);
+  h.refuse(null);
+  await h.$("camera").onclick();
+  h.tracks.at(-1).readyState = "ended"; h.$("video").paused = true;
+  h.refuse(no("NotAllowedError"));
+  await h.$("restart-live").onclick();
+  assert.equal(h.$("camera-help").textContent, REFUSED);
 });
 
 test("a retry offered for a silent stream gives way when the view freezes", async (t) => {

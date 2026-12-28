@@ -1818,6 +1818,14 @@ const { stopCamera, taskStopped, boardLoaded } = setupPhotoFlow({
   keepDetail: (detail) => tasks.keep(detail),
 });
 ignoreDoubleTaps(document);
+// The logo is a link to the page itself. Loading that anew takes the photograph,
+// the solution and Undo away, so a tap goes to the top instead. (The address
+// stays: without this module the link is the one way to load the page again.)
+document.querySelector(".brand").addEventListener("click", (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return; // a tab or window of its own
+  e.preventDefault();
+  intoView(document.body);
+});
 window.addEventListener("pagehide", () => {
   stopCamera();
   stopTask();

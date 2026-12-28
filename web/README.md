@@ -37,6 +37,7 @@ The app is a multi-file static site, not a server. The solver, OCR, English trai
 - Clean-board and captured-photo overlays, including Slitherlink edges, plus PNG overlay export.
 - Local puzzle/settings persistence. Recognition uncertainty is persisted atomically. Only an explicit live-camera shutter press saves a photograph: one annotated PNG is retained locally, with download and delete controls. Imported photos, uncaptured frames and editor solver results are not stored.
 - Installable PWA icons, hash-verified offline preparation and a request for persistent browser storage. A banner at the top of the page announces a ready update; nothing reloads until the user chooses to.
+- The app on an iPhone's Home Screen has files and a puzzle of its own, apart from Safari's, so it needs its own **Download for offline use**. What it saves (pictures, backups, diagnostic reports) goes to the share sheet, where a download would put a page of iOS's in place of the app.
 
 ## Camera preferences and accessibility
 
@@ -133,6 +134,9 @@ page glides, and jumps where the system asks for less motion: `into-view.js` is
 the only module that scrolls. What the keyboard reaches comes out from under the
 message. On a screen up to 480 px high the message runs on in one paragraph,
 which saves lines.
+
+A tap on the logo goes to the top of the page and loads nothing anew, so that the
+photograph, the solution and Undo stay.
 
 The second tap of a double tap does not press what the first one has put under
 the finger (`double-tap.js`): Read puzzle stands where Adjust scan was, and a

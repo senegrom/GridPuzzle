@@ -11,6 +11,7 @@ import { noWebAssembly } from "./not-loaded.js";
 import { createLiveCamera, PREVIEW_NAME } from "./live-camera.js";
 import { readingCounts } from "./live-overlay.js";
 import { cameraModal } from "./camera-modal.js";
+import { onHomeScreen } from "./download.js";
 import { intoView } from "./into-view.js";
 import { TASK_STOPPED } from "./task-controller.js";
 
@@ -263,6 +264,10 @@ export function setupPhotoFlow({
   }
   // The browser's own words for a failure, with one full stop at their end.
   const ended = (error) => `${String(error.message || "unavailable").replace(/[.\s]+$/, "")}.`;
+  // On the Home Screen iOS asks for the camera at each start of the app, and once
+  // a link was opened in a window it can refuse without asking until the app is
+  // closed (WebKit bugs 327237 and 329593): another try does not help there.
+  const REFUSED = "The iPhone refused the camera. If it did not ask you, close the app completely and open it again.";
   // The camera again after it was turned off while frozen, asked for inside
   // the Clear tap so that a browser that prompts again can.
   async function attachStream(epoch) {
@@ -397,11 +402,11 @@ export function setupPhotoFlow({
           : "Tap Start preview to resume the camera.";
         if (view === "live") watchFrames(epoch, true, seen);
       } else {
-        const denied = error.name === "NotAllowedError";
-        $("camera-help").textContent = (denied ? "Camera permission was denied."
+        const denied = error.name === "NotAllowedError", home = denied && onHomeScreen();
+        $("camera-help").textContent = (home ? REFUSED : denied ? "Camera permission was denied."
           : `The camera could not turn on: ${ended(error)}`)
-          + (!clearing ? " Restart live scanning tries again."
-            : denied ? " Save picture keeps this solution; Clear tries again." : " Save picture keeps this solution.");
+          + (clearing ? ` Save picture keeps this solution${denied && !home ? "; Clear tries again" : ""}.`
+            : home ? "" : " Restart live scanning tries again.");
       }
     } finally {
       if (epoch === cameraEpoch) { $("start-camera").disabled = false; $("clear-freeze").disabled = false; }
@@ -574,9 +579,11 @@ export function setupPhotoFlow({
       stopCamera();
       cameraOff();
       $("native-camera").hidden = false;
+      const denied = e.name === "NotAllowedError";
       cameraFailed(
         "Live camera could not open.",
-        `${e.name === "NotAllowedError" ? "Camera permission was denied." : ended(e)} Choose a photo or use the phone’s camera app instead.`,
+        denied && onHomeScreen() ? `${REFUSED} Or choose a photo.`
+          : `${denied ? "Camera permission was denied." : ended(e)} Choose a photo or use the phone’s camera app instead.`,
       );
     }
   }
@@ -673,8 +680,10 @@ export function setupPhotoFlow({
       const saved = await savePicture(picture.annotated, picture.createdAt);
       if (epoch === cameraEpoch) {
         $("download-live-capture").hidden = false;
+        // The reading is not on the board yet, and closing the camera loses it:
+        // the line names the button that goes on.
         $("camera-help").textContent = saved
-          ? "Picture saved in this browser. Download PNG to keep a separate copy, or scan another."
+          ? `Picture saved in this browser. “${$("use-live-capture").textContent}” ${picture.found ? "puts it on the board" : "goes on with it"}.`
           : "The picture could not be stored here. Download the PNG to keep it.";
       }
     } catch (error) {

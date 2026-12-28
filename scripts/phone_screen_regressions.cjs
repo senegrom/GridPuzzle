@@ -1,8 +1,8 @@
 /* What a person sees and does on a phone's screen: after every tap its answer
    can be read there; the crop editor has one dark button, Read puzzle, always
    in reach; a finger on the photograph scrolls the page, and one on a corner's
-   handle moves that corner. The reader's results are given, the solver is the
-   real one. */
+   handle moves that corner. In the app on the Home Screen a file goes to the
+   share sheet. The reader's results are given, the solver is the real one. */
 const assert = require("node:assert/strict");
 const { PHONE, serve, engines, main, stubCamera } = require("./harness.cjs");
 
@@ -56,6 +56,26 @@ async function choose(page, button, { name, mimeType, buffer }) {
   await chooser.setFiles({ name, mimeType, buffer });
 }
 const top = (page) => page.evaluate(() => scrollTo(0, 0));
+
+// What an iPhone's browser says of itself in the app on the Home Screen, with a
+// stand-in for the share sheet, until the page is loaded anew.
+const onHomeScreen = (page) => page.evaluate(() => {
+  const is = (key, value) => Object.defineProperty(navigator, key, { configurable: true, value });
+  window.shared = [];
+  is("standalone", true); is("maxTouchPoints", 5); is("canShare", ({ files }) => files.length > 0);
+  is("share", async ({ files }) => { shared.push(...files.map(({ name, type, size }) => ({ name, type, size }))); });
+});
+
+// The page with a picture under "Last saved picture".
+async function savedPicture(page, base) {
+  await page.evaluate(async () => {
+    const canvas = document.createElement("canvas"); canvas.width = 900; canvas.height = 1200;
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    await (await import("./capture-store.js")).saveCapture(blob);
+  });
+  await open(page, base);
+  await page.waitForSelector("#saved-capture");
+}
 
 // Nothing runs any more, but for a task held open, and the page stands still.
 // (The suite asks for less motion, so that the page jumps: where it
@@ -269,18 +289,16 @@ async function answers(page, base, screen) {
   await top(page);
   await stubCamera(page, "denied");
   await answer("A camera that is refused", tap("#camera"), /^Live camera could not open\./);
+  await onHomeScreen(page);
+  await answer("A camera that is refused on the Home Screen", tap("#camera"), /^Live camera could not open\./);
+  const way = await page.textContent("#status-detail");
+  expect(`A camera that is refused on the Home Screen: ${way}`, /^The iPhone refused the camera\. .*close the app completely and open it again\./.test(way));
   await page.evaluate(() => window.__camera.restore());
   await page.selectOption("#edit-tool", "value");
 
   // A picture that the camera saved another day stands below the board, not
   // between the message and the puzzle read now.
-  await page.evaluate(async () => {
-    const canvas = document.createElement("canvas"); canvas.width = 900; canvas.height = 1200;
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-    await (await import("./capture-store.js")).saveCapture(blob);
-  });
-  await open(page, base);
-  await page.waitForSelector("#saved-capture");
+  await savedPicture(page, base);
   await choose(page, "#choose-photo", png(photo));
   await settled(page);
   await answer("Read puzzle, with a saved picture", tap("#read-photo"), /^Puzzle read\./);
@@ -379,6 +397,50 @@ async function keyboard(page, base) {
   await page.focus("#solve");
   await settled(page);
   assert.equal(await page.evaluate(() => scrollY), before, "the page stays under the bar's own buttons");
+}
+
+/* In the app on an iPhone's Home Screen a download puts a page of iOS's own in
+   the place of the app. So there each of the seven buttons that save a file hands
+   it to the share sheet, under the name that it has as a download elsewhere, and
+   the solved photograph stays. It stays under a tap on the logo too. */
+async function files(page, base) {
+  await page.setViewportSize(SCREENS[1]);
+  const { photo } = await open(page, base);
+  await savedPicture(page, base);
+  await choose(page, "#choose-photo", png(photo));
+  await settled(page);
+  await tapOn(page, "#read-photo"); await settled(page);
+  await tapOn(page, "#solve"); await tapOn(page, "#confirm-solve"); await settled(page);
+  // Two of the seven are in the camera's panel, which opens with a camera only.
+  const REPORT = '[data-diagnostic="download"]', buttons = { "#download-capture": /^gridpuzzle-scan-[\dTZ-]+\.png$/, "#download-live-capture": /^gridpuzzle-scan-[\dTZ-]+\.png$/,
+    "#save-photo": /^gridpuzzle-solution\.png$/, "#export-json": /^gridpuzzle-sudoku-backup\.json$/, "#export-definition": /^gridpuzzle-sudoku\.json$/,
+    [`#scan-diagnostics ${REPORT}`]: /^gridpuzzle-diagnostic\.json$/, [`#live-diagnostics ${REPORT}`]: /^gridpuzzle-diagnostic\.json$/ };
+  await page.evaluate(() => {
+    for (const id of ["scan-diagnostics", "live-diagnostics"]) document.querySelector(`#${id} [data-diagnostic="prepare"]`).click();
+  });
+  const press = (selector) => page.evaluate((selector) => document.querySelector(selector).click(), selector), downloads = [];
+  page.on("download", (download) => downloads.push(download.suggestedFilename()));
+  for (const [button, name] of Object.entries(buttons)) {
+    await Promise.all([page.waitForEvent("download"), press(button)]);
+    assert.match(downloads.at(-1), name, button);
+  }
+  await onHomeScreen(page);
+  for (const button of Object.keys(buttons)) {
+    const before = await page.evaluate(() => shared.length);
+    await press(button);
+    await page.waitForFunction((before) => shared.length > before, before);
+  }
+  const shared = await page.evaluate(() => window.shared);
+  assert.deepEqual(shared.map(({ name }) => name), downloads.slice(0, 7), "the same files");
+  assert.deepEqual(shared.map(({ type }) => type), downloads.slice(0, 7).map((name) => (name.endsWith(".png") ? "image/png" : "application/json")));
+  assert.ok(shared.every(({ size }) => size > 100), JSON.stringify(shared));
+  assert.equal(downloads.length, 7, "and no download");
+  await page.evaluate(() => scrollTo(0, 20));
+  await tapOn(page, ".brand");
+  await page.waitForFunction(() => scrollY === 0);
+  assert.equal(await page.locator("#photo-view").isEnabled(), true, "the solution is still there over the photograph");
+  await tapOn(page, "#delete-capture");
+  await page.waitForSelector("#saved-capture", { state: "hidden" });
 }
 
 /* "Use … for the current board" goes with its tap, and the page to the board.
@@ -531,12 +593,13 @@ async function run() {
       assert.deepEqual(problems, [], `${name}: answers that nobody can read`);
       await photograph(page, server.base, name);
       await keyboard(page, server.base);
+      await files(page, server.base);
       await secondTap(page, server.base);
       await doubleTaps(page, server.base);
       await neighbours(page, server.base);
       await motion(page, server.base);
       console.log(`${name}: phone screen regressions passed (${report.asked.length} answers on ${SCREENS.length} screens)`);
-    }, { context: { ...PHONE, viewport: SCREENS[0], reducedMotion: "reduce" }, doubleTaps: true });
+    }, { context: { ...PHONE, viewport: SCREENS[0], reducedMotion: "reduce", acceptDownloads: true }, doubleTaps: true });
   } finally {
     server.close();
   }
