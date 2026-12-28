@@ -385,6 +385,12 @@ test("cage numbers can be read on a phone, clear a digit below them, and a long 
     }
   }
 });
+test("a KenKen's cage of one cell shows its number alone, as it is printed, whatever sign it was saved with", () => {
+  const p = model.makePuzzle("kenken", 4);
+  p.cages = ["+", "*", "=", undefined].map((op, i) => ({ cells: [i], target: 5 + i, op })).concat({ cells: [4], target: null, op: "+" }, { cells: [8, 9], target: 3, op: "+" });
+  assert.deepEqual(drawn(p).labels.map((n) => n.textContent), ["5", "6", "7", "8", "?", "3+"]);
+  assert.match(model.sumsToMend(p), /^These cage numbers do not fit their cells: 5 in row 1, column 1; /m);
+});
 // The note below the board. A tap opens every cell in doubt only while Editing is
 // set to Clues; elsewhere, and where a cage puzzle's cells are all marked, the
 // button below the note is the way.

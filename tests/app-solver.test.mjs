@@ -5,6 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import { solve } from "../blood/solver.mjs";
 import { wrong } from "../web/solution-check.js";
 
@@ -41,6 +42,22 @@ test("the payloads of the app's own tests are among them, and are refused where 
   const payloads = JSON.parse(read("web/tests/fixtures/payloads.json"));
   const known = named("payload: ").map(({ name, puzzle, answer }) => ({ name: name.slice("payload: ".length), payload: JSON.parse(puzzle), solver: answer.status !== "invalid" }));
   assert.deepEqual(known, payloads.map(({ name, payload, solver }) => ({ name, payload, solver })));
+});
+
+test("the boards that a browser suite prints and photographs have the solutions written there, and need the rule of their own kind", () => {
+  const { BOARDS, puzzleOf, solutionsOf } = createRequire(import.meta.url)("../scripts/twelve_boards_regressions.cjs"),
+    answers = (puzzle) => solve(JSON.stringify(puzzle)).solutions?.map(({ cells }) => cells.join(" ")).sort() ?? [];
+  // The next plainer kind with the same marks, which must not give that answer. A Kakuro and a Slitherlink have none.
+  const plainer = { sudoku: "latinsquare", killersudoku: "kenken", diagonallatinsquare: "latinsquare", pandiagonallatinsquare: "diagonallatinsquare", futoshiki: "latinsquare",
+    kenken: "latinsquare", str8ts: "latinsquare", hidato: "numbrix", numbrix: "hidato" };
+  for (const name of Object.keys(BOARDS)) {
+    const puzzle = puzzleOf(name), solutions = solutionsOf(name), expected = solutions.map(({ cells }) => cells.join(" ")).sort();
+    assert.deepEqual(answers(puzzle), expected, name);
+    for (const solution of solutions) assert.equal(wrong(puzzle, solution), null, name);
+    if (!plainer[puzzle.type]) continue;
+    const marks = plainer[puzzle.type] === "kenken" ? {} : { cages: [], inequalities: [], black: [], cells: puzzle.cells.map((v, i) => (puzzle.black.includes(i) ? null : v)) };
+    assert.notDeepEqual(answers({ ...puzzle, ...marks, type: plainer[puzzle.type] }), expected, `${name} as a ${plainer[puzzle.type]}`);
+  }
 });
 
 test("text without end is refused as well", () => {

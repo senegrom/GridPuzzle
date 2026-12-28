@@ -58,6 +58,16 @@ test("detection hands the worker the live frame's usual copy with a closer look,
   assert.ok(!("judged" in sent[1]));
   assert.deepEqual(handed, [[sent[0].image.data.buffer, sent[0].judged.data.buffer], [sent[1].image.data.buffer]], "without copying the pixels");
 });
+test("a photograph, which asks for nothing special, gets the thorough detection", async (t) => {
+  // Without it a photographed Slitherlink is not found (GRID_DETECTION.md), and the benchmark of the detection asks the
+  // detector itself, so it would not notice.
+  const old = globalThis.Worker, sent = [];
+  globalThis.Worker = class { postMessage(m) { sent.push(m); queueMicrotask(() => this.onmessage({ data: { result: {} } })); } terminate() {} };
+  t.after(() => { globalThis.Worker = old; });
+  const photograph = { width: 4, height: 4, getContext: () => ({ getImageData: () => ({ width: 4, height: 4, data: new Uint8ClampedArray(64) }) }) };
+  await new Scanner().detect(photograph, { rows: 9, cols: 9 });
+  assert.deepEqual(sent.map((m) => [m.op, m.thorough]), [["detect", true]]);
+});
 test("scan cancellation rejects a pending worker request immediately", async () => {
   const old = globalThis.Worker;
   let instance;

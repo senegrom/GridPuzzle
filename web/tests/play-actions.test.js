@@ -8,6 +8,7 @@ import * as missing from "../not-loaded.js";
 import * as model from "../model.js";
 import { captureEdit, restoreEdit, rememberEdit, prepareEdit, undoEdit } from "../edit-history.js";
 import { createTabs, TAB_NEWS } from "../open-tabs.js";
+import { saveSession, restoreSession } from "../session.js";
 
 const source = fs.readFileSync(new URL("../app.js", import.meta.url), "utf8");
 function section(first, last) {
@@ -151,6 +152,17 @@ test("Undo of an answer keeps the solution that Check and Hint compare with; Und
   rememberEdit(h.state); h.state.puzzle.cells[3] = 1; h.state.playSolution = solution;
   h.$("undo").onclick();
   assert.equal(h.state.puzzle.cells[3], null); assert.equal(h.state.playSolution, null);
+});
+test("Undo goes back thirty steps, and what it brings back is what the app finds when it is opened again", (t) => {
+  const h = harness(t), stored = new Map(), storage = { get: (key) => stored.get(key), set: (key, value) => stored.set(key, plain(value)) };
+  h.events.push = (event) => { if (event === "persist") saveSession(storage, h.state); };
+  h.state.puzzle = model.makePuzzle("latinsquare", 6); h.state.play = Array(36).fill(null);
+  for (let cell = 0; cell < 31; cell++) { rememberEdit(h.state); h.state.play[cell] = 1; }
+  const answers = (play) => play.filter(Number.isInteger).length;
+  for (let left = 30; left > 0; left--) {
+    h.$("undo").onclick();
+    assert.deepEqual([answers(h.state.play), answers(restoreSession(storage)?.play ?? [])], [left, left], `step ${31 - left}`);
+  }
 });
 
 // The clues a reading left in doubt, and what the page says of them.
