@@ -4,6 +4,7 @@ import { createScanDiagnostics, REASON_LABELS } from '../scan-diagnostics.js';
 import { TRANSPORT_REASONS } from '../live-tracker.js';
 import { diagnosticImage, solverEvent } from '../diagnostics-ui.js';
 import { makePuzzle } from '../model.js';
+import { solverMissing } from '../not-loaded.js';
 import { readFileSync } from 'node:fs';
 test('diagnostics export an allowlist, not arbitrary input, photos, notes, answers or stacks',()=>{
  let time=0;const d=createScanDiagnostics({now:()=>time,build:'test-build'});d.begin('photo',{type:'sudoku',rows:9,cols:9,file:'PRIVATE'});
@@ -102,6 +103,7 @@ test('the panel follows the editor through a solve, a check and a hint to their 
  for(const [line,event] of Object.entries(ended)){
   assert.ok(app.includes(line),`the page says ${line}`);const {stage,reason}=solverEvent(line===' right · '?'3 right · 1 wrong · 40 to go':line)??{};assert.equal(`${stage}:${reason}`,event,line);}
  assert.match(worker,/"Solving/);assert.equal(solverEvent('Solving…').stage,'solving');
+ assert.deepEqual(solverEvent(solverMissing().message),{stage:'idle',reason:'unfinished'});
  for(const line of ['Puzzle read.','12 of 40 cells filled.','Nothing to check yet.','Stopped.','Clue saved.',''])assert.equal(solverEvent(line),null,line);
 });
 

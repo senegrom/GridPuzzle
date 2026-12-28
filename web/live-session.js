@@ -441,7 +441,11 @@ export function createLiveSession({ read, solve, cancelRead, cancelSolve, onChan
         validate();
       } catch (error) {
         if (base) failedRetry("full-retry-failed");
-        else if (owns() && error?.name !== "AbortError") { status = error.message || "Could not read this frame. Try moving closer."; if (validate()) say(status); }
+        else if (owns() && error?.name !== "AbortError") {
+          status = error.message || "Could not read this frame. Try moving closer."; if (validate()) say(status);
+          // The next try would say that it reads: what is missing can be read before it.
+          if (error.notLoaded) lastRead = now();
+        }
       } finally { if (owns()) { reading = false; clearDeadline(); pending = false; validate(); } }
     })();
   }

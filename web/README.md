@@ -285,11 +285,11 @@ The browser rejects malformed dimensions, boxes, Str8ts black metadata (explicit
 
 The limit of 25×25 belongs to this data and is a phone resource policy, not a limit of the solver. Str8ts itself is limited to square 2×2 through 9×9 boards. A deadline/cancellation means unfinished, never unsatisfiable or unique.
 
-The deadlines that stop a stuck task (a Read's 120 seconds, an OCR job's and OCR loading's 90, image processing's and the solver's load's 180) count only the time the page is visible (`visible-time.js`). iOS suspends a hidden page, its workers included, while the clock those deadlines ran on goes on, so a Read left running through an app switch or the lock screen used to fail on return with a message that blamed the photo or the connection; now they stop while the page is hidden and go on with the time they had left. A desktop browser keeps working in a hidden tab, where a stuck task is now stopped only once the page is visible again. The **Search limit** is the user's budget on the clock and keeps running while the page is hidden.
+The deadlines that stop a stuck task (a Read's 120 seconds, an OCR job's and OCR loading's 90, image processing's and the solver's load's 180, an offline download's five minutes without progress) count only the time the page is visible (`visible-time.js`). iOS suspends a hidden page, its workers included, while the clock those deadlines ran on goes on, so a Read left running through an app switch or the lock screen used to fail on return with a message that blamed the photo or the connection; now they stop while the page is hidden and go on with the time they had left. A desktop browser keeps working in a hidden tab, where a stuck task is now stopped only once the page is visible again. The **Search limit** is the user's budget on the clock and keeps running while the page is hidden.
 
 ## Offline behaviour
 
-Offline requests are scoped to `/GridPuzzle/`. Root navigation maps to cached `index.html` even when a bookmark/share URL includes query parameters. Runtime assets live in one content-addressed cache keyed by SHA-256, and each build's asset list is stored separately, so an update reuses unchanged verified bytes instead of downloading the whole Tesseract bundle again. Every downloaded asset is digest-verified before it is stored.
+Offline requests are scoped to `/GridPuzzle/`. Root navigation maps to cached `index.html` even when a bookmark/share URL includes query parameters. Runtime assets live in one content-addressed cache keyed by SHA-256, and each build's asset list is stored separately, so an update reuses unchanged verified bytes instead of downloading the whole Tesseract bundle again. Every downloaded asset is digest-verified before it is stored. One copy is outside of this: Tesseract.js keeps the unpacked language model in IndexedDB (`./eng.traineddata` in `keyval-store`) and takes it from there before it asks for the file. No update replaces that copy, so a build with another model has to give it another name (`cachePath` in `ocr-host-worker.js`).
 
 OCR dependencies use build-specific `vendor/<build>/` URLs, and each app starts
 a build-specific solver worker, which loads that build's solver. Service-worker
@@ -303,11 +303,14 @@ Activation retains the complete manifests and cached dependency sets of live
 outgoing tabs/workers, not just their solvers. That includes tabs of a build
 before the WebAssembly solver, which ran Python (`solver.<build>.zip` and
 `vendor/<build>/pyodide/`). Runtime URLs carry their build; an old tab's
-unversioned requests (its lazy module imports) are routed through its retained
+unversioned requests (its lazy module imports, and those of a worker it starts
+later, which joins the tab's owners) are routed through its retained
 manifest, and missing bytes can be fetched from a new URL only when the
 recorded digest is identical. Retention owners survive service-worker restarts
 and later updates; newer tabs do not prolong obsolete clients' retention.
-Unowned old builds are pruned on a subsequent activation. Reused module
+Unowned old builds are pruned on a subsequent activation, but nothing is
+deleted while a still newer build is being installed or waits, and a build
+looks for all of its files once more before its installation ends. Reused module
 responses resolve relative imports against the requested versioned URL, not a
 previous download's URL.
 
@@ -336,21 +339,53 @@ is offered, a read whose OCR fails to load online says that recognition could
 not load, and **Download for offline use** that this version's files are no
 longer on the server, and both name the update's button instead of showing the
 browser's error or "Stay online and retry". A read that fails offline, or
-whose OCR download runs out of time, keeps its own message. So does the read
+whose OCR is still loading after 90 seconds, asks for the connection instead
+([below](#when-a-part-does-not-come)). So does the read
 or download that first misses the file if it fails before the browser has
 installed the update: the banner follows once it has, and a retry then names
 it.
 
-The startup status is a cheap presence check. **Download for offline use** performs full sequential digest verification, evicts/refetches anything that fails, and asks the browser for persistent storage. Of the two Tesseract core loaders it stores only the one this device will load, chosen with the same WebAssembly SIMD test Tesseract.js uses (both where WebAssembly cannot be probed); both stay on the server. Ordinary requests trust bytes already verified before write, so large WASM files are not re-hashed on every fetch. If the browser evicts the asset list, in-scope requests fall back to the network and restore it online. Cache quota failure does not break a verified online response.
+The startup status is a cheap presence check, which leaves out the licence texts. **Download for offline use** performs full sequential digest verification, evicts/refetches anything that fails, and asks the browser for persistent storage. Of the two Tesseract core loaders it stores only the one this device will load, chosen with the same WebAssembly SIMD test Tesseract.js uses (both where WebAssembly cannot be probed); both stay on the server. Ordinary requests trust bytes already verified before write, so large WASM files are not re-hashed on every fetch. If the browser evicts the asset list, in-scope requests fall back to the network and restore it online. Cache quota failure does not break a verified online response.
 
 Offline preparation is one shared job per service-worker build, with a bounded
 listener set. Retrying reconnects to a healthy job rather than duplicating or
 cancelling another tab's download. Each manifest, asset verification and
-storage phase has a worker-owned four-minute deadline, shorter than the page's
-five-minute inactivity timeout; a stalled phase aborts its network request,
+storage phase has a worker-owned four-minute deadline, which starts again with
+every piece of a file that arrives, and after the phone has slept. It is shorter
+than the page's five-minute inactivity timeout, and the page hears every ten
+seconds that a file goes on coming; a stalled phase aborts its network request,
 releases job ownership and reports an error, and a later retry can start a new
 job. Late retired work cannot publish success for a newer job, and only
 read-back, hash-verified stored assets authorize offline readiness.
+
+What the pages themselves ask for shares a download that is still running, so
+that a second Read on a slow line joins the first one's. It fails for all that
+wait, also after a minute without a byte, and is then forgotten. **Update app &
+reload** ends every download, since the new version can start only once the
+running one has nothing left to do; the updated page goes on with an offline
+download that this has ended, and stands where that was started, so that its end
+can be seen. Should a still newer version take the place of the one that was told
+to start, it is told too.
+
+### When a part does not come
+
+The page then says so in a short line of its own that ends with what to do
+(`not-loaded.js`); in the editor the browser's words follow in brackets.
+
+- **A module of the page:** nothing runs, however finished the page looks. After
+  three seconds a line over its head says that the app is still loading, and the
+  status says "Starting…" until `app.js` has run to its end. The line ends with
+  a link that loads the page again: it covers the logo, and the app on the Home
+  Screen has no button for that.
+- **The solver or the image worker:** a worker that has never answered was not
+  loaded. Memory is suspected only of a solver that had begun to search.
+- **The OCR runtime,** one download of about 5 MB at the first scan. It is not on
+  the device of someone who has never scanned online, or only in the first
+  seconds of the first visit, before the service worker is in control. The live
+  camera says the same line, and tries again by itself.
+- **WebAssembly,** which an iPhone's Lockdown Mode switches off: the page says
+  under its scan buttons that this browser can neither read nor solve, and
+  neither Read, Solve nor the live camera loads or tries anything.
 
 ## Testing
 
@@ -366,7 +401,7 @@ deployed or offline bundle.
 
 ## Input, build and lifecycle hardening
 
-The page declares a same-origin Content Security Policy and a no-referrer policy, and every runtime asset is self-hosted. Builds are staged before publication, and a failed build keeps the previous good output: inside the repository only `_site` is accepted as output, custom external outputs must be new or builder-owned, and source directories, Git metadata, repository ancestors and symbolic output links are refused. Task and deadline ownership, edit snapshots, the camera and photo flow and the offline controls are separate modules, and stale task generations cannot replace a newer puzzle. Grayscale, threshold and region preparation runs off the UI thread, and each OCR scan owns a dedicated host that can terminate raw Tesseract workers even while language initialization is pending. Step-by-step deduction explanations are not included.
+The page declares a same-origin Content Security Policy, which does not allow WebAssembly, since only the workers run it, and a no-referrer policy, and every runtime asset is self-hosted. Builds are staged before publication, and a failed build keeps the previous good output: inside the repository only `_site` is accepted as output, custom external outputs must be new or builder-owned, and source directories, Git metadata, repository ancestors and symbolic output links are refused. Task and deadline ownership, edit snapshots, the camera and photo flow and the offline controls are separate modules, and stale task generations cannot replace a newer puzzle. Grayscale, threshold and region preparation runs off the UI thread, and each OCR scan owns a dedicated host that can terminate raw Tesseract workers even while language initialization is pending. Step-by-step deduction explanations are not included.
 
 
 ## Scan diagnostics

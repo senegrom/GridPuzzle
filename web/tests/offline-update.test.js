@@ -6,7 +6,7 @@ import { createOCRRuntime } from "../ocr-runtime.js";
 // `reply` is what the worker answers each offline request with; with `hold`,
 // a download (PREPARE_OFFLINE) is answered only when the test releases it.
 function environment(t, { controlled = true, waiting = true, reply = { done: true, ready: false }, hold = false } = {}) {
-  const originals = ["navigator", "location", "MessageChannel"].map((key) =>
+  const originals = ["navigator", "location", "history", "MessageChannel"].map((key) =>
     [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
   t.after(() => {
     for (const [key, descriptor] of originals) {
@@ -14,46 +14,56 @@ function environment(t, { controlled = true, waiting = true, reply = { done: tru
       else delete globalThis[key];
     }
   });
-  const requests = [], held = [];
-  const worker = (state) => Object.assign(new EventTarget(), { state, postMessage(message, ports) {
-    if (!ports) requests.push(message.type);
-    else if (hold && message.type === "PREPARE_OFFLINE") held.push(ports[0]);
+  // `requests`: which worker was told what; `asked`: what the old one was asked for.
+  const requests = [], asked = [], held = [];
+  // A test that fails leaves no download to wait out its five minutes.
+  t.after(() => { for (const port of held) port.respond({ error: "The test is over" }); });
+  const worker = (state, name) => Object.assign(new EventTarget(), { state, postMessage(message, ports) {
+    if (!ports) { requests.push(`${name}: ${message.type}`); return; }
+    asked.push(message.type);
+    if (hold && message.type === "PREPARE_OFFLINE") held.push(ports[0]);
     else ports[0].respond(reply);
   } });
-  const oldWorker = worker("activated"), newWorker = worker(waiting ? "installed" : "installing");
+  const oldWorker = worker("activated", "old"), newWorker = worker(waiting ? "installed" : "installing", "new");
   // As a page finds it at load: nothing installing; the new worker waits,
   // or no update has been found yet.
   const registration = Object.assign(new EventTarget(), {
     active: oldWorker, waiting: waiting ? newWorker : null, installing: null,
   });
+  // What the browser keeps with the page over a reload.
+  globalThis.history = { state: null, replaceState(state) { this.state = state; } };
   globalThis.MessageChannel = class {
     constructor() {
       this.port1 = { close() {} };
-      this.port2 = { respond: (data) => queueMicrotask(() => this.port1.onmessage({ data })) };
+      this.port2 = { respond: (data) => queueMicrotask(() => this.port1.onmessage?.({ data })) };
     }
   };
   return {
-    registration, newWorker, requests,
+    registration, newWorker, requests, asked,
     // A deploy found while the tab is open: the browser gives the new worker
     // to registration.installing and fires updatefound (found), and the
-    // worker, once installed, waits (installed).
-    update() { this.found(); this.installed(); },
-    found() {
-      registration.installing = newWorker;
+    // worker, once installed, waits (installed), in place of an earlier one.
+    update(next = newWorker) { this.found(next); this.installed(next); },
+    another: (name) => worker("installing", name),
+    found(next = newWorker) {
+      registration.installing = next;
       registration.dispatchEvent(new Event("updatefound"));
     },
-    installed() {
+    installed(next = newWorker) {
       registration.installing = null;
-      registration.waiting = newWorker;
-      newWorker.state = "installed";
-      newWorker.dispatchEvent(new Event("statechange"));
+      registration.waiting = next;
+      next.state = "installed";
+      next.dispatchEvent(new Event("statechange"));
     },
     // Answers the held downloads with `message`.
     release(message) { for (const port of held.splice(0)) port.respond(message); },
     async tab() {
-      const nodes = new Map();
+      // The section with the offline controls, closed as the page comes up, and what was brought onto the screen.
+      const nodes = new Map(), section = { open: false }, shown = [];
       const $ = (id) => {
-        if (!nodes.has(id)) nodes.set(id, { hidden: true, disabled: false, textContent: "" });
+        if (!nodes.has(id)) nodes.set(id, { hidden: true, disabled: false, textContent: "",
+          closest: (selector) => selector === "details" ? section : null,
+          scrollIntoView: ({ behavior }) => shown.push(`${id}, ${section.open ? "open" : "closed"}, ${behavior}`) });
         return nodes.get(id);
       };
       let reloads = 0;
@@ -72,6 +82,7 @@ function environment(t, { controlled = true, waiting = true, reply = { done: tru
       return {
         button: $("update-app"),
         node: $,
+        section, shown,
         get reloads() { return reloads; },
         click() { enter(); $("update-app").onclick(); },
         prepare() { enter(); return $("prepare-offline").onclick(); },
@@ -90,7 +101,9 @@ test("updating one tab leaves other tabs a working explicit reload", async (t) =
   assert.equal(first.button.hidden, false);
   assert.equal(second.button.hidden, false);
   first.click();
-  assert.deepEqual(env.requests, ["ACTIVATE"]);
+  const update = ["old: STOP_DOWNLOADS", "new: ACTIVATE"];
+  assert.deepEqual(env.requests, update);
+  assert.equal(history.state, null, "no download was running, and the updated page starts none");
   env.registration.waiting = null;
   env.registration.active = env.newWorker;
   first.activate();
@@ -102,7 +115,7 @@ test("updating one tab leaves other tabs a working explicit reload", async (t) =
   assert.equal(second.button.textContent, "Reload updated app");
   assert.doesNotThrow(() => second.click());
   assert.equal(second.reloads, 1);
-  assert.deepEqual(env.requests, ["ACTIVATE"]);
+  assert.deepEqual(env.requests, update);
 });
 
 test("the update click handles a worker activated before controllerchange arrives", async (t) => {
@@ -148,8 +161,51 @@ test("the top-of-page banner mirrors the update control", async (t) => {
   assert.equal($("update-banner").hidden, false);
   assert.equal($("update-banner-button").textContent, "Update app & reload");
   $("update-banner-button").onclick();
-  assert.deepEqual(env.requests, ["ACTIVATE"]);
+  assert.deepEqual(env.requests, ["old: STOP_DOWNLOADS", "new: ACTIVATE"]);
   assert.equal($("update-banner-button").disabled, true);
+  for (const line of ["update-text", "offline-state"]) assert.equal($(line).textContent, "The new version is starting. The app reloads by itself.");
+});
+
+// A download would hold the new version back for as long as it takes, and the
+// user, who asked for both, must not have to ask again.
+test("the update's button ends a running offline download, says so, and the updated page goes on with it", async (t) => {
+  const env = environment(t, { waiting: false, hold: true }), tab = await env.tab();
+  void tab.prepare();
+  env.update();
+  tab.click();
+  assert.deepEqual(env.requests, ["old: STOP_DOWNLOADS", "new: ACTIVATE"]);
+  for (const line of ["update-text", "offline-state"])
+    assert.equal(tab.node(line).textContent, "The new version is starting. The download for offline use goes on after that.");
+  assert.deepEqual(env.asked, ["OFFLINE_STATUS", "PREPARE_OFFLINE"]);
+  env.registration.waiting = null;
+  tab.activate();
+  assert.equal(tab.reloads, 1);
+  const reloaded = await env.tab();
+  assert.equal(env.asked.at(-1), "PREPARE_OFFLINE");
+  assert.deepEqual(reloaded.shown, ["prepare-offline, open, auto"], "how it ends can be seen; and no glide, which WebKit stops half way");
+  env.release({ done: true, ready: true });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(reloaded.node("offline-state").textContent, /^Offline assets are ready on this device/);
+  const later = await env.tab();
+  assert.equal(env.asked.at(-1), "OFFLINE_STATUS", "once");
+  assert.deepEqual([later.section.open, later.shown], [false, []]);
+});
+
+// The version that was told to start can be replaced before its turn, and the
+// button stayed grey for good.
+test("a still newer version that takes the place of the one told to start is told too", async (t) => {
+  const env = environment(t), tab = await env.tab(), newest = env.another("newest");
+  env.update(env.another("not chosen"));
+  assert.deepEqual(env.requests, [], "nobody has chosen an update yet");
+  env.update();
+  tab.click();
+  env.update(newest);
+  newest.dispatchEvent(new Event("statechange"));
+  assert.deepEqual(env.requests, ["old: STOP_DOWNLOADS", "new: ACTIVATE", "newest: ACTIVATE"]);
+  assert.equal(tab.button.disabled, true);
+  env.registration.waiting = null;
+  tab.activate(newest);
+  assert.equal(tab.reloads, 1);
 });
 
 // After a deploy the server has only the new build's files, so a failure to

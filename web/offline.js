@@ -1,3 +1,5 @@
+import { intoView } from "./into-view.js";
+import { visibleTimers } from "./visible-time.js";
 // The update this page offers, by the label of its button; "" when none.
 let offered = "";
 /* What to do about a failure that only the offered update fixes, ending with
@@ -16,6 +18,7 @@ export function setupOffline($) {
     prepareButton.onclick = () => location.reload();
     $("offline-state").textContent = message;
   };
+  const deadlines = visibleTimers();
   let generation = 0, pending = null;
   function supersedeOffline() {
     generation++;
@@ -31,7 +34,7 @@ export function setupOffline($) {
       const settle = (error, message) => {
         if (settled) return;
         settled = true;
-        clearTimeout(timeout);
+        deadlines.clearTimer(timeout);
         controller.signal.removeEventListener("abort", cancel);
         if (pending === controller) pending = null;
         if (channel) {
@@ -50,10 +53,11 @@ export function setupOffline($) {
         controller.signal.addEventListener("abort", cancel, { once: true });
         // An inactivity deadline: tens of megabytes on a slow connection can
         // legitimately take longer than five minutes, but a download that
-        // stops reporting progress for that long has stalled.
+        // stops reporting progress for that long has stalled. An app switch
+        // stops the worker too, so only visible time counts (visible-time.js).
         const arm = () => {
-          clearTimeout(timeout);
-          timeout = setTimeout(() => settle(
+          deadlines.clearTimer(timeout);
+          timeout = deadlines.setTimer(() => settle(
             Error("Offline preparation did not finish. Go online and retry."),
           ), 300000);
         };
@@ -86,10 +90,17 @@ export function setupOffline($) {
         // updates keeps every old recognition bug.
         const updateButton = $("update-app"),
           banner = $("update-banner"),
-          bannerButton = $("update-banner-button");
+          bannerText = $("update-text"),
+          bannerButton = $("update-banner-button"),
+          offer = bannerText.textContent;
         let controller = navigator.serviceWorker.controller,
           needsReload = false,
-          reloadRequested = false;
+          reloadRequested = false,
+          started = null;
+        const start = (worker) => {
+          started = worker;
+          worker.postMessage({ type: "ACTIVATE" });
+        };
         const offerUpdate = () => {
           const available = Boolean(registration.waiting) || needsReload;
           updateButton.hidden = !available;
@@ -99,6 +110,8 @@ export function setupOffline($) {
             : "Reload updated app";
           bannerButton.textContent = updateButton.textContent;
           offered = available ? updateButton.textContent : "";
+          // A still newer version has taken the place of the one that was to start.
+          if (reloadRequested && registration.waiting && registration.waiting !== started) start(registration.waiting);
         };
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           const next = navigator.serviceWorker.controller;
@@ -121,13 +134,21 @@ export function setupOffline($) {
             location.reload();
             return;
           }
+          const downloading = prepareButton.disabled;
           supersedeOffline();
           reloadRequested = true;
           updateButton.disabled = bannerButton.disabled = true;
+          bannerText.textContent = $("offline-state").textContent =
+            `The new version is starting. ${downloading ? "The download for offline use goes on after that." : "The app reloads by itself."}`;
           try {
-            waiting.postMessage({ type: "ACTIVATE" });
+            // The new version waits as long as the running one has something to do.
+            registration.active?.postMessage({ type: "STOP_DOWNLOADS" });
+            start(waiting);
+            // For the page after the reload, which goes on with it.
+            if (downloading) history.replaceState({ download: true }, "");
           } catch (error) {
             reloadRequested = false;
+            bannerText.textContent = offer;
             updateButton.disabled = bannerButton.disabled = false;
             $("prepare-offline").disabled = false;
             $("offline-state").textContent = error.message || String(error);
@@ -170,8 +191,10 @@ export function setupOffline($) {
         const ready = await navigator.serviceWorker.ready;
         awaitingFirstInstall = false;
         clearTimeout(startupTimer);
-        if (startupHelp && !needsReload) $("offline-state").textContent =
-          "Offline setup recovered. Download the offline assets to prepare this device.";
+        // True from now on: the worker is there once it has stored the app itself.
+        if (!needsReload) $("offline-state").textContent = startupHelp
+          ? "Offline setup recovered. Download the offline assets to prepare this device."
+          : "Without a connection the app opens and solves. Reading a picture needs this download once.";
         prepareButton.textContent = prepareLabel;
         prepareButton.disabled = false;
         $("prepare-offline").onclick = async () => {
@@ -214,7 +237,15 @@ export function setupOffline($) {
             if (id === generation) button.disabled = false;
           }
         };
-        if (!needsReload) {
+        if (history.state?.download) {
+          history.replaceState(null, "");
+          // Back to where it was started, or nobody would see how it ends: the
+          // page has come up with that section closed. At once, since WebKit
+          // stops a glide when the page changes under it, as it does here.
+          prepareButton.closest("details").open = true;
+          intoView(prepareButton, "start", false);
+          prepareButton.onclick();
+        } else if (!needsReload) {
           const id = supersedeOffline(), worker = ready.active;
           offlineMessage(worker, "OFFLINE_STATUS")
             .then((m) => {

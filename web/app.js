@@ -7,6 +7,7 @@ import { setupCaptureGallery } from "./capture-store.js";
 import { downloadBlob } from "./download.js";
 import { intoView } from "./into-view.js";
 import { ignoreDoubleTaps } from "./double-tap.js";
+import { noWebAssembly, solverMissing } from "./not-loaded.js";
 import {
   TYPES,
   makePuzzle,
@@ -197,7 +198,7 @@ function fail(error) {
   if (error?.name === "AbortError") return;
   status(
     error?.message || String(error),
-    "Nothing was uploaded or sent to a remote solver.",
+    error?.detail ?? "Nothing was uploaded or sent to a remote solver.",
     "error",
   );
   intoView($("status"), "nearest");
@@ -1305,10 +1306,13 @@ $("stop").onclick = () => {
   intoView($("status"), "nearest");
 };
 function ensureWorker() {
-  if (!worker)
+  if (!worker) {
+    const impossible = noWebAssembly();
+    if (impossible) throw impossible;
     ownWorker(new Worker(new URL("./solver-worker.js", import.meta.url), {
       type: "module",
     }));
+  }
   return worker;
 }
 // The page's interpreter, whether started here or handed back by the camera.
@@ -1357,8 +1361,8 @@ function runSolver(onResult, { silent = false, onCancel = () => {} } = {}) {
       if (m.id !== id) return;
       if (m.type === "status") {
         status(m.message, "Stop cancels this task.");
-        if (m.message.startsWith("Solving")) {
-          state.solverWarm = true;
+        state.solverWarm = m.message.startsWith("Solving");
+        if (state.solverWarm) {
           tasks.clearDeadline();
           const seconds = Number($("time-limit").value);
           // The search limit is the user's budget on the clock, as before:
@@ -1374,22 +1378,30 @@ function runSolver(onResult, { silent = false, onCancel = () => {} } = {}) {
         return;
       }
       if (m.type !== "result" || !tasks.busy) return;
+      if (m.result.status === "error" && !state.solverWarm) {
+        stopTask();
+        fail(solverMissing(m.result.message));
+        return;
+      }
       cancelSolver = null;
       finish();
       onResult(m.result);
     };
     w.onerror = (e) => {
       if (worker !== w || id !== tasks.id) return;
+      const loaded = state.solverWarm;
       w.terminate();
       worker = null;
       state.solverWarm = false;
       stopTask();
-      status(
-        "The solver stopped unexpectedly.",
-        e.message ||
-          "The phone may have run out of memory. Retry with other tabs closed.",
-        "error",
-      );
+      if (loaded)
+        status(
+          "The solver stopped unexpectedly.",
+          e.message ||
+            "The phone may have run out of memory. Retry with other tabs closed.",
+          "error",
+        );
+      else fail(solverMissing(e.message));
     };
     status(
       silent ? "Checking your answers…" : "Starting the on-device solver…",
@@ -1783,4 +1795,7 @@ try {
 }
 render();
 $("build-label").textContent = "Browser scanner · __BUILD_ID__";
+// Not over a line that the start has already had to say.
+if ($("status-text").textContent === "Starting…")
+  status("Ready when you are.", "Scan a puzzle, load an example, or tap a cell to enter clues.");
 document.body.dataset.ready = "true";

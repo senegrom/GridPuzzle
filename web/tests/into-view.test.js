@@ -9,10 +9,10 @@ test("the page glides to an answer, and jumps for people who asked for less moti
   const node = { scrollIntoView(options) { asked.push(options); } };
   for (const less of [false, true]) {
     globalThis.matchMedia = (query) => ({ matches: query === "(prefers-reduced-motion: reduce)" && less });
-    intoView(node); intoView(node, "nearest");
+    intoView(node); intoView(node, "nearest"); intoView(node, "start", false);
   }
-  assert.deepEqual(asked, [{ block: "start", behavior: "smooth" }, { block: "nearest", behavior: "smooth" },
-    { block: "start", behavior: "auto" }, { block: "nearest", behavior: "auto" }]);
+  assert.deepEqual(asked, [{ block: "start", behavior: "smooth" }, { block: "nearest", behavior: "smooth" }, { block: "start", behavior: "auto" },
+    { block: "start", behavior: "auto" }, { block: "nearest", behavior: "auto" }, { block: "start", behavior: "auto" }]);
 });
 
 test("no other module scrolls the page, so that less motion holds everywhere", () => {

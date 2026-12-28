@@ -491,7 +491,7 @@ const SUITES = {
   external_replay: { script: 'scripts/external_replay_regressions.cjs', file: 'browser-artifacts/external-replay.json',
     reads: { finally: ['closed'] }, kept: { closed: null }, runs: 3, write: { 'live-fixtures/fixtures.json': FIXTURES } },
   solver_update: { script: 'scripts/solver_update_regressions.cjs', file: 'browser-artifacts/solver-update-regressions.json',
-    reads: { catch: ['results', 'workerDebug'] }, kept: { results: null, workerDebug: null }, own: true, copy: ['web/sw.js', 'web/offline.js'] },
+    reads: { catch: ['results', 'workerDebug'] }, kept: { results: null, workerDebug: null }, own: true, copy: ['web/sw.js', 'web/offline.js', 'web/into-view.js', 'web/visible-time.js'] },
   browser_smoke: { script: 'scripts/browser_smoke.cjs', file: 'browser-artifacts/results.json',
     reads: { catch: ['status', 'state'] }, kept: { status: undefined, state: undefined }, own: true, screenshotFirst: true },
 };

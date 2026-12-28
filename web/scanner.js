@@ -2,6 +2,7 @@ import { validateRetryCells, evidenceKey } from "./clue-recovery.js";
 import { numericCropBounds } from './cell-boundaries.js';
 import { targetPixels } from "./corner-targets.js";
 import { createOCRRuntime } from "./ocr-runtime.js";
+import { imagesMissing } from "./not-loaded.js";
 import { visibleTimers } from "./visible-time.js";
 import { blackCells, clashingDigits, lacksSum, FILLED_IN, makePuzzle, classify, misfit, CAGE_LIKE, isCage, playable, plural } from "./model.js";
 import { mapAtlas, atlasLayout, voteDigit } from "./ocr-map.js";
@@ -522,7 +523,8 @@ export class Scanner {
   geometry(op, options) {
     const payload = { op, ...options };
     return new Promise((resolve, reject) => {
-      const worker = this.geometryWorker && !this.geometryBusy
+      // Only one that has answered is kept for the next request.
+      const answered = Boolean(this.geometryWorker) && !this.geometryBusy, worker = answered
         ? this.geometryWorker : new Worker(new URL("geometry-worker.js", import.meta.url), { type: "module" });
       if (!this.geometryWorker) this.geometryWorker = worker;
       if (this.geometryWorker === worker) this.geometryBusy = true;
@@ -548,7 +550,7 @@ export class Scanner {
         if (!data || typeof data !== "object" || !("result" in data || "error" in data)) return;
         end("error" in data ? Error(data.error || "Image processing failed") : null, data.result);
       };
-      worker.onerror = e => end(Error(e.message || "Image processing failed"));
+      worker.onerror = e => end(answered ? Error(e.message || "Image processing failed") : imagesMissing(e.message));
       worker.onmessageerror = () => end(Error("Could not receive image processing results."));
       try {
         // Pixel buffers are fresh per request: transfer them instead of copying.

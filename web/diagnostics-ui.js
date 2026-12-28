@@ -24,7 +24,7 @@ const SOLVER_LINES = [
   [/^(No solution to these clues|These clues have no solution)/, { stage: 'checking', reason: 'no-solution' }],
   [/^(More than one solution|Multiple solutions)/, { stage: 'checking', reason: 'multiple' }],
   [/^Check the puzzle data/, { stage: 'checking', reason: 'invalid' }],
-  [/^(Search limit reached|The solver could not finish|The solver stopped unexpectedly)/, { stage: 'idle', reason: 'unfinished' }],
+  [/^(Search limit reached|The solver could not finish|The solver could not be loaded|The solver stopped unexpectedly)/, { stage: 'idle', reason: 'unfinished' }],
 ];
 export const solverEvent = (text) => SOLVER_LINES.find(([line]) => line.test(text))?.[1] ?? null;
 export function setupDiagnosticsUI({ $, diagnostics, getSource }) {

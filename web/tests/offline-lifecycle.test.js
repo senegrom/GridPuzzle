@@ -8,10 +8,10 @@ function deferred() {
   const promise = new Promise((yes) => { resolve = yes; });
   return { promise, resolve };
 }
-async function harness(t, { persist = async () => false } = {}) {
+async function harness(t, { persist = async () => false, page } = {}) {
   const nodes = new Map(), requests = [], channels = [], timers = new Map();
   let serial = 0, reloads = 0, persistentRequests = 0;
-  for (const key of ["navigator", "location", "MessageChannel", "setTimeout", "clearTimeout"]) {
+  for (const key of ["navigator", "document", "location", "history", "MessageChannel", "setTimeout", "clearTimeout"]) {
     const original = Object.getOwnPropertyDescriptor(globalThis, key);
     t.after(() => original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]);
   }
@@ -33,8 +33,14 @@ async function harness(t, { persist = async () => false } = {}) {
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: {
     serviceWorker, storage: { persist: () => { persistentRequests++; return persist(); } },
   } });
+  globalThis.document = page;
   globalThis.location = { reload: () => { reloads++; } };
-  globalThis.setTimeout = (callback) => { timers.set(++serial, callback); return serial; };
+  globalThis.history = { state: null };
+  globalThis.setTimeout = (callback) => {
+    const id = ++serial;
+    timers.set(id, () => { timers.delete(id); callback(); });
+    return id;
+  };
   globalThis.clearTimeout = (id) => timers.delete(id);
   globalThis.MessageChannel = class {
     constructor() {
@@ -110,6 +116,21 @@ test("timed-out requests cannot paint queued progress or success over their fail
   request.port.reply({ done: true, ready: true }); await tick();
   assert.equal(h.text(), failure);
   assert.equal(h.$("prepare-offline").disabled, false);
+  assert.equal(h.timers.size, 0);
+});
+
+// Behind another app nothing runs on an iPhone, but its clock goes on: after five
+// minutes there the page said that the download did not finish, and it went on.
+test("the limit of an offline download stands still while another app is in front", async (t) => {
+  const page = Object.assign(new EventTarget(), { hidden: false }), h = await harness(t, { page });
+  const show = (visible) => { page.hidden = !visible; page.dispatchEvent(new Event("visibilitychange")); };
+  const work = h.prepare(), request = h.requests.at(-1);
+  request.port.reply({ progress: 1, total: 3 });
+  show(false); assert.equal(h.timers.size, 0, "nothing can run out");
+  request.port.reply({ progress: 2, total: 3 }); assert.equal(h.timers.size, 0, "nor after a word from a computer's worker, which goes on");
+  show(true); assert.equal(h.timers.size, 1, "a worker that says no more is given up");
+  request.port.reply({ done: true, ready: true }); await work;
+  assert.match(h.text(), /assets are ready/);
   assert.equal(h.timers.size, 0);
 });
 

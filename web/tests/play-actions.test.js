@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
+import * as missing from "../not-loaded.js";
 import * as model from "../model.js";
 import { captureEdit, restoreEdit, rememberEdit, prepareEdit } from "../edit-history.js";
 
@@ -52,6 +53,7 @@ function harness(t, failure = "") {
     setTimeout: (fn) => { timers.set(++timerId, fn); return timerId; },
     clearTimeout: (id) => timers.delete(id),
   });
+  Object.assign(context, missing);
   const code = [
     fs.readFileSync(new URL("../task-controller.js", import.meta.url), "utf8").replace(/^export /gm, ""),
     section("const state =", "const storage ="),
@@ -372,12 +374,40 @@ test("Stop settles an in-flight private request and ignores its late worker resu
   worker.result(h.unique); await flush();
   assert.equal(h.state.playSolution, null); assert.match(h.text(), /Stopped/);
 });
-test("worker errors settle the private request and restore idle controls", async (t) => {
-  const h = harness(t), pending = h.playSolution();
-  h.worker().onerror({ message: "No memory" });
-  assert.equal(await pending, null); assert.equal(h.tasks.busy, false);
-  assert.equal(h.$("solve").disabled, false);
-  assert.match(h.text(), /stopped unexpectedly/);
+// Until the search begins it is the solver that did not come, and memory has
+// nothing to do with it.
+const MISSING = "The solver could not be loaded. Check the connection and reload the app.";
+for (const [what, lose, says] of [
+  ["whose script does not come", (h) => h.worker().onerror({}), [MISSING, ""]],
+  ["whose modules do not fit", (h) => h.worker().onerror({ message: "SyntaxError: no wrong" }), [MISSING, "(SyntaxError: no wrong)"]],
+  ["whose solver does not come", (h) => h.worker().result({ status: "error", message: "Load failed" }), [MISSING, "(Load failed)"]],
+  ["that ends while it searches", (h) => { h.status("Solving and checking uniqueness…"); h.worker().onerror({}); },
+    ["The solver stopped unexpectedly.", "The phone may have run out of memory. Retry with other tabs closed."]],
+])
+  test(`a worker ${what} settles the private request, restores idle controls and says so`, async (t) => {
+    const h = harness(t), pending = h.playSolution();
+    h.status = (message) => h.worker().onmessage({ data: { id: h.tasks.id, type: "status", message } });
+    lose(h);
+    assert.equal(await pending, null); assert.equal(h.tasks.busy, false);
+    assert.equal(h.$("solve").disabled, false);
+    assert.deepEqual([h.text(), h.$("status-detail").textContent], says);
+  });
+test("a solver that has to load again after a fault, and does not come, is told as one that did not come", async (t) => {
+  const h = harness(t), step = (data) => h.worker().onmessage({ data: { id: h.tasks.id, ...data } });
+  h.solveNow(); step({ type: "status", message: "Solving and checking uniqueness…" }); step({ type: "result", result: { status: "error", message: "A fault." } });
+  assert.deepEqual([h.text(), h.$("status-detail").textContent], ["The solver could not finish.", "A fault."]);
+  h.solveNow(); step({ type: "status", message: "Loading the solver on this device…" }); step({ type: "result", result: { status: "error", message: "HTTP 502" } });
+  assert.deepEqual([h.text(), h.$("status-detail").textContent], [MISSING, "(HTTP 502)"]);
+});
+test("where WebAssembly is switched off no solver is started, and the page says so at once", async (t) => {
+  const own = Object.getOwnPropertyDescriptor(globalThis, "WebAssembly");
+  delete globalThis.WebAssembly;
+  t.after(() => Object.defineProperty(globalThis, "WebAssembly", own));
+  const h = harness(t);
+  assert.equal(await h.playSolution(), null);
+  assert.equal(h.workers.length, 0); assert.equal(h.tasks.busy, false);
+  assert.equal(h.text(), "This browser cannot read or solve puzzles.");
+  assert.match(h.$("status-detail").textContent, /^It has WebAssembly switched off/);
 });
 for (const failure of ["constructor", "post"]) {
   test(`${failure} failure settles the private request rather than leaking a busy task`, async (t) => {

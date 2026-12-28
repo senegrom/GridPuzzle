@@ -92,10 +92,10 @@ async function offlineInstall(browser, report) {
   const install=temporaryDirectory('gridpuzzle-install-'),{directory}=install;
   let server,passed=false;
   try {
-    fs.copyFileSync('_site/offline.js',path.join(directory,'offline.js'));
+    for(const file of ['offline.js','into-view.js','visible-time.js'])fs.copyFileSync(`_site/${file}`,path.join(directory,file));
     fs.writeFileSync(path.join(directory,'index.html'),`<!doctype html><html><body>
       <button id="prepare-offline" disabled>Download offline assets</button><p id="offline-state">First use needs an internet connection.</p>
-      <button id="update-app" hidden></button><div id="update-banner" hidden><button id="update-banner-button"></button></div>
+      <button id="update-app" hidden></button><div id="update-banner" hidden><span id="update-text"></span><button id="update-banner-button"></button></div>
       <script type="module">import {setupOffline} from './offline.js';setupOffline(id=>document.getElementById(id));</script></body></html>`);
     // Use a real registration and failed installation, not a rejected register
     // promise. A controlled worker isolates UI recovery from the asset gate.

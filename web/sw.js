@@ -37,9 +37,27 @@ function validateManifest(data,build=VERSION){
   return data.assets;
 }
 function assetKey(asset){return url(`.gridpuzzle-cache/${asset.sha256}`);}
-async function digest(response,signal){
+// The whole body. `arrived` is told of each piece of a download as it comes.
+async function bytesOf(response,signal,arrived){
+  if(!arrived||!response.body)return response.arrayBuffer();
+  const reader=response.body.getReader(),pieces=[];
+  let size=0;
+  for(;;){
+    const {done,value}=await reader.read();
+    signal?.throwIfAborted();
+    if(done)break;
+    arrived();
+    pieces.push(value);
+    size+=value.length;
+  }
+  const bytes=new Uint8Array(size);
+  let at=0;
+  for(const piece of pieces){bytes.set(piece,at);at+=piece.length;}
+  return bytes;
+}
+async function digest(response,signal,arrived){
   signal?.throwIfAborted();
-  const bytes=await response.clone().arrayBuffer();
+  const bytes=await bytesOf(response.clone(),signal,arrived);
   signal?.throwIfAborted();
   const hash=await crypto.subtle.digest("SHA-256",bytes);
   signal?.throwIfAborted();
@@ -55,7 +73,7 @@ async function online(path,signal,load){
     throw ["TypeError","AbortError"].includes(error?.name)?diagnostic(`Could not download ${path}. Stay online and retry.`):error;
   }
 }
-async function matchesAsset(response,asset,signal){return !!response?.ok&&(await digest(response,signal))===asset.sha256;}
+async function matchesAsset(response,asset,signal,arrived){return !!response?.ok&&(await digest(response,signal,arrived))===asset.sha256;}
 async function contentCache(){return caches.open(CONTENT);}
 function injectedCache(value){return !!value&&typeof value.match==="function"&&typeof value.put==="function";}
 async function manifest({network=false,signal}={}){
@@ -80,29 +98,31 @@ async function verifiedAsset(cacheOrAsset,assetOrOptions={},maybeOptions={}){
   const cache=injected?cacheOrAsset:await contentCache();
   const asset=injected?assetOrOptions:cacheOrAsset;
   const options=injected?maybeOptions:assetOrOptions;
-  const {network=true,requireStorage=true,verifyStored=false,trustStored=false,signal}=options||{};
+  const {network=true,requireStorage=true,verifyStored=false,signal,arrived}=options||{};
   signal?.throwIfAborted();
   const key=assetKey(asset);
   let response=await cache.match(key);
   signal?.throwIfAborted();
-  if(response&&verifyStored&&!trustStored&&!(await matchesAsset(response,asset,signal))){signal?.throwIfAborted();await cache.delete(key);signal?.throwIfAborted();response=null;}
+  if(response&&verifyStored&&!(await matchesAsset(response,asset,signal))){signal?.throwIfAborted();await cache.delete(key);signal?.throwIfAborted();response=null;}
   if(response)return response;
   if(!network)return null;
   let same=false;
   await online(asset.path,signal,async()=>{
     response=await fetch(new Request(url(asset.path),{cache:"reload",signal}));
     signal?.throwIfAborted();
-    same=await matchesAsset(response,asset,signal);
+    same=await matchesAsset(response,asset,signal,arrived);
   });
   if(response.ok){
     if(!same)throw diagnostic(`Asset changed during download: ${asset.path}. Update the app and retry.`);
   }else{
     const gone=response.status===404;
-    response=await relocated(asset,signal);
+    response=await relocated(asset,signal,arrived);
     if(!response)throw diagnostic(`Could not download ${asset.path}. Stay online and retry.`,{gone});
   }
   signal?.throwIfAborted();
-  try{await cache.put(key,response.clone());}catch(error){if(requireStorage)throw error;}
+  try{await cache.put(key,response.clone());}catch(error){
+    if(requireStorage)throw error?.name==="QuotaExceededError"?diagnostic("The browser's storage for this app is full. Free some space and retry."):error;
+  }
   signal?.throwIfAborted();
   return response;
 }
@@ -120,9 +140,16 @@ function routeAsset(request,target){
   const rootNavigation=request.mode==="navigate"&&target.origin===scopeURL.origin&&target.pathname===scopeURL.pathname;
   return rootNavigation?url("index.html"):target.href;
 }
+// What a build that is being installed has stored, and the list of one that
+// waits, belong to nobody yet: meanwhile nothing is deleted. The next
+// activation tidies up.
+const newerBuild=()=>Boolean(self.registration.installing||self.registration.waiting);
 async function pruneContent(assets){
   const keep=new Set(assets.map(assetKey)),cache=await contentCache();
-  for(const request of await cache.keys())if(!keep.has(request.url))await cache.delete(request);
+  for(const request of await cache.keys()){
+    if(newerBuild())return;
+    if(!keep.has(request.url))await cache.delete(request);
+  }
 }
 async function retainedSolvers(cache){
   try{
@@ -182,7 +209,7 @@ function requestUpdate(build){
    the browser is asked to find now (requestUpdate()). A copy is accepted
    only if its digest matches; nothing is substituted because its name
    matches. */
-async function relocated(asset,signal){
+async function relocated(asset,signal,arrived){
   const tried=new Set([asset.path]);
   const from=async assets=>{
     for(const other of assets){
@@ -190,7 +217,7 @@ async function relocated(asset,signal){
       tried.add(other.path);
       const response=await online(asset.path,signal,()=>fetch(new Request(url(other.path),{cache:"reload",signal})));
       signal?.throwIfAborted();
-      if(await online(asset.path,signal,()=>matchesAsset(response,asset,signal)))return response;
+      if(await online(asset.path,signal,()=>matchesAsset(response,asset,signal,arrived)))return response;
     }
     return null;
   };
@@ -209,13 +236,28 @@ function assetBuild(key){
   return path.match(/^(?:solver\.|solver-worker\.)([a-f0-9]{12})\.(?:wasm|zip|js)$/)?.[1]
     ||path.match(/^vendor\/([a-f0-9]{12})\//)?.[1];
 }
-async function historicalAsset(key,clientId){
+// A worker that an old tab starts is a new client: it joins the owners of that
+// tab's build, `path` its solver, before it asks for its modules. One at a
+// time, or two workers started together would lose one of them.
+let joined=Promise.resolve();
+function joinOwners(path,id){
+  return joined=joined.then(async()=>{
+    const cache=await caches.open(META),assets=await retainedSolvers(cache),owner=assets.find(asset=>asset.path===path);
+    if(!owner||owner.clients.includes(id))return;
+    owner.clients.push(id);
+    await cache.put(RETAINED,new Response(JSON.stringify(assets)));
+  }).catch(()=>{/* A full storage must not cost the worker its script. */});
+}
+async function historicalAsset(key,clientId,workerId){
   let build=assetBuild(key);
-  if(!build&&clientId){
+  if(clientId&&(!build||workerId)){
     // An old tab's lazy imports of unversioned modules come from its own
     // build. Runtime URLs carry their build and need no client ID.
     const owner=(await retainedSolvers()).find(asset=>asset.clients.includes(clientId));
-    if(owner)build=assetBuild(url(owner.path));
+    if(owner){
+      build??=assetBuild(url(owner.path));
+      if(workerId)await joinOwners(owner.path,workerId);
+    }
   }
   return build?(await buildAssets(build)).find(asset=>url(asset.path)===key):null;
 }
@@ -260,7 +302,7 @@ async function preserveActiveSolvers(){
   const retainedPaths=new Set(retained.map(asset=>asset.path));
   for(const key of previous){
     const name=`solver.${key.slice((PREFIX+"meta:").length)}.`;
-    if(!retainedPaths.has(name+"wasm")&&!retainedPaths.has(name+"zip"))await caches.delete(key);
+    if(!newerBuild()&&!retainedPaths.has(name+"wasm")&&!retainedPaths.has(name+"zip"))await caches.delete(key);
   }
   const assets=[];
   for(const asset of retained)assets.push(...await buildAssets(assetBuild(url(asset.path))));
@@ -278,13 +320,30 @@ self.addEventListener("install",event=>event.waitUntil((async()=>{
     // Install the complete solver before this build can control tabs.
     // Content addressing reuses identical bytes without dropping verification.
     const shell=assets.filter(a=>a.path.startsWith("icons/")||!a.path.includes("/"));
-    for(const asset of shell)await phase(()=>verifiedAsset(cache,asset,{verifyStored:true,signal}));
+    for(const asset of shell)await phase(arrived=>verifiedAsset(cache,asset,{verifyStored:true,signal,arrived}));
+    // Another build that took over meanwhile may have deleted some of them.
+    for(const asset of shell)await phase(arrived=>verifiedAsset(cache,asset,{signal,arrived}));
     const meta=await phase(()=>caches.open(META));
     // Publish the manifest last. A failed or timed-out phase must not proceed
     // to later writes, claim clients, or turn a late completion into success.
     await phase(()=>meta.put(url("assets.json"),response));
   }catch(error){job.controller.abort(error);throw error;}
 })()));
+// Pages that ask for a file while it is still coming share its download: on a
+// slow line every new try to read a photograph would start the same file again
+// beside the running one. A download that fails, or stands still for a minute,
+// fails for all of them and is forgotten, so that the next request starts anew.
+// The offline job has downloads of its own.
+const coming=new Map();
+function sharedAsset(asset){
+  if(!coming.has(asset.sha256)){
+    const job={controller:new AbortController()};
+    job.response=assetPhase(job,arrived=>verifiedAsset(asset,{requireStorage:false,signal:job.controller.signal,arrived}),
+      `Could not download ${asset.path}. Stay online and retry.`,60000).finally(()=>coming.delete(asset.sha256));
+    coming.set(asset.sha256,job);
+  }
+  return coming.get(asset.sha256).response.then(response=>response.clone());
+}
 let activationReady=Promise.resolve();
 self.addEventListener("activate",event=>event.waitUntil(activationReady=(async()=>{
   try{
@@ -312,7 +371,8 @@ self.addEventListener("fetch",event=>{
     if(target.href===url("assets.json"))return (await (await caches.open(META)).match(url("assets.json")))||fetch(request);
     try{
       const key=routeAsset(request,target),current=assets.find(a=>url(a.path)===key);
-      const historical=request.mode==="navigate"?null:await historicalAsset(key,event.clientId);
+      // `resultingClientId`: the worker whose script this is.
+      const historical=request.mode==="navigate"?null:await historicalAsset(key,event.clientId,event.resultingClientId);
       const asset=historical||current;
       if(!asset)return fetch(request);
       // An outgoing build's URL may no longer exist on the origin. Identical
@@ -321,8 +381,8 @@ self.addEventListener("fetch",event=>{
       // verifiedAsset() looks further, in the other manifests (relocated()),
       // when that URL is missing too, as a page of this worker's own build
       // finds after a deploy.
-      const equivalent=historical&&assets.find(current=>current.sha256===asset.sha256);
-      const response=await verifiedAsset(equivalent||asset,{requireStorage:false,trustStored:true});
+      const equivalent=historical&&assets.find(current=>current.sha256===asset.sha256),wanted=equivalent||asset;
+      const response=await verifiedAsset(wanted,{network:false})||await sharedAsset(wanted);
       // A digest cache may reuse a module downloaded under another build's URL.
       // Strip that old response URL so relative imports resolve against THIS
       // request's versioned directory, not the cache entry's original location.
@@ -338,19 +398,29 @@ self.addEventListener("fetch",event=>{
 // One build-scoped job, shared by tabs. A page timing out never cancels another
 // tab's healthy download. Each phase has its own worker-owned deadline covering
 // fetch, body verification and storage, and retries can join current progress.
+// The deadline is for a pause: `work` gets a function that starts it again, for
+// each piece of a file that arrives.
 let offlineJob = null, offlineSerial = 0;
 const OFFLINE_PHASE_MS = 240000;
-function assetPhase(job, work, message = "Offline download stalled. Stay online and retry.") {
-  let timer;
+function assetPhase(job, work, message = "Offline download stalled. Stay online and retry.", limit = OFFLINE_PHASE_MS) {
+  let timer, arrived;
   const deadline = new Promise((_, reject) => {
-    timer = setTimeout(() => {
-      const error = diagnostic(message);
-      job.controller.abort(error); reject(error);
-    }, OFFLINE_PHASE_MS);
+    arrived = () => {
+      const due = Date.now() + limit;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        // Far too late: the phone slept, during an app switch say, and the
+        // download has not had its time.
+        if (Date.now() > due + 5000) { arrived(); return; }
+        const error = diagnostic(message);
+        job.controller.abort(error); reject(error);
+      }, limit);
+    };
   });
+  arrived();
   return Promise.race([Promise.resolve().then(() => {
     job.controller.signal.throwIfAborted();
-    return work();
+    return work(arrived);
   }), deadline]).then(result => {
     job.controller.signal.throwIfAborted();
     return result;
@@ -358,6 +428,7 @@ function assetPhase(job, work, message = "Offline download stalled. Stay online 
 }
 function offlineNotify(job, message) {
   job.last = { ...message, jobId: job.id };
+  job.told = Date.now();
   for (const [key, port] of job.ports) {
     try { port.postMessage(job.last); } catch { job.ports.delete(key); }
     if (message.done || message.error) { try { port.close?.(); } catch {} }
@@ -367,7 +438,7 @@ function prepareOffline(port, clientId) {
   let job = offlineJob;
   if (!job) {
     job = { id: ++offlineSerial, controller: new AbortController(), ports: new Map(),
-      last: { progress: 0, total: 1 }, promise: null };
+      last: { progress: 0, total: 1 }, told: Date.now(), promise: null };
     offlineJob = job;
     job.promise = Promise.resolve().then(async () => {
       try {
@@ -375,7 +446,11 @@ function prepareOffline(port, clientId) {
         const assets = offlineAssets(await assetPhase(job, () => manifest({ network: true, signal })));
         const cache = await assetPhase(job, () => contentCache());
         for (let i = 0; i < assets.length; i++) {
-          await assetPhase(job, () => verifiedAsset(cache, assets[i], { verifyStored: true, requireStorage: true, signal }));
+          await assetPhase(job, going => verifiedAsset(cache, assets[i], { verifyStored: true, requireStorage: true, signal, arrived() {
+            going();
+            // The page has a limit of its own, which starts again with every message.
+            if (Date.now() - job.told >= 10000) offlineNotify(job, job.last);
+          } }));
           signal.throwIfAborted();
           offlineNotify(job, { progress: i + 1, total: assets.length });
         }
@@ -406,8 +481,15 @@ function prepareOffline(port, clientId) {
   try { port.postMessage({ ...job.last, jobId: job.id }); } catch { job.ports.delete(key); }
   return job.promise;
 }
+// The user has chosen an update, which has to wait until this worker has
+// nothing left to do.
+function stopDownloads() {
+  for (const job of [offlineJob, ...coming.values()])
+    job?.controller.abort(diagnostic("The download was stopped for an update of the app. Start it again afterwards."));
+}
 self.addEventListener("message", event => {
   if (event.data?.type === "ACTIVATE") { self.skipWaiting(); return; }
+  if (event.data?.type === "STOP_DOWNLOADS") { stopDownloads(); return; }
   const port = event.ports[0]; if (!port) return;
   if (event.data?.type === "PREPARE_OFFLINE") {
     event.waitUntil(prepareOffline(port, event.source?.id)); return;
@@ -415,7 +497,11 @@ self.addEventListener("message", event => {
   event.waitUntil((async () => {
     try {
       if (event.data?.type !== "OFFLINE_STATUS") throw diagnostic("Unknown offline task");
-      port.postMessage({ done: true, ready: await offlineReadyFast(offlineAssets(await manifest())) });
+      // Nobody misses a licence text without a connection: an update that brings
+      // another one leaves the app as ready as it was, and a picture that was read
+      // online, for which nothing asks for them, makes it ready.
+      const needed = offlineAssets(await manifest()).filter(asset => !/^licenses\/|LICENSE\.txt$/.test(asset.path));
+      port.postMessage({ done: true, ready: await offlineReadyFast(needed) });
     } catch (error) { port.postMessage({ error: error?.message || String(error) }); }
     finally { port.close?.(); }
   })());

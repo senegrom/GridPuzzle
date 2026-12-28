@@ -7,7 +7,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -23,7 +23,8 @@
     <header class="masthead">
       <a class="brand" href="./"><img src="./favicon.svg" alt="" width="36" height="36" /><span>GridPuzzle<small>SCAN & SOLVE</small></span></a><span class="privacy-pill">On-device solving</span>
     </header>
-    <div id="update-banner" class="update-banner" role="status" hidden><span>An updated version of the app is ready.</span><button id="update-banner-button" type="button">Update app & reload</button></div>
+    <p id="starting"><span>The app is still loading. If this line stays, check the connection and <a href="./">reload the page</a>.</span></p>
+    <div id="update-banner" class="update-banner" role="status" hidden><span id="update-text">An updated version of the app is ready.</span><button id="update-banner-button" type="button">Update app & reload</button></div>
     <main>
       <section class="intro">
         <p class="eyebrow">LESS COPYING. MORE DISCOVERY.</p>
@@ -64,7 +65,7 @@
         <section class="solve card" aria-labelledby="board-title">
           <div class="section-heading"><span class="step">02</span><div><h2 id="board-title">Your puzzle</h2><p id="board-meta" class="muted"></p></div><button id="undo" class="compact" disabled>Undo</button></div>
           <div id="status-place"></div>
-          <div id="status" class="status" role="status" aria-live="polite"><strong id="status-text">Ready when you are.</strong><span id="status-detail">Scan a puzzle, load an example, or tap a cell to enter clues.</span><progress id="progress" max="1" aria-labelledby="status-text" hidden></progress><button id="read-automatic" type="button" hidden>Read again with Automatic detection</button></div>
+          <div id="status" class="status" role="status" aria-live="polite"><strong id="status-text">Starting…</strong><span id="status-detail"></span><progress id="progress" max="1" aria-labelledby="status-text" hidden></progress><button id="read-automatic" type="button" hidden>Read again with Automatic detection</button></div>
           <section id="camera-panel" role="dialog" aria-label="Live puzzle scanner" tabindex="-1" hidden>
             <div class="camera-heading"><h2>Live scan & solve</h2><span id="view-state" class="view-state" aria-hidden="true" hidden>Frozen</span><button id="close-camera" type="button" aria-label="Close camera">✕</button></div>
             <div class="viewfinder"><video id="video" muted playsinline aria-hidden="true"></video><canvas id="live-preview" role="img" aria-label="Live camera preview"></canvas></div>

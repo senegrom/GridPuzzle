@@ -456,5 +456,5 @@ async function run() {
     server.close();
   }
 }
-module.exports = { run };
+module.exports = { run, unread };
 main(module, run);
