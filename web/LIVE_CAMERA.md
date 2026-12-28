@@ -408,7 +408,10 @@ the old one (on WebKit that includes the frames counted while paused at the
 freeze, so minutes of frames): nothing was scanned, and the frame check
 offered Start preview again while the video visibly played. If the camera cannot be turned back on, the frozen
 view stays with the reason (a refused permission in plain words), and Save
-picture still works.
+picture still works. In the app on an iPhone's Home Screen a refusal has words of
+its own, here and where the camera is opened: iOS can refuse there without asking
+until the app is closed, so the line says to close it completely and open it
+again.
 
 Freezing has a price. A solution is not improved after the freeze: the
 targeted retries of yellow clues end with it, and only with the freeze's wait
@@ -484,7 +487,9 @@ for arbitrary photographs or handwriting.
 **Save picture**, which is off until the live camera runs, stores an annotated
 camera frame, with the colour legend and the PREVIEW label, and the panel then
 shows exactly the stored picture, whose accessible label and counts then describe
-it ("Saved picture: 14 recognised, …", or "Saved picture without a reading"). While
+it ("Saved picture: 14 recognised, …", or "Saved picture without a reading"). The
+help line then names the button that goes on: **Review captured clues** puts the
+reading on the board, and closing the panel loses it. While
 the solution is frozen it stores exactly the frozen picture, its frame and its
 reading, also after the camera was turned off. A capture whose own
 revalidation shows a solved reading freezes the view and stores the frozen
@@ -516,7 +521,7 @@ the paused player can still draw the picture of the freeze (see Clear above),
 which is why scanning discards that first frame too. Capture revalidates first, the coloured overlay is never fed back into OCR, and
 capture never accepts the clues or rules for the user. The camera stops and
 the picture stays on the same screen, also when the page is hidden meanwhile
-(an app switch, the lock screen, a download prompt): only a live camera is
+(an app switch, the lock screen, Safari's download prompt): only a live camera is
 released on hide, and a captured still holds no camera. The page's status
 says what the hide did: where it closes the camera (the live view, or one
 whose preview has not started yet), "Camera closed." with "It was turned off
@@ -530,7 +535,10 @@ focus to the Scan button.
 
 The latest captured PNG is saved as exact bytes in this browser's IndexedDB,
 also on WebKit backends that cannot store Blob objects, and appears under
-**Last saved picture** after reload. **Download PNG** exports a separate copy;
+**Last saved picture** after reload. **Download PNG** exports a separate copy, in
+the app on an iPhone's Home Screen through the share sheet, as every button there
+that saves a file (`download.js`): iOS answers a download there with a page of its
+own in place of the app, often without a way back;
 **Delete saved picture** removes the browser copy. Web apps do not silently add
 pictures to the system Photos library. Private mode, storage quotas and browser
 eviction may prevent persistence; failures are shown and the in-memory picture

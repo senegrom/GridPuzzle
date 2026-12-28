@@ -35,6 +35,40 @@ test("a URL the caller keeps is reused and never revoked by the download", (t) =
   assert.deepEqual(h.clicks, [{ href: "blob:gallery", name: "scan.png" }]);
 });
 
+// The browser the page runs in, with a stand-in for iOS's share sheet.
+function device(t, { answer = async () => {}, ...own }) {
+  const shared = [], said = [], before = ["navigator", "alert"].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+  t.after(() => { for (const [key, was] of before) if (was) Object.defineProperty(globalThis, key, was); else delete globalThis[key]; });
+  const value = { canShare: ({ files }) => files.length > 0, share: async ({ files }) => { shared.push(...files); return answer(); }, ...own };
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value });
+  globalThis.alert = (text) => said.push(text);
+  return { shared, said };
+}
+const HOME = { standalone: true, maxTouchPoints: 5 };
+test("the app on an iPhone's Home Screen hands a file to the share sheet and downloads nothing", async (t) => {
+  const h = browser(t), { shared, said } = device(t, HOME);
+  downloadBlob(new Blob(["png"], { type: "image/png" }), "gridpuzzle-solution.png");
+  downloadBlob(new Blob(["{}"], { type: "application/json" }), "backup.json", "blob:gallery");
+  assert.deepEqual(shared.map((file) => [file.name, file.type]), [["gridpuzzle-solution.png", "image/png"], ["backup.json", "application/json"]]);
+  assert.equal(await shared[0].text(), "png");
+  assert.deepEqual([h.clicks, h.created, said], [[], [], []]);
+});
+for (const [where, own] of [["a page in Safari", { standalone: false, maxTouchPoints: 5 }], ["an app in a Mac's Dock", { standalone: true, maxTouchPoints: 0 }],
+  ["an Android phone", { maxTouchPoints: 5 }], ["an iPhone that shares no files", { ...HOME, canShare: () => false }], ["an iPhone before the share sheet", { ...HOME, canShare: undefined }]])
+  test(`${where} downloads as before`, (t) => {
+    const h = browser(t), { shared } = device(t, own);
+    downloadBlob(new Blob(["{}"]), "backup.json");
+    assert.deepEqual([h.clicks, shared], [[{ href: "blob:1", name: "backup.json" }], []]);
+  });
+for (const [what, name, says] of [["that is closed", "AbortError", []], ["that is still open", "InvalidStateError", []],
+  ["that a tap too long ago cannot open", "NotAllowedError", ["The file is not saved yet. Tap the button once more."]]])
+  test(`a share sheet ${what} ${says.length ? "says what to do" : "says nothing"}`, async (t) => {
+    const h = browser(t), { said } = device(t, { ...HOME, answer: async () => { throw new DOMException("", name); } });
+    downloadBlob(new Blob(["{}"]), "backup.json");
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual([said, h.clicks], [says, []]);
+  });
+
 test("the diagnostic report download uses the shared URL lifetime", (t) => {
   const h = browser(t), nodes = new Map();
   const get = (key) => { if (!nodes.has(key)) nodes.set(key, { textContent: "", checked: false, removeAttribute(name) { delete this[name]; } }); return nodes.get(key); };
