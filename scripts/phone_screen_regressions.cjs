@@ -89,6 +89,22 @@ const overBar = (page) => page.evaluate(() => {
     .some((bar) => bar.width > 0 && bar.top < message.bottom && bar.bottom > message.top);
 });
 
+// From the top of the page to its end: where the bar at the foot lies over the
+// message. It has its own part of the card, below the message, and scrolled past
+// it goes under the message that stays at the head.
+const meetings = (page) => page.evaluate(async () => {
+  const message = document.getElementById("status"), bar = document.getElementById("solve").parentElement, met = [], from = scrollY;
+  for (let y = 0; y <= document.documentElement.scrollHeight - innerHeight; y += 25) {
+    scrollTo(0, y);
+    await new Promise(requestAnimationFrame);
+    const { left, width, top, bottom } = message.getBoundingClientRect(), { top: upper, bottom: lower } = bar.getBoundingClientRect(),
+      first = Math.max(top, upper, 0), last = Math.min(bottom, lower, innerHeight);
+    if (last - first > 4 && bar.contains(document.elementFromPoint(left + width / 3, (first + last) / 2))) met.push(`the bar lies over the message at ${y} px`);
+  }
+  scrollTo(0, from);
+  return met;
+});
+
 // Whether a finger meets the middle of what `selector` names, or of one of it.
 const inReach = (page, selector) => page.evaluate((selector) => [...document.querySelectorAll(selector)].some((node) => {
   const { left, top, width, height } = node.getBoundingClientRect();
@@ -124,6 +140,7 @@ async function answers(page, base, screen) {
   };
 
   await answer("Try an example", tap("#example"), /^Puzzle loaded\./);
+  expect("Try an example: no cell of the board can be seen", await inReach(page, '[data-cell="4"]'));
   await top(page);
   await answer("Blank board", tap("#new-board"), /^Puzzle loaded\./);
   await top(page);
@@ -198,7 +215,7 @@ async function answers(page, base, screen) {
   await answer("A file that is no picture", () => choose(page, "#choose-photo", { ...png(photo), buffer: Buffer.from("text") }), /^The photo dimensions/);
   await top(page);
   await tapOn(page, "summary:text('Save, import & install')");
-  await answer("An import that is refused", () => choose(page, "#import-json", json('{"version": 9}')), /^Choose a supported/);
+  await answer("An import that is refused", () => choose(page, "#import-json", json('{"version": 9}')), /^This file is not a whole puzzle or backup\./);
   await top(page);
   await answer("An import", () => choose(page, "#import-json", json(JSON.stringify({ version: 1, type: "latinsquare", rows: 3, cols: 3,
     cells: [1, null, null, 1, null, null, null, null, null] }))), /^Backup or puzzle imported\./);
@@ -218,6 +235,25 @@ async function answers(page, base, screen) {
   expect(`Apply layout: ${board}`, board === "Sudoku · 6 × 6 · 0 printed clues, 2, 3");
   await page.selectOption("#puzzle-type", "auto");
   await tapOn(page, "#layout-settings summary");
+
+  // A small phone needs its room for the Cages tool: the message lets go there,
+  // and the tool's own line says what saving does.
+  if (screen.width < 400 && screen.height <= 600) {
+    await page.selectOption("#puzzle-type", "killersudoku");
+    await tapOn(page, "#example");
+    await page.selectOption("#edit-tool", "cage");
+    await tapOn(page, '[data-cell="1"]');
+    await page.evaluate(() => document.getElementById("cage-editor").scrollIntoView());
+    await settled(page);
+    const says = await page.textContent("#cage-help"), lost = await unread(page, "cage-help");
+    expect(`Cages: the tool says "${says}"`, /^Saving now leaves 3 cells without a cage/.test(says));
+    expect(`Cages: the tool's line cannot be read, first ${lost[0]}`, !lost.length);
+    const under = await page.evaluate(() => { const { top } = document.getElementById("cage-editor").getBoundingClientRect(); scrollBy(0, top - 10); return document.getElementById("status").getBoundingClientRect().bottom; });
+    expect(`Cages: the message stays over the tool, down to ${Math.round(under)}`, under < 10);
+    await page.selectOption("#edit-tool", "value");
+    await page.selectOption("#puzzle-type", "auto");
+    await top(page);
+  }
 
   await tapOn(page, "#example");
   await settled(page);
@@ -249,6 +285,8 @@ async function answers(page, base, screen) {
   await settled(page);
   await answer("Read puzzle, with a saved picture", tap("#read-photo"), /^Puzzle read\./);
   expect("Read puzzle, with a saved picture: no cell of the board can be seen", await inReach(page, "[data-cell]"));
+  const over = await meetings(page);
+  expect(`On the way down the page ${over[0]}`, !over.length);
   await tapOn(page, "#delete-capture");
   await page.waitForSelector("#saved-capture", { state: "hidden" });
   return { problems, asked };
@@ -419,6 +457,52 @@ async function doubleTaps(page, base) {
   assert.deepEqual(await now(), { reads: 2, says: "Stopped.", editor: false, stop: false, window: false }, "Hide photo opens no window");
 }
 
+/* With the Cages and Inequalities tools one cell is tapped right after the
+   other, and every tap and every button changes the lines above the board. It
+   stays where it is on the screen, also in a browser that does not keep the page
+   still by itself: the second tap would meet another cell. */
+async function neighbours(page, base) {
+  const problems = [];
+  await open(page, base);
+  await page.evaluate(() => { document.body.style.overflowAnchor = "none"; });
+  for (const screen of SCREENS) for (const [type, tool, editor, button] of [["killersudoku", "cage", "cage-editor", "save-cage"], ["futoshiki", "inequality", "inequality-editor", "save-inequality"]]) {
+    await page.setViewportSize(screen);
+    await page.selectOption("#puzzle-type", type);
+    await tapOn(page, "#new-board");
+    await page.selectOption("#edit-tool", tool);
+    // The tool's fields at the head of the screen, or the board, below the message where that stays.
+    for (const head of [editor, "board-scroll"]) {
+      await page.evaluate((id) => {
+        const message = document.getElementById("status");
+        scrollBy(0, document.getElementById(id).getBoundingClientRect().top - 10 - (getComputedStyle(message).position === "sticky" ? message.offsetHeight + 12 : 0));
+      }, head);
+      await settled(page);
+      const board = () => page.evaluate(() => document.getElementById("board").getBoundingClientRect().top), from = await board();
+      const still = async (what) => {
+        const moved = Math.round((await board()) - from);
+        if (Math.abs(moved) > 1) problems.push(`${screen.width} x ${screen.height}, ${tool}, ${head} at the head: the board moved ${moved} px under ${what}`);
+      };
+      for (const cells of [[0, 1], [2, 3]]) {
+        const places = await page.evaluate((cells) => cells.map((cell) => {
+          const { left, top, width, height } = document.querySelector(`[data-cell="${cell}"] rect`).getBoundingClientRect();
+          return { x: left + width / 2, y: top + height / 2 };
+        }), cells);
+        for (const { x, y } of places) {
+          await page.touchscreen.tap(x, y);
+          await page.waitForTimeout(100);
+          await still("a tap");
+        }
+        const got = await page.evaluate(() => [...document.querySelectorAll("#board .selected")].map((cell) => Number(cell.dataset.cell)));
+        if (String(got) !== String(cells)) problems.push(`${screen.width} x ${screen.height}, ${tool}, ${head} at the head: cells ${cells} were tapped, and ${got} are selected`);
+        await page.evaluate((id) => { document.getElementById("cage-target").value = "10"; document.getElementById(id).click(); }, button);
+        await still("its button");
+      }
+    }
+    await page.selectOption("#edit-tool", "value");
+  }
+  assert.deepEqual(problems, [], "a board that moves under the finger");
+}
+
 /* The page glides to an answer, and jumps for who asked for less motion. */
 async function motion(page, base) {
   await page.setViewportSize(SCREENS[1]);
@@ -449,6 +533,7 @@ async function run() {
       await keyboard(page, server.base);
       await secondTap(page, server.base);
       await doubleTaps(page, server.base);
+      await neighbours(page, server.base);
       await motion(page, server.base);
       console.log(`${name}: phone screen regressions passed (${report.asked.length} answers on ${SCREENS.length} screens)`);
     }, { context: { ...PHONE, viewport: SCREENS[0], reducedMotion: "reduce" }, doubleTaps: true });

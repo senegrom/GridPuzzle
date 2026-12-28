@@ -566,8 +566,8 @@ positions, the open end at least 1.6 times the apex end, a slope of at least
 does, otherwise the region stays unread. Every sign, read or not, stays a
 proposal in structural review on both of its cells ("check sign"), so no
 reading of a sign is ever unflagged; the note counts the signs read for
-checking and the ones that could not be read. The automatic type still counts
-OCR signs only. On the 120 rendered boards (clean, print and perspective
+checking and the ones that could not be read. The automatic type counts signs
+by this shape. On the 120 rendered boards (clean, print and perspective
 photo variants) all 1,293 printed signs are proposed right (the OCR proposed
 82), none wrong or invented; correct clues go from 777 to 1,988 of 1,989
 (the last is a flagged digit misread) and 119 of 120 boards read perfectly,

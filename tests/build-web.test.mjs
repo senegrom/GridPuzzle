@@ -69,6 +69,8 @@ function site(root, commit = COMMIT) {
 const everyFile = (folder) => fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
   .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)).replaceAll(path.sep, "/")).sort();
 const LICENCES = everyFile(path.join(ROOT, "third_party/licenses")).filter((file) => file !== "README.md");
+// The one that is no file of its own in the site: it ends the notices.
+const BUNDLED = "tesseract.js/bundled-packages.txt";
 
 test("the site is made of the inputs that the build names, and lists every file that the app keeps offline", (t) => {
   const root = repository(t), { out, info, manifest, paths } = site(root);
@@ -197,9 +199,9 @@ test("a change of the build script changes the content digest", (t) => {
 test("the site brings the licence texts of every part, and its notices name each", (t) => {
   const { out, paths } = site(repository(t)), notices = read("THIRD_PARTY_NOTICES.txt", out);
   const published = paths.filter((file) => file.startsWith("licenses/"));
-  // Those in third_party/licenses, every one, and those that the packages bring.
+  // Those in third_party/licenses, every one but the one at the end of the notices, and those that the packages bring.
   assert.deepEqual(published.map((file) => read(file, out)).sort(),
-    [...LICENCES.map((file) => read(`third_party/licenses/${file}`)), "LICENSE.md of tesseract.js", "LICENSE of tesseract.js-core"].sort());
+    [...LICENCES.filter((file) => file !== BUNDLED).map((file) => read(`third_party/licenses/${file}`)), "LICENSE.md of tesseract.js", "LICENSE of tesseract.js-core"].sort());
   for (const name of ["blood-LICENSE", "tesseract.js-LICENSE.md", "tesseract.js-core-LICENSE", "tesseract.js-core-musl-COPYRIGHT",
     "tesseract.js-data_eng-LICENSE"]) assert.ok(published.includes(`licenses/${name}`), name);
   for (const file of [...published, ...["tesseract", "worker"].map((name) => `vendor/${ID}/tesseract/${name}.min.js.LICENSE.txt`)])
@@ -208,6 +210,13 @@ test("the site brings the licence texts of every part, and its notices name each
   const [, blood] = /toolchain: "(.+)"/.exec(read("blood/package.blood"));
   assert.ok(notices.includes(`\nblood ${blood}: MIT; `), blood);
   assert.equal(read("LICENSE.txt", out), read("LICENSE"));
+  // What tesseract.js bundles into its worker, each package with the words of its licence.
+  const bundled = read(`third_party/licenses/${BUNDLED}`), parts = bundled.split(`${"-".repeat(72)}\n`).slice(1);
+  assert.ok(notices.endsWith(`\n\n${bundled}`));
+  assert.deepEqual(parts.map((part) => /^(\S+) \d+\.\d+\.\d+: (\S+)\n/.exec(part).slice(1).join(" ")), ["base64-js MIT", "bmp-js MIT", "buffer MIT", "idb-keyval Apache-2.0",
+    "ieee754 BSD-3-Clause", "is-url MIT", "regenerator-runtime MIT", "wasm-feature-detect Apache-2.0", "zlibjs MIT"]);
+  const words = { MIT: "Permission is hereby granted, free of charge", "Apache-2.0": "Apache License, Version 2.0", "BSD-3-Clause": "Redistributions in binary form must reproduce" };
+  for (const part of parts) assert.ok(part.includes(words[/: (\S+)/.exec(part)[1]]), part);
   // libjpeg's licence wants this sentence wherever only the compiled code is given on.
   assert.ok(notices.includes("this software is based in part on the work of the Independent JPEG Group"));
 });
@@ -229,6 +238,7 @@ test("the texts in third_party/licenses are the licences they say they are", () 
     "tesseract.js-core/openlibm-LICENSE": "OpenLibm",
     "tesseract.js-core/zlib-README": "Jean-loup Gailly",
     "tesseract.js-data-eng/LICENSE": "Apache License",
+    [BUNDLED]: "Feross Aboukhadijeh",
   };
   // None is named .md: the workflows skip a change of documents alone, and would skip a change of that licence too.
   assert.deepEqual(LICENCES, Object.keys(words));

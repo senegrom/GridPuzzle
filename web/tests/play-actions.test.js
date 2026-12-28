@@ -47,7 +47,7 @@ function harness(t, failure = "") {
   }
   const context = vm.createContext({
     ...model, $, Worker, URL, console, performance,
-    captureEdit, restoreEdit, prepareEdit, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {}, intoView: (_, block = "start") => seen.push(block),
+    captureEdit, restoreEdit, prepareEdit, scanner: { cancel() {} }, stopCamera() {}, taskStopped: () => false, boardLoaded() {}, intoView(node, block = "start") { seen.push(block); context.wentTo = node; },
     render() { events.push("render"); }, persist() { events.push("persist"); }, setLayout() {}, savePrefs() { events.push(`savePrefs ${$("puzzle-type").value}`); }, remember: () => rememberEdit(context.api.state),
     setInterval: () => 0, clearInterval() {},
     setTimeout: (fn) => { timers.set(++timerId, fn); return timerId; },
@@ -62,14 +62,15 @@ function harness(t, failure = "") {
     section("const tasks =", "function svg("),
     section("function playMode()", "function cellAction("),
     section("function numberInput(", "function saveCell("),
-    section('$("save-cage").onclick =', '$("stop").onclick ='),
+    section('$("save-cage").onclick =', "function ensureWorker()"),
     section("function drawBoard()", "  focused = Math.min(focused,") + "return { bad, sol }; }",
     section('$("edit-tool").onchange =', '$("clear-selection").onclick ='),
     'const applyType = $("apply-type");',
     section("applyType.onclick =", "function openCell("),
     section("function ensureWorker()", '$("next-solution").onclick ='),
     section('$("apply-layout").onclick =', "function exportFile("),
-    "globalThis.api = { state, tasks, requestSolve, solveNow, playSolution, hintPlay, checkPlayAnswers, reportPlayProgress, loadPuzzle, drawBoard, mutate, typeControl };",
+    `function start(saved) { const storage = null, restoreSession = () => saved, setupOffline = () => {}; ${section("setupOffline($);", '$("build-label").textContent')} }`,
+    "globalThis.api = { start, state, tasks, requestSolve, solveNow, playSolution, hintPlay, checkPlayAnswers, reportPlayProgress, loadPuzzle, drawBoard, mutate, typeControl };",
   ].join("\n").replaceAll("import.meta.url", '"http://localhost/app.js"');
   vm.runInContext(code, context);
   const { state, tasks } = context.api;
@@ -78,7 +79,7 @@ function harness(t, failure = "") {
   state.play = [null, 1, null, null];
   const unique = { status: "unique", complete: true, elapsed: 0.1, solutions: [{ cells: [1, 2, 2, 1], edges: [] }] };
   t.after(() => tasks.stop());
-  return { ...context.api, $, workers, timers, unique, events, seen, ask: (confirm) => { context.confirm = confirm; },
+  return { ...context.api, $, workers, timers, unique, events, seen, ask: (confirm) => { context.confirm = confirm; }, on: (height) => { context.matchMedia = (query) => ({ matches: height <= Number(/^\(max-height: (\d+)px\)$/.exec(query)[1]) }); }, wentTo: () => context.wentTo,
     worker: () => workers.at(-1), text: () => $("status-text").textContent };
 }
 
@@ -100,7 +101,14 @@ for (const next of [null, "Another line."])
     if (next) h.$("status-text").textContent = next;
     for (const run of [...h.timers.values()]) run();
     assert.equal(h.text(), next ?? "Stopped."); assert.equal(h.$("stop").hidden, true);
+    if (!next) assert.equal(h.$("status-detail").textContent, "Your answers are unchanged.");
   });
+test("a solve that is stopped, or that runs out of its time, says that the puzzle was not solved", (t) => {
+  for (const [end, line] of [[(h) => h.$("stop").onclick(), "Stopped."], [(h) => [...h.timers.values()].at(-1)(), "Search limit reached. Increase the limit to continue from a fresh search."]]) {
+    const h = harness(t); h.$("solve").onclick(); h.worker().onmessage({ data: { id: h.tasks.id, type: "status", message: "Solving the puzzle." } });
+    end(h); assert.deepEqual([h.text(), h.$("status-detail").textContent], [line, "The puzzle was not solved."]);
+  }
+});
 test("a line that says the same as the stopped task's, but came after it, stays", (t) => {
   const h = harness(t), text = h.$("status-text");
   // Each status is a text node of its own, as in a browser.
@@ -206,6 +214,20 @@ test("no solution to a photograph's digits ends with the word about digits fille
     h.state.puzzle.cells[0] = null; assert.doesNotMatch(await said(7), last, "no digit was read");
   }
 });
+test("a board that lacks something says where to put it in, and nothing of an upload", (t) => {
+  const cages = "Choose Cages under Editing to add what is missing.", said = (puzzle, press) => {
+    const h = harness(t); h.state.puzzle = puzzle; h.state.play = [null, 1]; h.$(press).onclick(); assert.equal(h.workers.length, 0);
+    return [h.text(), h.$("status-detail").textContent];
+  };
+  for (const press of ["solve", "check-play", "hint-play"]) {
+    const kakuro = model.demo("kakuro"), black = model.demo("kakuro"), killer = model.demo("killersudoku"), kenken = model.demo("kenken"), hidato = model.makePuzzle("hidato", 2); kakuro.clues.pop(); black.cells[3] = null; black.clues.splice(2, 1); killer.cages.pop(); kenken.cages[1].target = null; hidato.cells = [1, 1, null, null];
+    assert.deepEqual(said(kakuro, press), ["Row 3, column 1 has no across sum.", "A black cell shows “?” where a sum is missing."]);
+    assert.deepEqual(said(black, press), ["Row 2, column 1 is in no across run. Check which cells are black.", ""], "no cell shows one");
+    assert.deepEqual(said(killer, press), ["Cages must cover every cell before solving; 4 cells still need a cage.", cages]);
+    assert.deepEqual(said(kenken, press), ["Row 2, column 1: this cage has no number.", cages]);
+    assert.deepEqual(said(hidato, press), ["Hidato clues must not repeat a number before solving.", ""]);
+  }
+});
 test("the doubts outlast a solve that was stopped, and belong to that board alone", (t) => {
   const h = harness(t), review = doubtful(h);
   h.$("solve").onclick(); h.$("confirm-solve").onclick(); h.tasks.stop();
@@ -275,6 +297,36 @@ test("a board loaded in Play is answered in the words of Play", (t) => {
   h.$("edit-tool").value = "value";
   assert.deepEqual(said("sudoku"), ["Puzzle loaded.", "Sudoku · Tap a cell to edit its printed clue, or choose Play under Editing to solve it yourself."]);
   assert.deepEqual(said("slitherlink"), ["Puzzle loaded.", "Slitherlink · Tap any cell to edit its printed clue."]);
+});
+test("the line over a loaded board follows Editing as long as it stands there", (t) => {
+  const h = harness(t), edit = (tool) => { h.$("edit-tool").value = tool; h.$("edit-tool").onchange(); return [h.text(), h.$("status-detail").textContent]; };
+  const clues = "KenKen · Tap a cell to edit its printed clue, or choose Play under Editing to solve it yourself.";
+  h.$("edit-tool").value = "value"; h.loadPuzzle(model.demo("kenken"));
+  assert.equal(h.$("status-detail").textContent, clues);
+  assert.deepEqual(edit("play"), ["Puzzle loaded.", "KenKen · Tap a blank cell to enter your answer."]);
+  assert.deepEqual(edit("cage"), ["Puzzle loaded.", "KenKen · Tap cells to select them."]);
+  assert.deepEqual(edit("value"), ["Puzzle loaded.", clues]);
+  h.$("status-text").textContent = "Solved · unique solution"; h.$("status-detail").textContent = "Another line.";
+  assert.deepEqual(edit("play"), ["Solved · unique solution", "Another line."]);
+});
+test("a new board brings its title into view, and on a low screen the message, which leaves room for the board", (t) => {
+  for (const [height, place] of [[659, "board-title"], [547, "board-title"], [393, "status-place"], [331, "status-place"]]) {
+    const h = harness(t); h.on(height); h.$("photo-panel").hidden = true;
+    h.loadPuzzle(model.demo("sudoku")); assert.equal(h.wentTo(), h.$(place), `${height} px: a new board`);
+    h.$("puzzle-type").value = "latinsquare"; h.$("apply-type").onclick(); assert.equal(h.state.puzzle.type, "latinsquare"); assert.equal(h.wentTo(), h.$(place), `${height} px: another type`);
+    h.$("puzzle-type").value = "auto"; h.$("rows").value = h.$("cols").value = "9"; h.$("apply-layout").onclick(); assert.equal(h.wentTo(), h.$(place), `${height} px: another layout`);
+  }
+});
+test("the puzzle of the last visit is named when the page opens again; a first visit and an empty board are not", (t) => {
+  const came = (puzzle, editing = "value", play = []) => {
+    const h = harness(t); h.state.puzzle = model.makePuzzle(); h.$("edit-tool").value = editing; h.$("status-text").textContent = "Ready when you are.";
+    h.start(puzzle && { puzzle, uncertain: [], blackReadings: [], cageUncertain: [], needsReview: false, notes: [], play, hints: [] });
+    return [h.text(), h.$("status-detail").textContent, h.state.puzzle.type];
+  };
+  assert.deepEqual(came(model.demo("futoshiki")), ["Your puzzle is still here.", "Futoshiki · Tap a cell to edit its printed clue, or choose Play under Editing to solve it yourself.", "futoshiki"]);
+  assert.deepEqual(came(model.demo("sudoku"), "play"), ["Your puzzle is still here.", "Sudoku · Tap a blank cell to enter your answer.", "sudoku"]);
+  assert.deepEqual(came(null), ["Ready when you are.", "", "sudoku"]);
+  assert.deepEqual(came(model.makePuzzle("kakuro")), ["Ready when you are.", "", "kakuro"]);
 });
 
 for (const action of ["check", "hint"]) {

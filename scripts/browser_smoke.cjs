@@ -472,7 +472,7 @@ async function checkStartupCancellation(browser, image, report) {
       await page.click("#solve");
       assert.equal((await result(page)).status, "unique");
       report.checks.push(
-        "pagehide terminates and resets the interpreter reference",
+        "pagehide ends the solver, and the next Solve starts another",
       );
       await page.evaluate(async () => {
         const model = await import("./model.js");

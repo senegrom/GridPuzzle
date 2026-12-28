@@ -4,7 +4,7 @@ const REASONS = new Set(['ready','no-digits','started','stopped','reset','settin
   'found','no-grid','small','blur','contrast','full-read','targeted','identical-crops','ocr-complete','read-complete',
   'retry-skipped','retry-exhausted','video-stalled','clearer-frame-needed','targeted-complete','retry-expired','retry-rejected','retry-failed','retry-timeout',
   'full-retry-failed','full-retry-timeout',
-  'worker-error','worker-paused','worker-backoff','worker-restarted','tracking-pending','unique','multiple','no-solution','invalid','unfinished','out-of-time','failed','cancelled',
+  'worker-error','worker-paused','worker-backoff','worker-restarted','unique','multiple','no-solution','invalid','unfinished','out-of-time','failed','cancelled',
   'manual-corners','review-required','auto-solve-off','alignment-rejected','frozen','cleared','camera-released','tracking-transport',
   'tracking-late','grid-sideways','grid-upside-down','grid-cut']);
 const MISMATCHES = new Set(['cell-content','structural-content','invalid-content','geometry-mismatch','missing-anchor']);

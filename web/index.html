@@ -66,6 +66,7 @@
           <div class="section-heading"><span class="step">02</span><div><h2 id="board-title">Your puzzle</h2><p id="board-meta" class="muted"></p></div><button id="undo" class="compact" disabled>Undo</button></div>
           <div id="status-place"></div>
           <div id="status" class="status" role="status" aria-live="polite"><strong id="status-text">Starting…</strong><span id="status-detail"></span><progress id="progress" max="1" aria-labelledby="status-text" hidden></progress><button id="read-automatic" type="button" hidden>Read again with Automatic detection</button></div>
+          <div class="below-message">
           <section id="camera-panel" role="dialog" aria-label="Live puzzle scanner" tabindex="-1" hidden>
             <div class="camera-heading"><h2>Live scan & solve</h2><span id="view-state" class="view-state" aria-hidden="true" hidden>Frozen</span><button id="close-camera" type="button" aria-label="Close camera">✕</button></div>
             <div class="viewfinder"><video id="video" muted playsinline aria-hidden="true"></video><canvas id="live-preview" role="img" aria-label="Live camera preview"></canvas></div>
@@ -98,7 +99,7 @@
             <div class="inline-buttons"><button type="button" data-diagnostic="download" disabled>Download diagnostic JSON</button><button type="button" data-diagnostic="clear">Clear preview</button></div>
           </details>
           <div class="board-toolbar"><label>Editing<select id="edit-tool"><option value="value">Clues</option><option value="cage">Cages</option><option value="inequality">Inequalities</option><option value="play">Play</option></select></label><div class="view-tabs"><button id="clean-view" aria-pressed="true">Board</button><button id="photo-view" aria-pressed="false" disabled>Photo</button></div></div>
-          <div id="cage-editor" class="subeditor" hidden><p>Select the cells of a cage. Saving replaces any intersecting cages.</p><div class="fields"><label>Target<input id="cage-target" inputmode="numeric" type="number" min="1" /></label><label>Operator<select id="cage-op"><option value="+">Sum +</option><option value="*">Product ×</option><option value="-">Difference −</option><option value="/">Ratio ÷</option><option value="=">Single cell =</option></select></label></div><div class="inline-buttons"><button id="save-cage">Save cage</button><button id="remove-cage">Remove cage</button><button id="clear-selection">Clear selection</button></div></div>
+          <div id="cage-editor" class="subeditor" hidden><p id="cage-help">Select the cells of a cage. Saving replaces any intersecting cages.</p><div class="fields"><label>Target<input id="cage-target" inputmode="numeric" type="number" min="1" /></label><label>Operator<select id="cage-op"><option value="+">Sum +</option><option value="*">Product ×</option><option value="-">Difference −</option><option value="/">Ratio ÷</option><option value="=">Single cell =</option></select></label></div><div class="inline-buttons"><button id="save-cage">Save cage</button><button id="remove-cage">Remove cage</button><button id="clear-selection">Clear selection</button></div></div>
           <div id="inequality-editor" class="subeditor" hidden><p>Tap the smaller cell, then its larger neighbour.</p><div class="inline-buttons"><button id="save-inequality">Add smaller &lt; larger</button><button id="remove-inequality">Remove between selected</button></div></div>
           <div id="board-scroll" class="board-scroll"><svg id="board" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Editable puzzle board"></svg></div>
           <canvas id="solution-photo" hidden role="img" aria-label="Solution over the captured photograph"></canvas>
@@ -106,6 +107,7 @@
           <p id="review-note" class="review-note" hidden></p>
           <button id="review-clues" hidden>Review highlighted clues</button>
           <div class="solve-actions"><button id="solve" class="primary"><span id="solve-label">Solve puzzle</span> <span aria-hidden="true">→</span></button><button id="stop" class="danger" hidden>Stop</button><button id="check-play" hidden>Check answers</button><button id="hint-play" hidden>Hint</button><button id="next-solution" hidden>Other solution</button><button id="show-crop" hidden>Adjust scan</button><button id="save-photo" hidden>Save overlay</button></div>
+          </div>
           <p class="small-note">A unique solution verifies these clues—not the accuracy of the photograph’s transcription.</p>
           <section id="saved-capture" class="saved-capture" aria-labelledby="saved-capture-title" hidden>
             <h3 id="saved-capture-title">Last saved picture</h3><p id="saved-capture-time" class="muted"></p>

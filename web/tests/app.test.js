@@ -5,6 +5,7 @@ import fs from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import * as model from "../model.js";
+import { homography, project } from "../geometry.js";
 import { CAMERA_START_HELP } from "../photo-flow.js";
 import { PREVIEW_NAME } from "../live-camera.js";
 
@@ -276,7 +277,7 @@ function viewHarness() {
   $("edit-tool").value = "value";
   const context = vm.createContext({ ...model, $, state, setLayout() {}, typeControl() {},
     reviewCells: () => new Set([...state.uncertain, ...state.cageUncertain]), drawBoard() {}, stopTask() {}, status: (...lines) => statuses.push(lines),
-    drawOverlay: () => overlays++, download() {}, downloadBlob: (...args) => downloads.push(args), renderedJson: "" });
+    drawOverlay: () => overlays++, download() {}, downloadBlob: (...args) => downloads.push(args), renderedJson: "", tapLine: null });
   vm.runInContext([
     section("function playMode()", "function openPlayCell("),
     section("function canOverlay()", "function clearPhotoMapping("),
@@ -290,21 +291,33 @@ function viewHarness() {
 }
 
 // The board as drawBoard writes it: each cell's class, name and texts.
-function drawn(puzzle, { uncertain = [], cageUncertain = [], tool = "value", play = [], result = null } = {}) {
+function drawn(puzzle, { uncertain = [], cageUncertain = [], tool = "value", play = [], result = null, selected = [], height = 547 } = {}) {
   const make = (tag) => ({ tag, attributes: {}, children: [], textContent: "", style: { setProperty(k, v) { this[k] = v; } },
     setAttribute(k, v) { this.attributes[k] = v; }, append(...nodes) { this.children.push(...nodes); }, replaceChildren() { this.children = []; } });
   const nodes = new Map(), $ = (id) => { if (!nodes.has(id)) nodes.set(id, make(id)); return nodes.get(id); };
   $("edit-tool").value = tool;
-  const state = { puzzle, play: model.fitPlay(puzzle, play), hints: new Set(), playFeedback: null, result, solution: 0, selected: [],
+  const state = { puzzle, play: model.fitPlay(puzzle, play), hints: new Set(), playFeedback: null, result, solution: 0, selected,
     uncertain: new Set(uncertain), cageUncertain: new Set(cageUncertain) };
   vm.runInContext([section("function svg(", "function canOverlay()"), section("function reviewCells()", '$("puzzle-type").addEventListener("change", typeControl);'),
-    section("function playMode()", "function openPlayCell("), "drawBoard();"].join("\n"),
-    vm.createContext({ ...model, $, state, focused: 0, NS: "", document: { createElementNS: (_, tag) => make(tag) } }));
+    section("function playMode()", "function openPlayCell("), section("const lowScreen =", "const toBoard ="), section("function cageLine(", "function cellAction("), "drawBoard();"].join("\n"),
+    vm.createContext({ ...model, matchMedia: (query) => ({ matches: query === `(max-height: 600px)` && height <= 600 }), $, state, focused: 0, NS: "", document: { createElementNS: (_, tag) => make(tag) } }));
   const all = $("board").children;
   return { cells: all.filter((n) => "data-cell" in n.attributes).map((g) => ({ classes: g.attributes.class.split(" "), name: g.attributes["aria-label"],
       texts: g.children.filter((n) => n.tag === "text").map((n) => n.textContent), y: Number(g.children.find((n) => n.tag === "text")?.attributes.y) })),
-    labels: all.filter((n) => n.tag === "text"), clash: !$("legend-clash").hidden };
+    labels: all.filter((n) => n.tag === "text"), clash: !$("legend-clash").hidden, tool: $("cage-help").textContent };
 }
+// The message is out of sight there while the tool is open (style.css).
+test("on a low screen the Cages tool says itself what saving does with the cells that are selected", () => {
+  const p = model.makePuzzle("killersudoku", 4), says = (...selected) => drawn(p, { tool: "cage", selected }).tool;
+  p.cages = [[0, 1], [2, 3, 7]].map((cells) => ({ cells, target: 5, op: "+" }));
+  assert.equal(says(), "Select the cells of a cage. Saving replaces any intersecting cages.");
+  assert.ok(fs.readFileSync(new URL("../index.html", import.meta.url), "utf8").includes(`<p id="cage-help">${says()}</p>`));
+  assert.equal(says(12), "Enter the target and save the cage.");
+  assert.equal(says(0, 1), "Check the target and operator, then save the cage.");
+  assert.equal(says(1, 2), "Saving now leaves 3 cells without a cage: select them too if they belong here.");
+  assert.equal(says(0, 1, 2, 3, 7), "Saving now makes one cage of these 2.");
+  assert.equal(drawn(p, { tool: "cage", selected: [1, 2], height: 659 }).tool, says(), "said above it by the message that stays");
+});
 // Colour is not the only cue: the legend names a clash while there is one, and
 // so does the cell's name.
 test("a clash is told in the legend and in the names of its cells, in Play too", () => {
@@ -315,6 +328,24 @@ test("a clash is told in the legend and in the names of its cells, in Play too",
   assert.equal(clash.clash, true);
   assert.equal(clash.cells[0].name, "Row 1, column 1: 5, check reading, clash"); assert.equal(clash.cells[2].name, "Row 1, column 3: your answer 5, clash");
   assert.equal(drawn(p, { play: answers }).clash, true, "an answer clashes under Clues as well");
+});
+// What the board draws as lines and signs says nothing to who hears it.
+test("a cell's name tells its cage, the signs to its neighbours and the lines of a solved loop, and nothing on the board is read out without a place", () => {
+  const names = (puzzle, result) => { const { cells, labels } = drawn(puzzle, { result });
+    assert.ok(labels.every((text) => text.attributes["aria-hidden"] === "true"), puzzle.type); return cells.map(({ name }) => name.replace(/^Row \d, column \d: /, "")); };
+  const killer = names(model.demo("killersudoku"));
+  assert.deepEqual([killer[0], killer[1], killer[4]], ["blank, cage of 4 cells, sum 10", "2", "blank, cage of 4 cells, sum 10"]);
+  const kenken = model.makePuzzle("kenken", 4), cages = [[[5, 1, 0], 8, "*"], [[2, 6], 3, "-"], [[3], 4, "="], [[8, 4], 2, "/"], [[7, 11], null, "+"], [[9], 3]];
+  kenken.cages = cages.map(([cells, target, op]) => ({ cells, target, op }));
+  assert.deepEqual(names(kenken).slice(0, 12), ["blank, cage of 3 cells, product 8", "blank", "blank, cage of 2 cells, difference 3", "blank, cage of 1 cell, number 4",
+    "blank, cage of 2 cells, ratio 2", "blank", "blank", "blank, cage of 2 cells, no number", "blank", "blank, cage of 1 cell, number 3", "blank", "blank"]);
+  const signs = model.makePuzzle("futoshiki", 3); signs.cells[4] = 2; signs.inequalities = [[4, 5], [1, 4], [4, 3], [7, 4]].map(([less, greater]) => ({ less, greater }));
+  assert.deepEqual(names(signs), ["blank", "blank, smaller than the cell below", "blank", "blank, larger than the cell to the right",
+    "2, smaller than the cell to the right, larger than the cell above, smaller than the cell to the left, larger than the cell below", "blank, larger than the cell to the left", "blank", "blank, smaller than the cell above", "blank"]);
+  const loop = model.demo("slitherlink"), edges = [["H", 0, 0], ["V", 0, 1], ["H", 1, 1], ["V", 1, 2], ["H", 2, 1], ["H", 2, 0], ["V", 1, 0], ["V", 0, 0]];
+  assert.deepEqual(names(loop), ["2", "2", "2", "2"]);
+  assert.deepEqual(names(loop, { solutions: [{ cells: [], edges }] }), ["2, line above, line on the right, line on the left", "2, line below, line on the left",
+    "2, line below, line on the left", "2, line above, line on the right, line below"]);
 });
 test("a Kakuro corner whose run has no sum shows a question mark and says so, and no other corner does", () => {
   const p = model.demo("kakuro"), corners = (board) => [0, 1, 2, 3, 6].map((i) => board.cells[i].texts.join("/"));
@@ -379,7 +410,7 @@ test("notes about highlighted cells are shown only while a cell is highlighted f
   h.state.notes = [about, rules]; h.state.needsReview = true; h.state.uncertain = new Set([3]); h.render();
   assert.match(h.$("review-note").textContent, /2 highlighted digits.*\nRules changed/);
   h.state.uncertain = new Set(); h.render();
-  assert.equal(h.$("review-note").textContent, `Confirm the puzzle type and structural clues.\n${rules}`); assert.deepEqual(h.state.notes, [about, rules]);
+  assert.equal(h.$("review-note").textContent, `Check the puzzle type.\n${rules}`); assert.deepEqual(h.state.notes, [about, rules]);
   // On a cage board the cells stay yellow for their cages: the digits are checked all the same.
   h.state.cageUncertain = new Set([0, 1]); h.render(); assert.doesNotMatch(h.$("review-note").textContent, /highlighted digits/);
 });
@@ -406,6 +437,44 @@ test("Save overlay says so when the browser gives no picture, and saves the one 
   h.$("save-photo").onclick();
   assert.deepEqual(h.downloads, [[picture, "gridpuzzle-solution.png"]]);
   assert.equal(h.statuses.length, 1, "a picture that was saved says nothing more");
+});
+
+// The Photo view, which Save overlay saves: where the corners of a photograph
+// that is 300 wide and 400 high, and the answers of a solved 4 × 4 Latin square
+// on it, come to lie, and how the answers are turned. The canvas stands in for a
+// browser's: it keeps its transform.
+function overlaid(corners) {
+  const picture = [], answers = [], kept = [], puzzle = model.demo("latinsquare");
+  let m = [1, 0, 0, 1, 0, 0];
+  const by = (a, b, c, d, e, f) => { const [A, B, C, D, E, F] = m; m = [A * a + C * b, B * a + D * b, A * c + C * d, B * c + D * d, A * e + C * f + E, B * e + D * f + F]; };
+  const at = (x, y) => ({ x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] });
+  const context = { save: () => kept.push(m), restore() { m = kept.pop(); }, translate: (x, y) => by(1, 0, 0, 1, x, y),
+    rotate: (angle) => by(Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), 0, 0),
+    drawImage: ({ width, height }, x, y) => { for (const [right, down] of [[0, 0], [1, 0], [1, 1], [0, 1]]) picture.push(at(x + right * width, y + down * height)); },
+    strokeText() {}, fillText: (text, x, y) => answers.push({ text, ...at(x, y), angle: (Math.atan2(m[1], m[0]) * 180) / Math.PI }) };
+  const out = { getContext: () => context }, cells = [1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1];
+  puzzle.cells = puzzle.cells.map((value, i) => (i % 4 === 3 ? null : value));
+  vm.runInContext(`${section("function drawOverlay()", "function render(")}\ndrawOverlay();`, vm.createContext({ Math, homography, project, canOverlay: () => true, $: () => out,
+    state: { photo: { width: 300, height: 400 }, corners, puzzle, solution: 0, result: { solutions: [{ cells }] } } }));
+  return { size: [out.width, out.height], picture: picture.map(({ x, y }) => [Math.round(x), Math.round(y)]), answers, kept: kept.length };
+}
+// The corners of a page that lies turned by so many degrees, the first one the
+// grid's top left whatever its place in the photograph.
+const lying = (degrees) => [225, 315, 45, 135].map((corner) => ((corner + degrees) * Math.PI) / 180).map((a) => ({ x: 150 + 140 * Math.cos(a), y: 200 + 140 * Math.sin(a) }));
+test("the solution's photograph is drawn the right way up, however the page lies in it, and each answer runs with its row", () => {
+  for (const [degrees, tilt, size, first] of [[0, 0, [300, 400], [0, 0]], [90, 0, [400, 300], [0, 300]], [180, 0, [300, 400], [300, 400]], [270, 0, [400, 300], [400, 0]],
+    [8, 8, [300, 400], [0, 0]], [98, 8, [400, 300], [0, 300]], [172, -8, [300, 400], [300, 400]], [-98, -8, [400, 300], [400, 0]]]) {
+    const { size: drawn, picture, answers, kept } = overlaid(lying(degrees)), [w, h] = size;
+    assert.deepEqual(drawn, size, `${degrees} degrees`); assert.deepEqual(picture[0], first, `${degrees} degrees: the photograph's first corner`);
+    assert.deepEqual(picture.map(String).sort(), [[0, 0], [w, 0], [w, h], [0, h]].map(String).sort(), `${degrees} degrees: the whole photograph fills the picture`);
+    // Two answers a row, the first and the last cell of it.
+    assert.deepEqual(answers.map(({ text }) => text).join(""), "14322341"); assert.equal(kept, 0);
+    for (let i = 0; i < answers.length; i += 2) {
+      const [left, right] = answers.slice(i, i + 2), run = (Math.atan2(right.y - left.y, right.x - left.x) * 180) / Math.PI;
+      for (const angle of [run, left.angle, right.angle]) assert.ok(Math.abs(angle - tilt) < 0.01, `${degrees} degrees: ${angle.toFixed(1)}, not ${tilt}`);
+      if (i) assert.ok(left.y > answers[i - 2].y, `${degrees} degrees: the next row stands below`);
+    }
+  }
 });
 
 test("entering Play hides the solved photo and disables solution-only controls", () => {

@@ -155,7 +155,7 @@ function harness(t, { type = "sudoku", progress = true, detect = null } = {}) {
       return answer.promise;
     },
     detect: async (image) => { if (!detect) throw Error("no detection here"); return detect(image); },
-  }, stopTask, invalidate: () => stopTask(), begin: () => tasks.begin(), finish: () => tasks.finish(),
+  }, stopTask, invalidate: () => stopTask(), begin: (undone) => tasks.begin(undone), finish: () => tasks.finish(),
   fail: (e) => errors.push(e.message), render() {}, status, remember: () => rememberEdit(state),
   persist: () => saveSession(storage, state), drawBoard() {},
   clearPhotoMapping() { state.rectified = state.photoSource = null; }, solveNow() { solves.push(state.puzzle.cells); },
@@ -333,6 +333,7 @@ test("a capture whose check fails keeps every digit highlighted under the turn n
 
 // Opening a cell to edit stops the check (app.js openCell), as do Stop, Undo
 // and any other task; Solve, Check and Hint are disabled while it runs.
+const UNCHECKED = "Which way up the captured picture is could not be checked, so every digit stays highlighted.";
 for (const [how, message] of [["opening a cell to edit", "Stopped for editing."], ["Stop", "Stopped."]])
   test(`a check stopped by ${how} leaves every digit highlighted under the turn note, even if the still then reads turned`, async (t) => {
     const h = harness(t), found = upsideDown(), answer = h.answer();
@@ -343,7 +344,7 @@ for (const [how, message] of [["opening a cell to edit", "Stopped for editing."]
     assert.deepEqual(h.errors, []);
     markedForTurn(h, found, "half");
     assert.deepEqual(h.state.corners, h.corners);
-    assert.equal(h.statuses.at(-1), message);
+    assert.equal(h.statuses.at(-1), message); assert.equal(h.details.at(-1), UNCHECKED);
   });
 
 test("a check that runs out of time is stopped and leaves every digit highlighted under the turn note", async (t) => {
@@ -354,7 +355,7 @@ test("a check that runs out of time is stopped and leaves every digit highlighte
   h.expire();
   h.ended();
   markedForTurn(h, found, "quarter");
-  assert.equal(h.statuses.at(-1), "Checking which way up the captured picture is took too long.");
+  assert.equal(h.statuses.at(-1), "Checking which way up the captured picture is took too long."); assert.equal(h.details.at(-1), UNCHECKED);
 });
 
 // A 6 × 7 numbrix read with the clues of `digits`, `flagged` read without

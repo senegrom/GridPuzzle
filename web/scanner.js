@@ -10,7 +10,7 @@ import { separatedCrops, applySeparatedReading } from "./ocr-segments.js";
 import { aspectEligible, aspectSamples, applyAspectReading } from "./ocr-aspect.js";
 import { fraction, turnCorners, otsuCut, clueHeight } from "./geometry.js";
 import { readOperator } from "./cage-operator.js";
-import { confidentDigits, wayUpDigits, glyphAspect, turnCue, cageSums, HALF_TURN_BAR, HALF_TURN_FLOOR, CAGE_TURN_FLOOR } from "./turn-cues.js";
+import { confidentDigits, wayUpDigits, turnCue, cageSums, HALF_TURN_BAR, HALF_TURN_FLOOR, CAGE_TURN_FLOOR } from "./turn-cues.js";
 const aborted = () => new DOMException("Scan cancelled", "AbortError");
 // How long a still photograph's cage check (Scanner.cageTurn) may run,
 // counted from the start of the page's first reading: three quarters of the

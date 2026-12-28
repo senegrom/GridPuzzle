@@ -308,6 +308,12 @@ summary {
   font-size: 0.85rem;
   min-height: 32px;
 }
+/* As high as a finger wants it, within the room that stands around it. */
+details:not(#live-diagnostics) > summary {
+  min-height: 44px;
+  padding: 6px 0;
+  margin: -6px 0;
+}
 .fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -326,7 +332,9 @@ summary {
   font-size: 0.8rem;
   align-items: center;
   line-height: 1.4;
-  margin: 16px 0;
+  /* One row begins where the other ends, so that a finger finds each. */
+  margin: 8px 0 -8px;
+  padding: 8px 0;
 }
 .check input {
   width: 19px;
@@ -445,7 +453,7 @@ progress {
   font-weight: 500;
 }
 .board-cell.uncertain .cell-hit {
-  fill: #fff0cc;
+  fill: #ffe59c;
 }
 .board-cell.conflict .cell-hit {
   fill: #ffdcd1;
@@ -493,12 +501,6 @@ progress {
 }
 .board-cell.blocked.conflict:focus .cell-hit {
   stroke: #fff;
-}
-.board-cell .cage-label {
-  font-size: 14px;
-  fill: #687b73;
-  font-weight: 600;
-  text-anchor: start;
 }
 .box-line {
   stroke: var(--ink);
@@ -628,13 +630,6 @@ progress {
   max-height: 65vh;
   object-fit: contain;
 }
-.camera-guide {
-  position: absolute;
-  inset: 12%;
-  border: 2px dashed #ffffffb8;
-  border-radius: 10px;
-  pointer-events: none;
-}
 #crop-canvas,
 #solution-photo {
   width: 100%;
@@ -650,8 +645,10 @@ progress {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  /* The message above it can grow: a browser that keeps the photograph in its
-     place meanwhile would lay the message over the first lines here. */
+}
+/* The message above it can grow: a browser that keeps the photograph in its
+   place meanwhile would lay the message over the first lines there. */
+.below-message:has(> #photo-panel:not([hidden])) {
   overflow-anchor: none;
 }
 /* On a tablet held upright that would leave a hole under the photograph. */
@@ -673,11 +670,10 @@ progress {
   padding: 10px 0 max(10px, env(safe-area-inset-bottom));
   background: #ffffffed;
   backdrop-filter: blur(8px);
-  z-index: 2;
+  z-index: 1;
 }
 #photo-panel > .solve-actions {
   margin-top: auto;
-  z-index: 1; /* Scrolled past, it goes under the message that stays. */
 }
 #photo-panel:not([hidden]) ~ .solve-actions {
   width: max-content;
@@ -731,6 +727,9 @@ dialog .section-heading {
 }
 #cell-dialog p:empty {
   margin: 0;
+}
+#cell-dialog .check {
+  margin: -8px 0 2px;
 }
 .cell-row {
   display: flex;
@@ -794,6 +793,7 @@ footer {
 footer a {
   color: var(--ink);
   text-underline-offset: 3px;
+  padding-block: 14px;
 }
 button:focus-visible,
 select:focus-visible,
@@ -871,16 +871,18 @@ summary:focus-visible {
   .privacy-pill {
     font-size: 0.65rem;
   }
+  /* The bar keeps to its own part of the card, which begins below the message:
+     at the foot of the screen it never lies over it. */
   .solve-actions {
     position: sticky;
     bottom: 0;
     padding: 10px 0 max(10px, env(safe-area-inset-bottom));
     background: #ffffffed;
     backdrop-filter: blur(8px);
-    z-index: 2;
+    z-index: 1;
   }
-  /* From above, the page moves until the message is clear of the bar at the
-     foot, which can have three lines. */
+  /* From above, the page moves until there is room under the message for the
+     bar, which can have three lines. */
   #status {
     scroll-margin-bottom: calc(190px + env(safe-area-inset-bottom));
   }
@@ -912,7 +914,7 @@ summary:focus-visible {
   #status {
     position: sticky;
     top: calc(6px + env(safe-area-inset-top));
-    z-index: 2; /* The bar at the foot, which comes later, lies over it where they meet. */
+    z-index: 2; /* Scrolled past, the board and the bar go under it. */
     box-shadow: 0 0 0 6px #fff;
     /* With very large letters it scrolls, and leaves room for the board. */
     max-height: 40vh;
@@ -931,7 +933,7 @@ summary:focus-visible {
 }
 /* The Cages tool has its fields above the board: a small phone needs the room. */
 @media (max-height: 600px) {
-  #status:has(~ #cage-editor:not([hidden])) {
+  #status:has(~ .below-message > #cage-editor:not([hidden])) {
     position: static;
   }
 }

@@ -26,7 +26,7 @@ async function run() {
       await page.goto(server.base);
       await ready(page);
       await page.click("#example");
-      // Loading a puzzle warms the Python runtime before Solve is pressed.
+      // Loading a puzzle warms the solver before Solve is pressed.
       await page.waitForFunction(() => window.testState().solverWarm, null, { timeout: 180000 });
       report.checks.push("the solver runtime warms up after a puzzle loads");
 

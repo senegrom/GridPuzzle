@@ -179,7 +179,10 @@ confident digits, both quarter turns are read through the same crop with its
 corners turned, and one is kept only when it reads clearly more confident
 digits (at least 8, and at least twice the upright count plus 3). The reading
 then says so in its first note and carries `turns`; the photo flow turns its
-crop corners with it. Box height and Box width describe the printed puzzle as
+crop corners with it. The photograph itself stays as it lies in the crop editor;
+under its solution, in the Photo view and in Save overlay, it is drawn with the
+grid's top edge upwards (`drawOverlay` in `app.js`), and each answer runs with
+its printed row. Box height and Box width describe the printed puzzle as
 it stands upright, which is how a reading comes back once its turn is found
 (or once Rotate has turned the photograph upright), so they apply as set: no
 turned reading changes them, nor does Find grid, Rotate or the next

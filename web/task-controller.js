@@ -4,9 +4,7 @@
 // A deadline set with `wallClock` runs on setTimeout's clock instead.
 // While a task runs, its elapsed time replaces the status's second line
 // every half second, unless the task keeps that line (keep).
-// The second line of the status a stop with a message leaves.
-export const UNFINISHED = "Search unfinished. No claim about uniqueness or impossibility has been made.";
-// And the one Undo leaves where it stopped a task (app.js).
+// The second line of the status that Undo leaves where it stopped a task (app.js).
 export const TASK_STOPPED = "The task that was running was stopped.";
 export function createTaskController({ $, scanner, status, onStop,
   deadlines = { setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (handle) => clearTimeout(handle) } }) {
@@ -15,6 +13,9 @@ export function createTaskController({ $, scanner, status, onStop,
     timer = null,
     deadline = null,
     started = 0,
+    // What the running task leaves undone if it is stopped, for the second line
+    // of the status then.
+    undone = "",
     // The second line the running task keeps, and the line the elapsed time
     // last wrote after it.
     kept = null,
@@ -28,6 +29,7 @@ export function createTaskController({ $, scanner, status, onStop,
     clearInterval(timer);
     timer = null;
     kept = ticked = null;
+    undone = "";
     clearDeadline();
     $("stop").hidden = true;
     $("solve").disabled = false;
@@ -40,19 +42,19 @@ export function createTaskController({ $, scanner, status, onStop,
     // (Chromium keeps the node for the same words unless the page watches for
     // changes, as diagnostics-ui.js watches this very line).
     const line = () => [$("status-text").textContent, $("status-text").firstChild],
-      shown = busy ? line() : null;
+      shown = busy ? line() : null, left = undone;
     id++;
     scanner.cancel();
     onStop(busy);
     finish();
-    if (message) status(message, UNFINISHED, "warning");
+    if (message) status(message, left, "warning");
     // A stop without a message (a crop corner touched, another editing tool, a
     // Play cell opened) leaves the line to whatever stopped the task, or to the
     // flow it stopped, which may answer a few microtasks later (photo-flow.js).
     // Where neither has replaced it by then, it is the stopped task's own, over
     // "… seconds elapsed · Stop cancels this task.", and no longer true.
     else if (shown) setTimeout(() => {
-      if (!busy && line().every((part, i) => part === shown[i])) status("Stopped.", UNFINISHED, "warning");
+      if (!busy && line().every((part, i) => part === shown[i])) status("Stopped.", left, "warning");
     }, 0);
   };
   return {
@@ -83,13 +85,14 @@ export function createTaskController({ $, scanner, status, onStop,
       kept = detail;
       ticked = null;
     },
-    begin() {
+    begin(ifStopped = "") {
       stop();
       busy = true;
+      undone = ifStopped;
       started = performance.now();
       $("stop").hidden = false;
       // Check and Hint start private solves too; a second tap must not cancel
-      // a nearly finished one and throw the warm interpreter away.
+      // a nearly finished one and throw the warm solver away.
       $("solve").disabled = true;
       $("check-play").disabled = $("hint-play").disabled = true;
       $("status").setAttribute("aria-busy", "true");

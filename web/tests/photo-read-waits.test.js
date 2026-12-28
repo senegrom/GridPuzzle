@@ -121,7 +121,7 @@ function harness(t, { type = "latinsquare", layout = { rows: 4, cols: 4, boxRows
         notes: [], rectified: canvas(200, 200) };
     },
   }, stopTask, invalidate: () => { stopTask(); status("Puzzle changed.", "Solve again to check the updated clues and rules."); },
-  begin: () => tasks.begin(), finish: () => tasks.finish(), render() { renders++; }, status,
+  begin: (undone) => tasks.begin(undone), finish: () => tasks.finish(), render() { renders++; }, status,
   fail(e) {
     errors.push(e.message);
     if (failLine && e?.name !== "AbortError") status(e.message, "Nothing was uploaded or sent to a remote solver.");
@@ -707,8 +707,7 @@ const STILL = "Still finding the grid…", PROMISE = "The puzzle is read as soon
   TIME = String.raw`\d+\.\d seconds elapsed · Stop cancels this task\.`,
   ELAPSED = new RegExp(`^${TIME}$`), TIMED = new RegExp(`^${PROMISE.replaceAll(".", "\\.")} ${TIME}$`),
   DROPPED = ["Stopped.", "Read puzzle reads the crop as it is."],
-  FINDING = ["Finding the grid…", "Photo processing stays on this device."],
-  UNFINISHED = "Search unfinished. No claim about uniqueness or impossibility has been made.";
+  FINDING = ["Finding the grid…", "Photo processing stays on this device."];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // The two status lines, recorded as the page writes them, whatever writes
 // them: a write to either queues one look at both a microtask later, before
@@ -851,7 +850,7 @@ function appHandlers(h) {
     TYPES, fitPlay, normalizePuzzle, playable, prepareEdit, restoreEdit,
     stopTask: (message) => h.tasks.stop(message), drawBoard: noop, render: noop,
     remember: () => rememberEdit(h.state), persist: noop, savePrefs: noop, setLayout: h.setLayout, warmSolver: noop,
-    stopCamera: () => h.flow.stopCamera(), boardLoaded: () => h.flow.boardLoaded(), intoView: noop });
+    stopCamera: () => h.flow.stopCamera(), boardLoaded: () => h.flow.boardLoaded(), intoView: noop, holdStill: () => noop });
   vm.runInContext(["let editing = null, focused = null, playEditing = false, roundAt = null;",
     section("function invalidate()", "export function loadPuzzle("),
     section("export function loadPuzzle(", "export function getState()"),
@@ -925,8 +924,8 @@ for (const [what, stop] of Object.entries(silentStops))
 // handler stops the task and then, in the same handler, says how many cells
 // are selected.
 const ownLines = {
-  Stop: [(h) => h.stop(), ["Stopped.", UNFINISHED]],
-  "an edit": [(h) => h.tasks.stop("Stopped for editing."), ["Stopped for editing.", UNFINISHED]],
+  Stop: [(h) => h.stop(), DROPPED],
+  "an edit": [(h) => h.tasks.stop("Stopped for editing."), ["Stopped for editing.", DROPPED[1]]],
   Undo: [(h) => { rememberEdit(h.state); appHandlers(h); h.$("undo").onclick(); h.ended(); }, ["Last edit undone.", TASK_STOPPED]],
   "Find grid": [(h) => void h.$("detect-photo").onclick(), FINDING],
   Rotate: [(h) => h.$("rotate-photo").onclick(), FINDING],
@@ -954,7 +953,7 @@ for (const late of [false, true])
       const after = s.since(stopped);
       assert.deepEqual(s.asSet(), line);
       noPromise(after);
-      assert.ok(!after.some(([text, detail]) => text === DROPPED[0] && detail === DROPPED[1]), JSON.stringify(after, null, 1));
+      assert.ok(line === DROPPED || !after.some(([text, detail]) => text === DROPPED[0] && detail === DROPPED[1]), JSON.stringify(after, null, 1));
       assert.equal(h.reads.length, 0);
     });
 
@@ -1010,7 +1009,7 @@ test("on screen, a status set while the Read waits (a Play tap on a clue cell) r
 // Hide photo leaves the detection running, under the status set meanwhile. A
 // stop ends it: what is on screen by then, with "Stop cancels this task." under
 // it from the next half second on, gives way to "Stopped.".
-for (const [what, drop, left] of [["a stop without a status", (h) => h.tasks.stop(), ["Stopped.", UNFINISHED]], ["Hide photo", (h) => h.$("hide-photo").onclick(), CLUE]])
+for (const [what, drop, left] of [["a stop without a status", (h) => h.tasks.stop(), DROPPED], ["Hide photo", (h) => h.$("hide-photo").onclick(), CLUE]])
   test(`on screen, ${what} ${left === CLUE ? "leaves a status set while the Read waited as it is" : "says Stopped. also over a status set while the Read waited"}`, async (t) => {
     const h = harness(t), s = screen(t, h), { detection } = await h.photograph();
     await h.tapRead();
@@ -1037,9 +1036,29 @@ for (const late of [false, true])
     crop.getBoundingClientRect = () => ({ left: 0, top: 0, width: crop.width, height: crop.height }); crop.setPointerCapture = () => {};
     crop.onpointerdown({ clientX: corner.x, clientY: corner.y, pointerId: 1, preventDefault() {} });
     await settle(); await sleep(5);
-    assert.deepEqual([h.$("status-text").textContent, h.$("status-detail").textContent], ["Stopped.", UNFINISHED]);
+    assert.deepEqual([h.$("status-text").textContent, h.$("status-detail").textContent], ["Stopped.", "The photo was not read."]);
     assert.equal(h.$("stop").hidden, true);
   });
+// Not of a search, where a photograph was being opened or read.
+test("Stop says what the task it stops leaves undone, and a stop where none runs says nothing of the last one", async (t) => {
+  const h = harness(t, { holdReads: true }), said = () => [h.$("status-text").textContent, h.$("status-detail").textContent];
+  const { imported, detection } = await h.photograph();
+  h.stop(); assert.deepEqual(said(), DROPPED); await imported;
+  void h.$("detect-photo").onclick(); h.detections.at(-1).resolve(found()); await settle();
+  await h.tapRead(); await settle(); assert.equal(h.reads.length, 1);
+  h.stop(); assert.deepEqual(said(), ["Stopped.", "The photo was not read."]);
+  h.tasks.stop("Another line."); assert.deepEqual(said(), ["Another line.", ""]);
+  // Once it was read, its digits stand on the board: another reading leaves only itself undone.
+  await h.tapRead(); await settle(); h.releaseRead(); await settle(); assert.equal(h.state.puzzle.cells[0], 1);
+  // So it is when Undo has taken them off again.
+  for (const reads of [3, 4]) {
+    await h.tapRead(); await settle(); assert.equal(h.reads.length, reads); h.stop(); assert.deepEqual(said(), ["Stopped.", "The photo was not read again."]);
+    if (reads === 3) { restoreEdit(h.state, h.state.history.pop()); assert.equal(h.state.puzzle.cells[0], null); }
+  }
+  // The next photograph was not read yet.
+  const next = await h.photograph(); next.detection.resolve(found()); await next.imported; await settle();
+  await h.tapRead(); await settle(); assert.equal(h.reads.length, 5); h.stop(); assert.deepEqual(said(), ["Stopped.", "The photo was not read."]);
+});
 
 // The real scanner rejects a stopped detection at once, so the answer goes
 // one microtask after a stop without a status. Where a detection answered only
@@ -1051,9 +1070,9 @@ test("a stop without a status whose detection answers late: the answer goes at o
   await t.test("nothing set meanwhile", async (t) => {
     const h = harness(t, { late: true }), { detection } = await h.photograph();
     await h.tapRead(); h.tasks.stop(); await settle(); await sleep(5);
-    assert.deepEqual(line(h), ["Stopped.", UNFINISHED], "the stopped detection has not answered yet: the task's own line says that it stopped");
+    assert.deepEqual(line(h), DROPPED, "the stopped detection has not answered yet: the task's own line says that it stopped");
     detection.resolve(found(STRAY)); await settle();
-    assert.deepEqual(line(h), ["Stopped.", UNFINISHED]); assert.equal(h.reads.length, 0);
+    assert.deepEqual(line(h), DROPPED); assert.equal(h.reads.length, 0);
   });
   await t.test("a Read tapped meanwhile", async (t) => {
     const h = harness(t, { late: true }), { detection } = await h.photograph();
@@ -1306,12 +1325,11 @@ test("Hide photo while a chosen photograph opens drops a Read waiting for it: th
 // stop without a status of its own (a Play cell, a change of editing tool,
 // any other task stop without a message) leaves "Stopped." over "The new
 // photo was not opened."; a stop with a line of its own keeps it, with "The
-// new photo was not opened." as its second line in place of a stop's "Search
-// unfinished…" (Stop, a cell opened to edit its clue) or an empty one (Undo),
-// or after its own (an edit, a cell selected with the Cages or Inequalities
-// tool). Before, such lines said nothing of the photograph, and Stop's spoke
-// of a search. app.js's own handlers run here (appHandlers). The photograph
-// before it stays in the crop editor, and a Read then reads it at once.
+// new photo was not opened." as its second line (Stop, a cell opened to edit
+// its clue), also in place of Undo's, or after its own (an edit, a cell
+// selected with the Cages or Inequalities tool). app.js's own handlers run
+// here (appHandlers). The photograph before it stays in the crop editor, and a
+// Read then reads it at once.
 // `prepare` runs before the photograph is chosen (an edit for Undo to undo).
 const EDIT = (draft) => { draft.puzzle.cells[5] = 2; };
 const openingStops = {

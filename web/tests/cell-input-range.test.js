@@ -49,15 +49,23 @@ function harness(t) {
     section("function numberInput(", '$("close-cell").onclick ='),
     section('$("save-cage").onclick =', '$("stop").onclick ='),
     section("function cellAction(", '$("board").onkeydown ='),
+    section('for (const tool of document.querySelectorAll(".subeditor"))', '$("edit-tool").onchange ='),
     section('$("edit-tool").onchange =', '$("save-cage").onclick ='),
     'const applyType = $("apply-type");',
     section("applyType.onclick =", "function openCell("),
     section("function ensureWorker()", '$("next-solution").onclick ='),
     "globalThis.api = { state, tasks, loadPuzzle, openCell, openPlayCell, cellAction };",
   ].join("\n").replaceAll("import.meta.url", '"http://localhost/app.js"');
+  // How the board is held still, in its order, and a tap on a button of the Cages or Inequalities tool.
+  const events = [], around = { true: [], false: [] }, press = (id) => { for (const act of [...around.true, $(id).onclick, ...around.false]) act(); };
+  Object.assign(context, {
+    document: { querySelectorAll: (selector) => (selector === ".subeditor" ? [{ addEventListener: (_click, act, before = false) => around[before].push(act) }] : []) },
+    holdStill(node) { events.push(`hold ${node === $("board") ? "the board" : "another"}${context.api.tasks.busy ? " as a task runs" : ""}`); return () => events.push(`let go, ${$("status-text").textContent}`); },
+    drawBoard() { events.push("draw"); },
+  });
   vm.runInContext(code, context);
   t.after(() => context.api.tasks.stop());
-  return { ...context.api, $, clock, submit: () => $("cell-form").onsubmit({ preventDefault() {} }),
+  return { ...context.api, $, clock, events, press, on: (height) => { context.matchMedia = (query) => ({ matches: query === "(max-height: 600px)" && height <= 600 }); }, submit: () => $("cell-form").onsubmit({ preventDefault() {} }),
     error: () => $("cell-error").textContent };
 }
 
@@ -299,7 +307,7 @@ test("Save cage clears its cells' cage review and keeps their digit review", (t)
 // The round through the doubtful clues ends with what is left to put right: a
 // sum that does not fit its cells is on no list of printed digits.
 test("the end of the review names a sum that does not fit, and the next step where all fit", (t) => {
-  const h = harness(t), puzzle = model.demo("kakuro"), rest = "Confirm the puzzle type and any structural clues, then solve.";
+  const h = harness(t), puzzle = model.demo("kakuro"), rest = "Check the puzzle type, then solve.";
   const round = (across) => {
     puzzle.clues.find((clue) => clue.cell === 6).across = across;
     h.loadPuzzle(puzzle, { uncertain: [5], cageUncertain: [], needsReview: true, notes: [], editing: "value" });
@@ -308,6 +316,13 @@ test("the end of the review names a sum that does not fit, and the next step whe
   };
   assert.deepEqual(round(7), ["Highlighted readings checked.", rest]);
   assert.deepEqual(round(20), ["Highlighted readings checked.", "This sum does not fit its cells: 20 across in row 3, column 1. Check it, and that the puzzle has 3 rows and 3 columns."]);
+});
+test("the end of the review says that cages or signs are still to be checked, where the reading has some", (t) => {
+  for (const [type, left] of [["killersudoku", /^2 cells need cage review\. Choose Cages under Editing/], ["futoshiki", /^2 cells border an inequality sign to check\./]]) {
+    const h = harness(t); h.loadPuzzle(model.demo(type), { uncertain: [1], cageUncertain: [0, 1], needsReview: true, notes: [], editing: "value" });
+    h.openCell(1); h.$("save-next").onclick();
+    assert.equal(h.$("status-text").textContent, "Highlighted readings checked."); assert.match(h.$("status-detail").textContent, left);
+  }
 });
 
 // The Cages tool shows what the cage under the first cell holds, so that a
@@ -333,10 +348,40 @@ test("the first cell selected with the Cages tool shows its cage's target and op
   assert.deepEqual(h.line(), ["1 cell selected.", "Saving now leaves 1 cell without a cage: select it too if it belongs here."]);
   h.tap(1); assert.deepEqual(h.line(), ["2 cells selected.", "Check the target and operator, then save the cage."]);
   h.save(); assert.deepEqual(h.cages().find((cage) => cage.cells.includes(0)), { cells: [0, 1], target: 24, op: "*" });
+  assert.deepEqual([h.line()[0], h.$("cage-help").textContent], ["Cage saved.", ""]);
   assert.deepEqual([...h.state.cageUncertain].sort(), [2, 3, 7]);
   // The next cage has no number, and the cell after it no cage.
   h.tap(7); assert.deepEqual(h.fields(), ["", "+"]); assert.match(h.line()[1], /^Saving now leaves 2 cells without a cage: select them too if they belong here\.$/);
   h.$("clear-selection").onclick(); h.tap(12); assert.equal(h.fields()[0], ""); assert.deepEqual(h.line()[1], "Enter the target and save the cage.");
+});
+// Two cells are tapped one right after the other: the message would push the
+// board, and the focus would bring the cell out from under it.
+test("a cell that is selected leaves the board where it is on the screen", (t) => {
+  const h = caged(t), focused = []; h.events.length = 0;
+  for (const i of [0, 1]) h.$("board").querySelector(`[data-cell="${i}"]`).focus = (options) => focused.push(options?.preventScroll);
+  h.tap(0, 1);
+  assert.deepEqual(h.events, ["hold the board", "draw", "let go, 1 cell selected.", "hold the board", "draw", "let go, 2 cells selected."]);
+  assert.deepEqual(focused, [true, true]);
+  // Nor do the tool's buttons move it, or the page would creep with every cage.
+  h.events.length = 0; h.press("save-cage"); assert.deepEqual(h.events, ["hold the board", "let go, Cage saved."]);
+  h.events.length = 0; h.press("clear-selection"); assert.deepEqual(h.events, ["hold the board", "draw", "let go, Cage saved."]);
+  // Under its photograph the board is hidden and has no place: the tool keeps its own.
+  h.state.view = "photo"; h.events.length = 0; h.press("clear-selection"); assert.equal(h.events[0], "hold another"); h.state.view = "board";
+  // A task that the tap ends takes its progress bar away.
+  h.tasks.begin(); h.events.length = 0; h.tap(2); assert.deepEqual(h.events, ["hold the board as a task runs", "draw", "let go, 1 cell selected."]);
+});
+test("on a low screen, where the message is out of sight, the Cages tool says that the cage is saved", (t) => {
+  const h = caged(t); h.on(547); h.tap(0, 1); h.save();
+  assert.equal(h.$("cage-help").textContent, "Cage saved. Select the cells of the next one.");
+});
+test("the Cages tool asks for the next cage only while a cell has none, a cage no number, or one is still to be checked", (t) => {
+  const whole = model.demo("kenken"), [first, second] = whole.cages, next = " Select the cells of the next one.";
+  for (const [cages, unsure, says] of [[whole.cages, [], ""], [whole.cages, second.cells, next], [whole.cages, first.cells, ""],
+    [whole.cages.filter((cage) => cage !== second), [], next], [whole.cages.map((cage) => (cage === second ? { ...cage, target: null } : cage)), [], next]]) {
+    const h = harness(t); h.on(547); h.loadPuzzle({ ...whole, cages }, { uncertain: [], cageUncertain: unsure, needsReview: true, notes: [], editing: "cage" });
+    first.cells.forEach((i) => h.cellAction(i)); h.$("save-cage").onclick();
+    assert.equal(h.$("status-text").textContent, "Cage saved."); assert.equal(h.$("cage-help").textContent, `Cage saved.${says}`);
+  }
 });
 test("correcting only the target of a cage keeps its operator, in the cage families alike", (t) => {
   for (const [type, op] of [["kenken", "*"], ["killersudoku", "+"]]) {

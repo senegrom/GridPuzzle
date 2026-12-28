@@ -72,6 +72,11 @@ Shift+Tab remain inside it, and closing it restores the background state and
 gives the focus back to what had it, or to **Scan with camera** where nothing
 had, as after a tap in Safari.
 
+A cell of the board is a button whose name says what is drawn there: its value,
+a cage's size and number on the cage's first cell, the signs to its neighbours,
+the lines of a solved Slitherlink around it, and whether it is to be checked or
+clashes.
+
 Kakuro Play feedback checks run duplicates and reachable sum bounds. Killer
 cages enforce distinct values and sum bounds; KenKen checks sum/product bounds
 and two-cell subtraction/division compatibility. These are necessary local
@@ -113,14 +118,17 @@ The documents beside this one:
 Every tap is answered where the user can read it. The message stays at the top
 of a screen up to 760 px wide while its card is there (not in a window lower or
 narrower than 300 px, such as a page zoomed in a lot, nor under the Cages tool on
-a screen lower than 600 px); on a wider one, such as a
-newer phone on its side, the page goes to it. A chosen or a turned photograph,
+a screen up to 600 px high, where the tool says itself what saving does); on a
+wider one, such as a newer phone on its side, the page goes to it. A chosen or a turned photograph,
 the end of a Read, a reviewed capture, Hide photo and Adjust scan bring the
 message to the top; a new board (an example, a blank one, an import, a new
 layout) and **Use … for the current board** bring "Your puzzle", with Undo
-beside it. An error, a refused camera, the beginning of a Read, the end of Find
+beside it, or on a screen up to 480 px high the message, so that the board can be
+seen below it. An error, a refused camera, the beginning of a Read, the end of Find
 grid, Solve, Check and Stop move the page only as far as the message needs; an
-answer entered in Play, a hint and the progress of a task move nothing. The
+answer entered in Play, a hint and the progress of a task move nothing. With the
+Cages and Inequalities tools the board keeps its place on the screen from tap to
+tap, though the lines above it become more or fewer. The
 page glides, and jumps where the system asks for less motion: `into-view.js` is
 the only module that scrolls. What the keyboard reaches comes out from under the
 message. On a screen up to 480 px high the message runs on in one paragraph,
@@ -217,20 +225,20 @@ change of editing tool, or a puzzle file chosen, while it is read) leaves
 "Stopped." over "The new photo was not opened.", also in place of a line set
 meanwhile, such as the answer to a Play tap on a clue cell; one with its own
 (Stop, an edit, Undo, a cell opened for editing or selected for a cage or an
-inequality) keeps its first line, and "The new photo was not opened." takes
-the place of a stop's "Search unfinished…" or follows its own second line. A
-newer choice of picture or board (the camera, another photograph, a new board
-or puzzle file once read) shows its own status alone. A photograph that cannot
-be opened says why. A capture handed to the crop editor and the photograph
+inequality) keeps its first line, with "The new photo was not opened." under it
+or after its own second line. A newer choice of picture or board (the camera,
+another photograph, a new board or puzzle file once read) shows its own status
+alone. A photograph that cannot be opened says why. A capture handed to the crop editor and the photograph
 Rotate makes need no decoding, so their grid is searched from the tap itself.
 Read puzzle also
 stages its candidate: failed/cancelled reads of an unchanged crop preserve the
 accepted solution, photo mapping, Play cache and undo history. Any other new
 Read click cancels earlier work even when the new dimensions, boxes or crop
-fail validation. A running Read, solve or check that is stopped by something
-without a status of its own (a corner touched, a Play cell, a change of editing
-tool) says "Stopped." in place of its last line. Actual crop or photograph changes still invalidate
-incompatible mappings.
+fail validation. A task that is stopped says what that leaves undone ("The photo
+was not read.", "The puzzle was not solved."), also where nothing with a status
+of its own stopped it (a corner touched, a Play cell, a change of editing tool):
+"Stopped." then takes the place of its last line. Actual crop or photograph
+changes still invalidate incompatible mappings.
 
 Box height and Box width describe the printed Sudoku as it stands upright,
 whichever way the photograph lies (see [SCAN_INPUT.md](SCAN_INPUT.md)). When

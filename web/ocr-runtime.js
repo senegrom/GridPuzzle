@@ -120,7 +120,7 @@ export function createOCRRuntime({
     const job = active; job.cancelled = true; job.reject(aborted());
     clear();
     // A single sample normally completes quickly. Bound a stalled atomic call
-    // while allowing a healthy interpreter to stay warm for the next frame.
+    // while allowing a healthy engine to stay warm for the next frame.
     deadline = deadlines.setTimer(() => {
       if (active !== job) return;
       const next = queued; queued = null;

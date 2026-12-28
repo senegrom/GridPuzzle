@@ -361,13 +361,12 @@ export const lacksSum = (p, i, direction) =>
 const missingSums = (p) => blackCells(p).flatMap((i) => DIRECTIONS.filter((direction) => lacksSum(p, i, direction)).map((direction) => ({ i, direction })));
 const missingTargets = (p) => (p.cages || []).filter((cage) => cage.target == null).map((cage) => Math.min(...cage.cells)).sort((a, b) => a - b);
 const moreMissing = (n) => (n ? `; ${n} more ${n === 1 ? "is" : "are"} missing` : "");
-// The editor allows useful incomplete states; Solve needs the structure the
-// Python adapter will demand, reported here with a local message before the
-// interpreter loads.
+// The editor allows useful incomplete states. What Solve needs beyond them is
+// said here, in the app's own words and before the solver loads.
 export function checkSolveReady(p) {
   checkShape(p);
-  // Fully blocked drafts can still be edited, but the native constructors
-  // require a playable cell. Numbered Str8ts separators are not white cells.
+  // Fully blocked drafts can still be edited, but the solver needs a playable
+  // cell. Numbered Str8ts separators are not white cells.
   if (p.type === "str8ts" && (p.black || []).length === p.cells.length)
     throw Error("Str8ts needs at least one white cell before solving.");
   if (p.type === "hidato" && p.cells.every((value) => value === "#"))
@@ -449,8 +448,8 @@ function clashes(p) {
       }
     }
   }
-  // Local arithmetic feedback only: these necessary conditions do not solve
-  // the board, guess a clue, or change the native solver's interpretation.
+  // Local arithmetic feedback only: these necessary conditions neither solve
+  // the board nor guess a clue, and the solver does not hear of them.
   const sumImpossible = (cells, target, distinct, limit) => {
     const values = cells.map(i => p.cells[i]).filter(Number.isInteger);
     const remaining = cells.length - values.length;
@@ -513,6 +512,11 @@ export const clashingDigits = (p) => [...conflicts(p)].filter((i) => Number.isIn
 // What a cage prints in its first cell.
 export const cageLabel = (p, cage) =>
   `${cage.target ?? "?"}${p.type === "kenken" ? { "*": "×", "/": "÷" }[cage.op] || cage.op || "+" : ""}`;
+// The same for who hears the board, with the operator by its name; a single
+// cell's cage has its number alone, whatever sign was read with it.
+const OPERATORS = { "+": "sum", "*": "product", "-": "difference", "/": "ratio" };
+export const cageName = (p, cage) =>
+  `cage of ${plural(cage.cells.length, "cell")}, ${cage.target == null ? "no number" : `${cage.cells.length > 1 ? OPERATORS[cage.op || "+"] : "number"} ${cage.target}`}`;
 // The sums and cage numbers that are missing or do not fit, in words, and what
 // to do; "" where all is well. One that does not fit may be right all the same,
 // where a black cell, the size or a digit in the cage was misread.
@@ -585,7 +589,7 @@ export function classify({ rows, cols, values = [], signs = 0, signMarks = signs
   if (square && !boxes && !uneven && !path && signs && signMarks - signs <= Math.max(1, 0.1 * signMarks) && signs * 6 > digits.length) return { type:"futoshiki", review:true, reason:"Inequalities detected. Check the direction of every sign." };
   if (square && labels > 1 && labels > digits.length) return { type:operators?"kenken":"killersudoku", review:true, reason:"Cages detected. Check every boundary, target and operator." };
   if (rows === cols && boxes && !black)
-    return { type:"sudoku", review:true, reason:"Sudoku box pattern detected. Confirm the type once because faint or cropped clues and extra variant rules may not be visible to automatic recognition." };
+    return { type:"sudoku", review:true, reason:"The boxes of a Sudoku were found. The app asks you once to confirm that before it solves: automatic recognition can miss faint or cropped clues and extra rules." };
   if (black || path)
     return { type:black || diagonalSteps(values, cols) ? "hidato" : "numbrix", review:true, reason:"Number-path layout: confirm Hidato (diagonals allowed) or Numbrix (orthogonal only)." };
   if (dots && values.some(Number.isInteger) && values.filter(Number.isInteger).every((n) => n <= 4))
