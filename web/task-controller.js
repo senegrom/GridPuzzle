@@ -44,7 +44,7 @@ export function createTaskController({ $, scanner, status, onStop,
     const line = () => [$("status-text").textContent, $("status-text").firstChild],
       shown = busy ? line() : null, left = undone;
     id++;
-    scanner.cancel();
+    scanner.cancel({ keepIdle: true });
     onStop(busy);
     finish();
     if (message) status(message, left, "warning");

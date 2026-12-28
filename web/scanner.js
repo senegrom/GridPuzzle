@@ -511,13 +511,16 @@ export class Scanner {
     this.deadlines = visibleTimers();
   }
   prepare() { this.ocr.prepare(); }
-  cancel({ keepEngine = false } = {}) {
+  // Ends the work under way, and both workers. With `keepIdle` a worker that
+  // has nothing to do stays for the page's next task. With `keepEngine` a busy
+  // OCR engine stays too, for the next live frame: it finishes its call.
+  cancel({ keepIdle = false, keepEngine = false } = {}) {
     this.epoch++;
     if (keepEngine) this.ocr.cancel();
-    else this.ocr.dispose();
+    else if (!keepIdle || this.ocr.busy) this.ocr.dispose();
     for (const job of this.jobs) job.cancel();
     this.jobs.clear();
-    if (!keepEngine && this.geometryWorker) {
+    if (!keepIdle && !keepEngine && this.geometryWorker) {
       this.geometryWorker.terminate(); this.geometryWorker = null; this.geometryBusy = false;
     }
   }

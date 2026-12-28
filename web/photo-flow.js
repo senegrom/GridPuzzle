@@ -449,6 +449,8 @@ export function setupPhotoFlow({
   }
   async function openCamera() {
     stopTask();
+    // The live view has workers of its own: not two OCR engines at once.
+    scanner.cancel?.();
     // A photograph still being opened went with the task: the camera, a newer
     // choice of picture, says what happens in its own words (taskStopped).
     dropped = null;
@@ -912,6 +914,9 @@ export function setupPhotoFlow({
       if (!file) return;
       stopCamera();
       const epoch = begin(); // taskStopped says what a stop of it leaves
+      // Nothing needs more memory than opening a photograph. Its workers start
+      // anew: kept, they came to hold 100 MB more after ten photographs.
+      scanner.cancel?.();
       opening = { id: epoch, read: false };
       status(...OPENING);
       intoView($("status-place"));
@@ -1198,6 +1203,8 @@ export function setupPhotoFlow({
       diagnostics.geometry({ ...found, width: canvas.width, height: canvas.height, coordinateSpace: "source-preview" });
       diagnostics.event({stage:"idle",reason:found.confidence > .8 ? "found" : "manual-corners"});
       finish();
+      // A Read comes next: its engine starts while the user looks at the corners.
+      scanner.prepare?.();
       if (found.rows && found.cols) {
         const layout = currentLayout(),
           { boxRows, boxCols } = layout;

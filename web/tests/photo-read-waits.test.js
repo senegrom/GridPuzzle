@@ -96,6 +96,8 @@ function harness(t, { type = "latinsquare", layout = { rows: 4, cols: 4, boxRows
   // the scanner, which, as the real one does, rejects the detection it runs.
   const detections = [], reads = [], errors = [], statuses = [];
   let cancels = 0, solves = 0, renders = 0, saved, capture = null, flow = null, release = null;
+  // What the flow itself asks of the scanner's workers, and whether a task ran then.
+  const workers = [];
   // app.js status(): the two lines the page shows, whose second the task
   // controller's elapsed time rewrites while a task runs.
   const status = (text, detail = "") => {
@@ -112,6 +114,8 @@ function harness(t, { type = "latinsquare", layout = { rows: 4, cols: 4, boxRows
   const stopTask = (message) => tasks.stop(message);
   const storage = { set: (_key, value) => { saved = value; }, get: () => saved };
   flow = setupPhotoFlow({ $, state, scanner: {
+    cancel(...options) { workers.push(["end", tasks.busy, ...options]); },
+    prepare() { workers.push(["start the engine", tasks.busy]); },
     detect(image) { const job = deferred(); job.image = image; detections.push(job); return job.promise; },
     async read(image, corners, type, rows, cols, onProgress) {
       reads.push({ image, corners: corners.map((p) => ({ ...p })), type, rows, cols });
@@ -147,7 +151,7 @@ function harness(t, { type = "latinsquare", layout = { rows: 4, cols: 4, boxRows
   const crop = $("crop-canvas");
   crop.getBoundingClientRect = () => ({ left: 0, top: 0, width: crop.width, height: crop.height });
   crop.setPointerCapture = noop;
-  return { $, state, tasks, detections, reads, errors, statuses, storage, canvas, setLayout,
+  return { $, state, tasks, detections, reads, errors, statuses, storage, canvas, setLayout, workers,
     get flow() { return flow; },
     get cancels() { return cancels; }, get solves() { return solves; }, get solverEnds() { return solverEnds; },
     get renders() { return renders; },
@@ -1508,6 +1512,31 @@ test("another photograph chosen while the first opens drops the first: the secon
 // A photograph that cannot be decoded ends its opening with the failure's own
 // line, and a Read that waited for it reads nothing: a Read then reads the
 // photograph before it.
+test("the scanner's workers end when a photograph is chosen, before it is decoded, and when the camera opens; the engine starts once the grid search has ended", async (t) => {
+  const h = harness(t), end = ["end", true], start = ["start the engine", false], taken = () => h.workers.splice(0), size = { width: 800, height: 600 };
+  for (const answer of [found(), { rows: null, cols: null, confidence: 0, corners: fallback(800, 600) }]) {
+    const chosen = await h.choose(size);
+    assert.deepEqual(taken(), [end]);
+    await chosen.open();
+    assert.deepEqual(taken(), []);
+    h.detections.at(-1).resolve(answer); await chosen.imported;
+    assert.deepEqual(taken(), [start]);
+  }
+  // Rotate searches the same photograph anew: nothing is opened.
+  h.$("rotate-photo").onclick(); await settle(); assert.deepEqual(taken(), []);
+  h.detections.at(-1).resolve(found(TURNED)); await settle();
+  assert.deepEqual(taken(), [start]);
+  // A search that is stopped or fails is followed by no Read.
+  h.$("rotate-photo").onclick(); await settle(); h.stop(); await settle();
+  h.$("rotate-photo").onclick(); await settle(); h.detections.at(-1).reject(imagesMissing()); await settle();
+  assert.deepEqual(taken(), []);
+  // The engine starts for a Read that waited, too.
+  const chosen = await h.choose(size); await h.tapRead(); await chosen.open();
+  h.detections.at(-1).resolve(found()); await chosen.imported; await settle();
+  assert.deepEqual(taken(), [end, start]); assert.equal(h.reads.length, 1);
+  await h.$("camera").onclick();
+  assert.deepEqual(taken(), [["end", false]]);
+});
 test("a chosen photograph that cannot be decoded ends its opening with the failure, and a Read that waited for it reads nothing", async (t) => {
   const h = harness(t, { failLine: true }), before = await inEditor(h), next = await h.choose();
   await h.tapRead();

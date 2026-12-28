@@ -131,6 +131,7 @@ export function createOCRRuntime({
   }
   return {
     prepare, cancel, dispose: destroy,
+    get busy() { return Boolean(active); },
     recognize(payload, onProgress = () => {}, onPreview = () => {}) {
       cancel();
       return new Promise((resolve, reject) => {

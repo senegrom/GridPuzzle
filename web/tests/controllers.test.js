@@ -13,7 +13,7 @@ test("task generations invalidate earlier jobs and finish clears deadlines", asy
     };
   const tasks = createTaskController({
     $,
-    scanner: { cancel: () => events.push("cancel") },
+    scanner: { cancel: (options) => events.push(options) },
     status: () => {},
     onStop: (busy) => events.push(busy),
   });
@@ -29,6 +29,7 @@ test("task generations invalidate earlier jobs and finish clears deadlines", asy
   tasks.stop();
   assert.ok(tasks.id > second);
   assert.equal(tasks.busy, false);
+  assert.deepEqual(events, [{ keepIdle: true }, false, { keepIdle: true }, false, { keepIdle: true }, true]);
 });
 test("edit snapshots detach values and restore review metadata", () => {
   const state = {
